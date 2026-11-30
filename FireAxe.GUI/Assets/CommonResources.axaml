@@ -1,0 +1,159 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System"
+                    xmlns:conv="using:FireAxe.ValueConverters">
+
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceInclude Source="Icons.axaml"/>
+  </ResourceDictionary.MergedDictionaries>
+
+  <!--
+    FireAxe design tokens
+    ======================
+    A single semantic token system shared by Light and Dark themes.
+    Every control should reference these tokens (via DynamicResource) instead of
+    hard-coding colors, so both themes stay coherent automatically.
+
+    Legacy keys (brush_foreground, brush_background, ...) are kept as aliases so
+    existing views keep working while being migrated gradually.
+  -->
+
+  <ResourceDictionary.ThemeDictionaries>
+
+    <!-- Default = Light (kept for the system "Default" theme variant) -->
+    <ResourceDictionary x:Key="Default">
+      <!-- Text -->
+      <SolidColorBrush x:Key="color_text">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_secondary">#FF4E5969</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_disabled">#FFC9CDD4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_on_accent">#FFFFFFFF</SolidColorBrush>
+
+      <!-- Surfaces -->
+      <SolidColorBrush x:Key="color_surface">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_2">#FFF7F8FA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_3">#FFF2F3F5</SolidColorBrush>
+
+      <!-- Borders -->
+      <SolidColorBrush x:Key="color_border">#FFE5E6EB</SolidColorBrush>
+      <SolidColorBrush x:Key="color_border_subtle">#FFE5E6EB</SolidColorBrush>
+
+      <!-- Accent (brand) -->
+      <SolidColorBrush x:Key="color_accent">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
+
+      <!-- Semantic -->
+      <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger">#FFF53F3F</SolidColorBrush>
+      <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
+
+      <!-- Legacy aliases -->
+      <SolidColorBrush x:Key="brush_foreground">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_enable_button_stroke">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FFE8F0FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FFD6E4FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_warning">#FFFF7D00</SolidColorBrush>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="color_text">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_secondary">#FF4E5969</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_disabled">#FFC9CDD4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_on_accent">#FFFFFFFF</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_surface">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_2">#FFF7F8FA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_3">#FFF2F3F5</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_border">#FFE5E6EB</SolidColorBrush>
+      <SolidColorBrush x:Key="color_border_subtle">#FFE5E6EB</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_accent">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger">#FFF53F3F</SolidColorBrush>
+      <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
+
+      <SolidColorBrush x:Key="brush_foreground">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_enable_button_stroke">#FF1D2129</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FFE8F0FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FFD6E4FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_warning">#FFFF7D00</SolidColorBrush>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="color_text">#FFE5E6EB</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_secondary">#FF9DA3AE</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_disabled">#FF5E626E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_on_accent">#FFFFFFFF</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_surface">#FF232324</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_2">#FF2A2A2B</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_3">#FF323234</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_border">#FF484849</SolidColorBrush>
+      <SolidColorBrush x:Key="color_border_subtle">#FF3C3C3D</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_accent">#FF4C82FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF6699FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle">#FF2B3A5E</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_success">#FF23C343</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning">#FFFF9A2E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger">#FFF76965</SolidColorBrush>
+      <SolidColorBrush x:Key="color_success_subtle">#FF1F3D29</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning_subtle">#FF3D3020</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger_subtle">#FF3D2424</SolidColorBrush>
+
+      <SolidColorBrush x:Key="brush_foreground">#FFE5E6EB</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background">#FF232324</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_enable_button_stroke">#FFE5E6EB</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FF2B3A5E</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FF34466E</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF4C82FF</SolidColorBrush>
+      <SolidColorBrush x:Key="brush_warning">#FFFF9A2E</SolidColorBrush>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Corner radius tokens -->
+  <CornerRadius x:Key="radius_none">0</CornerRadius>
+  <CornerRadius x:Key="radius_sm">4</CornerRadius>
+  <CornerRadius x:Key="radius_md">8</CornerRadius>
+  <CornerRadius x:Key="radius_lg">12</CornerRadius>
+  <CornerRadius x:Key="radius_xl">16</CornerRadius>
+
+  <!-- Elevation / shadow tokens -->
+  <BoxShadows x:Key="boxshadow_none">0 0 0 0 #00000000</BoxShadows>
+  <BoxShadows x:Key="boxshadow_sm">0 1 2 0 #22000000</BoxShadows>
+  <BoxShadows x:Key="boxshadow_regular">0 2 8 1 #33000000</BoxShadows>
+  <BoxShadows x:Key="boxshadow_lg">0 6 20 3 #40000000</BoxShadows>
+
+  <!-- Spacing tokens -->
+  <Thickness x:Key="space_xs">4</Thickness>
+  <Thickness x:Key="space_sm">8</Thickness>
+  <Thickness x:Key="space_md">16</Thickness>
+  <Thickness x:Key="space_lg">24</Thickness>
+
+  <!-- Addon tile size tokens -->
+  <sys:Double x:Key="size_addon_tile">100</sys:Double>
+  <sys:Double x:Key="size_addon_tile_small">75</sys:Double>
+  <sys:Double x:Key="size_addon_tile_large">150</sys:Double>
+
+  <!-- Misc converters -->
+  <conv:ReadableBytesConverter x:Key="converter_readable_bytes"/>
+</ResourceDictionary>

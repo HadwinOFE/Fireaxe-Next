@@ -1,0 +1,310 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:FireAxe.Views"
+        xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:conv="using:FireAxe.ValueConverters"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="450"
+        x:Class="FireAxe.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/AppLogo.ico"
+        Title="{Binding TitleExtraInfo, StringFormat=FireAxe{0}}"
+        WindowStartupLocation="CenterScreen"
+        Width="1145" Height="700">
+  <Window.Styles>
+    <!-- Modern header toolbar buttons (ghost with subtle hover) -->
+    <Style Selector="Button.HeaderButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="Button.HeaderButton /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+    </Style>
+    <Style Selector="Button.HeaderButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Button.HeaderButton:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+    </Style>
+    <Style Selector="Button.HeaderButton PathIcon">
+      <Setter Property="Width" Value="12"/>
+      <Setter Property="Height" Value="12"/>
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+
+    <!-- ============ Header toolbar ============ -->
+    <Border
+      DockPanel.Dock="Top"
+      Background="{DynamicResource color_surface_2}"
+      BorderBrush="{DynamicResource color_border}"
+      BorderThickness="0,0,0,1"
+      Padding="12,8">
+      <DockPanel LastChildFill="False">
+        <!-- Brand -->
+        <StackPanel
+          DockPanel.Dock="Left"
+          Orientation="Horizontal"
+          VerticalAlignment="Center"
+          Margin="0,0,16,0">
+          <PathIcon
+            Data="{StaticResource icon_folder}"
+            Foreground="{DynamicResource color_accent}"
+            Width="22" Height="22"
+            VerticalAlignment="Center"/>
+          <Control Width="8"/>
+          <TextBlock
+            Text="FireAxe"
+            FontSize="16"
+            FontWeight="SemiBold"
+            Foreground="{DynamicResource color_text}"
+            VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- Dropdown command buttons -->
+        <StackPanel
+          DockPanel.Dock="Left"
+          Orientation="Horizontal"
+          VerticalAlignment="Center">
+
+          <Button Classes="HeaderButton">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{x:Static r:Texts.File}" VerticalAlignment="Center"/>
+              <Control Width="6"/>
+              <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{x:Static r:Texts.OpenDirectory}" Command="{Binding OpenDirectoryCommand}" ToolTip.Tip="{x:Static r:Texts.OpenDirectoryTip}"/>
+                <MenuItem Header="{x:Static r:Texts.CloseDirectory}" Command="{Binding CloseDirectoryCommand}"/>
+                <Separator/>
+                <MenuItem Header="{x:Static r:Texts.Import}" Command="{Binding ImportCommand}" ToolTip.Tip="{x:Static r:Texts.ImportTip}"/>
+                <MenuItem Header="{x:Static r:Texts.ImportAddonRootFile}" Command="{Binding ImportAddonRootFileCommand}"/>
+                <Separator/>
+                <MenuItem Header="{x:Static r:Texts.Settings}" Command="{Binding OpenSettingsWindowCommand}"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
+          <Button Classes="HeaderButton">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{x:Static r:Texts.Tools}" VerticalAlignment="Center"/>
+              <Control Width="6"/>
+              <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.AddonNameAutoSetter}" Command="{Binding OpenAddonNameAutoSetterWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.FileNameFixer}" Command="{Binding OpenFileNameFixerWindowCommand}" ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
+          <Button Classes="HeaderButton">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{x:Static r:Texts.Operations}" VerticalAlignment="Center"/>
+              <Control Width="6"/>
+              <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{x:Static r:Texts.Push}" Command="{Binding PushCommand}" ToolTip.Tip="{x:Static r:Texts.PushTip}"/>
+                <MenuItem Header="{x:Static r:Texts.Check}" Command="{Binding CheckCommand}" ToolTip.Tip="{x:Static r:Texts.CheckAllTip}"/>
+                <MenuItem Header="{x:Static r:Texts.ClearCaches}" Command="{Binding ClearCachesCommand}" ToolTip.Tip="{x:Static r:Texts.ClearAllCachesTip}"/>
+                <MenuItem Header="{x:Static r:Texts.RandomlySelect}" Command="{Binding RandomlySelectCommand}" ToolTip.Tip="{x:Static r:Texts.RandomlySelectTip}"/>
+                <MenuItem Command="{Binding RandomlySelectForSelectedItemsCommand}">
+                  <MenuItem.Header>
+                    <MultiBinding StringFormat="{}{0} {1}">
+                      <Binding Source="{x:Static r:Texts.RandomlySelect}"/>
+                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
+                    </MultiBinding>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.DeleteRedundantVpkFiles}" Command="{Binding DeleteRedundantVpkFilesCommand}"/>
+                <MenuItem Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}">
+                  <MenuItem.Header>
+                    <MultiBinding StringFormat="{}{0} {1}">
+                      <Binding Source="{x:Static r:Texts.DeleteRedundantVpkFiles}"/>
+                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
+                    </MultiBinding>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}" Command="{Binding ExportSelectedItemsAsAddonRootFile}"/>
+                <MenuItem Header="{x:Static r:Texts.DeleteAddonsWithMissingFiles}" Command="{Binding DeleteAddonsWithMissingFilesCommand}"/>
+                <MenuItem Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}">
+                  <MenuItem.Header>
+                    <MultiBinding StringFormat="{}{0} {1}">
+                      <Binding Source="{x:Static r:Texts.DeleteAddonsWithMissingFiles}"/>
+                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
+                    </MultiBinding>
+                  </MenuItem.Header>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="Crash?">
+                  <MenuItem Header="Crash!!!" Command="{Binding DummyCrash}"/>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
+          <Button Classes="HeaderButton">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{x:Static r:Texts.Help}" VerticalAlignment="Center"/>
+              <Control Width="6"/>
+              <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{x:Static r:Texts.CheckForUpdates}" Command="{Binding CheckUpdateCommand}"/>
+                <Separator/>
+                <MenuItem Header="{x:Static r:Texts.AboutApp}" Command="{Binding OpenAboutWindowCommand}"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+
+        <!-- Primary action (right) -->
+        <Button
+          DockPanel.Dock="Right"
+          Classes="Primary"
+          Command="{Binding PushCommand}"
+          ToolTip.Tip="{x:Static r:Texts.PushTip}"
+          VerticalAlignment="Center"
+          Padding="16,6">
+          <StackPanel Orientation="Horizontal">
+            <PathIcon Data="{StaticResource icon_arrow_up_circle}" Foreground="{DynamicResource color_text_on_accent}"/>
+            <Control Width="6"/>
+            <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+          </StackPanel>
+        </Button>
+      </DockPanel>
+    </Border>
+
+    <!-- ============ Status bar ============ -->
+    <Border
+      DockPanel.Dock="Bottom"
+      Background="{DynamicResource color_surface_2}"
+      BorderBrush="{DynamicResource color_border}"
+      BorderThickness="0,1,0,0"
+      Padding="12,6">
+      <DockPanel LastChildFill="False">
+        <StackPanel
+          DockPanel.Dock="Left"
+          Orientation="Horizontal">
+          <Button
+            Classes="Ghost"
+            Command="{Binding CheckCommand}"
+            Content="{x:Static r:Texts.Check}"
+            ToolTip.Tip="{x:Static r:Texts.CheckAllTip}"
+            Margin="0,0,8,0"/>
+          <StackPanel
+            Orientation="Horizontal"
+            IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
+            <PathIcon
+              Data="{StaticResource icon_checkmark}"
+              Foreground="{DynamicResource color_success}"
+              Width="18" Height="18"
+              VerticalAlignment="Center"/>
+            <Control Width="5"/>
+            <TextBlock
+              Text="{x:Static r:Texts.NoProblemFound}"
+              Foreground="{DynamicResource color_success}"
+              VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock
+            Text="{x:Static r:Texts.Checking}"
+            IsVisible="{Binding AddonRoot.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+            Foreground="{DynamicResource color_text_secondary}"
+            Margin="8,0,0,0"
+            VerticalAlignment="Center"/>
+          <Button
+            Classes="Ghost"
+            Command="{Binding OpenProblemListWindowCommand}"
+            IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
+            Margin="8,0,0,0">
+            <StackPanel Orientation="Horizontal">
+              <PathIcon
+                Data="{StaticResource icon_warning}"
+                Foreground="{DynamicResource color_warning}"
+                Width="18" Height="18"
+                VerticalAlignment="Center"/>
+              <Control Width="5"/>
+              <TextBlock
+                Text="{Binding AddonRoot.ProblemCount, StringFormat={x:Static r:Texts.ProblemsFoundWithCount}}"
+                Foreground="{DynamicResource color_warning}"
+                VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <TextBlock
+          DockPanel.Dock="Right"
+          Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
+          IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
+          Foreground="{DynamicResource color_text_secondary}"
+          VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+
+    <!-- ============ Content ============ -->
+    <Panel Margin="12">
+      <v:AddonNodeExplorerView
+        DataContext="{Binding AddonNodeExplorerViewModel}"
+        IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
+
+      <StackPanel
+        Orientation="Vertical"
+        IsVisible="{Binding IsEmptyDirectory}"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center">
+        <Button
+          Classes="Primary"
+          Command="{Binding OpenDirectoryCommand}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Padding="24,12">
+          <StackPanel Orientation="Horizontal">
+            <PathIcon
+              Data="{StaticResource icon_folder}"
+              Width="28"
+              Height="{Binding $self.Width}"
+              Foreground="{DynamicResource color_text_on_accent}"/>
+            <Control Width="10"/>
+            <TextBlock
+              Text="{x:Static r:Texts.OpenDirectory}"
+              FontSize="26"
+              Foreground="{DynamicResource color_text_on_accent}"
+              VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Control Height="15"/>
+        <TextBlock
+          Text="{x:Static r:Texts.OpenDirectoryNote}"
+          TextWrapping="Wrap"
+          TextAlignment="Center"
+          Foreground="{DynamicResource color_text_secondary}"
+          VerticalAlignment="Center"/>
+      </StackPanel>
+
+      <TextBlock
+        Text="{x:Static r:Texts.OpeningDirectory}"
+        IsVisible="{Binding IsOpeningDirectory, FallbackValue=False}"
+        FontSize="30"
+        Foreground="{DynamicResource color_text_secondary}"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"/>
+    </Panel>
+  </DockPanel>
+</Window>
