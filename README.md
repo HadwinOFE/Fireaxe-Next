@@ -1,10 +1,10 @@
 ![FireAxe Logo](FireAxe.GUI/Assets/AppLogo.ico)
-# FireAxe
+# FireAxe Next
 **English** | **[简体中文](README.zh-Hans.md)**
 
 [Downloads](https://github.com/HadwinOFE/Fireaxe-Next/releases)
 
-FireAxe (formerly L4D2AddonAssistant) is an open-source GUI tool for managing Left 4 Dead 2 addons. It has the following features:
+FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managing Left 4 Dead 2 addons. It has the following features:
 - Organize addons hierarchically through the concept of groups
 - Support downloading workshop items and collections
 - Addon enablement state management
@@ -13,7 +13,7 @@ FireAxe (formerly L4D2AddonAssistant) is an open-source GUI tool for managing Le
 - Addon priority management
 - Addon dependency management
 - Addon problem check system
-- Support import and export of addons 
+- Support import and export of addons
 - Local VPK files management
 - VPK information display
 - Workshop item information display
@@ -76,4 +76,4 @@ Your friend can then import this file to get all the addons you exported just by
 # License
 Apache-2.0 license
 
-See [LICENSE.txt](LICENSE.txt).
+See [LICENSE](LICENSE).
