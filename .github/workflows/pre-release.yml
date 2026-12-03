@@ -1,0 +1,55 @@
+name: Pre-release (test build)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = $props.Project.PropertyGroup.Version
+          $tag = "v$version-pre.${{ github.run_number }}"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Building $tag"
+
+      - name: Publish win-x64
+        run: >
+          dotnet publish FireAxe.GUI
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --property:PublishReadyToRun=true
+          --output publish/win-x64
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/win-x64/* -DestinationPath "FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip"
+
+      - name: Create pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }} (test build)
+          prerelease: true
+          body: |
+            手动触发的测试构建，基于提交 ${{ github.sha }}。
+            下载 zip 解压后运行 FireAxe.exe 测试。
+          files: FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip
