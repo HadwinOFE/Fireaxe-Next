@@ -425,7 +425,7 @@ public class WorkshopVpkAddon : VpkAddon
         return await baseTask.ConfigureAwait(false);
     }
 
-    public Task CheckDownloadAsync()
+    public Task CheckDownloadAsync(bool forceDownload = false)
     {
         this.ThrowIfInvalid();
 
@@ -434,7 +434,7 @@ public class WorkshopVpkAddon : VpkAddon
             if (DownloadCheckTask is null)
             {
                 var addonTaskCreator = this.GetValidTaskCreator();
-                var checkTask = RunDownloadCheckTask(_publishedFileId.Value, addonTaskCreator);
+                var checkTask = RunDownloadCheckTask(_publishedFileId.Value, addonTaskCreator, forceDownload);
                 DownloadCheckTask = checkTask;
                 checkTask.ContinueWith(_ =>
                 {
@@ -463,7 +463,7 @@ public class WorkshopVpkAddon : VpkAddon
         taskSubmitter(CheckDownloadAsync());
     }
 
-    private async Task RunDownloadCheckTask(ulong publishedFileId, ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator)
+    private async Task RunDownloadCheckTask(ulong publishedFileId, ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator, bool forceDownload = false)
     {
         IDisposable blockMove = BlockMove();
         string dirPath = null!;
@@ -721,7 +721,20 @@ public class WorkshopVpkAddon : VpkAddon
                     }
                 }
 
-                if (needDownload)
+                if (needDownload && !forceDownload && !Root.IsAutoDownloadOnCheck)
+                {
+                    // Check-only mode: report that a download is required
+                    // instead of silently downloading the whole file during a
+                    // check. The user can download manually, or enable the
+                    // auto-download-on-check setting.
+                    invalid = await addonTaskCreator.StartNew(self => self.SetProblem(new AddonDownloadRequiredProblem(self)))
+                        .ConfigureAwait(false);
+                    if (invalid)
+                    {
+                        return;
+                    }
+                }
+                else if (needDownload)
                 {
                     string downloadFileName = $"{pfd.Title}-time_updated-{pfd.TimeUpdated}.vpk";
                     downloadFileName = FileSystemUtils.SanitizeFileName(downloadFileName);
@@ -758,6 +771,13 @@ public class WorkshopVpkAddon : VpkAddon
                             File.WriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, s_metaInfoJsonSettings));
                             DeleteDownloadTempFiles(true);
 
+                            invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadRequiredProblem>())
+                                .ConfigureAwait(false);
+                            if (invalid)
+                            {
+                                return;
+                            }
+
                             invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadFailedProblem>())
                                 .ConfigureAwait(false);
                             if (invalid)
@@ -784,6 +804,13 @@ public class WorkshopVpkAddon : VpkAddon
                 else
                 {
                     DeleteDownloadTempFiles(true);
+
+                    invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadRequiredProblem>())
+                        .ConfigureAwait(false);
+                    if (invalid)
+                    {
+                        return;
+                    }
 
                     invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadFailedProblem>())
                         .ConfigureAwait(false);
