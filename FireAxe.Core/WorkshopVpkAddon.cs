@@ -646,7 +646,14 @@ public class WorkshopVpkAddon : VpkAddon
                     {
                         return;
                     }
-                    image = await httpClient.GetByteArrayAsync(imageUrl, cancellationToken).ConfigureAwait(false);
+                    // NOTE: Only download the preview image when the local cache
+                    // file is missing. Refetching it on every check wastes
+                    // bandwidth for large libraries (DoGetImageAsync is
+                    // cache-first as well).
+                    if (!File.Exists(imageCacheFilePath))
+                    {
+                        image = await httpClient.GetByteArrayAsync(imageUrl, cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
