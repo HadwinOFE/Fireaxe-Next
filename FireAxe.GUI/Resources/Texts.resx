@@ -165,6 +165,9 @@
   <data name="AutoRedownload" xml:space="preserve">
     <value>Auto redownload items</value>
   </data>
+  <data name="AutoDownloadOnCheck" xml:space="preserve">
+    <value>Auto download on check</value>
+  </data>
   <data name="AutoSetName" xml:space="preserve">
     <value>Set the Name Automatically</value>
   </data>
@@ -1008,11 +1011,20 @@
   <data name="AddonFileNotExist" xml:space="preserve">
     <value>Addon file does not exist.</value>
   </data>
+  <data name="AddonDownloadRequired" xml:space="preserve">
+    <value>Download required</value>
+  </data>
+  <data name="AddonDownloadRequiredProblemExplain" xml:space="preserve">
+    <value>The workshop item's file is missing or an update is available. Auto download on check is off, so nothing was downloaded. Download it manually from the item's details, or enable "Auto download on check" in Settings.</value>
+  </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
     <value>Download Failed ({0}). File Path: {1}. URL: {2}.</value>
   </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>Download Failed</value>
+  </data>
+  <data name="DownloadNow" xml:space="preserve">
+    <value>Download now</value>
   </data>
   <data name="ProblemList" xml:space="preserve">
     <value>Problem List</value>

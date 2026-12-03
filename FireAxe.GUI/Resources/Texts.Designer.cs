@@ -124,6 +124,24 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Download required.
+        /// </summary>
+        public static string AddonDownloadRequired {
+            get {
+                return ResourceManager.GetString("AddonDownloadRequired", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The workshop item's file is missing or an update is available. Auto download on check is off, so nothing was downloaded. Download it manually from the item's details, or enable "Auto download on check" in Settings..
+        /// </summary>
+        public static string AddonDownloadRequiredProblemExplain {
+            get {
+                return ResourceManager.GetString("AddonDownloadRequiredProblemExplain", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Download Failed ({0}). File Path: {1}. URL: {2}..
         /// </summary>
         public static string AddonDownloadFailedProblemExplain {
@@ -391,6 +409,15 @@ namespace FireAxe.Resources {
         public static string AutoRedownload {
             get {
                 return ResourceManager.GetString("AutoRedownload", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Auto download on check.
+        /// </summary>
+        public static string AutoDownloadOnCheck {
+            get {
+                return ResourceManager.GetString("AutoDownloadOnCheck", resourceCulture);
             }
         }
         
@@ -914,6 +941,15 @@ namespace FireAxe.Resources {
         public static string Download {
             get {
                 return ResourceManager.GetString("Download", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Download now.
+        /// </summary>
+        public static string DownloadNow {
+            get {
+                return ResourceManager.GetString("DownloadNow", resourceCulture);
             }
         }
         

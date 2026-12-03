@@ -228,6 +228,17 @@
               Classes="PropertyValue"
               IsChecked="{Binding Settings.IsAutoRedownload}"/>
           </DockPanel>
+
+          <!--auto download on check-->
+          <DockPanel>
+            <TextBlock
+              DockPanel.Dock="Left"
+              Classes="PropertyName"
+              Text="{x:Static r:Texts.AutoDownloadOnCheck}"/>
+            <CheckBox
+              Classes="PropertyValue"
+              IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
+          </DockPanel>
         </StackPanel>
       </Border>
 

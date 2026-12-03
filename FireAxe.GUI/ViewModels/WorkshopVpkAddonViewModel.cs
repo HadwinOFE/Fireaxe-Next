@@ -56,6 +56,16 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             addon.RequestApplyTagsFromWorkshop = true;
             addon.Check();
         });
+        DownloadCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            var addon = Addon;
+            if (addon == null)
+            {
+                return;
+            }
+
+            await addon.CheckDownloadAsync(forceDownload: true);
+        });
         DeleteRedundantVpkFilesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             var addon = Addon;
@@ -123,6 +133,8 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     }
 
     public ReactiveCommand<Unit, Unit> ApplyTagsFromWorkshopCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> DownloadCommand { get; }
 
     public ReactiveCommand<Unit, Unit> DeleteRedundantVpkFilesCommand { get; }
 

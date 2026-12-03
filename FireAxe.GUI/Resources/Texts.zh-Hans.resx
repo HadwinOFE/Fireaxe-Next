@@ -165,6 +165,9 @@
   <data name="AutoRedownload" xml:space="preserve">
     <value>自动重新下载</value>
   </data>
+  <data name="AutoDownloadOnCheck" xml:space="preserve">
+    <value>检查时自动下载</value>
+  </data>
   <data name="AutoSetName" xml:space="preserve">
     <value>自动设置名称</value>
   </data>
@@ -1008,11 +1011,20 @@
   <data name="AddonFileNotExist" xml:space="preserve">
     <value>模组文件不存在。</value>
   </data>
+  <data name="AddonDownloadRequired" xml:space="preserve">
+    <value>需要下载</value>
+  </data>
+  <data name="AddonDownloadRequiredProblemExplain" xml:space="preserve">
+    <value>该工坊物品的文件缺失或有新版本可用。检查时自动下载已关闭，本次未下载任何文件；可在该物品的详情面板中手动下载，或在设置中开启“检查时自动下载”。</value>
+  </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
     <value>下载失败 ({0})。文件路径：{1}。URL：{2}。</value>
   </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>下载失败</value>
+  </data>
+  <data name="DownloadNow" xml:space="preserve">
+    <value>立即下载</value>
   </data>
   <data name="ProblemList" xml:space="preserve">
     <value>问题列表</value>

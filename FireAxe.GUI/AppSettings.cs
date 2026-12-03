@@ -53,6 +53,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string? _suppressedUpdateRequestVersion = null;
     private bool _isAutoDetectWorkshopItemLinkInClipboard = true;
     private bool _isAutoRedownload = false;
+
+    private bool _isAutoDownloadOnCheck = false;
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
@@ -364,6 +366,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isAutoRedownload, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsAutoDownloadOnCheck
+    {
+        get => _isAutoDownloadOnCheck;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isAutoDownloadOnCheck, value))
             {
                 RequestSave = true;
             }
