@@ -981,6 +981,24 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Steam API Key.
+        /// </summary>
+        public static string SteamApiKey {
+            get {
+                return ResourceManager.GetString("SteamApiKey", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Optional. Get a free key at steamcommunity.com/dev/apikey. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API..
+        /// </summary>
+        public static string SteamApiKeyHint {
+            get {
+                return ResourceManager.GetString("SteamApiKeyHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Download update now.
         /// </summary>
         public static string DownloadUpdateNow {

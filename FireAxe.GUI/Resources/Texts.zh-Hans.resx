@@ -1035,6 +1035,12 @@
   <data name="DownloadFailed" xml:space="preserve">
     <value>下载失败</value>
   </data>
+  <data name="SteamApiKey" xml:space="preserve">
+    <value>Steam API 密钥</value>
+  </data>
+  <data name="SteamApiKeyHint" xml:space="preserve">
+    <value>可选。在 steamcommunity.com/dev/apikey 免费申请。填入后，被 Steam 接口误报“不存在”的工坊物品也能正常检测更新与下载；留空则使用旧接口。</value>
+  </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>
   </data>

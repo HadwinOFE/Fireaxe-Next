@@ -239,6 +239,20 @@
               Classes="PropertyValue"
               IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
           </DockPanel>
+
+          <!--steam api key-->
+          <TextBlock
+            Text="{x:Static r:Texts.SteamApiKey}"
+            Margin="0, 5, 0, 2.5"/>
+          <v:EditableTextBlock
+            Value="{Binding Settings.SteamApiKey}"
+            Display="{Binding Settings.SteamApiKey, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+            Margin="0, 2.5, 0, 5"
+            HorizontalAlignment="Left"/>
+          <TextBlock
+            Text="{x:Static r:Texts.SteamApiKeyHint}"
+            TextWrapping="Wrap"
+            Margin="0, 2.5, 0, 5"/>
         </StackPanel>
       </Border>
 

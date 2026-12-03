@@ -33,6 +33,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         public bool IsAutoDownloadOnCheck => _mainWindowViewModel._appSettings.IsAutoDownloadOnCheck;
 
+        public string SteamApiKey => _mainWindowViewModel._appSettings.SteamApiKey;
+
         public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => _mainWindowViewModel._vpkAddonConflictCheckSettings;
     }
 

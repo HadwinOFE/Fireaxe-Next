@@ -55,6 +55,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isAutoRedownload = false;
 
     private bool _isAutoDownloadOnCheck = false;
+    private string _steamApiKey = "";
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
@@ -379,6 +380,20 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isAutoDownloadOnCheck, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public string SteamApiKey
+    {
+        get => _steamApiKey;
+        set
+        {
+            value = (value ?? "").Trim();
+            if (NotifyAndSetIfChanged(ref _steamApiKey, value))
             {
                 RequestSave = true;
             }
