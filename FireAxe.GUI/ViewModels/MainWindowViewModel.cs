@@ -659,7 +659,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         _addonRoot.Check();
         try
         {
-            _addonRoot.Push();
+            await Task.Run(() => _addonRoot.Push());
         }
         catch (InvalidGamePathException)
         {
