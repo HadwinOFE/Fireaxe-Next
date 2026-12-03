@@ -64,6 +64,10 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 return;
             }
 
+            // If a check is already running for this item, wait for it to
+            // finish first; otherwise the forced download would be dropped
+            // by the running-task guard and the click would do nothing.
+            await addon.CheckDownloadAsync();
             await addon.CheckDownloadAsync(forceDownload: true);
         });
         DeleteRedundantVpkFilesCommand = ReactiveCommand.CreateFromTask(async () =>

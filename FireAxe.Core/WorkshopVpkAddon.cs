@@ -691,6 +691,7 @@ public class WorkshopVpkAddon : VpkAddon
                 }
 
                 bool needDownload = false;
+                bool updateAvailable = false;
 
                 if (metaInfo is null)
                 {
@@ -704,6 +705,7 @@ public class WorkshopVpkAddon : VpkAddon
                     }
                     if (metaInfo.TimeUpdated != pfd.TimeUpdated)
                     {
+                        updateAvailable = true;
                         bool isAutoUpdate = false;
                         invalid = await addonTaskCreator.StartNew(self => isAutoUpdate = self.IsAutoUpdateActually).ConfigureAwait(false);
                         if (invalid)
@@ -721,7 +723,11 @@ public class WorkshopVpkAddon : VpkAddon
                     }
                 }
 
-                if (needDownload && !forceDownload && !Root.IsAutoDownloadOnCheck)
+                // A manual download acts on an available update even when
+                // auto-update is off; a plain check only marks the item.
+                bool shouldDownload = needDownload || (updateAvailable && forceDownload);
+
+                if ((needDownload || updateAvailable) && !forceDownload && !Root.IsAutoDownloadOnCheck)
                 {
                     // Check-only mode: report that a download is required
                     // instead of silently downloading the whole file during a
@@ -734,7 +740,7 @@ public class WorkshopVpkAddon : VpkAddon
                         return;
                     }
                 }
-                else if (needDownload)
+                else if (shouldDownload)
                 {
                     string downloadFileName = $"{pfd.Title}-time_updated-{pfd.TimeUpdated}.vpk";
                     downloadFileName = FileSystemUtils.SanitizeFileName(downloadFileName);
