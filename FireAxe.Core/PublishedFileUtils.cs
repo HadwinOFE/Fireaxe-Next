@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -15,6 +16,7 @@ public static class PublishedFileUtils
     {
         PublishedFileDetails? content = null;
         GetPublishedFileDetailsResultStatus status = GetPublishedFileDetailsResultStatus.Failed;
+        bool apiSaysInvalid = false;
 
         try
         {
@@ -43,12 +45,14 @@ public static class PublishedFileUtils
                                     else
                                     {
                                         status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
+                                        apiSaysInvalid = true;
                                     }
 
                                 }
                                 else if (resultType == 9)
                                 {
                                     status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
+                                    apiSaysInvalid = true;
                                 }
                             }
                         }
@@ -65,11 +69,61 @@ public static class PublishedFileUtils
             Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(GetPublishedFileDetailsAsync)}.");
         }
 
+        if (content is null && apiSaysInvalid)
+        {
+            // NOTE: The Steam Web API reports some existing workshop items as
+            // result 9 (not found); see ktxiaok/FireAxe issue #21. Verify the
+            // item against its workshop page before calling the ID invalid.
+            var exists = await CheckWorkshopPageExistsAsync(publishedFileId, httpClient, cancellationToken).ConfigureAwait(false);
+            if (exists is not false)
+            {
+                status = GetPublishedFileDetailsResultStatus.Failed;
+                Log.Information("The Steam Web API reported published file {PublishedFileId} as invalid, but the workshop page check did not confirm it (exists: {Exists}); treating the result as a failure instead.", publishedFileId, exists);
+            }
+        }
+
         if (content != null)
         {
             status = GetPublishedFileDetailsResultStatus.Succeeded;
         }
         return new GetPublishedFileDetailsResult(content, status);
+    }
+
+    private static async Task<bool?> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://steamcommunity.com/sharedfiles/filedetails/?id={publishedFileId}");
+            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+            using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return false;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            var html = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (html.Contains("error_ctn", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            if (html.Contains($"sharedfiles/filedetails/?id={publishedFileId}", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(CheckWorkshopPageExistsAsync)}.");
+            return null;
+        }
     }
 
     public static bool TryParsePublishedFileId(string input, out ulong id)
