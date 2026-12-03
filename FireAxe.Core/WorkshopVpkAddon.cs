@@ -431,7 +431,13 @@ public class WorkshopVpkAddon : VpkAddon
 
         if (_publishedFileId.HasValue)
         {
-            if (DownloadCheckTask is null)
+            // NOTE: A completed task counts as no task. The completion
+            // callback that clears DownloadCheckTask runs on the root's task
+            // scheduler and can lag behind callers that awaited the task;
+            // without this, a follow-up call (e.g. the manual download
+            // right after a check) could be handed the stale finished task
+            // and silently do nothing.
+            if (DownloadCheckTask is null || DownloadCheckTask.IsCompleted)
             {
                 var addonTaskCreator = this.GetValidTaskCreator();
                 var checkTask = RunDownloadCheckTask(_publishedFileId.Value, addonTaskCreator, forceDownload);
@@ -753,6 +759,12 @@ public class WorkshopVpkAddon : VpkAddon
                 // local file); a plain check only marks the item.
                 bool shouldDownload = forceDownload || needDownload;
 
+                if (forceDownload)
+                {
+                    string fileUrlHost = Uri.TryCreate(pfd.FileUrl, UriKind.Absolute, out var fileUrlUri) ? fileUrlUri.Host : "<invalid>";
+                    Log.Information("Manual download for published file {PublishedFileId}: needDownload={NeedDownload}, updateAvailable={UpdateAvailable}, shouldDownload={ShouldDownload}, fileUrlHost={FileUrlHost}.", publishedFileId, needDownload, updateAvailable, shouldDownload, fileUrlHost);
+                }
+
                 if ((needDownload || updateAvailable) && !forceDownload && !Root.IsAutoDownloadOnCheck)
                 {
                     // Check-only mode: report the state instead of silently
@@ -805,6 +817,7 @@ public class WorkshopVpkAddon : VpkAddon
                             return;
                         }
                         var status = download.Status;
+                        Log.Information("Download for published file {PublishedFileId} finished with status {Status}: {FileName}", publishedFileId, status, downloadFileName);
                         if (status == DownloadStatus.Succeeded)
                         {
                             metaInfo = new WorkshopVpkMetaInfo()
@@ -835,6 +848,7 @@ public class WorkshopVpkAddon : VpkAddon
                         }
                         else if (status == DownloadStatus.Failed)
                         {
+                            Log.Warning(download.Exception, "Download for published file {PublishedFileId} failed: {FilePath}", publishedFileId, downloadFilePath);
                             invalid = await addonTaskCreator.StartNew(
                                 self => self.SetProblem(new AddonDownloadFailedProblem(self)
                                 {
