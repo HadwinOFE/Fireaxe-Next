@@ -36,6 +36,7 @@ jobs:
           --runtime win-x64
           --self-contained true
           --property:PublishReadyToRun=true
+          --property:PublishSingleFile=true
           --output publish/win-x64
 
       - name: Zip
