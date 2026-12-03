@@ -84,7 +84,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 var readmeFilePath = Path.Join(dirPath, "readme.txt");
                 if (!FileSystemUtils.Exists(readmeFilePath))
                 {
-                    using var sourceStream = File.OpenRead(Path.Join(AppGlobal.ExportedAssetsDirectoryPath, "CustomVpkAddonConflictIgnoringFiles_ReadMe.asset"));
+                    using var sourceStream = AppGlobal.OpenExportedAsset("CustomVpkAddonConflictIgnoringFiles_ReadMe.asset");
                     using var targetStream = File.Create(readmeFilePath);
                     sourceStream.CopyTo(targetStream);
                 }

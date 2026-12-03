@@ -52,6 +52,7 @@ def publish(context: dict[str, str], runtime: Optional[str]):
         '--output', output_dir,
         '--configuration', 'Release',
         '--property:PublishReadyToRun=true',
+        '--property:PublishSingleFile=true',
         '--self-contained', self_contained_str,
     ]
     if runtime != None:

@@ -2,6 +2,8 @@
 using Serilog;
 using System;
 using System.Net.Http;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +27,19 @@ public static class AppGlobal
     public const string ExportedAssetsDirectoryName = "ExportedAssets";
 
     public static string ExportedAssetsDirectoryPath => System.IO.Path.Join(AppContext.BaseDirectory, ExportedAssetsDirectoryName);
+
+    public static Stream OpenExportedAsset(string relativePath)
+    {
+        var assembly = typeof(AppGlobal).Assembly;
+        var suffix = "." + relativePath.Replace('/', '.').Replace('\\', '.');
+        var name = assembly.GetManifestResourceNames()
+            .FirstOrDefault(n => n.EndsWith(suffix, StringComparison.Ordinal));
+        if (name is null)
+        {
+            throw new FileNotFoundException($"Embedded asset not found: {relativePath}");
+        }
+        return assembly.GetManifestResourceStream(name)!;
+    }
 
     public static async Task<string?> GetLatestVersionAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {

@@ -16,13 +16,12 @@ public static class CommonVpkAddonConflictIgnoringFiles
 
     private static FrozenSet<string> LoadFile(string fileName)
     {
-        var filePath = Path.Join(AppGlobal.ExportedAssetsDirectoryPath, DirectoryName, fileName);
-
         IEnumerable<string> GetContent()
         {
-            using var stream = File.OpenText(filePath);
+            using var stream = AppGlobal.OpenExportedAsset($"{DirectoryName}/{fileName}");
+            using var reader = new StreamReader(stream);
             string? line;
-            while ((line = stream.ReadLine()) is not null)
+            while ((line = reader.ReadLine()) is not null)
             {
                 yield return line;
             }

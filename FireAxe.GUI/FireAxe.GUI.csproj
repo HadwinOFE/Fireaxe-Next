@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="ExportedAssets\**" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="ExportedAssets\**" />
   </ItemGroup>
 
   <ItemGroup>
