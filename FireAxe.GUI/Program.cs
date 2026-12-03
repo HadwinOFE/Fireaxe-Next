@@ -2,6 +2,7 @@
 using ReactiveUI.Avalonia;
 using Serilog;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace FireAxe;
@@ -53,9 +54,17 @@ internal sealed class Program
 
     private static void SetupLogger()
     {
+        // Keep the logs with the rest of the app's data (Documents/FireAxe)
+        // instead of the process working directory, which for a single-file
+        // build is wherever the user happened to launch the exe from.
+        string logFilePath = Path.Join(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            App.DocumentDirectoryName,
+            "Logs",
+            "Log.txt");
         Log.Logger = new LoggerConfiguration()
             .WriteTo.Console()
-            .WriteTo.File("Logs/Log.txt", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)
+            .WriteTo.File(logFilePath, rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)
             .CreateLogger();
     }
 
