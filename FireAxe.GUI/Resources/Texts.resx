@@ -1014,6 +1014,12 @@
   <data name="AddonDownloadRequired" xml:space="preserve">
     <value>Download required</value>
   </data>
+  <data name="AddonDetailsUnavailable" xml:space="preserve">
+    <value>Details unavailable</value>
+  </data>
+  <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
+    <value>The Steam API did not return details for this workshop item, so updates cannot be checked and downloads cannot start. The API is known to report some existing items as not found; configuring a Steam API Key restores checking and downloading for such items.</value>
+  </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>Update available</value>
   </data>

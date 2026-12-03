@@ -1014,6 +1014,12 @@
   <data name="AddonDownloadRequired" xml:space="preserve">
     <value>需要下载</value>
   </data>
+  <data name="AddonDetailsUnavailable" xml:space="preserve">
+    <value>无法获取详情</value>
+  </data>
+  <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
+    <value>Steam 接口未能返回该工坊物品的详情，暂时无法检测更新或下载。已知该接口会把部分真实存在的物品误报为不存在；为这类物品配置 Steam API Key 后可恢复检测与下载。</value>
+  </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>存在更新</value>
   </data>

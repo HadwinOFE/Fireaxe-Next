@@ -124,6 +124,24 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Details unavailable.
+        /// </summary>
+        public static string AddonDetailsUnavailable {
+            get {
+                return ResourceManager.GetString("AddonDetailsUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The Steam API did not return details for this workshop item, so updates cannot be checked and downloads cannot start. The API is known to report some existing items as not found; configuring a Steam API Key restores checking and downloading for such items..
+        /// </summary>
+        public static string AddonDetailsUnavailableProblemExplain {
+            get {
+                return ResourceManager.GetString("AddonDetailsUnavailableProblemExplain", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Update available.
         /// </summary>
         public static string AddonUpdateAvailable {
