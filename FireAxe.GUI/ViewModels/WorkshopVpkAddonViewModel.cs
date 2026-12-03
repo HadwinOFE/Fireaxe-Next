@@ -1,6 +1,7 @@
 ﻿using FireAxe.Resources;
 using ReactiveUI;
 using System;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -15,6 +16,8 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     private DownloadItemViewModel? _downloadItemViewModel = null;
 
     private PublishedFileDetails? _publishedFileDetails = null;
+
+    private bool _hasPendingDownload = false;
 
     private readonly ObservableAsPropertyHelper<string> _displayItemId;
 
@@ -124,6 +127,14 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
     public string WorkshopTagsString => _workshopTagsString.Value;
 
+    // True while the item is marked as needing a download (missing file or
+    // update available); the download button is only shown then.
+    public bool HasPendingDownload
+    {
+        get => _hasPendingDownload;
+        private set => this.RaiseAndSetIfChanged(ref _hasPendingDownload, value);
+    }
+
     public DownloadItemViewModel? DownloadItemViewModel
     {
         get => _downloadItemViewModel;
@@ -166,6 +177,17 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             .Subscribe(_ => this.RaisePropertyChanged(nameof(ItemId)))
             .DisposeWith(disposables);
 
+        void UpdateHasPendingDownload()
+        {
+            HasPendingDownload = addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
+        }
+        UpdateHasPendingDownload();
+        Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                handler => addon.Problems.CollectionChanged += handler,
+                handler => addon.Problems.CollectionChanged -= handler)
+            .Subscribe(_ => UpdateHasPendingDownload())
+            .DisposeWith(disposables);
+
         addon.WhenAnyValue(x => x.DownloadItem)
             .Subscribe(downloadItem =>
             {
@@ -192,6 +214,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
         this.RaisePropertyChanged(nameof(ItemId));
         DownloadItemViewModel = null;
+        HasPendingDownload = false;
     }
 
     protected override void OnRefresh(CancellationToken cancellationToken)

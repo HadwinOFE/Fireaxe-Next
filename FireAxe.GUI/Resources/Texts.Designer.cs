@@ -124,6 +124,24 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Update available.
+        /// </summary>
+        public static string AddonUpdateAvailable {
+            get {
+                return ResourceManager.GetString("AddonUpdateAvailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to An update is available for this workshop item. Auto download on check is off, so nothing was downloaded. Use "Download update now" in the item's details to get it..
+        /// </summary>
+        public static string AddonUpdateAvailableProblemExplain {
+            get {
+                return ResourceManager.GetString("AddonUpdateAvailableProblemExplain", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Download required.
         /// </summary>
         public static string AddonDownloadRequired {
@@ -945,11 +963,11 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Download now.
+        ///   Looks up a localized string similar to Download update now.
         /// </summary>
-        public static string DownloadNow {
+        public static string DownloadUpdateNow {
             get {
-                return ResourceManager.GetString("DownloadNow", resourceCulture);
+                return ResourceManager.GetString("DownloadUpdateNow", resourceCulture);
             }
         }
         

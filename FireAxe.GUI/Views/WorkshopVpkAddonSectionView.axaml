@@ -35,8 +35,9 @@
         Content="{x:Static r:Texts.ApplyTagsFromWorkshop}"
         Command="{Binding ApplyTagsFromWorkshopCommand}"/>
       <Button
-        Content="{x:Static r:Texts.DownloadNow}"
-        Command="{Binding DownloadCommand}"/>
+        Content="{x:Static r:Texts.DownloadUpdateNow}"
+        Command="{Binding DownloadCommand}"
+        IsVisible="{Binding HasPendingDownload}"/>
       <Button
         Content="{x:Static r:Texts.DeleteRedundantVpkFiles}"
         Command="{Binding DeleteRedundantVpkFilesCommand}"/>

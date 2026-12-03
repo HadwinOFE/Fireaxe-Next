@@ -1014,6 +1014,12 @@
   <data name="AddonDownloadRequired" xml:space="preserve">
     <value>需要下载</value>
   </data>
+  <data name="AddonUpdateAvailable" xml:space="preserve">
+    <value>存在更新</value>
+  </data>
+  <data name="AddonUpdateAvailableProblemExplain" xml:space="preserve">
+    <value>该工坊物品有新版本可用。检查时自动下载已关闭，本次未下载；可在详情面板点“立即下载更新”获取。</value>
+  </data>
   <data name="AddonDownloadRequiredProblemExplain" xml:space="preserve">
     <value>该工坊物品的文件缺失或有新版本可用。检查时自动下载已关闭，本次未下载任何文件；可在该物品的详情面板中手动下载，或在设置中开启“检查时自动下载”。</value>
   </data>
@@ -1023,8 +1029,8 @@
   <data name="DownloadFailed" xml:space="preserve">
     <value>下载失败</value>
   </data>
-  <data name="DownloadNow" xml:space="preserve">
-    <value>立即下载</value>
+  <data name="DownloadUpdateNow" xml:space="preserve">
+    <value>立即下载更新</value>
   </data>
   <data name="ProblemList" xml:space="preserve">
     <value>问题列表</value>
