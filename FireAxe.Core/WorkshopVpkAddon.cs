@@ -692,16 +692,19 @@ public class WorkshopVpkAddon : VpkAddon
 
                 bool needDownload = false;
                 bool updateAvailable = false;
+                bool fileMissing = false;
 
                 if (metaInfo is null)
                 {
                     needDownload = true;
+                    fileMissing = true;
                 }
                 else
                 {
                     if (metaInfo.PublishedFileId != publishedFileId)
                     {
                         needDownload = true;
+                        fileMissing = true;
                     }
                     if (metaInfo.TimeUpdated != pfd.TimeUpdated)
                     {
@@ -720,6 +723,7 @@ public class WorkshopVpkAddon : VpkAddon
                     if (!File.Exists(Path.Join(dirPath, metaInfo.CurrentFile)))
                     {
                         needDownload = true;
+                        fileMissing = true;
                     }
                 }
 
@@ -729,12 +733,25 @@ public class WorkshopVpkAddon : VpkAddon
 
                 if ((needDownload || updateAvailable) && !forceDownload && !Root.IsAutoDownloadOnCheck)
                 {
-                    // Check-only mode: report that a download is required
-                    // instead of silently downloading the whole file during a
-                    // check. The user can download manually, or enable the
-                    // auto-download-on-check setting.
-                    invalid = await addonTaskCreator.StartNew(self => self.SetProblem(new AddonDownloadRequiredProblem(self)))
-                        .ConfigureAwait(false);
+                    // Check-only mode: report the state instead of silently
+                    // downloading the whole file during a check. A missing
+                    // file is labelled "download required"; an update-only
+                    // item is labelled "update available". The user can
+                    // download manually, or enable the auto-download-on-check
+                    // setting.
+                    invalid = await addonTaskCreator.StartNew(self =>
+                    {
+                        if (fileMissing)
+                        {
+                            self.SetProblem(new AddonDownloadRequiredProblem(self));
+                            self.InvalidateProblem<AddonUpdateAvailableProblem>();
+                        }
+                        else
+                        {
+                            self.SetProblem(new AddonUpdateAvailableProblem(self));
+                            self.InvalidateProblem<AddonDownloadRequiredProblem>();
+                        }
+                    }).ConfigureAwait(false);
                     if (invalid)
                     {
                         return;
@@ -777,8 +794,11 @@ public class WorkshopVpkAddon : VpkAddon
                             File.WriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, s_metaInfoJsonSettings));
                             DeleteDownloadTempFiles(true);
 
-                            invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadRequiredProblem>())
-                                .ConfigureAwait(false);
+                            invalid = await addonTaskCreator.StartNew(self =>
+                            {
+                                self.InvalidateProblem<AddonDownloadRequiredProblem>();
+                                self.InvalidateProblem<AddonUpdateAvailableProblem>();
+                            }).ConfigureAwait(false);
                             if (invalid)
                             {
                                 return;
@@ -811,8 +831,11 @@ public class WorkshopVpkAddon : VpkAddon
                 {
                     DeleteDownloadTempFiles(true);
 
-                    invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadRequiredProblem>())
-                        .ConfigureAwait(false);
+                    invalid = await addonTaskCreator.StartNew(self =>
+                    {
+                        self.InvalidateProblem<AddonDownloadRequiredProblem>();
+                        self.InvalidateProblem<AddonUpdateAvailableProblem>();
+                    }).ConfigureAwait(false);
                     if (invalid)
                     {
                         return;
