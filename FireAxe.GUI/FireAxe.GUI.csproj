@@ -13,13 +13,10 @@
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 
-  <!-- Single-file publishing only: bundle native libraries into the exe and
-       skip debug symbols (symbols cannot be bundled into a single file on
-       .NET 5+; NETSDK1142). Local builds are unaffected. -->
+  <!-- Single-file publishing only: bundle native libraries into the exe
+       (debug symbols are disabled solution-wide in Directory.Build.props). -->
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <DebugType>none</DebugType>
-    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>

@@ -2,4 +2,11 @@
   <PropertyGroup>
     <Version>0.7.3</Version>
   </PropertyGroup>
+  <!-- Single-file publishing only: no debug symbols in any project
+       (symbols cannot be bundled into a single file on .NET 5+; NETSDK1142,
+       and referenced-project PDBs would otherwise leak into the output). -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
 </Project>
