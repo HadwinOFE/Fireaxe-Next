@@ -182,9 +182,12 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             HasPendingDownload = addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
         }
         UpdateHasPendingDownload();
+        // NOTE: Problems is a ReadOnlyObservableCollection, whose
+        // CollectionChanged event is only accessible through the
+        // INotifyCollectionChanged interface.
         Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
-                handler => addon.Problems.CollectionChanged += handler,
-                handler => addon.Problems.CollectionChanged -= handler)
+                handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged += handler,
+                handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged -= handler)
             .Subscribe(_ => UpdateHasPendingDownload())
             .DisposeWith(disposables);
 
