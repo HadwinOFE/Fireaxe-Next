@@ -14,59 +14,47 @@ public static class PublishedFileUtils
 
     public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
     {
+        return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken)
+    {
         PublishedFileDetails? content = null;
         GetPublishedFileDetailsResultStatus status = GetPublishedFileDetailsResultStatus.Failed;
         bool apiSaysInvalid = false;
 
-        try
+        if (!string.IsNullOrWhiteSpace(steamApiKey))
         {
-            using var postContent = new StringContent($"itemcount=1&publishedfileids[0]={publishedFileId}", Encoding.UTF8, "application/x-www-form-urlencoded");
-            using var response = await httpClient.PostAsync("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/", postContent, cancellationToken).ConfigureAwait(false);
-            var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            var json = JObject.Parse(responseContentStr);
-            if (json.TryGetValue("response", out var responseToken) && responseToken is JObject responseObj)
-            {
-                if (responseObj.TryGetValue("publishedfiledetails", out var detailsToken) && detailsToken is JArray detailsArray)
-                {
-                    if (detailsArray.Count == 1)
-                    {
-                        var elementToken = detailsArray[0];
-                        if (elementToken is JObject element)
-                        {
-                            if (element.TryGetValue("result", out var resultTypeToken) && resultTypeToken.Type == JTokenType.Integer)
-                            {
-                                int resultType = (int)resultTypeToken;
-                                if (resultType == 1)
-                                {
-                                    if (element.TryGetValue("consumer_app_id", out var consumerAppIdToken) && consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550)
-                                    {
-                                        content = element.ToObject<PublishedFileDetails>();
-                                    }
-                                    else
-                                    {
-                                        status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
-                                        apiSaysInvalid = true;
-                                    }
+            // With a Steam API key, IPublishedFileService/GetDetails returns
+            // details (including file_url and time_updated) for items that
+            // the legacy keyless endpoint wrongly reports as not found
+            // (see ktxiaok/FireAxe issue #21). If the key request itself
+            // fails, the legacy endpoint below is used as a fallback.
+            (content, apiSaysInvalid) = await FetchDetailsWithApiKeyAsync(publishedFileId, steamApiKey, httpClient, cancellationToken).ConfigureAwait(false);
+        }
 
-                                }
-                                else if (resultType == 9)
-                                {
-                                    status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
-                                    apiSaysInvalid = true;
-                                }
-                            }
-                        }
-                    }
-                }
+        if (content is null && !apiSaysInvalid)
+        {
+            try
+            {
+                using var postContent = new StringContent($"itemcount=1&publishedfileids[0]={publishedFileId}", Encoding.UTF8, "application/x-www-form-urlencoded");
+                using var response = await httpClient.PostAsync("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/", postContent, cancellationToken).ConfigureAwait(false);
+                var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                (content, apiSaysInvalid) = ParseDetailsResponse(responseContentStr);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(GetPublishedFileDetailsAsync)}.");
             }
         }
-        catch (OperationCanceledException)
+
+        if (apiSaysInvalid)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(GetPublishedFileDetailsAsync)}.");
+            status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
         }
 
         if (content is null && apiSaysInvalid)
@@ -87,6 +75,67 @@ public static class PublishedFileUtils
             status = GetPublishedFileDetailsResultStatus.Succeeded;
         }
         return new GetPublishedFileDetailsResult(content, status);
+    }
+
+    private static async Task<(PublishedFileDetails? Content, bool ApiSaysInvalid)> FetchDetailsWithApiKeyAsync(ulong publishedFileId, string steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
+    {
+        try
+        {
+            string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key={Uri.EscapeDataString(steamApiKey)}&publishedfileids[0]={publishedFileId}&includetags=true";
+            using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return ParseDetailsResponse(responseContentStr);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(FetchDetailsWithApiKeyAsync)}.");
+            return (null, false);
+        }
+    }
+
+    private static (PublishedFileDetails? Content, bool ApiSaysInvalid) ParseDetailsResponse(string responseContentStr)
+    {
+        PublishedFileDetails? content = null;
+        bool apiSaysInvalid = false;
+
+        var json = JObject.Parse(responseContentStr);
+        if (json.TryGetValue("response", out var responseToken) && responseToken is JObject responseObj)
+        {
+            if (responseObj.TryGetValue("publishedfiledetails", out var detailsToken) && detailsToken is JArray detailsArray)
+            {
+                if (detailsArray.Count == 1)
+                {
+                    var elementToken = detailsArray[0];
+                    if (elementToken is JObject element)
+                    {
+                        if (element.TryGetValue("result", out var resultTypeToken) && resultTypeToken.Type == JTokenType.Integer)
+                        {
+                            int resultType = (int)resultTypeToken;
+                            if (resultType == 1)
+                            {
+                                if (element.TryGetValue("consumer_app_id", out var consumerAppIdToken) && consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550)
+                                {
+                                    content = element.ToObject<PublishedFileDetails>();
+                                }
+                                else
+                                {
+                                    apiSaysInvalid = true;
+                                }
+                            }
+                            else if (resultType == 9)
+                            {
+                                apiSaysInvalid = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return (content, apiSaysInvalid);
     }
 
     private static async Task<bool?> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)

@@ -1041,7 +1041,7 @@ public class WorkshopVpkAddon : VpkAddon
         {
             return Task.FromResult(new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed));
         }
-        return PublishedFileUtils.GetPublishedFileDetailsAsync(_publishedFileId.Value, Root.HttpClient, cancellationToken);
+        return PublishedFileUtils.GetPublishedFileDetailsAsync(_publishedFileId.Value, Root.HttpClient, Root.SteamApiKey, cancellationToken);
     }
 
     private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)

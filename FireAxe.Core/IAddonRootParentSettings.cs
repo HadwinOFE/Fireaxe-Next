@@ -8,5 +8,7 @@ public interface IAddonRootParentSettings
 
     bool IsAutoDownloadOnCheck { get; }
 
+    string SteamApiKey { get; }
+
     VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings { get; }
 }
