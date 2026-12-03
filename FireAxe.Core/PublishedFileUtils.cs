@@ -23,18 +23,23 @@ public static class PublishedFileUtils
         GetPublishedFileDetailsResultStatus status = GetPublishedFileDetailsResultStatus.Failed;
         bool apiSaysInvalid = false;
 
+        bool keyApiSaysInvalid = false;
         if (!string.IsNullOrWhiteSpace(steamApiKey))
         {
             // With a Steam API key, IPublishedFileService/GetDetails returns
             // details (including file_url and time_updated) for items that
             // the legacy keyless endpoint wrongly reports as not found
-            // (see ktxiaok/FireAxe issue #21). If the key request itself
-            // fails, the legacy endpoint below is used as a fallback.
-            (content, apiSaysInvalid) = await FetchDetailsWithApiKeyAsync(publishedFileId, steamApiKey, httpClient, cancellationToken).ConfigureAwait(false);
+            // (see ktxiaok/FireAxe issue #21).
+            (content, keyApiSaysInvalid) = await FetchDetailsWithApiKeyAsync(publishedFileId, steamApiKey, httpClient, cancellationToken).ConfigureAwait(false);
         }
 
-        if (content is null && !apiSaysInvalid)
+        if (content is null)
         {
+            // The key route produced nothing usable: fall back to the legacy
+            // endpoint, whose verdict then decides. The key route is purely
+            // additive and must never make an item less reachable than the
+            // legacy endpoint alone would.
+            apiSaysInvalid = keyApiSaysInvalid;
             try
             {
                 using var postContent = new StringContent($"itemcount=1&publishedfileids[0]={publishedFileId}", Encoding.UTF8, "application/x-www-form-urlencoded");
@@ -50,6 +55,10 @@ public static class PublishedFileUtils
             {
                 Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(GetPublishedFileDetailsAsync)}.");
             }
+        }
+        else
+        {
+            apiSaysInvalid = keyApiSaysInvalid;
         }
 
         if (apiSaysInvalid)
@@ -84,7 +93,16 @@ public static class PublishedFileUtils
             string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key={Uri.EscapeDataString(steamApiKey)}&publishedfileids[0]={publishedFileId}&includetags=true";
             using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return ParseDetailsResponse(responseContentStr);
+            var result = ParseDetailsResponse(responseContentStr);
+            if (result.Content is null)
+            {
+                // The two endpoints speak slightly different dialects; keep
+                // the raw response (truncated, contains no key) so a dialect
+                // surprise is visible in the log instead of failing silently.
+                string preview = responseContentStr.Length <= 400 ? responseContentStr : responseContentStr[..400];
+                Log.Information("GetDetails via Steam API key returned no usable details for published file {PublishedFileId}; response preview: {ResponsePreview}", publishedFileId, preview);
+            }
+            return result;
         }
         catch (OperationCanceledException)
         {
@@ -117,8 +135,23 @@ public static class PublishedFileUtils
                             int resultType = (int)resultTypeToken;
                             if (resultType == 1)
                             {
-                                if (element.TryGetValue("consumer_app_id", out var consumerAppIdToken) && consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550)
+                                // NOTE: The legacy endpoint names this field
+                                // "consumer_app_id"; the key-based GetDetails
+                                // endpoint names it "consumer_appid". Accept
+                                // both, and accept a missing field (nothing
+                                // to contradict the result).
+                                var consumerAppIdToken = element.GetValue("consumer_app_id") ?? element.GetValue("consumer_appid");
+                                if (consumerAppIdToken is null || (consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550))
                                 {
+                                    // GetDetails may carry the download URL in
+                                    // "url" instead of "file_url".
+                                    var fileUrlToken = element.GetValue("file_url");
+                                    if ((fileUrlToken is null || (fileUrlToken.Type == JTokenType.String && string.IsNullOrEmpty((string?)fileUrlToken)))
+                                        && element.GetValue("url") is { Type: JTokenType.String } urlToken
+                                        && !string.IsNullOrEmpty((string?)urlToken))
+                                    {
+                                        element["file_url"] = urlToken;
+                                    }
                                     content = element.ToObject<PublishedFileDetails>();
                                 }
                                 else
