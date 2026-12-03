@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Single-file publishing: bundle native libraries and symbols into the exe instead of loose files. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeSymbolsInSingleFile>true</IncludeSymbolsInSingleFile>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>FireAxe</RootNamespace>
     <ApplicationIcon>Assets/AppLogo.ico</ApplicationIcon>
