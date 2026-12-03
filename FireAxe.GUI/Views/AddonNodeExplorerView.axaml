@@ -283,8 +283,7 @@
           </ScrollViewer>
         </Panel>
         <!--current nodes-->
-        <ScrollViewer>
-          <Panel Name="currentNodesContainerControl">
+        <Panel Name="currentNodesContainerControl">
             <Panel.Styles>
               <Style Selector="ListBoxItem">
                 <Style Selector="^:selected">
@@ -307,17 +306,14 @@
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource color_border_subtle}"/>
                 <Setter Property="CornerRadius" Value="{StaticResource radius_lg}"/>
-                <Setter Property="BoxShadow" Value="{StaticResource boxshadow_sm}"/>
                 <Setter Property="Transitions">
                   <Transitions>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
-                    <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.15"/>
                   </Transitions>
                 </Setter>
               </Style>
               <Style Selector="Border.NodeBorder:pointerover">
                 <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
-                <Setter Property="BoxShadow" Value="{StaticResource boxshadow_regular}"/>
               </Style>
             </Panel.Styles>
             <!--tile view-->
@@ -359,7 +355,7 @@
               </ListBox.ItemTemplate>
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Orientation="Vertical"/>
+                  <VirtualizingStackPanel/>
                 </ItemsPanelTemplate>
               </ListBox.ItemsPanel>
             </ListBox>
@@ -371,8 +367,7 @@
               HorizontalAlignment="Center"
               VerticalAlignment="Top"
               Margin="20"/>
-          </Panel>
-        </ScrollViewer>
+        </Panel>
       </DockPanel>
 
       <!--context menu-->
