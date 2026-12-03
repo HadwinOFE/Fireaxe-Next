@@ -486,6 +486,7 @@ public class WorkshopVpkAddon : VpkAddon
         Task<GetPublishedFileDetailsResult>? getPfdTask = GetPublishedFileDetailsAsync(cancellationToken);
         var downloadService = Root.DownloadService;
         bool invalid = false;
+        bool invalidPublishedFileId = false;
 
         try
         {
@@ -540,13 +541,33 @@ public class WorkshopVpkAddon : VpkAddon
                             return;
                         }
                         pfd = null;
+                        invalidPublishedFileId = true;
                     }
                 }
             }
 
             if (pfd is not null)
             {
-                invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<InvalidPublishedFileIdProblem>())
+                invalid = await addonTaskCreator.StartNew(self =>
+                    {
+                        self.InvalidateProblem<InvalidPublishedFileIdProblem>();
+                        self.InvalidateProblem<AddonDetailsUnavailableProblem>();
+                    })
+                    .ConfigureAwait(false);
+                if (invalid)
+                {
+                    return;
+                }
+            }
+            else if (!invalidPublishedFileId)
+            {
+                // The details could not be obtained and no cached copy
+                // survived, so nothing can be checked or downloaded for
+                // this item. Say so instead of silently doing nothing: the
+                // Steam API reports some existing items as not found (see
+                // PublishedFileUtils), and those items stay in this state
+                // until their details become available.
+                invalid = await addonTaskCreator.StartNew(self => self.SetProblem(new AddonDetailsUnavailableProblem(self)))
                     .ConfigureAwait(false);
                 if (invalid)
                 {
@@ -727,9 +748,10 @@ public class WorkshopVpkAddon : VpkAddon
                     }
                 }
 
-                // A manual download acts on an available update even when
-                // auto-update is off; a plain check only marks the item.
-                bool shouldDownload = needDownload || (updateAvailable && forceDownload);
+                // A manual download always downloads the current version
+                // when the details are available (it also repairs a corrupt
+                // local file); a plain check only marks the item.
+                bool shouldDownload = forceDownload || needDownload;
 
                 if ((needDownload || updateAvailable) && !forceDownload && !Root.IsAutoDownloadOnCheck)
                 {
