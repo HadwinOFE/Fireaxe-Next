@@ -249,10 +249,21 @@
             Display="{Binding Settings.SteamApiKey, Converter={x:Static conv:StringConverters.ShowEmpty}}"
             Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
-          <TextBlock
-            Text="{x:Static r:Texts.SteamApiKeyHint}"
-            TextWrapping="Wrap"
-            Margin="0, 2.5, 0, 5"/>
+          <WrapPanel Margin="0, 2.5, 0, 5">
+            <TextBlock
+              Text="{x:Static r:Texts.SteamApiKeyHintBefore}"
+              VerticalAlignment="Center"/>
+            <HyperlinkButton
+              Content="steamcommunity.com/dev/apikey"
+              NavigateUri="https://steamcommunity.com/dev/apikey"
+              Padding="0"
+              Margin="2, 0"
+              VerticalAlignment="Center"/>
+            <TextBlock
+              Text="{x:Static r:Texts.SteamApiKeyHintAfter}"
+              TextWrapping="Wrap"
+              VerticalAlignment="Center"/>
+          </WrapPanel>
         </StackPanel>
       </Border>
 

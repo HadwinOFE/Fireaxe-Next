@@ -990,11 +990,20 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Optional. Get a free key at steamcommunity.com/dev/apikey. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API..
+        ///   Looks up a localized string similar to Optional. Get a free key at.
         /// </summary>
-        public static string SteamApiKeyHint {
+        public static string SteamApiKeyHintBefore {
             get {
-                return ResourceManager.GetString("SteamApiKeyHint", resourceCulture);
+                return ResourceManager.GetString("SteamApiKeyHintBefore", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to . With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API..
+        /// </summary>
+        public static string SteamApiKeyHintAfter {
+            get {
+                return ResourceManager.GetString("SteamApiKeyHintAfter", resourceCulture);
             }
         }
         

@@ -1038,8 +1038,11 @@
   <data name="SteamApiKey" xml:space="preserve">
     <value>Steam API Key</value>
   </data>
-  <data name="SteamApiKeyHint" xml:space="preserve">
-    <value>Optional. Get a free key at steamcommunity.com/dev/apikey. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API.</value>
+  <data name="SteamApiKeyHintBefore" xml:space="preserve">
+    <value>Optional. Get a free key at</value>
+  </data>
+  <data name="SteamApiKeyHintAfter" xml:space="preserve">
+    <value>. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API.</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>
