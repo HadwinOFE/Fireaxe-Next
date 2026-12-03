@@ -479,11 +479,11 @@ public class WorkshopVpkAddon : VpkAddon
         var httpClient = Root.HttpClient;
         var cancellationToken = DestructionCancellationToken;
         var pfd = PublishedFileDetailsCache;
-        Task<GetPublishedFileDetailsResult>? getPfdTask = null;
-        if (pfd is null)
-        {
-            getPfdTask = GetPublishedFileDetailsAsync(cancellationToken);
-        }
+        // NOTE: Always fetch fresh details for a check. The cache is a weak
+        // reference and may hold data from an earlier check, which would hide
+        // workshop updates published in the meantime. If the fresh fetch
+        // fails, the code below falls back to the cached details (pfd).
+        Task<GetPublishedFileDetailsResult>? getPfdTask = GetPublishedFileDetailsAsync(cancellationToken);
         var downloadService = Root.DownloadService;
         bool invalid = false;
 
@@ -539,6 +539,7 @@ public class WorkshopVpkAddon : VpkAddon
                         {
                             return;
                         }
+                        pfd = null;
                     }
                 }
             }
