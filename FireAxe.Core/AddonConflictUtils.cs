@@ -1,4 +1,5 @@
 ﻿using Serilog;
+using System.Collections.Concurrent;
 using SteamDatabase.ValvePak;
 using System;
 using System.Collections.Frozen;
@@ -64,12 +65,49 @@ public static class AddonConflictUtils
         "scripts/vscripts/mapspawn_addon.nut", "scripts/vscripts/response_testbed_addon.nut", "scripts/vscripts/scriptedmode_addon.nut", "scripts/vscripts/director_base_addon.nut"
     ]);
 
+    private static readonly ConcurrentDictionary<string, (DateTime LastWriteTimeUtc, long Length, string[] Files)> s_vpkFileListCache = new();
+
+    private static string[]? GetVpkFileList(string vpkPath)
+    {
+        var fileInfo = new FileInfo(vpkPath);
+        var lastWriteTimeUtc = fileInfo.LastWriteTimeUtc;
+        var length = fileInfo.Length;
+        if (s_vpkFileListCache.TryGetValue(vpkPath, out var cached)
+            && cached.LastWriteTimeUtc == lastWriteTimeUtc
+            && cached.Length == length)
+        {
+            return cached.Files;
+        }
+
+        using var pak = new Package();
+        try
+        {
+            pak.Read(vpkPath);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during reading the VPK file: {VpkPath}", vpkPath);
+        }
+        if (pak.Entries is null)
+        {
+            return null;
+        }
+
+        var files = pak.Entries.Values
+            .SelectMany(entries => entries)
+            .Select(entry => entry.GetFullPath())
+            .ToArray();
+        s_vpkFileListCache[vpkPath] = (lastWriteTimeUtc, length, files);
+        return files;
+    }
+
     public static Task<VpkAddonConflictResult> CheckVpkConflictsAsync(IEnumerable<AddonNode> addons, VpkAddonConflictCheckSettings? settings = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(addons);
         settings ??= VpkAddonConflictCheckSettings.Default;
 
         var vpkItems = new List<VpkItem>();
+        var vpkItemByAddon = new Dictionary<VpkAddon, VpkItem>();
         foreach (var addon in addons.SelectMany(addon => addon.GetAllNodesEnabledInHierarchy()))
         {
             AddonNode? actualAddon;
@@ -85,23 +123,15 @@ public static class AddonConflictUtils
             {
                 if (actualVpkAddon.VpkFilePath is { } vpkPath)
                 {
-                    bool vpkItemPresent = false;
-                    if (actualAddon != addon)
+                    if (vpkItemByAddon.TryGetValue(actualVpkAddon, out var existingItem))
                     {
-                        foreach (var vpkItem in vpkItems)
-                        {
-                            if (vpkItem.Addon == actualVpkAddon)
-                            {
-                                vpkItemPresent = true;
-                                vpkItem.Priority = Math.Max(vpkItem.Priority, addon.PriorityInHierarchy);
-                                break;
-                            }
-                        }
+                        existingItem.Priority = Math.Max(existingItem.Priority, addon.PriorityInHierarchy);
                     }
-
-                    if (!vpkItemPresent)
+                    else
                     {
-                        vpkItems.Add(new VpkItem(addon, actualVpkAddon, vpkPath));
+                        var newItem = new VpkItem(addon, actualVpkAddon, vpkPath);
+                        vpkItems.Add(newItem);
+                        vpkItemByAddon[actualVpkAddon] = newItem;
                     }
                 }
             }
@@ -122,16 +152,8 @@ public static class AddonConflictUtils
                         continue;
                     }
 
-                    using var pak = new Package();
-                    try
-                    {
-                        pak.Read(vpkPath);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during reading the VPK file: {VpkPath}", vpkPath);
-                    }
-                    if (pak.Entries is null)
+                    var vpkFiles = GetVpkFileList(vpkPath);
+                    if (vpkFiles is null)
                     {
                         continue;
                     }
@@ -145,34 +167,30 @@ public static class AddonConflictUtils
                     }
                     var (fileToAddons, addonToFiles) = priorityGroup;
 
-                    foreach (var pakEntries in pak.Entries.Values)
+                    foreach (var file in vpkFiles)
                     {
-                        foreach (var pakEntry in pakEntries)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
+                        cancellationToken.ThrowIfCancellationRequested();
 
-                            string file = pakEntry.GetFullPath();
-                            if (s_commonIgnoringVpkFiles.Contains(file) || vpkItem.IgnoredFiles.Contains(file) || settings.IgnoringFileSet.ShouldIgnore(file))
+                        if (s_commonIgnoringVpkFiles.Contains(file) || vpkItem.IgnoredFiles.Contains(file) || settings.IgnoringFileSet.ShouldIgnore(file))
+                        {
+                            continue;
+                        }
+                        if (!fileToAddons.TryGetValue(file, out var addons))
+                        {
+                            addons = new();
+                            fileToAddons[file] = addons;
+                        }
+                        addons.Add(addon);
+                        if (addons.Count > 1)
+                        {
+                            foreach (var addon2 in addons)
                             {
-                                continue;
-                            }
-                            if (!fileToAddons.TryGetValue(file, out var addons))
-                            {
-                                addons = new();
-                                fileToAddons[file] = addons;
-                            }
-                            addons.Add(addon);
-                            if (addons.Count > 1)
-                            {
-                                foreach (var addon2 in addons)
+                                if (!addonToFiles.TryGetValue(addon2, out var files))
                                 {
-                                    if (!addonToFiles.TryGetValue(addon2, out var files))
-                                    {
-                                        files = new();
-                                        addonToFiles[addon2] = files;
-                                    }
-                                    files.Add(file);
+                                    files = new();
+                                    addonToFiles[addon2] = files;
                                 }
+                                files.Add(file);
                             }
                         }
                     }
