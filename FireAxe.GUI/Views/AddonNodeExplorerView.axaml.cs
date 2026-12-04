@@ -233,7 +233,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             return [];
         }
-        return files.Select(file => file.TryGetLocalPath()).OfType<string>();
+        return files.Select(file => file.Path.LocalPath);
     }
 
     private static bool IsVpkFilePath(string filePath)
