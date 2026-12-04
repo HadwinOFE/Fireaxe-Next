@@ -727,6 +727,19 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         public List<string> FailedEntryNames { get; } = new();
     }
 
+    private sealed class PendingArchiveEntry
+    {
+        public PendingArchiveEntry(IArchiveEntry entry, string[] segments)
+        {
+            Entry = entry;
+            Segments = segments;
+        }
+
+        public IArchiveEntry Entry { get; }
+
+        public string[] Segments { get; set; }
+    }
+
     // Extracts the .vpk entries of one archive into the target directory,
     // preserving the entries' folder hierarchy. Entry paths are sanitized
     // first; an entry whose sanitized path would still escape the target
@@ -738,8 +751,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         string fullTargetDirectoryPath = Path.GetFullPath(targetDirectoryPath);
         string targetDirectoryPrefix = fullTargetDirectoryPath + Path.DirectorySeparatorChar;
 
-        using var archive = ArchiveFactory.OpenArchive(archiveFilePath);
-        var vpkEntries = new List<(IArchiveEntry Entry, string[] Segments)>();
+        using var archive = ArchiveFactory.Open(archiveFilePath);
+        var vpkEntries = new List<PendingArchiveEntry>();
         foreach (var entry in archive.Entries)
         {
             if (entry.IsDirectory)
@@ -757,21 +770,23 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                 outcome.UnsafeEntryKeys.Add(entry.Key);
                 continue;
             }
-            vpkEntries.Add((entry, segments));
+            vpkEntries.Add(new PendingArchiveEntry(entry, segments));
         }
 
         if (vpkEntries.Count > 0
             && vpkEntries.All(e => e.Segments.Length >= 2)
             && vpkEntries.All(e => string.Equals(e.Segments[0], vpkEntries[0].Segments[0], StringComparison.OrdinalIgnoreCase)))
         {
-            for (int i = 0; i < vpkEntries.Count; i++)
+            foreach (var pendingEntry in vpkEntries)
             {
-                vpkEntries[i] = (vpkEntries[i].Entry, vpkEntries[i].Segments.Skip(1).ToArray());
+                pendingEntry.Segments = pendingEntry.Segments.Skip(1).ToArray();
             }
         }
 
-        foreach (var (entry, segments) in vpkEntries)
+        foreach (var pendingEntry in vpkEntries)
         {
+            var entry = pendingEntry.Entry;
+            var segments = pendingEntry.Segments;
             string relativePath = Path.Join(segments);
             string targetFilePath = Path.GetFullPath(Path.Join(fullTargetDirectoryPath, relativePath));
             if (!targetFilePath.StartsWith(targetDirectoryPrefix, StringComparison.OrdinalIgnoreCase))
