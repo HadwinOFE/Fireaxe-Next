@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -24,7 +25,7 @@ public static class PublishedFileUtils
         bool apiSaysInvalid = false;
 
         bool keyApiSaysInvalid = false;
-        if (!string.IsNullOrWhiteSpace(steamApiKey))
+        if (!string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
         {
             // With a Steam API key, IPublishedFileService/GetDetails returns
             // details (including file_url and time_updated) for items that
@@ -92,6 +93,18 @@ public static class PublishedFileUtils
         {
             string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key={Uri.EscapeDataString(steamApiKey)}&publishedfileids[0]={publishedFileId}&includetags=true";
             using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                // An invalid or revoked key gets an HTML error page with an
+                // error status instead of JSON. Remember the rejection so
+                // this key is not retried item after item (every retry only
+                // fails again and pushes more traffic onto the legacy
+                // endpoint), and log the status code so the cause is
+                // visible in the log. The key itself is never logged.
+                MarkSteamApiKeyRejected(steamApiKey);
+                Log.Information("GetDetails via Steam API key failed with HTTP status {StatusCode} for published file {PublishedFileId}; the key route is disabled for this key.", (int)response.StatusCode, publishedFileId);
+                return (null, false);
+            }
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var result = ParseDetailsResponse(responseContentStr);
             if (result.Content is null)
@@ -208,6 +221,81 @@ public static class PublishedFileUtils
         }
     }
 
+    public static bool IsValidSteamApiKeyFormat(string? key)
+    {
+        // Steam Web API keys are 32-character hexadecimal strings, issued
+        // at https://steamcommunity.com/dev/apikey.
+        if (key is not { Length: 32 })
+        {
+            return false;
+        }
+        foreach (char c in key)
+        {
+            if (!Uri.IsHexDigit(c))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static string? s_rejectedSteamApiKeyHash;
+
+    private static string ComputeSteamApiKeyHash(string key)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+
+    private static bool IsSteamApiKeyRejected(string key)
+        => s_rejectedSteamApiKeyHash is { } rejectedHash
+           && string.Equals(rejectedHash, ComputeSteamApiKeyHash(key), StringComparison.Ordinal);
+
+    private static void MarkSteamApiKeyRejected(string key)
+        => s_rejectedSteamApiKeyHash = ComputeSteamApiKeyHash(key);
+
+    // A healthy, long-lived workshop item used to probe whether a key
+    // actually works (LowPoly Vegetation; a valid key returns its full
+    // details, and its details are known to be fetchable).
+    private const ulong SteamApiKeyTestPublishedFileId = 3559801225;
+
+    public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
+    {
+        string key = (steamApiKey ?? "").Trim();
+        if (!IsValidSteamApiKeyFormat(key))
+        {
+            return SteamApiKeyTestResult.InvalidFormat;
+        }
+        try
+        {
+            string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key={Uri.EscapeDataString(key)}&publishedfileids[0]={SteamApiKeyTestPublishedFileId}&includetags=true";
+            using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Information("Steam API key test failed with HTTP status {StatusCode}.", (int)response.StatusCode);
+                return SteamApiKeyTestResult.Rejected;
+            }
+            var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            PublishedFileDetails? content;
+            try
+            {
+                (content, _) = ParseDetailsResponse(responseContentStr);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(TestSteamApiKeyAsync)} while parsing the response.");
+                return SteamApiKeyTestResult.Inconclusive;
+            }
+            return content is not null ? SteamApiKeyTestResult.Valid : SteamApiKeyTestResult.Inconclusive;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(TestSteamApiKeyAsync)}.");
+            return SteamApiKeyTestResult.NetworkError;
+        }
+    }
+
     public static bool TryParsePublishedFileId(string input, out ulong id)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -282,4 +370,13 @@ public enum GetPublishedFileDetailsResultStatus
     Succeeded,
     Failed,
     InvalidPublishedFileId,
+}
+
+public enum SteamApiKeyTestResult
+{
+    Valid,
+    InvalidFormat,
+    Rejected,
+    NetworkError,
+    Inconclusive,
 }
