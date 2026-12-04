@@ -251,10 +251,10 @@ public static class PublishedFileUtils
     private static void MarkSteamApiKeyRejected(string key)
         => s_rejectedSteamApiKeyHash = ComputeSteamApiKeyHash(key);
 
-    // A healthy, long-lived workshop item used to probe whether a key
-    // actually works (LowPoly Vegetation; a valid key returns its full
-    // details, and its details are known to be fetchable).
-    private const ulong SteamApiKeyTestPublishedFileId = 3559801225;
+    // A workshop item used to probe whether a key actually works, chosen
+    // because it is very unlikely to become unavailable; a valid key
+    // returns its full details.
+    private const ulong SteamApiKeyTestPublishedFileId = 2121557118;
 
     public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
     {
