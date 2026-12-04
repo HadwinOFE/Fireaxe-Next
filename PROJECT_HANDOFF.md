@@ -181,6 +181,10 @@ AddonNode  (抽象基类，见 AddonNode.cs)
 
 15. **WeakReference 缓存不能当数据源**：工坊详情曾走 WeakReference 缓存，会话内不刷新，导致检查结果不可复现。缓存只能加速，不能作为事实来源；检查路径必须取新鲜数据，失败才回退缓存。
 
+16. **Avalonia 11.3 的 `IStorageItem` 没有 `TryGetLocalPath()`**：拖放/存储文件取本地路径要用 `file.Path.LocalPath`，非本地结果交给下游 `File.Exists` 过滤（pre.16 失败，`CS1061`）。另注意 `DragEventArgs.Data` / `DataFormats.Files` 在 11.3 仍可用但已标过时（`CS0618`），后继是 DataTransfer API。
+
+17. **库的实时文档可能写着尚未发布的 API**：SharpCompress 仓库 master 分支的 USAGE.md 写的是 `ArchiveFactory.OpenArchive`，但已发布的 1.0.0 包里只有经典的 `ArchiveFactory.Open`（pre.18 失败，`CS0117`）。**规律：新依赖的 API 以发布包本身为准——nuspec 里带有构建提交 SHA，按该 SHA 读到的源码才是事实，仓库当前文档只能作参考。**
+
 ### 3.3 本地调试数据
 
 程序默认会打开某个本地目录（日志显示 `D:\Games\L4Dmods\...`），该目录里有用户实际的模组数据。
@@ -227,7 +231,14 @@ AddonNode  (抽象基类，见 AddonNode.cs)
 - **检查只读化三刀**：预览图仅缓存缺失时拉取（`747dab8`）；Check 只标记不下载 + 默认关闭的「检查时自动下载」设置 + 手动下载命令（Core `88fb72f`、GUI `c09df60`）；自动重下指数退避 30s→2m→10m→30m（`6cbaaa7`）。
 - **问题标记拆分**：缺文件=「需要下载」、仅有新版本=「存在更新」、详情拿不到=「无法获取详情」三个独立 Problem 类型（`51016b8`、`6619eb6` 等）；「立即下载更新」按钮仅在物品带标记时显示（`de37be4`）。
 - **日志目录迁移**（`5df06eb`）：Serilog 输出从程序当前目录改为 `文档/FireAxe/Logs`。
-- **Steam API Key 支持**（Core `700584f`、GUI `08e8c31`）：设置中填入 Key 后优先走 `IPublishedFileService/GetDetails`，失败回退旧接口；解析器兼容两种字段方言（`5d8cfda`，见 3.2 第 11 条）。Key 目前明文存于 `Settings.json`，DPAPI 加密已列入待办。
+- **Steam API Key 支持**（Core `700584f`、GUI `08e8c31`）：设置中填入 Key 后优先走 `IPublishedFileService/GetDetails`，失败回退旧接口；解析器兼容两种字段方言（`5d8cfda`，见 3.2 第 11 条）。Key 的 DPAPI 加密与测试门已于 2026-12-04 完成，见 4.4。
+
+### 4.4 2026-12-04 改动（pre.14–pre.20 实测通过）
+
+- **Steam API Key 的 DPAPI 加密**（`dcd0b89`）：GUI 层 `AppSettings` 用 `ProtectedData`（CurrentUser 范围）加密后以 `dpapi:` 前缀存入 `Settings.json`；旧明文首次加载自动迁移，解密失败降级为无 Key，不崩溃；Core 不动。
+- **密钥测试门**（Core `8dc7ba4`、测试物品 `f529c51`、GUI `8285aac`）：起因是用户误改一位 Key 后，坏 Key 收到 Steam 的 HTML 拒绝页，逐物品回退又拖垮了旧接口。现 Key 须先在设置窗口点「测试密钥」通过（探针物品 `2121557118`）；`AppSettings` 保存已验证 Key 的 SHA-256 哈希，改动 Key 即失效；检查只通过 `EffectiveSteamApiKey` 拿到已验证的 Key。GetDetails 改为先查 HTTP 状态码再解析，被拒的 Key 按哈希在进程内熔断。
+- **拖拽导入（上游 #36）**（`ccefe5f`，修复 `2851530`）：把 .vpk 文件拖到主窗口的浏览器区即复制进当前组并走导入流程；仅主窗口启用（`IsFileDropImportEnabled` 样式属性），选取器窗口不启用；同名文件跳过不覆盖。
+- **拖入压缩包解压导入**（`64b3337`，API 修复 `4831222`，细节完善 `1edde43`）：.zip/.rar/.7z 经 SharpCompress 1.0.0（GUI 层引用）解压出 .vpk 后导入。保留包内目录层级（`Import` 本就按目录树建组，Core 零改动）；全部条目同属一个顶层文件夹时自动剥一层；条目路径先消毒防穿越；先解压为临时名、成功后改正式名。每个包在当前组下建以包名命名的目录（已存在则合并，一个文件都没落地则自动删除空目录）；解压进度经浏览器视图模型的 `DropImportStatusText` 显示在主窗口状态栏，结束自动清空。从 Bandizip 等压缩软件里直接拖出的文件是虚拟文件（`FileGroupDescriptor`/`FileContents`），Avalonia 无现成接口，仍不支持；用户已选择以「拖压缩包」覆盖该场景。
 
 ---
 
