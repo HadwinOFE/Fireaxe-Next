@@ -1,4 +1,4 @@
-﻿using Avalonia.Threading;
+using Avalonia.Threading;
 using ReactiveUI;
 using Serilog;
 using System;
@@ -33,10 +33,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         public bool IsAutoDownloadOnCheck => _mainWindowViewModel._appSettings.IsAutoDownloadOnCheck;
 
-        public string SteamApiKey => _mainWindowViewModel._appSettings.SteamApiKey;
+        public string SteamApiKey => _mainWindowViewModel._appSettings.EffectiveSteamApiKey;
 
         public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => _mainWindowViewModel._vpkAddonConflictCheckSettings;
     }
+
+    public HttpClient HttpClient => _httpClient;
 
     private static readonly TimeSpan CheckClipboardInterval = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan AutoRedownloadInterval = TimeSpan.FromSeconds(5);

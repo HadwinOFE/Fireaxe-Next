@@ -249,6 +249,17 @@
             Display="{Binding Settings.SteamApiKey, Converter={x:Static conv:StringConverters.ShowEmpty}}"
             Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
+          <StackPanel
+            Orientation="Horizontal"
+            Margin="0, 2.5, 0, 5"
+            Spacing="8">
+            <Button
+              Content="{x:Static r:Texts.TestSteamApiKey}"
+              Command="{Binding TestSteamApiKeyCommand}"/>
+            <TextBlock
+              Text="{Binding SteamApiKeyStatusText}"
+              VerticalAlignment="Center"/>
+          </StackPanel>
           <WrapPanel Margin="0, 2.5, 0, 5">
             <TextBlock
               Text="{x:Static r:Texts.SteamApiKeyHintBefore}"

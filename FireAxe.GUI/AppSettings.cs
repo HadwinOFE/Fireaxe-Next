@@ -401,6 +401,37 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    private string _steamApiKeyVerifiedKeyHash = "";
+
+    // Hash (never the key itself) of the key that most recently passed the
+    // test in the settings window. Editing the key changes its hash, which
+    // automatically un-verifies it until it is tested again.
+    [JsonProperty]
+    public string SteamApiKeyVerifiedKeyHash
+    {
+        get => _steamApiKeyVerifiedKeyHash;
+        set
+        {
+            value ??= "";
+            if (NotifyAndSetIfChanged(ref _steamApiKeyVerifiedKeyHash, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    public bool IsSteamApiKeyVerified
+        => PublishedFileUtils.IsValidSteamApiKeyFormat(_steamApiKey)
+           && _steamApiKeyVerifiedKeyHash.Length > 0
+           && string.Equals(_steamApiKeyVerifiedKeyHash, ComputeSteamApiKeyHash(_steamApiKey), StringComparison.Ordinal);
+
+    // The key handed to checks: empty unless the current key has passed the
+    // test, so an untested or edited key never reaches the Web API.
+    public string EffectiveSteamApiKey => IsSteamApiKeyVerified ? _steamApiKey : "";
+
+    public static string ComputeSteamApiKeyHash(string key)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+
     // The key is kept in plain text in memory only. In Settings.json it is stored
     // DPAPI-protected (current user scope) behind a "dpapi:" prefix; a value without
     // the prefix is legacy plain text and is re-saved protected on the next save.

@@ -1,10 +1,11 @@
-﻿using ReactiveUI;
+using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Threading;
 using FireAxe.Resources;
 using System.IO;
 using Serilog;
@@ -19,6 +20,8 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     private readonly IEnumerable<string?> _languageItemsSource;
 
     private bool _addonRootNotNull = false;
+
+    private string _steamApiKeyStatusText = "";
 
     public AppSettingsViewModel(AppSettings settings, MainWindowViewModel mainWindowViewModel)
     {
@@ -41,6 +44,9 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(MaxRetainedBackupFileCount)));
             _settings.WhenAnyValue(x => x.FileBackupIntervalMinutes)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(FileBackupIntervalMinutes)));
+            _settings.WhenAnyValue(x => x.SteamApiKey)
+                .Subscribe(_ => RefreshSteamApiKeyStatusText())
+                .DisposeWith(disposables);
         });
 
         ShowSettingsFileCommand = ReactiveCommand.Create(() => Utils.ShowInFileExplorer(_settings.SettingsFilePath));
@@ -102,6 +108,24 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 Utils.ShowInFileExplorer(path, openDir: true);
             }
         }, this.WhenAnyValue(x => x.AddonRootNotNull));
+        TestSteamApiKeyCommand = ReactiveCommand.CreateFromTask(async (CancellationToken cancellationToken) =>
+        {
+            SteamApiKeyStatusText = Texts.SteamApiKeyStatusTesting;
+            var result = await PublishedFileUtils.TestSteamApiKeyAsync(_settings.SteamApiKey, _mainWindowViewModel.HttpClient, cancellationToken);
+            if (result == SteamApiKeyTestResult.Valid)
+            {
+                _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(_settings.SteamApiKey);
+            }
+            SteamApiKeyStatusText = result switch
+            {
+                SteamApiKeyTestResult.Valid => Texts.SteamApiKeyStatusVerified,
+                SteamApiKeyTestResult.InvalidFormat => Texts.SteamApiKeyStatusInvalidFormat,
+                SteamApiKeyTestResult.Rejected => Texts.SteamApiKeyTestRejected,
+                SteamApiKeyTestResult.NetworkError => Texts.SteamApiKeyTestNetworkError,
+                _ => Texts.SteamApiKeyTestInconclusive,
+            };
+        });
+        RefreshSteamApiKeyStatusText();
     }
 
     public ViewModelActivator Activator { get; } = new();
@@ -147,6 +171,23 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     public ReactiveCommand<Unit, Unit> OpenCustomVpkAddonConflictIgnoringFilesDirectory { get; }
 
     public ReactiveCommand<Unit, Unit> OpenBackupDirectoryCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> TestSteamApiKeyCommand { get; }
+
+    public string SteamApiKeyStatusText
+    {
+        get => _steamApiKeyStatusText;
+        private set => this.RaiseAndSetIfChanged(ref _steamApiKeyStatusText, value);
+    }
+
+    private void RefreshSteamApiKeyStatusText()
+    {
+        SteamApiKeyStatusText =
+            _settings.SteamApiKey.Length == 0 ? "" :
+            !PublishedFileUtils.IsValidSteamApiKeyFormat(_settings.SteamApiKey) ? Texts.SteamApiKeyStatusInvalidFormat :
+            _settings.IsSteamApiKeyVerified ? Texts.SteamApiKeyStatusVerified :
+            Texts.SteamApiKeyStatusNotTested;
+    }
 
     public Interaction<Unit, string?> ChooseGamePathDirectoryInteraction { get; } = new();
 

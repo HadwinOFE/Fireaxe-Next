@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -1043,6 +1043,30 @@
   </data>
   <data name="SteamApiKeyHintAfter" xml:space="preserve">
     <value>免费申请。填入后，被 Steam 接口误报“不存在”的工坊物品也能正常检测更新与下载；留空则使用旧接口。</value>
+  </data>
+  <data name="TestSteamApiKey" xml:space="preserve">
+    <value>测试密钥</value>
+  </data>
+  <data name="SteamApiKeyStatusNotTested" xml:space="preserve">
+    <value>尚未测试。测试通过前，检查不会使用 Web API。</value>
+  </data>
+  <data name="SteamApiKeyStatusVerified" xml:space="preserve">
+    <value>已测试通过，检查将使用 Web API。</value>
+  </data>
+  <data name="SteamApiKeyStatusInvalidFormat" xml:space="preserve">
+    <value>格式不正确：Steam API 密钥是 32 位十六进制字符串。</value>
+  </data>
+  <data name="SteamApiKeyStatusTesting" xml:space="preserve">
+    <value>正在测试……</value>
+  </data>
+  <data name="SteamApiKeyTestRejected" xml:space="preserve">
+    <value>测试失败：Steam 拒绝了这个密钥。请从密钥页面重新复制完整的密钥再试。</value>
+  </data>
+  <data name="SteamApiKeyTestNetworkError" xml:space="preserve">
+    <value>测试失败：网络错误，请稍后再试。</value>
+  </data>
+  <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
+    <value>测试无法完成：测试物品暂不可用，请稍后再试。</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>

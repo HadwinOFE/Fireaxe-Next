@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -1043,6 +1043,30 @@
   </data>
   <data name="SteamApiKeyHintAfter" xml:space="preserve">
     <value>. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API.</value>
+  </data>
+  <data name="TestSteamApiKey" xml:space="preserve">
+    <value>Test API Key</value>
+  </data>
+  <data name="SteamApiKeyStatusNotTested" xml:space="preserve">
+    <value>Not tested yet. Checks will not use the Web API until the test passes.</value>
+  </data>
+  <data name="SteamApiKeyStatusVerified" xml:space="preserve">
+    <value>Test passed. Checks will use the Web API.</value>
+  </data>
+  <data name="SteamApiKeyStatusInvalidFormat" xml:space="preserve">
+    <value>Invalid format: a Steam API key is a 32-character hexadecimal string.</value>
+  </data>
+  <data name="SteamApiKeyStatusTesting" xml:space="preserve">
+    <value>Testing...</value>
+  </data>
+  <data name="SteamApiKeyTestRejected" xml:space="preserve">
+    <value>Test failed: Steam rejected this key. Copy the complete key from the key page and try again.</value>
+  </data>
+  <data name="SteamApiKeyTestNetworkError" xml:space="preserve">
+    <value>Test failed: network error. Please try again later.</value>
+  </data>
+  <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
+    <value>The test could not be completed: the test item is unavailable right now. Please try again later.</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>
