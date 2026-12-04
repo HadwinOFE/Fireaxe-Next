@@ -1,4 +1,4 @@
-﻿using Avalonia.Styling;
+using Avalonia.Styling;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
 using Newtonsoft.Json;
@@ -16,6 +16,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Threading;
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace FireAxe;
 
@@ -386,7 +388,6 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
-    [JsonProperty]
     public string SteamApiKey
     {
         get => _steamApiKey;
@@ -397,6 +398,65 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             {
                 RequestSave = true;
             }
+        }
+    }
+
+    // The key is kept in plain text in memory only. In Settings.json it is stored
+    // DPAPI-protected (current user scope) behind a "dpapi:" prefix; a value without
+    // the prefix is legacy plain text and is re-saved protected on the next save.
+    [JsonProperty("SteamApiKey")]
+    private string SteamApiKeySerialized
+    {
+        get => ProtectSteamApiKey(_steamApiKey);
+        set => _steamApiKey = UnprotectSteamApiKey(value);
+    }
+
+    private const string SteamApiKeyProtectedPrefix = "dpapi:";
+
+    private static string ProtectSteamApiKey(string key)
+    {
+        if (key.Length == 0)
+        {
+            return "";
+        }
+
+        try
+        {
+            byte[] protectedBytes = ProtectedData.Protect(
+                Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser);
+            return SteamApiKeyProtectedPrefix + Convert.ToBase64String(protectedBytes);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to protect the Steam API key; it will not be saved.");
+            return "";
+        }
+    }
+
+    private static string UnprotectSteamApiKey(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "";
+        }
+
+        if (!value.StartsWith(SteamApiKeyProtectedPrefix, StringComparison.Ordinal))
+        {
+            // Legacy plain text value; the next save stores it protected.
+            return value.Trim();
+        }
+
+        try
+        {
+            byte[] plainBytes = ProtectedData.Unprotect(
+                Convert.FromBase64String(value[SteamApiKeyProtectedPrefix.Length..]),
+                null, DataProtectionScope.CurrentUser);
+            return Encoding.UTF8.GetString(plainBytes).Trim();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to unprotect the Steam API key; treating it as not set.");
+            return "";
         }
     }
 
