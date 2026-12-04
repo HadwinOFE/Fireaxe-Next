@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -557,6 +557,99 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<Unit, Unit> OpenWorkshopPageCommand { get; }
 
 
+    // Copies dropped .vpk files into the current group (or the root) and
+    // imports them, mirroring the Import button's flow. Files that are not
+    // .vpk files are ignored, and a file whose name already exists in the
+    // target directory is skipped instead of overwritten.
+    public async Task ImportDroppedFilesAsync(IReadOnlyList<string> filePaths)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+
+        var vpkFilePaths = new List<string>();
+        int ignoredFileCount = 0;
+        foreach (var filePath in filePaths)
+        {
+            if (string.Equals(Path.GetExtension(filePath), ".vpk", StringComparison.OrdinalIgnoreCase) && File.Exists(filePath))
+            {
+                vpkFilePaths.Add(filePath);
+            }
+            else
+            {
+                ignoredFileCount++;
+            }
+        }
+        if (vpkFilePaths.Count == 0)
+        {
+            if (ignoredFileCount > 0)
+            {
+                await ShowDropImportSummaryInteraction.Handle(Texts.DropImportNoVpkFilesMessage.FormatNoThrow(ignoredFileCount));
+            }
+            return;
+        }
+
+        string targetDirectoryPath = CurrentGroup?.FullFilePath ?? _addonRoot.DirectoryPath;
+        var skippedFileNames = new List<string>();
+        int copiedFileCount = 0;
+        try
+        {
+            copiedFileCount = await Task.Run(() =>
+            {
+                int copied = 0;
+                foreach (var filePath in vpkFilePaths)
+                {
+                    string fileName = Path.GetFileName(filePath);
+                    string targetFilePath = Path.Join(targetDirectoryPath, fileName);
+                    if (File.Exists(targetFilePath))
+                    {
+                        skippedFileNames.Add(fileName);
+                        continue;
+                    }
+                    File.Copy(filePath, targetFilePath);
+                    copied++;
+                }
+                return copied;
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during copying dropped files into {DirectoryPath}.", targetDirectoryPath);
+            await ShowImportErrorInteraction.Handle(ex);
+            return;
+        }
+
+        if (copiedFileCount > 0)
+        {
+            using var blockAutoCheck = _addonRoot.BlockAutoCheck();
+            AddonRoot.ImportResult result;
+            try
+            {
+                result = _addonRoot.Import(CurrentGroup);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during the import of dropped files.");
+                await ShowImportErrorInteraction.Handle(ex);
+                return;
+            }
+            _addonRoot.Check();
+            await ShowImportResultInteraction.Handle(result);
+        }
+
+        if (skippedFileNames.Count > 0 || ignoredFileCount > 0)
+        {
+            var messages = new List<string>();
+            if (skippedFileNames.Count > 0)
+            {
+                messages.Add(Texts.DropImportSkippedExistingFilesMessage.FormatNoThrow(skippedFileNames.Count, string.Join(", ", skippedFileNames)));
+            }
+            if (ignoredFileCount > 0)
+            {
+                messages.Add(Texts.DropImportIgnoredFilesMessage.FormatNoThrow(ignoredFileCount));
+            }
+            await ShowDropImportSummaryInteraction.Handle(string.Join("\n", messages));
+        }
+    }
+
     public Interaction<bool, bool> ConfirmDeleteInteraction { get; } = new();
 
     public Interaction<IEnumerable<(Task, string)>, Unit> ShowDeletionProgressInteraction { get; } = new();
@@ -566,6 +659,12 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<(Exception, string), OperationInterruptReply> ShowBatchMoveExceptionInteraction { get; } = new();
 
     public Interaction<(AddonRoot, AddonGroup?), Unit> ShowNewWorkshopCollectionWindowInteraction { get; } = new();
+
+    public Interaction<AddonRoot.ImportResult, Unit> ShowImportResultInteraction { get; } = new();
+
+    public Interaction<Exception, Unit> ShowImportErrorInteraction { get; } = new();
+
+    public Interaction<string, Unit> ShowDropImportSummaryInteraction { get; } = new();
 
 
     public ViewModelActivator Activator { get; } = new();

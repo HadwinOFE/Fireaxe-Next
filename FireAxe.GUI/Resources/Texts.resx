@@ -1068,6 +1068,15 @@
   <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
     <value>The test could not be completed: the test item is unavailable right now. Please try again later.</value>
   </data>
+  <data name="DropImportNoVpkFilesMessage" xml:space="preserve">
+    <value>None of the {0} dropped file(s) is a VPK file; nothing was imported.</value>
+  </data>
+  <data name="DropImportSkippedExistingFilesMessage" xml:space="preserve">
+    <value>Skipped {0} file(s) because a file with the same name already exists in the target group: {1}</value>
+  </data>
+  <data name="DropImportIgnoredFilesMessage" xml:space="preserve">
+    <value>Ignored {0} non-VPK file(s).</value>
+  </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>
   </data>

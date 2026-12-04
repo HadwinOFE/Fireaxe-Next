@@ -10,7 +10,8 @@
              xmlns:local="using:FireAxe"
              mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
              x:Class="FireAxe.Views.AddonNodeExplorerView"
-             x:DataType="vm:AddonNodeExplorerViewModel">
+             x:DataType="vm:AddonNodeExplorerViewModel"
+             DragDrop.AllowDrop="True">
   <Design.DataContext>
     <vm:AddonNodeExplorerViewModelDesign/>
   </Design.DataContext>

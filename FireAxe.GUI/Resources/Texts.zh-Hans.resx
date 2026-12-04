@@ -1068,6 +1068,15 @@
   <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
     <value>测试无法完成：测试物品暂不可用，请稍后再试。</value>
   </data>
+  <data name="DropImportNoVpkFilesMessage" xml:space="preserve">
+    <value>拖入的 {0} 个文件中没有 VPK 文件，未导入任何内容。</value>
+  </data>
+  <data name="DropImportSkippedExistingFilesMessage" xml:space="preserve">
+    <value>已跳过 {0} 个文件（目标组中已存在同名文件）：{1}</value>
+  </data>
+  <data name="DropImportIgnoredFilesMessage" xml:space="preserve">
+    <value>已忽略 {0} 个非 VPK 文件。</value>
+  </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>
   </data>

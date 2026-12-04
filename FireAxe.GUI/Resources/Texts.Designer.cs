@@ -1078,6 +1078,33 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("SteamApiKeyTestInconclusive", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to None of the {0} dropped file(s) is a VPK file; nothing was imported..
+        /// </summary>
+        public static string DropImportNoVpkFilesMessage {
+            get {
+                return ResourceManager.GetString("DropImportNoVpkFilesMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skipped {0} file(s) because a file with the same name already exists in the target group: {1}.
+        /// </summary>
+        public static string DropImportSkippedExistingFilesMessage {
+            get {
+                return ResourceManager.GetString("DropImportSkippedExistingFilesMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Ignored {0} non-VPK file(s)..
+        /// </summary>
+        public static string DropImportIgnoredFilesMessage {
+            get {
+                return ResourceManager.GetString("DropImportIgnoredFilesMessage", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Download update now.

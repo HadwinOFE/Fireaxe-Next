@@ -8,6 +8,7 @@ using ReactiveUI;
 using ReactiveUI.Avalonia;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -20,6 +21,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 {
     public static readonly StyledProperty<bool> IsSingleSelectionEnabledProperty =
         AvaloniaProperty.Register<AddonNodeExplorerView, bool>(nameof(IsSingleSelectionEnabled), defaultValue: false);
+
+    public static readonly StyledProperty<bool> IsFileDropImportEnabledProperty =
+        AvaloniaProperty.Register<AddonNodeExplorerView, bool>(nameof(IsFileDropImportEnabled), defaultValue: false);
 
     public static readonly DirectProperty<AddonNodeExplorerView, SelectionMode> ExpectedSelectionModeProperty =
         AvaloniaProperty.RegisterDirect<AddonNodeExplorerView, SelectionMode>(nameof(ExpectedSelectionMode), t => t.ExpectedSelectionMode);
@@ -41,6 +45,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         InitializeComponent();
 
         Focusable = true;
+
+        AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
+        AddHandler(DragDrop.DropEvent, OnFileDrop);
 
         this.WhenAnyValue(x => x.IsSingleSelectionEnabled)
             .Select(singleSelection => singleSelection ? SelectionMode.Single : SelectionMode.Multiple)
@@ -76,6 +83,12 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     {
         get => GetValue(IsSingleSelectionEnabledProperty);
         set => SetValue(IsSingleSelectionEnabledProperty, value);
+    }
+
+    public bool IsFileDropImportEnabled
+    {
+        get => GetValue(IsFileDropImportEnabledProperty);
+        set => SetValue(IsFileDropImportEnabledProperty, value);
     }
 
     public SelectionMode ExpectedSelectionMode
@@ -162,7 +175,69 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+
+        viewModel.ShowImportResultInteraction.RegisterHandler(async context =>
+        {
+            var window = new AddonImportResultWindow
+            {
+                DataContext = new AddonImportResultViewModel(context.Input)
+            };
+            await window.ShowDialog(this.GetRootWindow());
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ShowImportErrorInteraction.RegisterHandler(async context =>
+        {
+            await CommonMessageBoxes.ShowException(this.GetRootWindow(), context.Input, Texts.ImportErrorMessage);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ShowDropImportSummaryInteraction.RegisterHandler(async context =>
+        {
+            await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
     }
+
+    private void OnFileDragOver(object? sender, DragEventArgs e)
+    {
+        if (!IsFileDropImportEnabled || ViewModel is null)
+        {
+            return;
+        }
+        e.DragEffects = GetDroppedFilePaths(e).Any(IsVpkFilePath) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnFileDrop(object? sender, DragEventArgs e)
+    {
+        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+        var filePaths = GetDroppedFilePaths(e).ToArray();
+        if (filePaths.Length == 0)
+        {
+            return;
+        }
+        e.Handled = true;
+        await viewModel.ImportDroppedFilesAsync(filePaths);
+    }
+
+    private static IEnumerable<string> GetDroppedFilePaths(DragEventArgs e)
+    {
+        if (!e.Data.Contains(DataFormats.Files))
+        {
+            return [];
+        }
+        var files = e.Data.GetFiles();
+        if (files is null)
+        {
+            return [];
+        }
+        return files.Select(file => file.TryGetLocalPath()).OfType<string>();
+    }
+
+    private static bool IsVpkFilePath(string filePath)
+        => string.Equals(Path.GetExtension(filePath), ".vpk", StringComparison.OrdinalIgnoreCase) && File.Exists(filePath);
     
     private void AddonNodeExplorerView_DoubleTapped(TappedEventArgs e)
     {

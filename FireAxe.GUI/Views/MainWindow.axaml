@@ -262,6 +262,7 @@
     <Panel Margin="12">
       <v:AddonNodeExplorerView
         DataContext="{Binding AddonNodeExplorerViewModel}"
+        IsFileDropImportEnabled="True"
         IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
 
       <StackPanel
