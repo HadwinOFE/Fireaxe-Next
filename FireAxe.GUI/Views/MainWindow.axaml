@@ -229,6 +229,12 @@
             Foreground="{DynamicResource color_text_secondary}"
             Margin="8,0,0,0"
             VerticalAlignment="Center"/>
+          <TextBlock
+            Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
+            IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+            Foreground="{DynamicResource color_text_secondary}"
+            Margin="8,0,0,0"
+            VerticalAlignment="Center"/>
           <Button
             Classes="Ghost"
             Command="{Binding OpenProblemListWindowCommand}"

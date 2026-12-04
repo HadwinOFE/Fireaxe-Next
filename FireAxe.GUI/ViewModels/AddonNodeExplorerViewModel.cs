@@ -558,6 +558,17 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<Unit, Unit> OpenWorkshopPageCommand { get; }
 
 
+    private string? _dropImportStatusText;
+
+    // Status-bar text shown while dropped archives are being extracted;
+    // null when no extraction is running.
+    public string? DropImportStatusText
+    {
+        get => _dropImportStatusText;
+        private set => this.RaiseAndSetIfChanged(ref _dropImportStatusText, value);
+    }
+
+
     // Copies dropped .vpk files into the current group (or the root) and
     // imports them, mirroring the Import button's flow. Dropped archives
     // (.zip/.rar/.7z) are extracted first: their .vpk entries keep the
@@ -609,6 +620,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         var unsafeEntryKeys = new List<string>();
         var failedEntryNames = new List<string>();
         int landedFileCount = 0;
+        var statusProgress = new Progress<string>(text => DropImportStatusText = text);
         try
         {
             landedFileCount = await Task.Run(() =>
@@ -626,13 +638,20 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                     File.Copy(filePath, targetFilePath);
                     landed++;
                 }
-                foreach (var archiveFilePath in archiveFilePaths)
+                for (int archiveIndex = 0; archiveIndex < archiveFilePaths.Count; archiveIndex++)
                 {
+                    string archiveFilePath = archiveFilePaths[archiveIndex];
                     string archiveFileName = Path.GetFileName(archiveFilePath);
+                    string archiveDirectoryName = Path.GetFileNameWithoutExtension(archiveFileName);
+                    if (string.IsNullOrWhiteSpace(archiveDirectoryName))
+                    {
+                        archiveDirectoryName = archiveFileName;
+                    }
+                    string archiveTargetDirectoryPath = Path.Join(targetDirectoryPath, archiveDirectoryName);
                     ArchiveExtractionOutcome outcome;
                     try
                     {
-                        outcome = ExtractArchiveVpkFiles(archiveFilePath, targetDirectoryPath);
+                        outcome = ExtractArchiveVpkFiles(archiveFilePath, archiveTargetDirectoryPath, statusProgress, archiveIndex, archiveFilePaths.Count, archiveFileName);
                     }
                     catch (Exception ex)
                     {
@@ -641,9 +660,9 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                         continue;
                     }
                     landed += outcome.ExtractedFileCount;
-                    skippedFileNames.AddRange(outcome.SkippedFileNames);
+                    skippedFileNames.AddRange(outcome.SkippedFileNames.Select(name => Path.Join(archiveDirectoryName, name)));
                     unsafeEntryKeys.AddRange(outcome.UnsafeEntryKeys);
-                    failedEntryNames.AddRange(outcome.FailedEntryNames);
+                    failedEntryNames.AddRange(outcome.FailedEntryNames.Select(name => Path.Join(archiveDirectoryName, name)));
                     if (!outcome.HasVpkEntries)
                     {
                         noVpkArchiveNames.Add(archiveFileName);
@@ -657,6 +676,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             Log.Error(ex, "Exception occurred during copying dropped files into {DirectoryPath}.", targetDirectoryPath);
             await ShowImportErrorInteraction.Handle(ex);
             return;
+        }
+        finally
+        {
+            DropImportStatusText = null;
         }
 
         if (landedFileCount > 0)
@@ -745,9 +768,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     // first; an entry whose sanitized path would still escape the target
     // directory is skipped and reported as unsafe. When every .vpk entry
     // shares a single top-level folder, that folder level is unwrapped.
-    private static ArchiveExtractionOutcome ExtractArchiveVpkFiles(string archiveFilePath, string targetDirectoryPath)
+    private static ArchiveExtractionOutcome ExtractArchiveVpkFiles(string archiveFilePath, string targetDirectoryPath, IProgress<string>? progress, int archiveIndex, int archiveCount, string archiveFileName)
     {
         var outcome = new ArchiveExtractionOutcome();
+        bool targetDirectoryExisted = Directory.Exists(targetDirectoryPath);
         string fullTargetDirectoryPath = Path.GetFullPath(targetDirectoryPath);
         string targetDirectoryPrefix = fullTargetDirectoryPath + Path.DirectorySeparatorChar;
 
@@ -783,8 +807,21 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             }
         }
 
-        foreach (var pendingEntry in vpkEntries)
+        void ReportProgress(int processedEntryCount)
         {
+            if (progress is null || vpkEntries.Count == 0)
+            {
+                return;
+            }
+            progress.Report(archiveCount > 1
+                ? Texts.DropImportExtractingProgressMulti.FormatNoThrow(archiveIndex + 1, archiveCount, archiveFileName, processedEntryCount, vpkEntries.Count)
+                : Texts.DropImportExtractingProgress.FormatNoThrow(archiveFileName, processedEntryCount, vpkEntries.Count));
+        }
+
+        for (int entryIndex = 0; entryIndex < vpkEntries.Count; entryIndex++)
+        {
+            var pendingEntry = vpkEntries[entryIndex];
+            ReportProgress(entryIndex);
             var entry = pendingEntry.Entry;
             var segments = pendingEntry.Segments;
             string relativePath = Path.Join(segments);
@@ -831,6 +868,21 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                     // never picked up by the import.
                 }
                 outcome.FailedEntryNames.Add(relativePath);
+            }
+        }
+        ReportProgress(vpkEntries.Count);
+
+        if (!targetDirectoryExisted && outcome.ExtractedFileCount == 0
+            && Directory.Exists(targetDirectoryPath)
+            && !Directory.EnumerateFiles(targetDirectoryPath, "*", SearchOption.AllDirectories).Any())
+        {
+            try
+            {
+                Directory.Delete(targetDirectoryPath, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to remove the empty directory left by archive extraction: {DirectoryPath}", targetDirectoryPath);
             }
         }
         return outcome;

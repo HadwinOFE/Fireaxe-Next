@@ -1116,6 +1116,24 @@ namespace FireAxe.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Extracting {0} ({1}/{2})….
+        /// </summary>
+        public static string DropImportExtractingProgress {
+            get {
+                return ResourceManager.GetString("DropImportExtractingProgress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting archive {0}/{1}: {2} ({3}/{4})….
+        /// </summary>
+        public static string DropImportExtractingProgressMulti {
+            get {
+                return ResourceManager.GetString("DropImportExtractingProgressMulti", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to None of the {0} dropped file(s) is a VPK file; nothing was imported..
         /// </summary>
         public static string DropImportNoVpkFilesMessage {
