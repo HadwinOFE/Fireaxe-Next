@@ -2,7 +2,8 @@
 
 > 本文档记录了从接手 FireAxe 项目以来的全部调查结论、已完成的工作、踩过的坑与遗留问题，目标是让后续任何 AI 智能体（或人类开发者）无需重新摸索，即可快速理解项目并继续工作。
 >
-> 生成时间：2026-11-30
+> 初版：2026-11-30
+> 最近更新：2026-12-04（补入 2026-12-03 晚间的全部改动与踩坑记录）
 > 工作区根目录：`C:\Users\Hadwin\Desktop\AIWorkFlow\FireAxe Next`
 
 ---
@@ -24,9 +25,11 @@
 
 - **项目名**：FireAxe（旧称 L4D2AddonAssistant）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，桌面 GUI 工具
-- **上游仓库**：https://github.com/HadwinOFE/FireAxe （上游主干 `ktxiaok/FireAxe`）
+- **本仓库**：https://github.com/HadwinOFE/Fireaxe-Next （私有，FireAxe 的现代化续作）
+- **上游主干**：https://github.com/ktxiaok/FireAxe
 - **当前版本**：`0.7.3`（见 [Directory.Build.props](Directory.Build.props)）
 - **许可证**：Apache-2.0
+- **发布方式**：GitHub Actions 预发布工作流 `.github/workflows/pre-release.yml`（手动 `workflow_dispatch` 触发，产出**单文件 exe** 的 prerelease，标签 `v<版本>-pre.<运行号>`）。注意：该工作流文件只能在 GitHub 网页端维护，原因见 3.2 第 10 条
 - **技术栈**：
   - 语言：C# / .NET 10（`TargetFramework: net10.0`）
   - GUI：Avalonia 11.3.9 + ReactiveUI（MVVM）+ Semi.Avalonia 主题
@@ -130,7 +133,8 @@ AddonNode  (抽象基类，见 AddonNode.cs)
    - ⚠️ 这就是为什么 README 强调需要 **NTFS**（能建符号链接）。
 6. **检查系统（Check）**：
    - `AddonRoot.Check()` 对每个节点跑 `OnCheck`/`OnPostCheck`，产出各种 `AddonProblem`。
-   - VPK 冲突检测 [AddonConflictUtils.cs](FireAxe.Core/AddonConflictUtils.cs)：读取所有启用 VPK 条目，按「全局优先级分组」，找出同优先级内同名文件冲突。
+   - VPK 冲突检测 [AddonConflictUtils.cs](FireAxe.Core/AddonConflictUtils.cs)：读取所有启用 VPK 条目，按「全局优先级分组」，找出同优先级内同名文件冲突。条目读取结果有缓存（按完整路径+修改时间+大小），未变化的 VPK 不重复读。
+   - ⚠️ **检查只读**（2026-12-03 起，见 4.3）：Check 本身**不下载任何文件**。工坊物品缺文件标记 `AddonDownloadRequiredProblem`（需要下载）、仅有新版本标记 `AddonUpdateAvailableProblem`（存在更新）、详情获取不到标记 `AddonDetailsUnavailableProblem`（无法获取详情）；下载一律由用户点「立即下载更新」手动触发（或开启默认关闭的设置「检查时自动下载」）。预览图只在本地缓存缺失时才拉取。
 
 ---
 
@@ -154,6 +158,28 @@ AddonNode  (抽象基类，见 AddonNode.cs)
    - **修复**：用 Node 从 `https://media.githubusercontent.com/media/HadwinOFE/FireAxe/main/<路径>` 拉取真实内容，并逐一用 sha256 校验。
 
 5. **残留进程锁文件**：`dotnet build` 报 `MSB3026/MSB3021 文件被 FireAxe 进程锁定`。原因是崩溃窗口或后台启动的 `FireAxe.exe` 还活着，锁住 `bin\Debug\net10.0\FireAxe.exe`。**编译前必须先确保无 FireAxe.exe 残留进程**。
+
+以下为 **2026-12-03 晚间**（预发布 pre.1–pre.13 迭代期）新增的坑，前车之鉴：
+
+6. **`.gitignore` 的 `*.manifest` 吞文件**：VS 默认 `.gitignore` 含 `*.manifest`，`FireAxe.GUI/app.manifest` 因此从未进仓库，CI 报 `CS1926` 而本地构建一切正常（pre.1 失败）。**规律：文件本地存在、CI 说不存在，先查 ignore 规则。**
+
+7. **`IncludeSymbolsInSingleFile` 在现代 .NET 不可用**：该属性在 .NET 5+ 报 `NETSDK1142`（pre.3 失败）。单文件发布排除符号的正确做法：`IncludeNativeLibrariesForSelfExtract` + 条件化的 `DebugType=none`/`DebugSymbols=false`。**规律：加 MSBuild 属性前，先核对目标框架版本是否支持，不要凭旧知识。**
+
+8. **`Directory.Build.props` 只能有一个 PropertyGroup**：预发布工作流用 PowerShell 以 `$props.Project.PropertyGroup.Version` 读版本号；一旦出现第二个 `PropertyGroup`，该表达式返回数组并拼出带空格的标签 `v0.7.3 -pre.5`，GitHub 以 422 拒绝建 Release（pre.5 失败）。条件化设置写在元素自身的属性上，不要新开 PropertyGroup。**规律：重构任何配置文件前，先查清所有解析它的消费者。**
+
+9. **`ReadOnlyObservableCollection<T>.CollectionChanged` 是 protected**：直接订阅报 `CS0112`（pre.9 失败）。须通过接口订阅：`((INotifyCollectionChanged)collection).CollectionChanged += handler`。
+
+10. **GitHub App 无 Workflows 权限**：经 API（连接器）创建/修改 `.github/workflows/` 下任何文件都会 403（删除却可以）。工作流文件的创建与修改只能由用户在 GitHub 网页端粘贴完成，AI 只能提供可直接粘贴的完整内容。
+
+11. **Steam 两个工坊详情接口的字段方言不同（代价最大的一课）**：旧接口 `ISteamRemoteStorage/GetPublishedFileDetails` 返回 `consumer_app_id`；带 Key 的 `IPublishedFileService/GetDetails` 返回的是 `consumer_appid`（少一个下划线），且下载地址可能放在 `url` 而不是 `file_url`。解析器只认旧拼写时，GetDetails 的**全部**结果被误判无效（pre.12 回归：无法获取详情的物品从 11 个暴涨到约 250 个）。**规律：解析任何外部 API 前，必须拿真实响应样本逐字段核对，禁止假设两个接口字段一致；解析器要兼容两种拼写。**
+
+12. **旧的无 Key 接口会系统性误报**：它对固定的 11 个工坊物品**每次**都返回 result 9（not found），与网络无关。这类物品拿不到 `file_url`/`time_updated`，检查与下载会静默无反应。**规律：「接口说不存在」不是事实，必须有第二信源（带 Key 接口或页面存在性）交叉验证。** 这正是后来加 Steam API Key 支持的原因。
+
+13. **「检查」曾经带破坏性副作用**：旧 Check 在元数据缺失/版本不一致时会**静默下载整个 VPK**，且每次检查重拉全部预览图，实测把用户下行带宽跑满。已按第 6 条所述改为只读检查。**规律：读操作禁止带副作用，下载等写操作必须显式触发。**
+
+14. **异步任务守卫会吞掉后续请求的标志位**：`CheckDownloadAsync` 的「任务在跑就复用」守卫把强制下载请求交给了一个已完成但未清理的旧任务，`forceDownload` 被静默丢弃，表现为「点立即下载毫无反应」。**规律：复用缓存任务前必须先判断 `IsCompleted`，已完成的任务视同不存在。**
+
+15. **WeakReference 缓存不能当数据源**：工坊详情曾走 WeakReference 缓存，会话内不刷新，导致检查结果不可复现。缓存只能加速，不能作为事实来源；检查路径必须取新鲜数据，失败才回退缓存。
 
 ### 3.3 本地调试数据
 
@@ -192,6 +218,17 @@ AddonNode  (抽象基类，见 AddonNode.cs)
 - 根因：Semi 主题按钮模板里 hover 背景画在内层 `ContentPresenter`，而 `CornerRadius` 之前只设在外层 `Button`，导致 hover 灰块直角。
 - 修复：给 `Button.Primary`、`Button.Ghost`、`Button.HeaderButton`、`Button.JumpButton` 的内层 presenter 补上与外层一致的 `CornerRadius`。
 
+### 4.3 2026-12-03 晚间改动（Fireaxe-Next 阶段，pre.6–pre.13 实测通过）
+
+- **列表虚拟化**（`878b09f`）：`AddonNodeExplorerView` 去掉外层 ScrollViewer，网格视图改 `VirtualizingStackPanel`；瓦片视图未虚拟化（Avalonia 无虚拟化 WrapPanel，待决策）。
+- **单文件发布**（`4ccf3e7`）：`ExportedAssets` 改为内嵌程序集资源（顺带根治遗留问题 1 的 `HalfLife2.asset` 缺失），`publish.py` 与预发布工作流均产出单个 exe。
+- **VPK 冲突条目缓存**（`7ef6f7d`）：按路径+修改时间+大小缓存条目清单，未变化不重读。
+- **Push 移出 UI 线程**（`6a89f48`）：`Task.Run` 包裹；Check/Import 因写 UI 绑定集合未做同样处理，留待 Core 层扫描/应用拆分重构。
+- **检查只读化三刀**：预览图仅缓存缺失时拉取（`747dab8`）；Check 只标记不下载 + 默认关闭的「检查时自动下载」设置 + 手动下载命令（Core `88fb72f`、GUI `c09df60`）；自动重下指数退避 30s→2m→10m→30m（`6cbaaa7`）。
+- **问题标记拆分**：缺文件=「需要下载」、仅有新版本=「存在更新」、详情拿不到=「无法获取详情」三个独立 Problem 类型（`51016b8`、`6619eb6` 等）；「立即下载更新」按钮仅在物品带标记时显示（`de37be4`）。
+- **日志目录迁移**（`5df06eb`）：Serilog 输出从程序当前目录改为 `文档/FireAxe/Logs`。
+- **Steam API Key 支持**（Core `700584f`、GUI `08e8c31`）：设置中填入 Key 后优先走 `IPublishedFileService/GetDetails`，失败回退旧接口；解析器兼容两种字段方言（`5d8cfda`，见 3.2 第 11 条）。Key 目前明文存于 `Settings.json`，DPAPI 加密已列入待办。
+
 ---
 
 ## 5. 关键文件定位地图
@@ -217,7 +254,7 @@ AddonNode  (抽象基类，见 AddonNode.cs)
 
 以下均为**既有业务问题**，非本次 UI 改造引入，尚未处理：
 
-1. **`HalfLife2.asset` 运行时缺失**：启动日志报 `ExportedAssets/CommonVpkAddonConflictIgnoringFiles/HalfLife2.asset` 找不到。影响 VPK 冲突检测的「忽略 Half-Life 2 文件」功能。原因是 `ExportedAssets` 配置了 `CopyToOutputDirectory`，但输出目录里没有该文件（LFS 修复后未复制到位）。
+1. ~~**`HalfLife2.asset` 运行时缺失**~~ **已解决（2026-12-03，`4ccf3e7`）**：`ExportedAssets` 已改为内嵌程序集资源，不再依赖输出目录旁的文件。
 
 2. **Steam 创意工坊图片下载 SSL 失败**：日志大量 `The SSL connection could not be established`。大概率与系统 Schannel 证书损坏（见 3.2.3）同源。
 
@@ -248,7 +285,14 @@ AddonNode  (抽象基类，见 AddonNode.cs)
 - 编译前先确认无 `FireAxe.exe` 残留进程（`tasklist | grep FireAxe`），否则 exe 被锁导致 `MSB3026`。
 - 若用 `dotnet run` 或后台启动测试，结束后务必回收进程。
 
-### 7.3 联网纪律
+### 7.3 协作纪律（用户 2026-12-04 定版，优先级最高）
+
+- **改代码前先汇报**：先报告调查结果，再给出拟定方案，用户确认后才动手改仓库。禁止「调查完顺手就提交」。
+- **写后必回读**：经连接器写入后必须回读验证，并检查内层结果——连接器外层 `ok:true` 不代表内层操作成功（内层可能带 `isError:true`）。
+- **`search_code` 在本仓库不可靠**（多次返回 0 条/不完整），查代码以逐文件 `get_file_contents` 直读为准。
+- 待办事项的权威清单在用户的待办空间（FireAxe-Next更新待办方案专用），本文档不重复维护待办，只记录事实与教训。
+
+### 7.4 联网纪律
 
 - 本机 Schannel 证书损坏，PowerShell/curl 的 HTTPS 不可用；**Node.js 可用**。需要下载文件时优先用 Node 的 `https` 模块。
 
