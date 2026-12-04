@@ -1080,6 +1080,42 @@ namespace FireAxe.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to These archives could not be read and were skipped: {0}.
+        /// </summary>
+        public static string DropImportArchiveFailedMessage {
+            get {
+                return ResourceManager.GetString("DropImportArchiveFailedMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These archives contain no VPK files: {0}.
+        /// </summary>
+        public static string DropImportArchiveNoVpkMessage {
+            get {
+                return ResourceManager.GetString("DropImportArchiveNoVpkMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skipped entries with unsafe paths: {0}.
+        /// </summary>
+        public static string DropImportUnsafeEntryMessage {
+            get {
+                return ResourceManager.GetString("DropImportUnsafeEntryMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These files could not be extracted: {0}.
+        /// </summary>
+        public static string DropImportEntryExtractFailedMessage {
+            get {
+                return ResourceManager.GetString("DropImportEntryExtractFailedMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to None of the {0} dropped file(s) is a VPK file; nothing was imported..
         /// </summary>
         public static string DropImportNoVpkFilesMessage {

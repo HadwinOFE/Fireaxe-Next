@@ -18,6 +18,7 @@ using DynamicData.Binding;
 using FireAxe.Resources;
 using ReactiveUI;
 using Serilog;
+using SharpCompress.Archives;
 
 namespace FireAxe.ViewModels;
 
@@ -558,27 +559,41 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
 
     // Copies dropped .vpk files into the current group (or the root) and
-    // imports them, mirroring the Import button's flow. Files that are not
-    // .vpk files are ignored, and a file whose name already exists in the
-    // target directory is skipped instead of overwritten.
+    // imports them, mirroring the Import button's flow. Dropped archives
+    // (.zip/.rar/.7z) are extracted first: their .vpk entries keep the
+    // archive's folder hierarchy, so the import below recreates it as
+    // groups; when every .vpk entry sits under a single top-level folder,
+    // that one folder level is unwrapped. Files that are neither .vpk
+    // files nor archives are ignored, and a file that already exists at
+    // its target path is skipped instead of overwritten.
     public async Task ImportDroppedFilesAsync(IReadOnlyList<string> filePaths)
     {
         ArgumentNullException.ThrowIfNull(filePaths);
 
         var vpkFilePaths = new List<string>();
+        var archiveFilePaths = new List<string>();
         int ignoredFileCount = 0;
         foreach (var filePath in filePaths)
         {
-            if (string.Equals(Path.GetExtension(filePath), ".vpk", StringComparison.OrdinalIgnoreCase) && File.Exists(filePath))
+            var extension = Path.GetExtension(filePath);
+            if (!File.Exists(filePath))
+            {
+                ignoredFileCount++;
+            }
+            else if (string.Equals(extension, ".vpk", StringComparison.OrdinalIgnoreCase))
             {
                 vpkFilePaths.Add(filePath);
+            }
+            else if (IsArchiveFileExtension(extension))
+            {
+                archiveFilePaths.Add(filePath);
             }
             else
             {
                 ignoredFileCount++;
             }
         }
-        if (vpkFilePaths.Count == 0)
+        if (vpkFilePaths.Count == 0 && archiveFilePaths.Count == 0)
         {
             if (ignoredFileCount > 0)
             {
@@ -589,12 +604,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         string targetDirectoryPath = CurrentGroup?.FullFilePath ?? _addonRoot.DirectoryPath;
         var skippedFileNames = new List<string>();
-        int copiedFileCount = 0;
+        var failedArchiveNames = new List<string>();
+        var noVpkArchiveNames = new List<string>();
+        var unsafeEntryKeys = new List<string>();
+        var failedEntryNames = new List<string>();
+        int landedFileCount = 0;
         try
         {
-            copiedFileCount = await Task.Run(() =>
+            landedFileCount = await Task.Run(() =>
             {
-                int copied = 0;
+                int landed = 0;
                 foreach (var filePath in vpkFilePaths)
                 {
                     string fileName = Path.GetFileName(filePath);
@@ -605,9 +624,32 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                         continue;
                     }
                     File.Copy(filePath, targetFilePath);
-                    copied++;
+                    landed++;
                 }
-                return copied;
+                foreach (var archiveFilePath in archiveFilePaths)
+                {
+                    string archiveFileName = Path.GetFileName(archiveFilePath);
+                    ArchiveExtractionOutcome outcome;
+                    try
+                    {
+                        outcome = ExtractArchiveVpkFiles(archiveFilePath, targetDirectoryPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Exception occurred during extracting the dropped archive: {FilePath}", archiveFilePath);
+                        failedArchiveNames.Add(archiveFileName);
+                        continue;
+                    }
+                    landed += outcome.ExtractedFileCount;
+                    skippedFileNames.AddRange(outcome.SkippedFileNames);
+                    unsafeEntryKeys.AddRange(outcome.UnsafeEntryKeys);
+                    failedEntryNames.AddRange(outcome.FailedEntryNames);
+                    if (!outcome.HasVpkEntries)
+                    {
+                        noVpkArchiveNames.Add(archiveFileName);
+                    }
+                }
+                return landed;
             });
         }
         catch (Exception ex)
@@ -617,7 +659,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
 
-        if (copiedFileCount > 0)
+        if (landedFileCount > 0)
         {
             using var blockAutoCheck = _addonRoot.BlockAutoCheck();
             AddonRoot.ImportResult result;
@@ -635,12 +677,29 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowImportResultInteraction.Handle(result);
         }
 
-        if (skippedFileNames.Count > 0 || ignoredFileCount > 0)
+        if (skippedFileNames.Count > 0 || failedArchiveNames.Count > 0 || noVpkArchiveNames.Count > 0
+            || unsafeEntryKeys.Count > 0 || failedEntryNames.Count > 0 || ignoredFileCount > 0)
         {
             var messages = new List<string>();
             if (skippedFileNames.Count > 0)
             {
                 messages.Add(Texts.DropImportSkippedExistingFilesMessage.FormatNoThrow(skippedFileNames.Count, string.Join(", ", skippedFileNames)));
+            }
+            if (failedArchiveNames.Count > 0)
+            {
+                messages.Add(Texts.DropImportArchiveFailedMessage.FormatNoThrow(string.Join(", ", failedArchiveNames)));
+            }
+            if (noVpkArchiveNames.Count > 0)
+            {
+                messages.Add(Texts.DropImportArchiveNoVpkMessage.FormatNoThrow(string.Join(", ", noVpkArchiveNames)));
+            }
+            if (unsafeEntryKeys.Count > 0)
+            {
+                messages.Add(Texts.DropImportUnsafeEntryMessage.FormatNoThrow(string.Join(", ", unsafeEntryKeys)));
+            }
+            if (failedEntryNames.Count > 0)
+            {
+                messages.Add(Texts.DropImportEntryExtractFailedMessage.FormatNoThrow(string.Join(", ", failedEntryNames)));
             }
             if (ignoredFileCount > 0)
             {
@@ -648,6 +707,142 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             }
             await ShowDropImportSummaryInteraction.Handle(string.Join("\n", messages));
         }
+    }
+
+    private static bool IsArchiveFileExtension(string? extension)
+        => string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".rar", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".7z", StringComparison.OrdinalIgnoreCase);
+
+    private sealed class ArchiveExtractionOutcome
+    {
+        public int ExtractedFileCount { get; set; }
+
+        public bool HasVpkEntries { get; set; }
+
+        public List<string> SkippedFileNames { get; } = new();
+
+        public List<string> UnsafeEntryKeys { get; } = new();
+
+        public List<string> FailedEntryNames { get; } = new();
+    }
+
+    // Extracts the .vpk entries of one archive into the target directory,
+    // preserving the entries' folder hierarchy. Entry paths are sanitized
+    // first; an entry whose sanitized path would still escape the target
+    // directory is skipped and reported as unsafe. When every .vpk entry
+    // shares a single top-level folder, that folder level is unwrapped.
+    private static ArchiveExtractionOutcome ExtractArchiveVpkFiles(string archiveFilePath, string targetDirectoryPath)
+    {
+        var outcome = new ArchiveExtractionOutcome();
+        string fullTargetDirectoryPath = Path.GetFullPath(targetDirectoryPath);
+        string targetDirectoryPrefix = fullTargetDirectoryPath + Path.DirectorySeparatorChar;
+
+        using var archive = ArchiveFactory.OpenArchive(archiveFilePath);
+        var vpkEntries = new List<(IArchiveEntry Entry, string[] Segments)>();
+        foreach (var entry in archive.Entries)
+        {
+            if (entry.IsDirectory)
+            {
+                continue;
+            }
+            if (!string.Equals(Path.GetExtension(entry.Key), ".vpk", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            outcome.HasVpkEntries = true;
+            var segments = SanitizeArchiveEntryPath(entry.Key);
+            if (segments is null)
+            {
+                outcome.UnsafeEntryKeys.Add(entry.Key);
+                continue;
+            }
+            vpkEntries.Add((entry, segments));
+        }
+
+        if (vpkEntries.Count > 0
+            && vpkEntries.All(e => e.Segments.Length >= 2)
+            && vpkEntries.All(e => string.Equals(e.Segments[0], vpkEntries[0].Segments[0], StringComparison.OrdinalIgnoreCase)))
+        {
+            for (int i = 0; i < vpkEntries.Count; i++)
+            {
+                vpkEntries[i] = (vpkEntries[i].Entry, vpkEntries[i].Segments.Skip(1).ToArray());
+            }
+        }
+
+        foreach (var (entry, segments) in vpkEntries)
+        {
+            string relativePath = Path.Join(segments);
+            string targetFilePath = Path.GetFullPath(Path.Join(fullTargetDirectoryPath, relativePath));
+            if (!targetFilePath.StartsWith(targetDirectoryPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                outcome.UnsafeEntryKeys.Add(entry.Key);
+                continue;
+            }
+            if (File.Exists(targetFilePath))
+            {
+                outcome.SkippedFileNames.Add(relativePath);
+                continue;
+            }
+            string? targetFileDirectoryPath = Path.GetDirectoryName(targetFilePath);
+            if (targetFileDirectoryPath is not null)
+            {
+                Directory.CreateDirectory(targetFileDirectoryPath);
+            }
+            string tempFilePath = targetFilePath + ".extracting";
+            try
+            {
+                using (var entryStream = entry.OpenEntryStream())
+                using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    entryStream.CopyTo(fileStream);
+                }
+                File.Move(tempFilePath, targetFilePath);
+                outcome.ExtractedFileCount++;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during extracting the archive entry: {EntryKey}", entry.Key);
+                try
+                {
+                    if (File.Exists(tempFilePath))
+                    {
+                        File.Delete(tempFilePath);
+                    }
+                }
+                catch
+                {
+                    // Best effort only; a leftover ".extracting" file is
+                    // never picked up by the import.
+                }
+                outcome.FailedEntryNames.Add(relativePath);
+            }
+        }
+        return outcome;
+    }
+
+    // Splits an archive entry key into safe path segments: both directory
+    // separators are honored, a leading drive or root prefix is dropped,
+    // and empty, "." and ".." segments are removed. Returns null when
+    // nothing usable remains.
+    private static string[]? SanitizeArchiveEntryPath(string entryKey)
+    {
+        var segments = entryKey.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var cleanSegments = new List<string>();
+        foreach (var segment in segments)
+        {
+            if (segment == "." || segment == "..")
+            {
+                continue;
+            }
+            if (cleanSegments.Count == 0 && segment.EndsWith(':'))
+            {
+                // A drive prefix such as "C:".
+                continue;
+            }
+            cleanSegments.Add(segment);
+        }
+        return cleanSegments.Count > 0 ? cleanSegments.ToArray() : null;
     }
 
     public Interaction<bool, bool> ConfirmDeleteInteraction { get; } = new();

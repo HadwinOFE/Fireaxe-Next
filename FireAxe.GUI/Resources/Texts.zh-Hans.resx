@@ -1077,6 +1077,18 @@
   <data name="DropImportIgnoredFilesMessage" xml:space="preserve">
     <value>已忽略 {0} 个非 VPK 文件。</value>
   </data>
+  <data name="DropImportArchiveFailedMessage" xml:space="preserve">
+    <value>以下压缩包读取失败，已跳过：{0}</value>
+  </data>
+  <data name="DropImportArchiveNoVpkMessage" xml:space="preserve">
+    <value>以下压缩包里没有 VPK 文件：{0}</value>
+  </data>
+  <data name="DropImportUnsafeEntryMessage" xml:space="preserve">
+    <value>以下条目路径不安全，已跳过：{0}</value>
+  </data>
+  <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
+    <value>以下文件解压失败：{0}</value>
+  </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>
   </data>

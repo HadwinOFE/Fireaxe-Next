@@ -1077,6 +1077,18 @@
   <data name="DropImportIgnoredFilesMessage" xml:space="preserve">
     <value>Ignored {0} non-VPK file(s).</value>
   </data>
+  <data name="DropImportArchiveFailedMessage" xml:space="preserve">
+    <value>These archives could not be read and were skipped: {0}</value>
+  </data>
+  <data name="DropImportArchiveNoVpkMessage" xml:space="preserve">
+    <value>These archives contain no VPK files: {0}</value>
+  </data>
+  <data name="DropImportUnsafeEntryMessage" xml:space="preserve">
+    <value>Skipped entries with unsafe paths: {0}</value>
+  </data>
+  <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
+    <value>These files could not be extracted: {0}</value>
+  </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>
   </data>

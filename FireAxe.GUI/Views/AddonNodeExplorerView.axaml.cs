@@ -203,7 +203,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             return;
         }
-        e.DragEffects = GetDroppedFilePaths(e).Any(IsVpkFilePath) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = GetDroppedFilePaths(e).Any(IsImportableFilePath) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -236,8 +236,15 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         return files.Select(file => file.Path.LocalPath);
     }
 
-    private static bool IsVpkFilePath(string filePath)
-        => string.Equals(Path.GetExtension(filePath), ".vpk", StringComparison.OrdinalIgnoreCase) && File.Exists(filePath);
+    private static bool IsImportableFilePath(string filePath)
+    {
+        var extension = Path.GetExtension(filePath);
+        return (string.Equals(extension, ".vpk", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".rar", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".7z", StringComparison.OrdinalIgnoreCase))
+            && File.Exists(filePath);
+    }
     
     private void AddonNodeExplorerView_DoubleTapped(TappedEventArgs e)
     {
