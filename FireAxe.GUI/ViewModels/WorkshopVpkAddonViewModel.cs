@@ -97,6 +97,65 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 await ShowExceptionInteraction.Handle(ex);
             }
         });
+        ConvertToLocalCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            var addon = Addon;
+            if (addon == null)
+            {
+                return;
+            }
+
+            string addonName = addon.Name;
+            bool confirm = await ConfirmConvertToLocalInteraction.Handle(Texts.ConvertToLocalConfirmMessage.FormatNoThrow(addonName));
+            if (!confirm)
+            {
+                return;
+            }
+
+            WorkshopVpkAddon.ConvertToLocalResult result;
+            try
+            {
+                result = await addon.ConvertToLocalAsync();
+            }
+            catch (Exception ex)
+            {
+                await ShowExceptionInteraction.Handle(ex);
+                return;
+            }
+
+            if (result.IsSucceeded)
+            {
+                result.Addon?.Check();
+                try
+                {
+                    await ShowConvertToLocalResultInteraction.Handle(Texts.ConvertToLocalSuccessMessage.FormatNoThrow(addonName));
+                }
+                catch (Exception)
+                {
+                    // The section view may already be gone: the converted
+                    // local node replaced this one in the panel. The
+                    // conversion itself has succeeded at this point.
+                }
+                return;
+            }
+
+            string? message = result.Status switch
+            {
+                WorkshopVpkAddon.ConvertToLocalStatus.Busy => Texts.ConvertToLocalFailedBusy,
+                WorkshopVpkAddon.ConvertToLocalStatus.VpkFileMissing => Texts.ConvertToLocalFailedVpkMissing,
+                WorkshopVpkAddon.ConvertToLocalStatus.AmbiguousVpkFile => Texts.ConvertToLocalFailedAmbiguous,
+                WorkshopVpkAddon.ConvertToLocalStatus.TargetFileExists => Texts.ConvertToLocalFailedTargetExists,
+                _ => null,
+            };
+            if (message is not null)
+            {
+                await ShowConvertToLocalResultInteraction.Handle(message);
+            }
+            else if (result.Exception is { } exception)
+            {
+                await ShowExceptionInteraction.Handle(exception);
+            }
+        });
     }
 
     public new WorkshopVpkAddon? Addon => (WorkshopVpkAddon?)((AddonNodeViewModel)this).Addon;
@@ -152,6 +211,12 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     public ReactiveCommand<Unit, Unit> DownloadCommand { get; }
 
     public ReactiveCommand<Unit, Unit> DeleteRedundantVpkFilesCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> ConvertToLocalCommand { get; }
+
+    public Interaction<string, bool> ConfirmConvertToLocalInteraction { get; } = new();
+
+    public Interaction<string, Unit> ShowConvertToLocalResultInteraction { get; } = new();
 
     public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
 

@@ -195,6 +195,18 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+
+        viewModel.ConfirmConvertToLocalBatchInteraction.RegisterHandler(async context =>
+        {
+            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
+            context.SetOutput(result);
+        }).DisposeWith(disposables);
+
+        viewModel.ShowConvertToLocalSummaryInteraction.RegisterHandler(async context =>
+        {
+            await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
     }
 
     private void OnFileDragOver(object? sender, DragEventArgs e)

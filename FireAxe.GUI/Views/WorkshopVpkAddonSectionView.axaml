@@ -41,6 +41,9 @@
       <Button
         Content="{x:Static r:Texts.DeleteRedundantVpkFiles}"
         Command="{Binding DeleteRedundantVpkFilesCommand}"/>
+      <Button
+        Content="{x:Static r:Texts.ConvertToLocalAddon}"
+        Command="{Binding ConvertToLocalCommand}"/>
     </StackPanel>
 
     <!--item id-->

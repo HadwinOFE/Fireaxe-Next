@@ -411,6 +411,7 @@
             <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToEnabledRecursively}" Command="{Binding SetAutoUpdateStrategyToEnabledRecursivelyCommand}"/>
             <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToDisabledRecursively}" Command="{Binding SetAutoUpdateStrategyToDisabledRecursivelyCommand}"/>
             <MenuItem Header="{x:Static r:Texts.OpenWorkshopPage}" Command="{Binding OpenWorkshopPageCommand}"/>
+            <MenuItem Header="{x:Static r:Texts.ConvertToLocalAddon}" Command="{Binding ConvertSelectionToLocalAddonsCommand}"/>
           </MenuItem>
         </ContextMenu>
       </Border.ContextMenu>

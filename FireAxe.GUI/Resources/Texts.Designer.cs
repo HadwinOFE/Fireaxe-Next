@@ -873,6 +873,96 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Convert to Local Addon.
+        /// </summary>
+        public static string ConvertToLocalAddon {
+            get {
+                return ResourceManager.GetString("ConvertToLocalAddon", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Convert &quot;{0}&quot; to a local addon?.
+        /// </summary>
+        public static string ConvertToLocalConfirmMessage {
+            get {
+                return ResourceManager.GetString("ConvertToLocalConfirmMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; has been converted to a local addon..
+        /// </summary>
+        public static string ConvertToLocalSuccessMessage {
+            get {
+                return ResourceManager.GetString("ConvertToLocalSuccessMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This item is being checked or downloaded. Please try again later..
+        /// </summary>
+        public static string ConvertToLocalFailedBusy {
+            get {
+                return ResourceManager.GetString("ConvertToLocalFailedBusy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The local VPK file is missing, so there is nothing to convert..
+        /// </summary>
+        public static string ConvertToLocalFailedVpkMissing {
+            get {
+                return ResourceManager.GetString("ConvertToLocalFailedVpkMissing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The workshop folder contains multiple VPK files and its metadata is unavailable, so the current file cannot be determined..
+        /// </summary>
+        public static string ConvertToLocalFailedAmbiguous {
+            get {
+                return ResourceManager.GetString("ConvertToLocalFailedAmbiguous", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A VPK file with the same name already exists in this group, so the addon cannot be converted..
+        /// </summary>
+        public static string ConvertToLocalFailedTargetExists {
+            get {
+                return ResourceManager.GetString("ConvertToLocalFailedTargetExists", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Convert the {0} selected workshop addon(s) to local addons?.
+        /// </summary>
+        public static string ConvertToLocalBatchConfirmMessage {
+            get {
+                return ResourceManager.GetString("ConvertToLocalBatchConfirmMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Converted {0} workshop addon(s) to local addons..
+        /// </summary>
+        public static string ConvertToLocalBatchSuccessMessage {
+            get {
+                return ResourceManager.GetString("ConvertToLocalBatchSuccessMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Conversion finished: {0} succeeded, {1} failed or skipped: {2}.
+        /// </summary>
+        public static string ConvertToLocalBatchResultMessage {
+            get {
+                return ResourceManager.GetString("ConvertToLocalBatchResultMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to (Include tags in all addons).
         /// </summary>
         public static string DeleteTagCompletelyTip {

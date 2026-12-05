@@ -771,6 +771,44 @@
   <data name="DeleteRedundantVpkFiles" xml:space="preserve">
     <value>Delete Redundant VPK files</value>
   </data>
+  <data name="ConvertToLocalAddon" xml:space="preserve">
+    <value>Convert to Local Addon</value>
+  </data>
+  <data name="ConvertToLocalConfirmMessage" xml:space="preserve">
+    <value>Convert "{0}" to a local addon?
+
+The current VPK file will be kept and moved into this group as a local addon, and will no longer check for workshop updates. The workshop folder (workshop metadata and any redundant old VPK files) will be moved to the recycle bin.
+
+If this addon is currently pushed to the game, it needs to be pushed again after converting.</value>
+  </data>
+  <data name="ConvertToLocalSuccessMessage" xml:space="preserve">
+    <value>"{0}" has been converted to a local addon.</value>
+  </data>
+  <data name="ConvertToLocalFailedBusy" xml:space="preserve">
+    <value>This item is being checked or downloaded. Please try again later.</value>
+  </data>
+  <data name="ConvertToLocalFailedVpkMissing" xml:space="preserve">
+    <value>The local VPK file is missing, so there is nothing to convert.</value>
+  </data>
+  <data name="ConvertToLocalFailedAmbiguous" xml:space="preserve">
+    <value>The workshop folder contains multiple VPK files and its metadata is unavailable, so the current file cannot be determined.</value>
+  </data>
+  <data name="ConvertToLocalFailedTargetExists" xml:space="preserve">
+    <value>A VPK file with the same name already exists in this group, so the addon cannot be converted.</value>
+  </data>
+  <data name="ConvertToLocalBatchConfirmMessage" xml:space="preserve">
+    <value>Convert the {0} selected workshop addon(s) to local addons?
+
+Each addon's current VPK file will be kept and moved into its group as a local addon, and will no longer check for workshop updates. The workshop folders (workshop metadata and any redundant old VPK files) will be moved to the recycle bin.
+
+Addons that are currently pushed to the game need to be pushed again after converting.</value>
+  </data>
+  <data name="ConvertToLocalBatchSuccessMessage" xml:space="preserve">
+    <value>Converted {0} workshop addon(s) to local addons.</value>
+  </data>
+  <data name="ConvertToLocalBatchResultMessage" xml:space="preserve">
+    <value>Conversion finished: {0} succeeded, {1} failed or skipped: {2}</value>
+  </data>
   <data name="HintSelectedItems" xml:space="preserve">
     <value>(selected items)</value>
   </data>
@@ -1018,7 +1056,7 @@
     <value>Details unavailable</value>
   </data>
   <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
-    <value>The Steam API did not return details for this workshop item, so updates cannot be checked and downloads cannot start. The API is known to report some existing items as not found; configuring a Steam API Key restores checking and downloading for such items.</value>
+    <value>The Steam API did not return details for this workshop item, so updates cannot be checked and downloads cannot start. The API is known to report some existing items as not found; configuring a Steam API Key restores checking and downloading for such items. If the item has been deleted by its author and the local file is intact, you can also keep it by converting it to a local addon from the Workshop section of the details panel.</value>
   </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>Update available</value>
@@ -1200,7 +1238,7 @@
     <value>Checking...</value>
   </data>
   <data name="InvalidPublishedFileIdProblemExplain" xml:space="preserve">
-    <value>Invalid Published File ID: {0}</value>
+    <value>Invalid Published File ID: {0}. The item may have been deleted from the workshop by its author. If the local file still works, use Convert to Local Addon in the Workshop section of the details panel to keep it as a local addon.</value>
   </data>
   <data name="AddonInvalidRefSourceProblemExplain" xml:space="preserve">
     <value>The reference source is invalid.</value>

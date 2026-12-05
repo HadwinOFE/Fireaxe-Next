@@ -771,6 +771,44 @@
   <data name="DeleteRedundantVpkFiles" xml:space="preserve">
     <value>删除多余的VPK文件</value>
   </data>
+  <data name="ConvertToLocalAddon" xml:space="preserve">
+    <value>转换为本地模组</value>
+  </data>
+  <data name="ConvertToLocalConfirmMessage" xml:space="preserve">
+    <value>要把「{0}」转换为本地模组吗？
+
+当前 VPK 文件会被保留并移入当前分组、成为本地模组，之后不再检测工坊更新。原工坊文件夹（工坊元数据和冗余的旧版本 VPK 文件）将被移到回收站。
+
+如果该模组当前已推送到游戏，转换后需要重新推送。</value>
+  </data>
+  <data name="ConvertToLocalSuccessMessage" xml:space="preserve">
+    <value>「{0}」已转换为本地模组。</value>
+  </data>
+  <data name="ConvertToLocalFailedBusy" xml:space="preserve">
+    <value>该物品正在检查或下载，请稍后再试。</value>
+  </data>
+  <data name="ConvertToLocalFailedVpkMissing" xml:space="preserve">
+    <value>本地 VPK 文件缺失，没有可转换的文件。</value>
+  </data>
+  <data name="ConvertToLocalFailedAmbiguous" xml:space="preserve">
+    <value>工坊文件夹中有多个 VPK 文件且元数据不可用，无法确定当前使用的文件。</value>
+  </data>
+  <data name="ConvertToLocalFailedTargetExists" xml:space="preserve">
+    <value>当前分组中已存在同名的 VPK 文件，无法转换。</value>
+  </data>
+  <data name="ConvertToLocalBatchConfirmMessage" xml:space="preserve">
+    <value>要把选中的 {0} 个工坊模组转换为本地模组吗？
+
+每个模组的当前 VPK 文件会被保留并移入其所在分组、成为本地模组，之后不再检测工坊更新。原工坊文件夹（工坊元数据和冗余的旧版本 VPK 文件）将被移到回收站。
+
+已推送到游戏的模组在转换后需要重新推送。</value>
+  </data>
+  <data name="ConvertToLocalBatchSuccessMessage" xml:space="preserve">
+    <value>已将 {0} 个工坊模组转换为本地模组。</value>
+  </data>
+  <data name="ConvertToLocalBatchResultMessage" xml:space="preserve">
+    <value>转换完成：成功 {0} 个，失败或跳过 {1} 个：{2}</value>
+  </data>
   <data name="HintSelectedItems" xml:space="preserve">
     <value>(选中的项目)</value>
   </data>
@@ -1018,7 +1056,7 @@
     <value>无法获取详情</value>
   </data>
   <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
-    <value>Steam 接口未能返回该工坊物品的详情，暂时无法检测更新或下载。已知该接口会把部分真实存在的物品误报为不存在；为这类物品配置 Steam API Key 后可恢复检测与下载。</value>
+    <value>Steam 接口未能返回该工坊物品的详情，暂时无法检测更新或下载。已知该接口会把部分真实存在的物品误报为不存在；为这类物品配置 Steam API Key 后可恢复检测与下载。如果该物品已被作者删除且本地文件完好，也可在详情面板的工坊区域将其转换为本地模组保留。</value>
   </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>存在更新</value>
@@ -1200,7 +1238,7 @@
     <value>检查中...</value>
   </data>
   <data name="InvalidPublishedFileIdProblemExplain" xml:space="preserve">
-    <value>无效的发布文件ID：{0}</value>
+    <value>无效的发布文件ID：{0}。该物品可能已被作者从工坊删除；如果本地文件仍可正常使用，可在详情面板的工坊区域点「转换为本地模组」，将其保留为本地模组。</value>
   </data>
   <data name="AddonInvalidRefSourceProblemExplain" xml:space="preserve">
     <value>无效的引用源。</value>

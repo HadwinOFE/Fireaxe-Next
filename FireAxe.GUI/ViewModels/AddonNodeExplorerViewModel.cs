@@ -270,6 +270,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         SetAutoUpdateStrategyToEnabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(true), hasSelectedUpdateableAddon);
         SetAutoUpdateStrategyToDisabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(false), hasSelectedUpdateableAddon);
         OpenWorkshopPageCommand = ReactiveCommand.Create(OpenSelectionWorkshopPage, hasSelectedWorkshopVpkAddon);
+        ConvertSelectionToLocalAddonsCommand = ReactiveCommand.CreateFromTask(ConvertSelectionToLocalAddonsAsync, hasSelectedWorkshopVpkAddon);
 
         // Ensure the validity of the current group.
         this.WhenAnyValue(x => x.CurrentGroup!.IsValid)
@@ -556,6 +557,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<Unit, Unit> SetAutoUpdateStrategyToDisabledRecursivelyCommand { get; }
 
     public ReactiveCommand<Unit, Unit> OpenWorkshopPageCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> ConvertSelectionToLocalAddonsCommand { get; }
 
 
     private string? _dropImportStatusText;
@@ -927,6 +930,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<Exception, Unit> ShowImportErrorInteraction { get; } = new();
 
     public Interaction<string, Unit> ShowDropImportSummaryInteraction { get; } = new();
+
+    public Interaction<string, bool> ConfirmConvertToLocalBatchInteraction { get; } = new();
+
+    public Interaction<string, Unit> ShowConvertToLocalSummaryInteraction { get; } = new();
 
 
     public ViewModelActivator Activator { get; } = new();
@@ -1326,5 +1333,60 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                 Utils.OpenWorkshopPage(id);
             }
         }
+    }
+
+    private async Task ConvertSelectionToLocalAddonsAsync()
+    {
+        this.ThrowIfInvalid();
+
+        var addons = SelectedNodes.SelectMany(addon => addon.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>().Distinct().ToArray();
+        if (addons.Length == 0)
+        {
+            return;
+        }
+
+        bool confirm = await ConfirmConvertToLocalBatchInteraction.Handle(Texts.ConvertToLocalBatchConfirmMessage.FormatNoThrow(addons.Length));
+        if (!confirm)
+        {
+            return;
+        }
+
+        int succeeded = 0;
+        var failedNames = new List<string>();
+        foreach (var addon in addons)
+        {
+            if (!addon.IsValid)
+            {
+                continue;
+            }
+
+            string name = addon.Name;
+            WorkshopVpkAddon.ConvertToLocalResult result;
+            try
+            {
+                result = await addon.ConvertToLocalAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during converting the workshop addon to a local addon: {AddonName}", name);
+                failedNames.Add(name);
+                continue;
+            }
+
+            if (result.IsSucceeded)
+            {
+                succeeded++;
+                result.Addon?.Check();
+            }
+            else
+            {
+                failedNames.Add(name);
+            }
+        }
+
+        string summary = failedNames.Count == 0
+            ? Texts.ConvertToLocalBatchSuccessMessage.FormatNoThrow(succeeded)
+            : Texts.ConvertToLocalBatchResultMessage.FormatNoThrow(succeeded, failedNames.Count, string.Join(", ", failedNames));
+        await ShowConvertToLocalSummaryInteraction.Handle(summary);
     }
 }

@@ -50,6 +50,16 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
                     Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage.FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
                 context.SetOutput(Unit.Default);
             }).DisposeWith(disposables);
+            viewModel.ConfirmConvertToLocalInteraction.RegisterHandler(async context =>
+            {
+                bool confirm = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
+                context.SetOutput(confirm);
+            }).DisposeWith(disposables);
+            viewModel.ShowConvertToLocalResultInteraction.RegisterHandler(async context =>
+            {
+                await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+                context.SetOutput(Unit.Default);
+            }).DisposeWith(disposables);
         });
     }
 }
