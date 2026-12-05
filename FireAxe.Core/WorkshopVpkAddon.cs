@@ -393,6 +393,217 @@ public class WorkshopVpkAddon : VpkAddon
         return new DeleteRedundantVpkFilesReport(vpks);
     }
 
+    public enum ConvertToLocalStatus
+    {
+        Succeeded,
+        Busy,
+        VpkFileMissing,
+        AmbiguousVpkFile,
+        TargetFileExists,
+        Failed,
+    }
+
+    public sealed class ConvertToLocalResult
+    {
+        internal ConvertToLocalResult(ConvertToLocalStatus status, LocalVpkAddon? addon = null, Exception? exception = null)
+        {
+            Status = status;
+            Addon = addon;
+            Exception = exception;
+        }
+
+        public ConvertToLocalStatus Status { get; }
+
+        public bool IsSucceeded => Status == ConvertToLocalStatus.Succeeded;
+
+        // The newly created local addon, when the conversion succeeded.
+        public LocalVpkAddon? Addon { get; }
+
+        public Exception? Exception { get; }
+    }
+
+    // Converts this workshop addon into a local addon in the same group:
+    // the current VPK file is moved next to the group as a plain .vpk file,
+    // a new LocalVpkAddon takes over this node's Id and all of its saved
+    // fields (so dependencies and references keep working), the cached
+    // workshop preview image becomes the local addon's linked image when
+    // possible, and the workshop folder (meta info and any redundant old
+    // VPK files) is moved to the recycle bin. The former published file ID
+    // is kept on the local addon. This node is destroyed by the conversion.
+    public async Task<ConvertToLocalResult> ConvertToLocalAsync()
+    {
+        this.ThrowIfInvalid();
+
+        if (DownloadItem is not null || DownloadCheckTask is { IsCompleted: false })
+        {
+            return new(ConvertToLocalStatus.Busy);
+        }
+
+        var root = Root;
+        var group = Group;
+        string dirPath = FullFilePath;
+        string name = Name;
+        var parentPath = Parent.FileSystemPath;
+        if (parentPath is null)
+        {
+            return new(ConvertToLocalStatus.Failed);
+        }
+
+        try
+        {
+            // Resolve the VPK file currently in use. The meta info file is
+            // authoritative; when it is missing or unreadable, fall back
+            // to the folder contents only when they are unambiguous.
+            string? currentFileName = null;
+            string metaInfoPath = Path.Join(dirPath, MetaInfoFileName);
+            if (File.Exists(metaInfoPath))
+            {
+                try
+                {
+                    var metaInfo = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaInfoPath), s_metaInfoJsonSettings);
+                    currentFileName = metaInfo?.CurrentFile;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Exception occurred during reading meta info file: {FilePath}", metaInfoPath);
+                }
+            }
+
+            string sourceFilePath;
+            if (currentFileName is not null)
+            {
+                sourceFilePath = Path.Join(dirPath, currentFileName);
+                if (!File.Exists(sourceFilePath))
+                {
+                    return new(ConvertToLocalStatus.VpkFileMissing);
+                }
+            }
+            else
+            {
+                if (!Directory.Exists(dirPath))
+                {
+                    return new(ConvertToLocalStatus.VpkFileMissing);
+                }
+                var vpkFiles = Directory.EnumerateFiles(dirPath, "*.vpk").ToArray();
+                if (vpkFiles.Length == 0)
+                {
+                    return new(ConvertToLocalStatus.VpkFileMissing);
+                }
+                if (vpkFiles.Length > 1)
+                {
+                    return new(ConvertToLocalStatus.AmbiguousVpkFile);
+                }
+                sourceFilePath = vpkFiles[0];
+            }
+
+            string targetFilePath = Path.Join(parentPath, name + ".vpk");
+            if (File.Exists(targetFilePath))
+            {
+                return new(ConvertToLocalStatus.TargetFileExists);
+            }
+
+            // Build the local addon's save from this addon's own save, so
+            // every persisted field (name, enabled state, tags, priority,
+            // creation time, dependencies, custom image, conflict ignores)
+            // carries over verbatim.
+            var workshopSave = (WorkshopVpkAddonSave)CreateSave();
+            var localSave = new LocalVpkAddonSave
+            {
+                Id = workshopSave.Id,
+                IsEnabled = workshopSave.IsEnabled,
+                Name = workshopSave.Name,
+                Priority = workshopSave.Priority,
+                CreationTime = workshopSave.CreationTime,
+                Tags = workshopSave.Tags,
+                DependentAddonIds = workshopSave.DependentAddonIds,
+                CustomImagePath = workshopSave.CustomImagePath,
+                ConflictIgnoringFiles = workshopSave.ConflictIgnoringFiles,
+                FormerPublishedFileId = workshopSave.PublishedFileId,
+            };
+
+            File.Move(sourceFilePath, targetFilePath);
+
+            // Preserve the cached workshop preview image as the local
+            // addon's linked image, when there is one and the addon does
+            // not already have a linked image.
+            try
+            {
+                string imageCacheFilePath = GetImageCacheFilePath();
+                if (File.Exists(imageCacheFilePath) && TryGetLinkedImageFilePath() is null)
+                {
+                    string? extension = DetectLinkedImageExtension(imageCacheFilePath);
+                    if (extension is not null)
+                    {
+                        File.Copy(imageCacheFilePath, Path.Join(parentPath, name + extension));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during copying the workshop image cache file for conversion: {DirectoryPath}", dirPath);
+            }
+
+            // Destroying this node frees its Id, so the local node created
+            // from the save below takes over the same Id.
+            await DestroyAsync().ConfigureAwait(false);
+
+            var localAddon = (LocalVpkAddon)AddonNode.LoadSave(localSave, root, group);
+
+            // The workshop folder (meta info and any redundant old VPK
+            // files) is no longer needed; the current VPK was moved out
+            // above and is kept.
+            try
+            {
+                if (Directory.Exists(dirPath))
+                {
+                    FileSystemUtils.MoveToRecycleBin(dirPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during moving the workshop folder to recycle bin: {DirectoryPath}", dirPath);
+            }
+
+            root.RequestSave = true;
+            Log.Information("Converted workshop addon {PublishedFileId} to a local addon: {FilePath}", workshopSave.PublishedFileId, targetFilePath);
+            return new(ConvertToLocalStatus.Succeeded, localAddon);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during converting the workshop addon to a local addon: {DirectoryPath}", dirPath);
+            return new(ConvertToLocalStatus.Failed, null, ex);
+        }
+    }
+
+    private static string? DetectLinkedImageExtension(string filePath)
+    {
+        // The linked-image lookup only accepts .jpg/.jpeg/.png, and the
+        // workshop preview cache carries no file extension, so sniff the
+        // format from the leading bytes.
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            Span<byte> header = stackalloc byte[4];
+            if (stream.Read(header) < header.Length)
+            {
+                return null;
+            }
+            if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
+            {
+                return ".jpg";
+            }
+            if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
+            {
+                return ".png";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during detecting the image format: {FilePath}", filePath);
+        }
+        return null;
+    }
+
     public override async Task<string?> TryGetSuggestedNameAsync(object? arg = null, CancellationToken cancellationToken = default)
     {
         this.ThrowIfInvalid();

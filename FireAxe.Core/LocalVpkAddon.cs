@@ -5,6 +5,8 @@ namespace FireAxe;
 
 public class LocalVpkAddon : VpkAddon
 {
+    private ulong? _formerPublishedFileId = null;
+
     protected LocalVpkAddon()
     {
         PropertyChanged += OnPropertyChanged;
@@ -16,11 +18,28 @@ public class LocalVpkAddon : VpkAddon
 
     public override Type SaveType => typeof(LocalVpkAddonSave);
 
+    // The workshop item this addon was converted from, if it was converted
+    // from a workshop addon; null for addons that were always local.
+    public ulong? FormerPublishedFileId
+    {
+        get => _formerPublishedFileId;
+        set
+        {
+            this.ThrowIfInvalid();
+
+            if (NotifyAndSetIfChanged(ref _formerPublishedFileId, value))
+            {
+                Root.RequestSave = true;
+            }
+        }
+    }
+
     protected override void OnCreateSave(AddonNodeSave save)
     {
         base.OnCreateSave(save);
 
         var save1 = (LocalVpkAddonSave)save;
+        save1.FormerPublishedFileId = FormerPublishedFileId;
     }
 
     protected override void OnLoadSave(AddonNodeSave save)
@@ -28,6 +47,7 @@ public class LocalVpkAddon : VpkAddon
         base.OnLoadSave(save);
 
         var save1 = (LocalVpkAddonSave)save;
+        FormerPublishedFileId = save1.FormerPublishedFileId;
     }
 
     private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
