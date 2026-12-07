@@ -29,30 +29,27 @@ public partial class AddonNodeEnableButton : ReactiveUserControl<AddonNodeSimple
                 .Subscribe(enableState =>
                 {
                     Geometry? iconData;
-                    string colorKey;
                     if (enableState == AddonNodeEnableState.Enabled)
                     {
                         iconData = iconEnabled;
-                        colorKey = "color_success";
                     }
                     else if (enableState == AddonNodeEnableState.EnabledSuppressed)
                     {
                         iconData = iconEnabledSuppressed;
-                        colorKey = "color_warning";
                     }
                     else
                     {
                         iconData = iconDisabled;
-                        colorKey = "color_danger";
                     }
                     if (iconData != null)
                     {
                         icon.Data = iconData;
                     }
-                    if (app.FindResource(colorKey) is SolidColorBrush resourceBrush)
-                    {
-                        icon.Fill = resourceBrush;
-                    }
+                    // Fill color comes from the state-* styles in XAML (DynamicResource),
+                    // so it resolves against the theme dictionaries and follows theme switches.
+                    icon.Classes.Set("state-enabled", enableState == AddonNodeEnableState.Enabled);
+                    icon.Classes.Set("state-suppressed", enableState == AddonNodeEnableState.EnabledSuppressed);
+                    icon.Classes.Set("state-disabled", enableState == AddonNodeEnableState.Disabled);
                 })
                 .DisposeWith(disposables);
         });

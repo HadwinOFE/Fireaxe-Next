@@ -9,7 +9,19 @@
   <Design.DataContext>
     <vm:AddonNodeViewModelDesign/>
   </Design.DataContext>
-  
+
+  <UserControl.Styles>
+    <Style Selector="Path.state-enabled">
+      <Setter Property="Fill" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="Path.state-suppressed">
+      <Setter Property="Fill" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="Path.state-disabled">
+      <Setter Property="Fill" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+  </UserControl.Styles>
+
   <Button
     Name="button"
     Command="{Binding ToggleEnabledCommand}"
