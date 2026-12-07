@@ -86,6 +86,17 @@
               ItemsSource="{Binding Source={me:EnumValues {x:Type local:AppColorTheme}}}"
               SelectedItem="{Binding Settings.ColorTheme}"/>
           </DockPanel>
+
+          <!--source badge-->
+          <DockPanel>
+            <TextBlock
+              DockPanel.Dock="Left"
+              Classes="PropertyName"
+              Text="{x:Static r:Texts.ShowSourceBadge}"/>
+            <CheckBox
+              Classes="PropertyValue"
+              IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
+          </DockPanel>
         </StackPanel>
       </Border>
 

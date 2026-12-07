@@ -705,6 +705,9 @@
   <data name="WorkshopCollection" xml:space="preserve">
     <value>Workshop Collection</value>
   </data>
+  <data name="ShowSourceBadge" xml:space="preserve">
+    <value>Show Mod Source Badge</value>
+  </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>Workshop Item Auto Update</value>
   </data>

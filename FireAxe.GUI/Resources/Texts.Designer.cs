@@ -3521,6 +3521,15 @@ namespace FireAxe.Resources {
         /// <summary>
         ///   Looks up a localized string similar to Workshop Item Auto Update.
         /// </summary>
+        /// <summary>
+        ///   Looks up a localized string similar to Show Mod Source Badge.
+        /// </summary>
+        public static string ShowSourceBadge {
+            get {
+                return ResourceManager.GetString("ShowSourceBadge", resourceCulture);
+            }
+        }
+        
         public static string WorkshopItemAutoUpdate {
             get {
                 return ResourceManager.GetString("WorkshopItemAutoUpdate", resourceCulture);

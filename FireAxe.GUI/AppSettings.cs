@@ -57,6 +57,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isAutoRedownload = false;
 
     private bool _isAutoDownloadOnCheck = false;
+    private bool _isSourceBadgeVisible = true;
     private string _steamApiKey = "";
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
@@ -382,6 +383,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isAutoDownloadOnCheck, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsSourceBadgeVisible
+    {
+        get => _isSourceBadgeVisible;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isSourceBadgeVisible, value))
             {
                 RequestSave = true;
             }

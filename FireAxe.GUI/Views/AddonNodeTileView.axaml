@@ -54,5 +54,14 @@
       Width="22" Height="22"
       HorizontalAlignment="Left"
       VerticalAlignment="Top"/>
+      <Path
+      Data="{StaticResource icon_steam}"
+      IsVisible="{Binding ShowSourceBadge}"
+      Stretch="Uniform"
+      Fill="{DynamicResource brush_foreground}"
+      Margin="5"
+      Width="20" Height="20"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Bottom"/>
   </Panel>
 </v:AddonNodeListItemView>

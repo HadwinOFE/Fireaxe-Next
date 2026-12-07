@@ -705,6 +705,9 @@
   <data name="WorkshopCollection" xml:space="preserve">
     <value>创意工坊合集</value>
   </data>
+  <data name="ShowSourceBadge" xml:space="preserve">
+    <value>显示模组来源徽章</value>
+  </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>创意工坊项目自动更新</value>
   </data>
