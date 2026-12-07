@@ -34,6 +34,8 @@ public abstract class VpkAddonViewModel : AddonNodeViewModel
 
     public VpkAddonConflictingDetailsViewModel? ConflictingDetailsViewModel => _conflictingDetailsViewModel.Value;
 
+    public string? FormerPublishedFileIdText => (Addon as LocalVpkAddon)?.FormerPublishedFileId?.ToString();
+
     protected override void OnRefresh(CancellationToken cancellationToken)
     {
         base.OnRefresh(cancellationToken);

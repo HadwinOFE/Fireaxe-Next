@@ -474,6 +474,9 @@
   <data name="InvalidPublishedFileIdMessage" xml:space="preserve">
     <value>无效的发布文件ID。</value>
   </data>
+  <data name="FormerItemId" xml:space="preserve">
+    <value>原项目ID</value>
+  </data>
   <data name="ItemId" xml:space="preserve">
     <value>项目ID</value>
   </data>

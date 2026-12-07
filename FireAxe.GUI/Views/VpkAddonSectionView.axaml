@@ -19,6 +19,17 @@
       Text="{x:Static r:Texts.VpkInfo}"
       Classes="Heading1"/>
 
+    <DockPanel
+      IsVisible="{Binding FormerPublishedFileIdText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+      <SelectableTextBlock
+        DockPanel.Dock="Left"
+        Text="{x:Static r:Texts.FormerItemId}"
+        Classes="PropertyName"/>
+      <SelectableTextBlock
+        Text="{Binding FormerPublishedFileIdText}"
+        Classes="PropertyValue"/>
+    </DockPanel>
+
     <DockPanel>
       <SelectableTextBlock
         DockPanel.Dock="Left"
