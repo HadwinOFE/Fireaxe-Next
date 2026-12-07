@@ -18,11 +18,21 @@
       Margin="5, 0, 5, 0">
       <v:AddonIconView ImageSize="40" SpecialIconSize="{Binding $self.ImageSize}"/>
     </Panel>
-    <TextBlock
+    <StackPanel
       Grid.Column="1"
-      Text="{Binding Addon.Name}"
-      VerticalAlignment="Center"
-      TextWrapping="Wrap"/>
+      Orientation="Horizontal"
+      VerticalAlignment="Center">
+      <TextBlock
+        Text="{Binding Addon.Name}"
+        VerticalAlignment="Center"
+        TextWrapping="Wrap"/>
+      <TextBlock
+        Text="{Binding GroupCountText}"
+        IsVisible="{Binding GroupCountText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+        Margin="6, 0, 0, 0"
+        VerticalAlignment="Center"
+        Foreground="{DynamicResource brush_foreground}"/>
+    </StackPanel>
     <Panel
       Grid.Column="2"
       ClipToBounds="True"

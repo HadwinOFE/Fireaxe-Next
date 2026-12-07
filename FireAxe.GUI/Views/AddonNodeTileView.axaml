@@ -38,6 +38,13 @@
           MaxLines="2"
           TextTrimming="CharacterEllipsis"/>
       </Panel>
+      <TextBlock
+        Text="{Binding GroupCountText}"
+        IsVisible="{Binding GroupCountText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+        FontSize="11"
+        Foreground="{DynamicResource brush_foreground}"
+        HorizontalAlignment="Center"
+        TextAlignment="Center"/>
     </StackPanel>
     <v:AddonNodeEnableButton
       HorizontalAlignment="Right"
