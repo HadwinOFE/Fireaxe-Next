@@ -25,6 +25,15 @@
           Name="iconView"
           ImageSize="{DynamicResource AddonTileSize}"
           SpecialIconSize="{Binding $self.ImageSize}"/>
+        <Path
+          Data="{StaticResource icon_steam}"
+          IsVisible="{Binding ShowSourceBadge}"
+          Stretch="Uniform"
+          Fill="{DynamicResource brush_foreground}"
+          Margin="2"
+          Width="16" Height="16"
+          HorizontalAlignment="Right"
+          VerticalAlignment="Bottom"/>
       </Panel>
       <Panel Height="30">
         <TextBlock
@@ -61,14 +70,5 @@
       Width="22" Height="22"
       HorizontalAlignment="Left"
       VerticalAlignment="Top"/>
-      <Path
-      Data="{StaticResource icon_steam}"
-      IsVisible="{Binding ShowSourceBadge}"
-      Stretch="Uniform"
-      Fill="{DynamicResource brush_foreground}"
-      Margin="5"
-      Width="20" Height="20"
-      HorizontalAlignment="Left"
-      VerticalAlignment="Bottom"/>
   </Panel>
 </v:AddonNodeListItemView>
