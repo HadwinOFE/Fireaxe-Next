@@ -97,6 +97,17 @@
               Classes="PropertyValue"
               IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
           </DockPanel>
+
+          <!--group count-->
+          <DockPanel>
+            <TextBlock
+              DockPanel.Dock="Left"
+              Classes="PropertyName"
+              Text="{x:Static r:Texts.ShowGroupCount}"/>
+            <CheckBox
+              Classes="PropertyValue"
+              IsChecked="{Binding Settings.IsGroupCountVisible}"/>
+          </DockPanel>
         </StackPanel>
       </Border>
 

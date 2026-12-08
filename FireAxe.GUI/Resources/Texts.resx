@@ -708,6 +708,9 @@
   <data name="ShowSourceBadge" xml:space="preserve">
     <value>Show Mod Source Badge</value>
   </data>
+  <data name="ShowGroupCount" xml:space="preserve">
+    <value>Show Group Count</value>
+  </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>Workshop Item Auto Update</value>
   </data>

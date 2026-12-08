@@ -14,6 +14,8 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
 {
     private bool _showSourceBadge = false;
     private string? _groupCountText = null;
+    private string? _rawGroupCountText = null;
+    private bool _isGroupCountVisible = false;
 
     public AddonNodeListItemViewModel(AddonNode addon) : base(addon)
     {
@@ -26,12 +28,15 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                 var node = Addon;
                 var target = node is RefAddonNode refNode ? refNode.ActualSourceAddon : node;
                 ShowSourceBadge = (settings?.IsSourceBadgeVisible ?? true) && target is WorkshopVpkAddon;
+                _isGroupCountVisible = settings?.IsGroupCountVisible ?? false;
+                GroupCountText = _isGroupCountVisible ? _rawGroupCountText : null;
             }
 
             this.WhenAnyValue(x => x.Addon).Subscribe(_ => Update()).DisposeWith(disposables);
             if (settings is not null)
             {
                 settings.WhenAnyValue(x => x.IsSourceBadgeVisible).Subscribe(_ => Update()).DisposeWith(disposables);
+                settings.WhenAnyValue(x => x.IsGroupCountVisible).Subscribe(_ => Update()).DisposeWith(disposables);
             }
             Update();
 
@@ -48,6 +53,7 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                     trackedRef = null;
                 }
                 GroupCountText = null;
+                _rawGroupCountText = null;
                 var node = Addon;
                 if (node is RefAddonNode refNode)
                 {
@@ -58,7 +64,7 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                     ?? (node as RefAddonNode)?.ActualSourceAddon as AddonGroup;
                 if (group is not null)
                 {
-                    tracker = new GroupCountTracker(group, text => GroupCountText = text);
+                    tracker = new GroupCountTracker(group, text => { _rawGroupCountText = text; GroupCountText = _isGroupCountVisible ? text : null; });
                 }
             }
 
@@ -89,7 +95,7 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
         private set => this.RaiseAndSetIfChanged(ref _showSourceBadge, value);
     }
 
-    /// <summary>Compact "(enabled/disabled)" descendant mod count for groups; null for non-groups.</summary>
+    /// <summary>Compact "(enabled/total)" descendant mod count for groups; null for non-groups.</summary>
     public string? GroupCountText
     {
         get => _groupCountText;
@@ -208,7 +214,7 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
             Notify();
         }
 
-        private void Notify() => _onChanged($"({_enabled}/{_disabled})");
+        private void Notify() => _onChanged($"({_enabled}/{_enabled + _disabled})");
 
         public void Dispose()
         {

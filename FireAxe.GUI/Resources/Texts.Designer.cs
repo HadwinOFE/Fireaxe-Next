@@ -3529,6 +3529,15 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("ShowSourceBadge", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show Group Count.
+        /// </summary>
+        public static string ShowGroupCount {
+            get {
+                return ResourceManager.GetString("ShowGroupCount", resourceCulture);
+            }
+        }
         
         public static string WorkshopItemAutoUpdate {
             get {

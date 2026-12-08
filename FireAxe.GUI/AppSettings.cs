@@ -58,6 +58,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     private bool _isAutoDownloadOnCheck = false;
     private bool _isSourceBadgeVisible = true;
+    private bool _isGroupCountVisible = false;
     private string _steamApiKey = "";
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
@@ -396,6 +397,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isSourceBadgeVisible, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsGroupCountVisible
+    {
+        get => _isGroupCountVisible;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isGroupCountVisible, value))
             {
                 RequestSave = true;
             }
