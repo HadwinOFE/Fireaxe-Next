@@ -755,13 +755,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private sealed class PendingArchiveEntry
     {
-        public PendingArchiveEntry(IArchiveEntry entry, string[] segments)
+        public PendingArchiveEntry(IArchiveEntry entry, string entryKey, string[] segments)
         {
             Entry = entry;
+            EntryKey = entryKey;
             Segments = segments;
         }
 
         public IArchiveEntry Entry { get; }
+
+        public string EntryKey { get; }
 
         public string[] Segments { get; set; }
     }
@@ -786,18 +789,20 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             {
                 continue;
             }
-            if (!string.Equals(Path.GetExtension(entry.Key), ".vpk", StringComparison.OrdinalIgnoreCase))
+            string? entryKey = entry.Key;
+            if (entryKey is null
+                || !string.Equals(Path.GetExtension(entryKey), ".vpk", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
             outcome.HasVpkEntries = true;
-            var segments = SanitizeArchiveEntryPath(entry.Key);
+            var segments = SanitizeArchiveEntryPath(entryKey);
             if (segments is null)
             {
-                outcome.UnsafeEntryKeys.Add(entry.Key);
+                outcome.UnsafeEntryKeys.Add(entryKey);
                 continue;
             }
-            vpkEntries.Add(new PendingArchiveEntry(entry, segments));
+            vpkEntries.Add(new PendingArchiveEntry(entry, entryKey, segments));
         }
 
         if (vpkEntries.Count > 0
@@ -831,7 +836,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             string targetFilePath = Path.GetFullPath(Path.Join(fullTargetDirectoryPath, relativePath));
             if (!targetFilePath.StartsWith(targetDirectoryPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                outcome.UnsafeEntryKeys.Add(entry.Key);
+                outcome.UnsafeEntryKeys.Add(pendingEntry.EntryKey);
                 continue;
             }
             if (File.Exists(targetFilePath))
