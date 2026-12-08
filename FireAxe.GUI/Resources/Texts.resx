@@ -214,7 +214,7 @@
     <value>Confirm Delete</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>Are you sure you want to delete the selected items? This cannot be undone. </value>
+    <value>Are you sure you want to delete the selected items? This will move the addons to the Recycle Bin; restoring them requires manually importing them again.</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>Are you sure you want to delete the selected tags completely?</value>
