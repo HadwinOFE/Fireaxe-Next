@@ -688,6 +688,30 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public ImportResult Import(AddonGroup? group = null)
     {
+        ValidateImportGroup(group);
+        var plan = ImportScanner.Scan(ImportScanner.CreateSnapshot(this, group));
+        return ApplyImport(plan);
+    }
+
+    // B1: scan on a background thread against a snapshot of the existing
+    // tree, then apply the plan on the root TaskScheduler. The snapshot is
+    // taken synchronously on the calling thread, so call this from the
+    // scheduler thread (as the GUI does).
+    public async Task<ImportResult> ImportAsync(AddonGroup? group = null, CancellationToken cancellationToken = default)
+    {
+        ValidateImportGroup(group);
+        var snapshot = ImportScanner.CreateSnapshot(this, group);
+        var plan = await Task.Run(() => ImportScanner.Scan(snapshot, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        return await Task.Factory.StartNew(
+            () => ApplyImport(plan),
+            CancellationToken.None,
+            TaskCreationOptions.DenyChildAttach,
+            TaskScheduler).ConfigureAwait(false);
+    }
+
+    private void ValidateImportGroup(AddonGroup? group)
+    {
         this.ThrowIfInvalid();
 
         if (group is not null)
@@ -698,51 +722,69 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 throw new InvalidOperationException($"different {nameof(AddonRoot)}");
             }
         }
+    }
 
-        var fileFinder = group == null ? new AddonNodeFileFinder(this) : new AddonNodeFileFinder(group);
-        var importItems = new List<ImportItem>();
-        bool skipDir = false;
-        while (fileFinder.MoveNext(skipDir))
+    // Applies an import plan: creates groups by relative path, creates the
+    // nodes and moves files. Must run on the root TaskScheduler thread.
+    internal ImportResult ApplyImport(ImportPlan plan)
+    {
+        this.ThrowIfInvalid();
+        ValidateImportGroup(plan.BaseGroup);
+
+        var resolvedGroups = new Dictionary<string, AddonGroup?>
         {
-            skipDir = false;
-            if (fileFinder.CurrentNodeExists)
+            [""] = plan.BaseGroup,
+        };
+
+        AddonGroup? ResolveGroup(string groupRelativePath)
+        {
+            if (resolvedGroups.TryGetValue(groupRelativePath, out var resolved))
             {
-                continue;
+                return resolved;
             }
 
-            var filePath = fileFinder.CurrentFilePath;
-            var fileExtension = Path.GetExtension(filePath);
-            if (fileFinder.IsCurrentDirectory)
+            string[] segments = groupRelativePath.Split(
+                new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+            AddonGroup? currentGroup = plan.BaseGroup;
+            string currentPath = "";
+            foreach (string segment in segments)
             {
-                if (fileExtension == ".workshop")
+                currentPath = currentPath == "" ? segment : Path.Join(currentPath, segment);
+                if (resolvedGroups.TryGetValue(currentPath, out var cached))
                 {
-                    string metaInfoFilePath = Path.Join(filePath, WorkshopVpkAddon.MetaInfoFileName);
-                    WorkshopVpkMetaInfo? metaInfo = null;
-                    try
+                    currentGroup = cached;
+                    continue;
+                }
+
+                IAddonNodeContainer container = currentGroup is null ? this : currentGroup;
+                AddonGroup? childGroup = null;
+                foreach (var node in container.Nodes)
+                {
+                    if (node is AddonGroup candidate && candidate.Name == segment)
                     {
-                        if (File.Exists(metaInfoFilePath))
-                        {
-                            metaInfo = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaInfoFilePath), WorkshopVpkAddon.s_metaInfoJsonSettings);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during reading workshop meta info file: {FilePath}", metaInfoFilePath);
-                    }
-                    if (metaInfo != null)
-                    {
-                        skipDir = true;
-                        importItems.Add(new WorkshopVpkImportItem(filePath, fileFinder.GetOrCreateCurrentGroup(), metaInfo.PublishedFileId));
+                        childGroup = candidate;
+                        break;
                     }
                 }
-            }
-            else
-            {
-                if (fileExtension == ".vpk")
+                if (childGroup is null)
                 {
-                    importItems.Add(new LocalVpkImportItem(filePath, fileFinder.GetOrCreateCurrentGroup()));
+                    childGroup = AddonNode.Create<AddonGroup>(this, currentGroup);
+                    childGroup.Name = segment;
                 }
+                resolvedGroups[currentPath] = childGroup;
+                currentGroup = childGroup;
             }
+            return currentGroup;
+        }
+
+        var importItems = new List<ImportItem>(plan.Items.Count);
+        foreach (var planItem in plan.Items)
+        {
+            var group = ResolveGroup(planItem.GroupRelativePath);
+            importItems.Add(planItem.Kind == ImportPlanItemKind.Workshop
+                ? new WorkshopVpkImportItem(planItem.SourcePath, group, planItem.PublishedFileId!.Value)
+                : new LocalVpkImportItem(planItem.SourcePath, group));
         }
 
         var resultItems = new ImportResultItem[importItems.Count];

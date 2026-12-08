@@ -673,7 +673,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         AddonRoot.ImportResult result;
         try
         {
-            result = _addonRoot.Import();
+            result = await _addonRoot.ImportAsync();
         }
         catch (Exception ex)
         {

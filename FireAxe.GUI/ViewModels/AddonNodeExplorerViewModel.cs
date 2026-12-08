@@ -691,7 +691,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             AddonRoot.ImportResult result;
             try
             {
-                result = _addonRoot.Import(CurrentGroup);
+                result = await _addonRoot.ImportAsync(CurrentGroup);
             }
             catch (Exception ex)
             {
