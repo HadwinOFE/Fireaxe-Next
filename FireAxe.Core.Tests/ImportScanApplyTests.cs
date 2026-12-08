@@ -76,13 +76,13 @@ public class ImportScanApplyTests
             Assert.DoesNotContain(root.Nodes, node => node.Name == "EmptyDir");
 
             var nested = Assert.IsType<AddonGroup>(
-                Assert.Single(groupA.Nodes, node => node.Name == "Nested"));
+                Assert.Single(groupA.Children, node => node.Name == "Nested"));
             var deep = Assert.IsType<LocalVpkAddon>(
-                Assert.Single(nested.Nodes, node => node.Name == "Deep"));
+                Assert.Single(nested.Children, node => node.Name == "Deep"));
             Assert.True(File.Exists(deep.FullFilePath));
 
             var workshop = Assert.IsType<WorkshopVpkAddon>(
-                Assert.Single(groupA.Nodes, node => node.Name == "Mod"));
+                Assert.Single(groupA.Children, node => node.Name == "Mod"));
             Assert.Equal(12345UL, workshop.PublishedFileId);
             Assert.True(Directory.Exists(workshop.FullFilePath));
 
@@ -114,12 +114,12 @@ public class ImportScanApplyTests
             Assert.Equal(1, result.SuccessCount);
             Assert.Equal(0, result.FailureCount);
             var sub = Assert.IsType<AddonGroup>(
-                Assert.Single(group.Nodes, node => node.Name == "Sub"));
+                Assert.Single(group.Children, node => node.Name == "Sub"));
             var imported = Assert.IsType<LocalVpkAddon>(
-                Assert.Single(sub.Nodes, node => node.Name == "New"));
+                Assert.Single(sub.Children, node => node.Name == "New"));
             Assert.True(File.Exists(imported.FullFilePath));
             // The known node was not duplicated.
-            Assert.Single(group.Nodes, node => node.Name == "Known");
+            Assert.Single(group.Children, node => node.Name == "Known");
         }
         await root.DisposeAsync();
     }
@@ -143,9 +143,9 @@ public class ImportScanApplyTests
             Assert.Equal(0, result.FailureCount);
             var groupA = Assert.IsType<AddonGroup>(
                 Assert.Single(root.Nodes, node => node.Name == "GroupA"));
-            Assert.Equal(2, groupA.Nodes.Count);
-            Assert.NotEqual(groupA.Nodes[0].Name, groupA.Nodes[1].Name);
-            foreach (var node in groupA.Nodes)
+            Assert.Equal(2, groupA.Children.Count);
+            Assert.NotEqual(groupA.Children[0].Name, groupA.Children[1].Name);
+            foreach (var node in groupA.Children)
             {
                 Assert.True(
                     File.Exists(node.FullFilePath) || Directory.Exists(node.FullFilePath),
