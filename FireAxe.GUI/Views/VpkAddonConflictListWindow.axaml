@@ -13,14 +13,6 @@
   Title="{x:Static r:Texts.VpkConflictList}"
   Width="700" Height="700"
   WindowStartupLocation="CenterScreen">
-  <Window.Styles>
-    <Style Selector="TextBlock.EmptyHint">
-      <Setter Property="Text" Value="{x:Static r:Texts.Empty}"/>
-      <Setter Property="Margin" Value="10"/>
-      <Setter Property="HorizontalAlignment" Value="Center"/>
-      <Setter Property="VerticalAlignment" Value="Top"/>
-    </Style>
-  </Window.Styles>
   
   <DockPanel
     Margin="5">

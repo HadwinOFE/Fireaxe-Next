@@ -21,8 +21,30 @@
     <!-- Ursa stage 1 compatibility gate: theme only, no Ursa controls yet.
          Locale follows the app language via CultureManager (default zh-CN). -->
     <u-semi:SemiTheme/>
+    <!-- Shared window baseline: every window (main + secondary) sits on the
+         same token surface. DynamicResource only: App styles load before
+         Application.Resources merges CommonResources (see a73aae7). -->
     <Style Selector="Window">
       <Setter Property="Icon" Value="/Assets/AppLogo.ico"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+    </Style>
+
+    <!-- Empty-list hint, formerly copied into the problem/conflict windows. -->
+    <Style Selector="TextBlock.EmptyHint">
+      <Setter Property="Text" Value="{x:Static r:Texts.Empty}"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="Margin" Value="10"/>
+    </Style>
+
+    <!-- Vertical side-panel buttons, formerly copied into the tag windows. -->
+    <Style Selector="StackPanel.SidePanel > Button">
+      <Setter Property="Margin" Value="5"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
     
     <Style Selector="PathIcon">

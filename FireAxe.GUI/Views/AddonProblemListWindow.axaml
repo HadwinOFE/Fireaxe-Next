@@ -14,14 +14,6 @@
         WindowStartupLocation="CenterScreen">
   <DockPanel
     Margin="10">
-    <DockPanel.Styles>
-      <Style Selector="TextBlock.EmptyHint">
-        <Setter Property="Text" Value="{x:Static r:Texts.Empty}"/>
-        <Setter Property="HorizontalAlignment" Value="Center"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
-        <Setter Property="Margin" Value="15"/>
-      </Style>
-    </DockPanel.Styles>
 
     <DockPanel
       DockPanel.Dock="Top"

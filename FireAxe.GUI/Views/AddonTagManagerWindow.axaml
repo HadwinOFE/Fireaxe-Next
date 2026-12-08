@@ -15,15 +15,7 @@
     <StackPanel
       DockPanel.Dock="Right"
       Orientation="Vertical"
-      Margin="5">
-      <StackPanel.Styles>
-        <Style Selector="Button">
-          <Setter Property="Margin" Value="5"/>
-          <Setter Property="HorizontalAlignment" Value="Stretch"/>
-          <Setter Property="VerticalAlignment" Value="Top"/>
-          <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-      </StackPanel.Styles>
+      Margin="5" Classes="SidePanel">
       <Button
         Content="{x:Static r:Texts.Refresh}"
         Command="{Binding RefreshCommand}"/>
