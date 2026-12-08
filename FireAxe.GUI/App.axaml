@@ -8,6 +8,7 @@
   xmlns:dt="using:FireAxe.DataTemplates"
   xmlns:r="using:FireAxe.Resources"
   xmlns:semi="https://irihi.tech/semi"
+  xmlns:u-semi="https://irihi.tech/ursa/themes/semi"
   xmlns:sys="using:System">
 
   <Application.DataTemplates>
@@ -17,6 +18,9 @@
   <Application.Styles>
     <semi:SemiTheme/>
     <semi:SemiPopupAnimations/>
+    <!-- Ursa stage 1 compatibility gate: theme only, no Ursa controls yet.
+         Locale follows the app language via CultureManager (default zh-CN). -->
+    <u-semi:SemiTheme/>
     <Style Selector="Window">
       <Setter Property="Icon" Value="/Assets/AppLogo.ico"/>
     </Style>

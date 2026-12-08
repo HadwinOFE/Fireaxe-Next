@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Semi.Avalonia;
+using UrsaSemiTheme = Ursa.Themes.Semi.SemiTheme;
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
@@ -38,8 +39,18 @@ public sealed class CultureManager
         if (Application.Current is { } app) 
         {
             SemiTheme.OverrideLocaleResources(app, culture);
+            // Ursa 1.15.1 locale keys are exact zh-CN/en-US/fr-FR/ru-RU,
+            // while the app uses zh-Hans/en; map before overriding.
+            UrsaSemiTheme.OverrideLocaleResources(app, MapToUrsaLocale(culture));
         }
     }
 
     public void SetCurrentCulture(string? cultureStr) => SetCurrentCulture(cultureStr is null ? null : new CultureInfo(cultureStr));
+
+    private static CultureInfo MapToUrsaLocale(CultureInfo culture) => culture.TwoLetterISOLanguageName switch
+    {
+        "zh" => new CultureInfo("zh-CN"),
+        "en" => new CultureInfo("en-US"),
+        _ => culture,
+    };
 }
