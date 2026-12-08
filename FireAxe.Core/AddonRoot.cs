@@ -389,6 +389,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         var checkStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
+        // Capture counts now, while the tree is alive: the continuation below
+        // may run after this root is disposed (app close / directory switch),
+        // when GetDescendants() would report an empty tree.
+        var descendants = this.GetDescendants().ToList();
+        var summaryContext =
+            $"nodes={descendants.Count}, vpk={descendants.OfType<VpkAddon>().Count()}, workshop={descendants.OfType<WorkshopVpkAddon>().Count()}";
+
         var tasks = new List<Task>();
 
         this.CheckDescendants();
@@ -417,9 +424,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
 
             PerformanceLog.Record("check-tail", checkStopwatch.ElapsedMilliseconds);
-            var descendants = this.GetDescendants().ToList();
-            PerformanceLog.LogSummary(
-                $"nodes={descendants.Count}, vpk={descendants.OfType<VpkAddon>().Count()}, workshop={descendants.OfType<WorkshopVpkAddon>().Count()}");
+            PerformanceLog.LogSummary(summaryContext);
         }, TaskScheduler);
     }
 

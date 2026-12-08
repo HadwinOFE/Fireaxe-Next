@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 
 namespace FireAxe;
 
@@ -44,9 +45,19 @@ public static class PerformanceLog
         Log.Information("[Perf] {Stage}: {ElapsedMs} ms", stage, elapsedMs);
     }
 
-    /// <summary>One summary line with all recorded stages plus caller-supplied context.</summary>
+    private static int s_summaryLogged;
+
+    /// <summary>
+    /// One summary line with all recorded stages plus caller-supplied context.
+    /// Logged once per process: the summary is a startup diagnostic, and every
+    /// later manual check would otherwise repeat it.
+    /// </summary>
     public static void LogSummary(string context)
     {
+        if (Interlocked.Exchange(ref s_summaryLogged, 1) != 0)
+        {
+            return;
+        }
         var stages = string.Join(", ", s_stageElapsedMs
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => $"{pair.Key}={pair.Value}ms"));
