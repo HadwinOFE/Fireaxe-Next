@@ -34,6 +34,15 @@
           Width="16" Height="16"
           HorizontalAlignment="Right"
           VerticalAlignment="Bottom"/>
+        <Path
+          Data="{StaticResource icon_folder}"
+          IsVisible="{Binding ShowGroupBadge}"
+          Stretch="Uniform"
+          Fill="{DynamicResource brush_foreground}"
+          Margin="2"
+          Width="16" Height="16"
+          HorizontalAlignment="Right"
+          VerticalAlignment="Bottom"/>
       </Panel>
       <Panel Height="30">
         <TextBlock

@@ -261,7 +261,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         CreateRefAddonsBasedOnSelectedCommand = ReactiveCommand.Create(() => { CreateRefAddonsBasedOnSelected(); }, this.WhenAnyValue(x => x.HasSelection));
 
-        DeleteCommand = ReactiveCommand.CreateFromTask<bool>(DeleteSelectionAsync, this.WhenAnyValue(x => x.HasSelection));
+        DeleteCommand = ReactiveCommand.CreateFromTask(DeleteSelectionAsync, this.WhenAnyValue(x => x.HasSelection));
 
         var hasSelectedWorkshopVpkAddon = _selectedNodes.ObserveCollectionChanges()
             .Select(_ => SelectedNodes.SelectMany(addon => addon.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>().Any());
@@ -548,7 +548,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<Unit, Unit> CreateRefAddonsBasedOnSelectedCommand { get; }
 
-    public ReactiveCommand<bool, Unit> DeleteCommand { get; }
+    public ReactiveCommand<Unit, Unit> DeleteCommand { get; }
 
     public ReactiveCommand<Unit, Unit> SetAutoUpdateStrategyToDefaultRecursivelyCommand { get; }
 
@@ -920,7 +920,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         return cleanSegments.Count > 0 ? cleanSegments.ToArray() : null;
     }
 
-    public Interaction<bool, bool> ConfirmDeleteInteraction { get; } = new();
+    public Interaction<Unit, bool> ConfirmDeleteInteraction { get; } = new();
 
     public Interaction<IEnumerable<(Task, string)>, Unit> ShowDeletionProgressInteraction { get; } = new();
 
@@ -1256,11 +1256,11 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    private async Task DeleteSelectionAsync(bool retainFile)
+    private async Task DeleteSelectionAsync()
     {
         this.ThrowIfInvalid();
 
-        bool confirm = await ConfirmDeleteInteraction.Handle(retainFile);
+        bool confirm = await ConfirmDeleteInteraction.Handle(Unit.Default);
         if (!confirm)
         {
             return;
@@ -1276,14 +1276,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         {
             var node = selectedNodes[i];
             var nodePath = node.NodePath;
-            if (retainFile)
-            {
-                operations[i] = (node.DestroyAsync(), nodePath);
-            }
-            else
-            {
-                operations[i] = (node.DestroyWithFileAsync(), nodePath);
-            }
+            operations[i] = (node.DestroyWithFileAsync(), nodePath);
         }
         await ShowDeletionProgressInteraction.Handle(operations);
     }

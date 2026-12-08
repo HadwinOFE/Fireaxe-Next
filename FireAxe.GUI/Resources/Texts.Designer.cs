@@ -846,20 +846,11 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Delete and Retain Files.
+        ///   Looks up a localized string similar to Delete Permanently.
         /// </summary>
-        public static string DeleteAndRetainFile {
+        public static string PermanentDelete {
             get {
-                return ResourceManager.GetString("DeleteAndRetainFile", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Delete Completely.
-        /// </summary>
-        public static string DeleteCompletely {
-            get {
-                return ResourceManager.GetString("DeleteCompletely", resourceCulture);
+                return ResourceManager.GetString("PermanentDelete", resourceCulture);
             }
         }
         
@@ -2957,15 +2948,6 @@ namespace FireAxe.Resources {
         public static string RetainAll {
             get {
                 return ResourceManager.GetString("RetainAll", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to If you do this, files will be retained..
-        /// </summary>
-        public static string RetainFileMessage {
-            get {
-                return ResourceManager.GetString("RetainFileMessage", resourceCulture);
             }
         }
         

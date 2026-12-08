@@ -118,13 +118,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         viewModel.ConfirmDeleteInteraction.RegisterHandler(async (context) =>
         {
-            bool retainFile = context.Input;
-            string message = Texts.ConfirmDeleteMessage;
-            if (retainFile)
-            {
-                message += '\n' + Texts.RetainFileMessage;
-            }
-            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), message, Texts.ConfirmDelete);
+            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmDeleteMessage, Texts.ConfirmDelete);
             context.SetOutput(result);
         }).DisposeWith(disposables);
 
@@ -350,7 +344,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 if (e.Key == Key.Delete)
                 {
                     e.Handled = true;
-                    await viewModel.DeleteCommand.Execute(false);
+                    await viewModel.DeleteCommand.Execute();
                 }
                 else if (e.Key == Key.F2)
                 {

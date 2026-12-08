@@ -30,6 +30,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private ObservableAsPropertyHelper<bool>? _shouldShowFolderIcon = null;
     private ObservableAsPropertyHelper<bool>? _shouldShowUnknownIcon = null; 
     private ObservableAsPropertyHelper<bool>? _shouldShowImage = null;
+    private ObservableAsPropertyHelper<bool>? _showGroupBadge = null;
 
     private static readonly SemaphoreSlim s_imageLoadGate = new(4);
 
@@ -137,6 +138,13 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                 .Select(((AddonNode? Addon, bool HasImage) args) => args.Addon is not null && !args.HasImage && IsAddonDefaultIconFolder(args.Addon))
                 .ToProperty(this, nameof(ShouldShowFolderIcon));
             this.RaisePropertyChanged(nameof(ShouldShowFolderIcon));
+            // Groups with a custom preview image get a folder badge so they
+            // remain distinguishable from mods; groups without one already
+            // show the folder icon itself.
+            _showGroupBadge = addonObservable.CombineLatest(hasImageObservable)
+                .Select(((AddonNode? Addon, bool HasImage) args) => args.Addon is not null && args.HasImage && IsAddonDefaultIconFolder(args.Addon))
+                .ToProperty(this, nameof(ShowGroupBadge));
+            this.RaisePropertyChanged(nameof(ShowGroupBadge));
 
             Refresh();
 
@@ -150,6 +158,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                 Utils.DisposeAndSetNull(ref _shouldShowUnknownIcon);
                 Utils.DisposeAndSetNull(ref _shouldShowImage);
                 Utils.DisposeAndSetNull(ref _shouldShowFolderIcon);
+                Utils.DisposeAndSetNull(ref _showGroupBadge);
 
                 Image = null;
 
@@ -232,6 +241,8 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     public bool ShouldShowUnknownIcon => _shouldShowUnknownIcon?.Value ?? false;
 
     public bool ShouldShowImage => _shouldShowImage?.Value ?? false;
+
+    public bool ShowGroupBadge => _showGroupBadge?.Value ?? false;
 
     public ReactiveCommand<Unit, Unit> ToggleEnabledCommand { get; }
 
