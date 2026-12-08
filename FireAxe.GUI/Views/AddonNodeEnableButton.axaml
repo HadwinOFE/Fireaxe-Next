@@ -31,7 +31,7 @@
     <Path
       Name="icon"
       Stretch="Uniform"
-      Stroke="{DynamicResource brush_enable_button_stroke}"
+      Stroke="{DynamicResource color_text}"
       StrokeThickness="0.5"
       Width="25"
       Height="25"

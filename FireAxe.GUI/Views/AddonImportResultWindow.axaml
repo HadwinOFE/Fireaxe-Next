@@ -21,14 +21,14 @@
       <PathIcon
         IsVisible="{Binding ImportResult.HasFailure, FallbackValue=False}"
         Data="{StaticResource icon_warning}"
-        Foreground="{DynamicResource brush_warning}"
+        Foreground="{DynamicResource color_warning}"
         Margin="0, 0, 5, 0"/>
       <TextBlock
         Text="{Binding Message, FallbackValue=message}"
         VerticalAlignment="Center"/>
     </StackPanel>
     <Border
-      BorderBrush="Gray"
+      BorderBrush="{DynamicResource color_border}"
       BorderThickness="2"
       CornerRadius="3"
       Padding="10">

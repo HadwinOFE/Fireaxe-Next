@@ -16,7 +16,7 @@
       <PathIcon
         IsVisible="{Binding HasFailedOperation, FallbackValue=False}"
         Data="{StaticResource icon_warning}"
-        Foreground="{DynamicResource brush_warning}"
+        Foreground="{DynamicResource color_warning}"
         Margin="2.5"/>
       <TextBlock
         Text="{Binding $parent[v:OperationsProgressView].Message}"

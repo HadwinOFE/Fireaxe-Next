@@ -45,7 +45,7 @@
           IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}">
           <PathIcon
             Data="{StaticResource icon_warning}"
-            Foreground="{DynamicResource brush_warning}"/>
+            Foreground="{DynamicResource color_warning}"/>
           <Control Width="5"/>
           <TextBlock
             Text="{Binding AddonRoot.ProblemCount, StringFormat={x:Static r:Texts.ProblemsFoundWithCount}}"
@@ -56,7 +56,7 @@
           IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
           <PathIcon
             Data="{StaticResource icon_checkmark}"
-            Foreground="Green"/>
+            Foreground="{DynamicResource color_success}"/>
           <Control Width="5"/>
           <TextBlock
             Text="{x:Static r:Texts.NoProblemFound}"
@@ -77,7 +77,7 @@
     </DockPanel>
 
     <Border
-      BorderBrush="Gray"
+      BorderBrush="{DynamicResource color_border}"
       BorderThickness="2">
       <ScrollViewer>
         <Panel>

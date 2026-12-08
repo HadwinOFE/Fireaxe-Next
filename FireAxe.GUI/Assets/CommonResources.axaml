@@ -14,8 +14,6 @@
     Every control should reference these tokens (via DynamicResource) instead of
     hard-coding colors, so both themes stay coherent automatically.
 
-    Legacy keys (brush_foreground, brush_background, ...) are kept as aliases so
-    existing views keep working while being migrated gradually.
   -->
 
   <ResourceDictionary.ThemeDictionaries>
@@ -42,6 +40,7 @@
       <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
 
       <!-- Semantic -->
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
@@ -51,14 +50,6 @@
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
 
-      <!-- Legacy aliases -->
-      <SolidColorBrush x:Key="brush_foreground">#FF1D2129</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background">#FFFFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_enable_button_stroke">#FF1D2129</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FFE8F0FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FFD6E4FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF3370FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_warning">#FFFF7D00</SolidColorBrush>
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Light">
@@ -78,6 +69,7 @@
       <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
@@ -86,13 +78,6 @@
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
 
-      <SolidColorBrush x:Key="brush_foreground">#FF1D2129</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background">#FFFFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_enable_button_stroke">#FF1D2129</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FFE8F0FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FFD6E4FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF3370FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_warning">#FFFF7D00</SolidColorBrush>
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -112,6 +97,7 @@
       <SolidColorBrush x:Key="color_accent_hover">#FF6699FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_active">#FF3370FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FF2B3A5E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_subtle_hover">#FF34466E</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF23C343</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF9A2E</SolidColorBrush>
@@ -120,13 +106,6 @@
       <SolidColorBrush x:Key="color_warning_subtle">#FF3D3020</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FF3D2424</SolidColorBrush>
 
-      <SolidColorBrush x:Key="brush_foreground">#FFE5E6EB</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background">#FF232324</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_enable_button_stroke">#FFE5E6EB</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected">#FF2B3A5E</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_background_addon_list_item_selected_pointerover">#FF34466E</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_border_addon_list_item_selected">#FF4C82FF</SolidColorBrush>
-      <SolidColorBrush x:Key="brush_warning">#FFFF9A2E</SolidColorBrush>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

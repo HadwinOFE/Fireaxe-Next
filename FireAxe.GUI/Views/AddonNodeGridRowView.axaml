@@ -31,7 +31,7 @@
         IsVisible="{Binding GroupCountText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
         Margin="6, 0, 0, 0"
         VerticalAlignment="Center"
-        Foreground="{DynamicResource brush_foreground}"/>
+        Foreground="{DynamicResource color_text}"/>
     </StackPanel>
     <Panel
       Grid.Column="2"
@@ -75,14 +75,14 @@
         Grid.Column="0"
         Data="{StaticResource icon_warning}"
         IsVisible="{Binding Addon.Problems.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
-        Foreground="{DynamicResource brush_warning}"
+        Foreground="{DynamicResource color_warning}"
         Width="20" Height="20"
         Margin="5, 0, 5, 0"/>
       <PathIcon
         Grid.Column="1"
         Data="{StaticResource icon_steam}"
         IsVisible="{Binding ShowSourceBadge}"
-        Foreground="{DynamicResource brush_foreground}"
+        Foreground="{DynamicResource color_text}"
         Width="18" Height="18"
         Margin="5, 0, 5, 0"/>
       <v:AddonNodeEnableButton Grid.Column="2"/>

@@ -21,7 +21,7 @@
         Orientation="Horizontal">
         <PathIcon
           Data="{StaticResource icon_warning}"
-          Foreground="{DynamicResource brush_warning}"
+          Foreground="{DynamicResource color_warning}"
           Margin="5, 0, 5, 0"/>
         <TextBlock
           Text="{x:Static r:Texts.MissingAddon}"

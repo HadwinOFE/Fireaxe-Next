@@ -27,7 +27,7 @@
       HorizontalContentAlignment="Center"
       Margin="5"/>
     <Border
-      BorderBrush="Gray"
+      BorderBrush="{DynamicResource color_border}"
       BorderThickness="2"
       CornerRadius="3">
       <ScrollViewer>
@@ -48,7 +48,7 @@
                     <TextBlock
                       Text="{x:Static r:Texts.FailedToFix}"
                       IsVisible="{Binding FixException, Converter={x:Static ObjectConverters.IsNotNull}}"
-                      Foreground="{DynamicResource brush_warning}"
+                      Foreground="{DynamicResource color_warning}"
                       VerticalAlignment="Center"/>
                   </StackPanel>
 
