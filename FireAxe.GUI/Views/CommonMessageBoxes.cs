@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using System.IO;
 using Serilog;
+using Ursa.Controls;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -139,17 +140,15 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(message);
         title ??= Texts.Confirm;  
 
-        var result = await MessageBoxManager.GetMessageBoxStandard(new MessageBoxStandardParams()
-        {
-            ContentTitle = title,
-            ContentMessage = message,
-            ButtonDefinitions = ButtonEnum.YesNo,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            EnterDefaultButton = ClickEnum.Yes
-        }).ShowWindowDialogAsync(ownerWindow);
-        return result == ButtonResult.Yes;
+        // Ursa MessageBoxWindow: CenterOwner via theme, Enter defaults to Yes.
+        var result = await MessageBox.ShowAsync(ownerWindow, message, title,
+            MessageBoxIcon.None, MessageBoxButton.YesNo);
+        return result == MessageBoxResult.Yes;
     }
 
+    // Retained on MessageBox.Avalonia: Ursa 1.15.1 MessageBox has no custom
+    // button texts (only OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort
+    // cannot be expressed without changing the labels.
     public static async Task<OperationInterruptReply> GetOperationInterruptReply(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
@@ -200,17 +199,8 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(message);
         title ??= Texts.Error;
 
-        return MessageBoxManager.GetMessageBoxCustom(new MessageBoxCustomParams
-        {
-            ButtonDefinitions =
-            [
-                new ButtonDefinition { Name = Texts.Ok, IsDefault = true }
-            ],
-            ContentTitle = title,
-            ContentMessage = message,
-            Icon = Icon.Error,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        }).ShowWindowDialogAsync(ownerWindow);
+        return MessageBox.ShowAsync(ownerWindow, message, title,
+            MessageBoxIcon.Error, MessageBoxButton.OK);
     }
 
     public static Task ShowException(Window ownerWindow, Exception exception, string? message = null, string? title = null)
@@ -227,18 +217,11 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(message);
         title ??= "";
 
-        return MessageBoxManager.GetMessageBoxCustom(new MessageBoxCustomParams
-        {
-            ButtonDefinitions =
-            [
-                new ButtonDefinition { Name = Texts.Ok, IsDefault = true }
-            ],
-            ContentTitle = title,
-            ContentMessage = message,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        }).ShowWindowDialogAsync(ownerWindow);
+        return MessageBox.ShowAsync(ownerWindow, message, title,
+            MessageBoxIcon.None, MessageBoxButton.OK);
     }
 
+    // Retained on MessageBox.Avalonia: Ursa 1.15.1 MessageBox has no input field.
     public static async Task<string?> Input(Window ownerWindow, string message, string title, string defaultValue = "")
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
