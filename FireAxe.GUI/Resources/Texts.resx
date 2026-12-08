@@ -255,6 +255,9 @@
   <data name="Delete" xml:space="preserve">
     <value>Delete</value>
   </data>
+  <data name="DeleteCompletely" xml:space="preserve">
+    <value>Delete Completely</value>
+  </data>
   <data name="PermanentDelete" xml:space="preserve">
     <value>Delete Permanently</value>
   </data>

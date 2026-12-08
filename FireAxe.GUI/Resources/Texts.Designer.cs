@@ -846,6 +846,15 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Delete Completely.
+        /// </summary>
+        public static string DeleteCompletely {
+            get {
+                return ResourceManager.GetString("DeleteCompletely", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Delete Permanently.
         /// </summary>
         public static string PermanentDelete {

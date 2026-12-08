@@ -255,6 +255,9 @@
   <data name="Delete" xml:space="preserve">
     <value>删除</value>
   </data>
+  <data name="DeleteCompletely" xml:space="preserve">
+    <value>彻底删除</value>
+  </data>
   <data name="PermanentDelete" xml:space="preserve">
     <value>永久删除</value>
   </data>
