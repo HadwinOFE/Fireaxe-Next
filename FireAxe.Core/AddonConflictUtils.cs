@@ -101,13 +101,36 @@ public static class AddonConflictUtils
         return files;
     }
 
-    public static Task<VpkAddonConflictResult> CheckVpkConflictsAsync(IEnumerable<AddonNode> addons, VpkAddonConflictCheckSettings? settings = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Snapshot of everything the conflict scan needs, captured from the live
+    /// node tree. <see cref="CreateSnapshot"/> must run on the calling
+    /// (scheduler) thread; the scan itself only reads this snapshot.
+    /// </summary>
+    internal sealed class VpkConflictSnapshot
+    {
+        internal required IReadOnlyList<VpkConflictSnapshotItem> Items { get; init; }
+    }
+
+    internal sealed class VpkConflictSnapshotItem
+    {
+        internal required VpkAddon Addon { get; init; }
+        internal required string VpkPath { get; init; }
+        internal required int Priority { get; init; }
+        internal required IReadOnlySet<string> IgnoredFiles { get; init; }
+    }
+
+    /// <summary>
+    /// Reads the live node tree (enabled-in-hierarchy traversal, reference
+    /// resolution, VPK paths, priorities, ignored files) into a snapshot.
+    /// Must be called on the calling (scheduler) thread; do not call from a
+    /// background scan.
+    /// </summary>
+    internal static VpkConflictSnapshot CreateSnapshot(IEnumerable<AddonNode> addons)
     {
         ArgumentNullException.ThrowIfNull(addons);
-        settings ??= VpkAddonConflictCheckSettings.Default;
 
-        var vpkItems = new List<VpkItem>();
-        var vpkItemByAddon = new Dictionary<VpkAddon, VpkItem>();
+        var items = new List<VpkConflictSnapshotItem>();
+        var itemIndexByAddon = new Dictionary<VpkAddon, int>();
         foreach (var addon in addons.SelectMany(addon => addon.GetAllNodesEnabledInHierarchy()))
         {
             AddonNode? actualAddon;
@@ -123,19 +146,47 @@ public static class AddonConflictUtils
             {
                 if (actualVpkAddon.VpkFilePath is { } vpkPath)
                 {
-                    if (vpkItemByAddon.TryGetValue(actualVpkAddon, out var existingItem))
+                    if (itemIndexByAddon.TryGetValue(actualVpkAddon, out var existingIndex))
                     {
-                        existingItem.Priority = Math.Max(existingItem.Priority, addon.PriorityInHierarchy);
+                        var existingItem = items[existingIndex];
+                        if (addon.PriorityInHierarchy > existingItem.Priority)
+                        {
+                            items[existingIndex] = new VpkConflictSnapshotItem
+                            {
+                                Addon = existingItem.Addon,
+                                VpkPath = existingItem.VpkPath,
+                                Priority = addon.PriorityInHierarchy,
+                                IgnoredFiles = existingItem.IgnoredFiles,
+                            };
+                        }
                     }
                     else
                     {
-                        var newItem = new VpkItem(addon, actualVpkAddon, vpkPath);
-                        vpkItems.Add(newItem);
-                        vpkItemByAddon[actualVpkAddon] = newItem;
+                        itemIndexByAddon[actualVpkAddon] = items.Count;
+                        items.Add(new VpkConflictSnapshotItem
+                        {
+                            Addon = actualVpkAddon,
+                            VpkPath = vpkPath,
+                            Priority = addon.PriorityInHierarchy,
+                            IgnoredFiles = actualVpkAddon.ConflictIgnoringFiles.ToImmutableHashSet(),
+                        });
                     }
                 }
             }
         }
+
+        return new VpkConflictSnapshot { Items = items };
+    }
+
+    /// <summary>
+    /// Pure background scan over a snapshot: reads VPK file lists and computes
+    /// conflicts. Touches no live node state.
+    /// </summary>
+    internal static Task<VpkAddonConflictResult> ScanConflictsAsync(VpkConflictSnapshot snapshot, VpkAddonConflictCheckSettings? settings = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        settings ??= VpkAddonConflictCheckSettings.Default;
+        var vpkItems = snapshot.Items;
 
         return Task.Run(
             () =>
@@ -234,21 +285,13 @@ public static class AddonConflictUtils
         );
     }
 
-    private class VpkItem
+    public static Task<VpkAddonConflictResult> CheckVpkConflictsAsync(IEnumerable<AddonNode> addons, VpkAddonConflictCheckSettings? settings = null, CancellationToken cancellationToken = default)
     {
-        public readonly VpkAddon Addon;
-        public readonly string VpkPath;
-        public int Priority;
-        public readonly IReadOnlySet<string> IgnoredFiles;
-
-        public VpkItem(AddonNode addon, VpkAddon actualAddon, string vpkPath)
-        {
-            Addon = actualAddon;
-            VpkPath = vpkPath;
-            Priority = addon.PriorityInHierarchy;
-            IgnoredFiles = actualAddon.ConflictIgnoringFiles.ToImmutableHashSet();
-        }
+        // Snapshot on the calling thread, scan in the background.
+        var snapshot = CreateSnapshot(addons);
+        return ScanConflictsAsync(snapshot, settings, cancellationToken);
     }
+
 }
 
 public class VpkAddonConflictResult

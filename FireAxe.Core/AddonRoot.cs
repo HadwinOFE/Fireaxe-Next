@@ -435,17 +435,11 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         _checkVpkConflictsCts ??= new();
         var cancellationToken = _checkVpkConflictsCts.Token;
 
-        var rawTask = AddonConflictUtils.CheckVpkConflictsAsync(Nodes, VpkAddonConflictCheckSettings, cancellationToken);
-
-        foreach (var addon in this.GetDescendants())
-        {
-            if (addon is VpkAddon vpkAddon)
-            {
-                vpkAddon.InvalidateProblem<VpkAddonConflictProblem>();
-                vpkAddon._conflictingAddonIdsWithFiles.Clear();
-                vpkAddon._conflictingFilesWithAddonIds.Clear();
-            }
-        }
+        // Snapshot on the calling (scheduler) thread, scan in the
+        // background, apply on the scheduler. Stale conflict state is
+        // invalidated in the apply phase, not before the scan.
+        var snapshot = AddonConflictUtils.CreateSnapshot(Nodes);
+        var rawTask = AddonConflictUtils.ScanConflictsAsync(snapshot, VpkAddonConflictCheckSettings, cancellationToken);
 
         var addonTaskCreator = this.GetValidTaskCreator();
 
@@ -454,6 +448,16 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             var conflictResult = await rawTask.ConfigureAwait(false);
             await addonTaskCreator.StartNew(self =>
             {
+                foreach (var addon in self.GetDescendants())
+                {
+                    if (addon is VpkAddon vpkAddon)
+                    {
+                        vpkAddon.InvalidateProblem<VpkAddonConflictProblem>();
+                        vpkAddon._conflictingAddonIdsWithFiles.Clear();
+                        vpkAddon._conflictingFilesWithAddonIds.Clear();
+                    }
+                }
+
                 if (conflictResult.HasConflict)
                 {
                     foreach (var vpkAddon in conflictResult.ConflictingAddons)
