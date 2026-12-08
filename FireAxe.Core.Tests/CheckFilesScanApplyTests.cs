@@ -44,7 +44,7 @@ public class CheckFilesScanApplyTests
     }
 
     [Fact]
-    public async Task Check_GroupDirectory_MissingThenPresent()
+    public async Task Check_GroupDirectory_TypeMismatchThenPresent()
     {
         using var temp = new TempDirectory();
         var root = CreateRoot(temp.Path);
@@ -53,11 +53,20 @@ public class CheckFilesScanApplyTests
             var group = AddonNode.Create<AddonGroup>(root);
             group.Name = "MyGroup";
 
+            // AddonGroup.OnCheck auto-creates a missing directory, so a plain
+            // missing directory never produces a problem. A regular file at
+            // the group path cannot be auto-created over and must surface as
+            // a ShouldBeDirectory mismatch via the scan/apply path.
+            await File.WriteAllBytesAsync(group.FullFilePath, new byte[1]);
             group.Check();
             Assert.NotNull(group.CheckTask);
             await group.CheckTask;
-            Assert.Contains(group.Problems, p => p is AddonFileMissingProblem);
+            Assert.Contains(group.Problems, p => p is AddonFileMissingProblem
+            {
+                FileTypeMismatch: AddonFileTypeMismatch.ShouldBeDirectory
+            });
 
+            File.Delete(group.FullFilePath);
             Directory.CreateDirectory(group.FullFilePath);
             group.Check();
             Assert.NotNull(group.CheckTask);
@@ -74,7 +83,13 @@ public class CheckFilesScanApplyTests
         var root = CreateRoot(temp.Path);
         using (root.BlockAutoCheck())
         {
-            var dependency = AddonNode.Create<LocalVpkAddon>(root);
+            // AddonDependencyProblem auto-fixes by enabling dependencies, so a
+            // plain disabled dependency never leaves a problem behind. Put the
+            // dependency in a disabled group: auto-fix sets IsEnabled but it
+            // stays disabled in hierarchy, so the problem must be applied.
+            var group = AddonNode.Create<AddonGroup>(root);
+            group.Name = "Deps";
+            var dependency = AddonNode.Create<LocalVpkAddon>(root, group);
             dependency.Name = "Dependency";
             var main = AddonNode.Create<LocalVpkAddon>(root);
             main.Name = "Main";
@@ -84,7 +99,7 @@ public class CheckFilesScanApplyTests
             main.CheckDependencies();
             Assert.Contains(main.Problems, p => p is AddonDependencyProblem);
 
-            dependency.IsEnabled = true;
+            group.IsEnabled = true;
             main.CheckDependencies();
             Assert.DoesNotContain(main.Problems, p => p is AddonDependencyProblem);
         }
