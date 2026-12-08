@@ -855,6 +855,24 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Confirm Permanent Delete.
+        /// </summary>
+        public static string ConfirmPermanentDelete {
+            get {
+                return ResourceManager.GetString("ConfirmPermanentDelete", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Are you sure you want to permanently delete the selected items? Files will be deleted directly without going to the Recycle Bin. This cannot be undone..
+        /// </summary>
+        public static string ConfirmPermanentDeleteMessage {
+            get {
+                return ResourceManager.GetString("ConfirmPermanentDeleteMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Delete Redundant VPK files.
         /// </summary>
         public static string DeleteRedundantVpkFiles {

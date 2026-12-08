@@ -258,6 +258,12 @@
   <data name="PermanentDelete" xml:space="preserve">
     <value>永久删除</value>
   </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>确认永久删除</value>
+  </data>
+  <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
+    <value>你确定要永久删除选中的项目吗？文件将直接删除，不经过回收站，此操作无法撤销。</value>
+  </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>（包括所有模组中的标签）</value>
   </data>

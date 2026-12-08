@@ -258,6 +258,12 @@
   <data name="PermanentDelete" xml:space="preserve">
     <value>Delete Permanently</value>
   </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Confirm Permanent Delete</value>
+  </data>
+  <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
+    <value>Are you sure you want to permanently delete the selected items? Files will be deleted directly without going to the Recycle Bin. This cannot be undone.</value>
+  </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>(Include tags in all addons)</value>
   </data>

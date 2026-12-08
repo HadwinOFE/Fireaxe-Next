@@ -122,6 +122,12 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             context.SetOutput(result);
         }).DisposeWith(disposables);
 
+        viewModel.ConfirmPermanentDeleteInteraction.RegisterHandler(async (context) =>
+        {
+            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmPermanentDeleteMessage, Texts.ConfirmPermanentDelete);
+            context.SetOutput(result);
+        }).DisposeWith(disposables);
+
         viewModel.ShowMoveExceptionInteraction.RegisterHandler(async context =>
         {
             (Exception exception, string name) = context.Input;

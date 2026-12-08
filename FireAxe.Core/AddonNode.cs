@@ -979,7 +979,11 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         return resultTask;
     }
 
-    public async Task DestroyWithFileAsync()
+    public Task DestroyWithFileAsync() => DestroyWithFileAsync(permanent: false);
+
+    public Task DestroyPermanentlyAsync() => DestroyWithFileAsync(permanent: true);
+
+    private async Task DestroyWithFileAsync(bool permanent)
     {
         if (!IsValid)
         {
@@ -1001,12 +1005,19 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             {
                 if (FileSystemUtils.Exists(pathToDelete))
                 {
-                    FileSystemUtils.MoveToRecycleBin(pathToDelete);
+                    if (permanent)
+                    {
+                        FileSystemUtils.Delete(pathToDelete);
+                    }
+                    else
+                    {
+                        FileSystemUtils.MoveToRecycleBin(pathToDelete);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Exception occurred during moving file to recycle bin: {FilePath}", pathToDelete);
+                Log.Error(ex, permanent ? "Exception occurred during permanently deleting file: {FilePath}" : "Exception occurred during moving file to recycle bin: {FilePath}", pathToDelete);
             }
         }
     }

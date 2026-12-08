@@ -401,7 +401,8 @@
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding DeleteCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.Delete}" Command="{Binding DeleteCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding PermanentDeleteCommand}"/>
           
           <Separator/>
 
