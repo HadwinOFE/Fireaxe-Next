@@ -1439,7 +1439,9 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 tasks.Add(checkTask);
             }
 
-            foreach (var node in Nodes)
+            // Snapshot: DestroyAsync synchronously removes the node from Nodes,
+            // so enumerating Nodes directly throws "Collection was modified".
+            foreach (var node in Nodes.ToArray())
             {
                 tasks.Add(node.DestroyAsync());
             }

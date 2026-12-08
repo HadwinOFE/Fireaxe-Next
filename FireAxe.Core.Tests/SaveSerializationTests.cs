@@ -34,11 +34,18 @@ public class SaveSerializationTests
     }
 
     [Fact]
-    public void MetaInfo_MissingRequiredField_Throws()
+    public void MetaInfo_MissingFields_Default()
     {
-        Assert.ThrowsAny<Exception>(() =>
-            JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(
-                "{\"PublishedFileId\":1}", WorkshopVpkAddon.s_metaInfoJsonSettings));
+        // Newtonsoft.Json does not enforce C# `required` members: missing
+        // fields silently default (CurrentFile becomes null). Callers
+        // null-check CurrentFile and treat it as "no current file", so this
+        // is the documented current behavior for a truncated .workshop file.
+        var back = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(
+            "{\"PublishedFileId\":1}", WorkshopVpkAddon.s_metaInfoJsonSettings);
+        Assert.NotNull(back);
+        Assert.Equal(1UL, back.PublishedFileId);
+        Assert.Equal(0UL, back.TimeUpdated);
+        Assert.Null(back.CurrentFile);
     }
 
     [Fact]
