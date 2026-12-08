@@ -1,0 +1,268 @@
+using Newtonsoft.Json;
+using Xunit;
+
+namespace FireAxe.Core.Tests;
+
+public class WorkshopCheckDecisionTests
+{
+    private static WorkshopVpkMetaInfo Meta(ulong id = 42, ulong timeUpdated = 100) => new()
+    {
+        PublishedFileId = id,
+        TimeUpdated = timeUpdated,
+        CurrentFile = "mod.vpk",
+    };
+
+    private static WorkshopCheckDecision Decide(
+        WorkshopVpkMetaInfo? meta,
+        bool currentFileExists = true,
+        bool isAutoUpdate = false,
+        bool forceDownload = false,
+        bool isAutoDownloadOnCheck = false,
+        ulong detailsTimeUpdated = 100) =>
+        WorkshopCheckScanner.Decide(meta, 42, detailsTimeUpdated, currentFileExists, isAutoUpdate, forceDownload, isAutoDownloadOnCheck);
+
+    [Fact]
+    public void NoMeta_NeedsDownload_FileMissing_CheckOnlyByDefault()
+    {
+        var decision = Decide(null, currentFileExists: false);
+        Assert.True(decision.NeedDownload);
+        Assert.True(decision.FileMissing);
+        Assert.False(decision.UpdateAvailable);
+        Assert.True(decision.ShouldDownload);
+        Assert.True(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void NoMeta_AutoDownloadOnCheck_Downloads()
+    {
+        var decision = Decide(null, currentFileExists: false, isAutoDownloadOnCheck: true);
+        Assert.True(decision.ShouldDownload);
+        Assert.False(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void UpToDate_NoDownload()
+    {
+        var decision = Decide(Meta());
+        Assert.False(decision.NeedDownload);
+        Assert.False(decision.UpdateAvailable);
+        Assert.False(decision.FileMissing);
+        Assert.False(decision.ShouldDownload);
+        Assert.False(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void UpdateAvailable_NoAutoUpdate_CheckOnlyUpdateLabel()
+    {
+        var decision = Decide(Meta(), detailsTimeUpdated: 200);
+        Assert.True(decision.UpdateAvailable);
+        Assert.False(decision.NeedDownload);
+        Assert.False(decision.FileMissing);
+        Assert.False(decision.ShouldDownload);
+        Assert.True(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void UpdateAvailable_AutoUpdate_NeedsDownload_StillCheckOnly()
+    {
+        var decision = Decide(Meta(), isAutoUpdate: true, detailsTimeUpdated: 200);
+        Assert.True(decision.UpdateAvailable);
+        Assert.True(decision.NeedDownload);
+        Assert.False(decision.FileMissing);
+        Assert.True(decision.ShouldDownload);
+        Assert.True(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void UpdateAvailable_AutoDownloadOnCheck_WithoutAutoUpdate_NoDownload()
+    {
+        // Preserved quirk: auto-download-on-check alone does not download
+        // an update-only item; needDownload requires auto-update.
+        var decision = Decide(Meta(), isAutoDownloadOnCheck: true, detailsTimeUpdated: 200);
+        Assert.True(decision.UpdateAvailable);
+        Assert.False(decision.ShouldDownload);
+        Assert.False(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void MissingCurrentFile_NeedsDownload_FileMissing()
+    {
+        var decision = Decide(Meta(), currentFileExists: false);
+        Assert.True(decision.NeedDownload);
+        Assert.True(decision.FileMissing);
+        Assert.True(decision.IsCheckOnly);
+    }
+
+    [Fact]
+    public void MetaIdMismatch_NeedsDownload_FileMissing()
+    {
+        var decision = Decide(Meta(id: 7));
+        Assert.True(decision.NeedDownload);
+        Assert.True(decision.FileMissing);
+    }
+
+    [Fact]
+    public void ForceDownload_AlwaysDownloads_NeverCheckOnly()
+    {
+        var decision = Decide(Meta(), forceDownload: true);
+        Assert.False(decision.NeedDownload);
+        Assert.True(decision.ShouldDownload);
+        Assert.False(decision.IsCheckOnly);
+    }
+}
+
+public class WorkshopCheckScannerTests
+{
+    private sealed class StubDownloadItem : IDownloadItem
+    {
+        public StubDownloadItem(string url, string filePath, DownloadStatus status)
+        {
+            Url = url;
+            FilePath = filePath;
+            Status = status;
+            if (status == DownloadStatus.Succeeded)
+            {
+                File.WriteAllBytes(filePath, [1, 2, 3]);
+            }
+        }
+
+        public string Url { get; }
+        public string FilePath { get; }
+        public long DownloadedBytes => 0;
+        public long TotalBytes => 0;
+        public double BytesPerSecondSpeed => 0;
+        public DownloadStatus Status { get; }
+        public Exception Exception => new InvalidOperationException("stub failure");
+        public void Pause() { }
+        public void Resume() { }
+        public void Cancel() { }
+        public void Wait() { }
+        public Task WaitAsync() => Task.CompletedTask;
+        public void Dispose() { }
+    }
+
+    private sealed class StubDownloadService(DownloadStatus status) : IDownloadService
+    {
+        public int DownloadCount { get; private set; }
+
+        public IDownloadItem Download(string url, string filePath)
+        {
+            DownloadCount++;
+            return new StubDownloadItem(url, filePath, status);
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static PublishedFileDetails Details(ulong timeUpdated = 100) => new()
+    {
+        Title = "Mod",
+        FileUrl = "https://example.invalid/mod.vpk",
+        PreviewUrl = "https://example.invalid/preview.jpg",
+        TimeUpdated = timeUpdated,
+    };
+
+    private static WorkshopCheckSnapshot Snapshot(
+        string dir,
+        bool forceDownload = false,
+        bool isAutoDownloadOnCheck = false) => new(
+        PublishedFileId: 42,
+        DirPath: dir,
+        MetaInfoPath: Path.Join(dir, WorkshopVpkAddon.MetaInfoFileName),
+        ImageCacheFilePath: Path.Join(dir, "image-cache"),
+        CachedDetails: null,
+        IsAutoUpdateActually: false,
+        IsAutoDownloadOnCheck: isAutoDownloadOnCheck,
+        ForceDownload: forceDownload,
+        RequestAutoSetName: false,
+        RequestApplyTagsFromWorkshop: false);
+
+    private static WorkshopCheckScanHooks Hooks(GetPublishedFileDetailsResult result) => new()
+    {
+        FetchDetailsAsync = () => Task.FromResult(result),
+    };
+
+    private static HttpClient NoHttp() => new(new StubHttpMessageHandler());
+
+    [Fact]
+    public async Task Scan_CheckOnlyMissingFile_ReportsRequiredWithoutDownloading()
+    {
+        using var temp = new TempDirectory();
+        string dir = Path.Join(temp.Path, "Mod.workshop");
+        var downloadService = new StubDownloadService(DownloadStatus.Succeeded);
+        // Preview cache present so the scan does no image HTTP.
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Join(dir, "image-cache"), [9]);
+
+        var outcome = await WorkshopCheckScanner.ScanAsync(
+            Snapshot(dir),
+            NoHttp(),
+            downloadService,
+            Hooks(new GetPublishedFileDetailsResult(Details(), GetPublishedFileDetailsResultStatus.Succeeded)),
+            CancellationToken.None);
+
+        Assert.NotNull(outcome);
+        Assert.Equal(WorkshopDownloadProblemAction.CheckOnly, outcome.DownloadProblemAction);
+        Assert.True(outcome.Decision!.FileMissing);
+        Assert.Equal(0, downloadService.DownloadCount);
+        Assert.Null(outcome.MetaInfo);
+        Assert.NotNull(outcome.FreshDetails);
+    }
+
+    [Fact]
+    public async Task Scan_ForceDownload_WritesMetaAndClearsProblems()
+    {
+        using var temp = new TempDirectory();
+        string dir = Path.Join(temp.Path, "Mod.workshop");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Join(dir, "image-cache"), [9]);
+        var downloadService = new StubDownloadService(DownloadStatus.Succeeded);
+
+        var outcome = await WorkshopCheckScanner.ScanAsync(
+            Snapshot(dir, forceDownload: true),
+            NoHttp(),
+            downloadService,
+            Hooks(new GetPublishedFileDetailsResult(Details(), GetPublishedFileDetailsResultStatus.Succeeded)),
+            CancellationToken.None);
+
+        Assert.NotNull(outcome);
+        Assert.Equal(WorkshopDownloadProblemAction.Clear, outcome.DownloadProblemAction);
+        Assert.Equal(1, downloadService.DownloadCount);
+        Assert.NotNull(outcome.MetaInfo);
+        Assert.Equal(42UL, outcome.MetaInfo.PublishedFileId);
+        Assert.True(File.Exists(Path.Join(dir, outcome.MetaInfo.CurrentFile)));
+        var metaOnDisk = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(
+            File.ReadAllText(Path.Join(dir, WorkshopVpkAddon.MetaInfoFileName)),
+            WorkshopVpkAddon.s_metaInfoJsonSettings);
+        Assert.Equal(outcome.MetaInfo.CurrentFile, metaOnDisk!.CurrentFile);
+    }
+
+    [Fact]
+    public async Task Scan_InvalidId_CarriesMetaAndInvalidFlag()
+    {
+        using var temp = new TempDirectory();
+        string dir = Path.Join(temp.Path, "Mod.workshop");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Join(dir, "mod.vpk"), [1]);
+        var meta = new WorkshopVpkMetaInfo { PublishedFileId = 42, TimeUpdated = 100, CurrentFile = "mod.vpk" };
+        File.WriteAllText(
+            Path.Join(dir, WorkshopVpkAddon.MetaInfoFileName),
+            JsonConvert.SerializeObject(meta, WorkshopVpkAddon.s_metaInfoJsonSettings));
+        var downloadService = new StubDownloadService(DownloadStatus.Succeeded);
+
+        var outcome = await WorkshopCheckScanner.ScanAsync(
+            Snapshot(dir),
+            NoHttp(),
+            downloadService,
+            Hooks(new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)),
+            CancellationToken.None);
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome.InvalidPublishedFileId);
+        Assert.Null(outcome.EffectiveDetails);
+        Assert.Null(outcome.FreshDetails);
+        Assert.Equal(WorkshopDownloadProblemAction.None, outcome.DownloadProblemAction);
+        Assert.Equal("mod.vpk", outcome.MetaInfo!.CurrentFile);
+        Assert.Equal(0, downloadService.DownloadCount);
+    }
+}

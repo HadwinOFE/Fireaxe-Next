@@ -195,22 +195,29 @@ public class WorkshopVpkAddon : VpkAddon
         }
     }
 
-    public Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(CancellationToken cancellationToken = default)
+    public async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(CancellationToken cancellationToken = default)
     {
         this.ThrowIfInvalid();
 
+        var result = await GetOrCreateRawDetailsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        // The details-cache write is an apply-phase action: it always lands
+        // on the root task scheduler, never on a scan/background thread.
+        var addonTaskCreator = this.GetValidTaskCreator();
+        await addonTaskCreator.StartNew(self => self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null).ConfigureAwait(false);
+        return result;
+    }
+
+    // Raw details fetch with in-flight deduplication, without writing the
+    // details cache. The workshop check scanner uses this and carries the
+    // fresh details in its outcome; the cache is written when the outcome
+    // is applied.
+    private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask()
+    {
         var task = _getPublishedFileDetailsTask;
         if (task == null)
         {
             var addonTaskCreator = this.GetValidTaskCreator();
-            var rawTask = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
-            async Task<GetPublishedFileDetailsResult> RunTask()
-            {
-                var result = await rawTask.ConfigureAwait(false);
-                await addonTaskCreator.StartNew(self => self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null).ConfigureAwait(false);
-                return result;
-            }
-            task = RunTask();
+            task = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
             _getPublishedFileDetailsTask = task;
             _getPublishedFileDetailsTask.ContinueWith(_ => addonTaskCreator.StartNew(self =>
             {
@@ -220,7 +227,7 @@ public class WorkshopVpkAddon : VpkAddon
                 }
             }));
         }
-        return task.WaitAsync(cancellationToken);
+        return task;
     }
 
     public async Task<PublishedFileDetails?> GetPublishedFileDetailsAllowCacheAsync(CancellationToken cancellationToken = default)
@@ -682,437 +689,63 @@ public class WorkshopVpkAddon : VpkAddon
 
     private async Task RunDownloadCheckTask(ulong publishedFileId, ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator, bool forceDownload = false)
     {
-        IDisposable blockMove = BlockMove();
-        string dirPath = null!;
-        string metaInfoPath = null!;
-        void UpdatePaths(WorkshopVpkAddon self)
-        {
-            dirPath = self.FullFilePath;
-            metaInfoPath = Path.Join(dirPath, MetaInfoFileName);
-        }
-        UpdatePaths(this);
-
-        string imageCacheFilePath = GetImageCacheFilePath();
-        var httpClient = Root.HttpClient;
-        var cancellationToken = DestructionCancellationToken;
-        var pfd = PublishedFileDetailsCache;
-        // NOTE: Always fetch fresh details for a check. The cache is a weak
-        // reference and may hold data from an earlier check, which would hide
-        // workshop updates published in the meantime. If the fresh fetch
-        // fails, the code below falls back to the cached details (pfd).
-        Task<GetPublishedFileDetailsResult>? getPfdTask = GetPublishedFileDetailsAsync(cancellationToken);
-        var downloadService = Root.DownloadService;
+        // B3 scan/apply: take a snapshot on the calling thread, scan in the
+        // background (WorkshopCheckScanner), then apply the outcome on the
+        // root task scheduler. The move block is held for the scan except
+        // around the long network fetches, where the hooks release it so
+        // the user can still rename/move the node, as before the split.
+        var blockMove = new MoveBlockHolder { Current = BlockMove() };
         bool invalid = false;
-        bool invalidPublishedFileId = false;
-
         try
         {
-            Directory.CreateDirectory(dirPath);
+            var snapshot = new WorkshopCheckSnapshot(
+                publishedFileId,
+                FullFilePath,
+                Path.Join(FullFilePath, MetaInfoFileName),
+                GetImageCacheFilePath(),
+                PublishedFileDetailsCache,
+                IsAutoUpdateActually,
+                Root.IsAutoDownloadOnCheck,
+                forceDownload,
+                RequestAutoSetName,
+                RequestApplyTagsFromWorkshop);
+            var httpClient = Root.HttpClient;
+            var downloadService = Root.DownloadService;
+            var cancellationToken = DestructionCancellationToken;
+            // Start the details fetch on the calling thread, as before the
+            // split, so in-flight deduplication stays single-threaded.
+            var detailsTask = GetOrCreateRawDetailsTask();
 
-            // Try to read the meta info file.
-            WorkshopVpkMetaInfo? metaInfo = null;
-            if (File.Exists(metaInfoPath))
+            var hooks = new WorkshopCheckScanHooks
             {
-                try
+                FetchDetailsAsync = () => detailsTask.WaitAsync(cancellationToken),
+                ReleaseMoveBlockAsync = () => addonTaskCreator.StartNew(self => blockMove.Current.Dispose()),
+                AcquireMoveBlockAsync = async () =>
                 {
-                    metaInfo = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaInfoPath), s_metaInfoJsonSettings);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during reading meta info file: {FilePath}", metaInfoPath);
-                }
-            }
-
-            CurrentVpkFileName = metaInfo?.CurrentFile;
-
-            if (getPfdTask is not null)
-            {
-                invalid = await addonTaskCreator.StartNew(self => blockMove.Dispose()).ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
-                var result = await getPfdTask.ConfigureAwait(false);
-                invalid = await addonTaskCreator.StartNew(self =>
-                {
-                    blockMove = self.BlockMove();
-                    UpdatePaths(self);
-                }).ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
-
-                if (result.IsSucceeded)
-                {
-                    pfd = result.Content;
-                }
-                else
-                {
-                    if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)
+                    string? dirPath = null;
+                    bool hookInvalid = await addonTaskCreator.StartNew(self =>
                     {
-                        invalid = await addonTaskCreator.StartNew(self => self.SetProblem(new InvalidPublishedFileIdProblem(self, publishedFileId)))
-                            .ConfigureAwait(false);
-                        if (invalid)
-                        {
-                            return;
-                        }
-                        pfd = null;
-                        invalidPublishedFileId = true;
-                    }
-                }
-            }
-
-            if (pfd is not null)
-            {
-                invalid = await addonTaskCreator.StartNew(self =>
-                    {
-                        self.InvalidateProblem<InvalidPublishedFileIdProblem>();
-                        self.InvalidateProblem<AddonDetailsUnavailableProblem>();
-                    })
-                    .ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
-            }
-            else if (!invalidPublishedFileId)
-            {
-                // The details could not be obtained and no cached copy
-                // survived, so nothing can be checked or downloaded for
-                // this item. Say so instead of silently doing nothing: the
-                // Steam API reports some existing items as not found (see
-                // PublishedFileUtils), and those items stay in this state
-                // until their details become available.
-                invalid = await addonTaskCreator.StartNew(self => self.SetProblem(new AddonDetailsUnavailableProblem(self)))
-                    .ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
-            }
-
-            void DeleteDownloadTempFiles(bool all)
-            {
-                IEnumerable<string> targetDownloadingFiles;
-                var downloadingFiles = Directory.EnumerateFiles(dirPath, $"*{IDownloadService.DownloadingFileExtension}");
-                if (all)
-                {
-                    targetDownloadingFiles = downloadingFiles;
-                }
-                else
-                {
-                    var downloadingFileList = new List<string>(downloadingFiles);
-                    int latestIndex = -1;
-                    long maxTicks = 0;
-                    for (int i = 0, len = downloadingFileList.Count; i < len; i++)
-                    {
-                        long ticks = File.GetCreationTimeUtc(downloadingFileList[i]).Ticks;
-                        if (latestIndex < 0 || ticks > maxTicks)
-                        {
-                            latestIndex = i;
-                            maxTicks = ticks;
-                        }
-                    }
-                    if (latestIndex >= 0)
-                    {
-                        downloadingFileList.RemoveAt(latestIndex);
-                    }
-                    targetDownloadingFiles = downloadingFileList;
-                }
-
-                foreach (string downloadingFile in targetDownloadingFiles)
-                {
-                    string downloadInfoFile = downloadingFile.Substring(0, downloadingFile.Length - IDownloadService.DownloadingFileExtension.Length) + IDownloadService.DownloadInfoFileExtension;
-                    if (File.Exists(downloadingFile))
-                    {
-                        File.Delete(downloadingFile);
-                    }
-                    if (File.Exists(downloadInfoFile))
-                    {
-                        File.Delete(downloadInfoFile);
-                    }
-                }
-            }
-
-            if (pfd is not null)
-            {
-                invalid = await addonTaskCreator.StartNew(self =>
-                {
-                    if (self.RequestAutoSetName)
-                    {
-                        blockMove.Dispose();
-
-                        var name = self.Parent.GetUniqueChildName(pfd.Title);
-                        try
-                        {
-                            self.Name = name;
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error(ex, "Exception occurred during setting the name of the workshop vpk addon.");
-                        }
-
-                        blockMove = self.BlockMove();
-                        UpdatePaths(self);
-                    }
-
-                    if (self.RequestApplyTagsFromWorkshop)
-                    {
-                        var tags = pfd.Tags;
-                        if (tags is not null)
-                        {
-                            foreach (var tagObj in tags)
-                            {
-                                self.AddTag(tagObj?.Tag);
-                            }
-                            self.RequestApplyTagsFromWorkshop = false;
-                        }
-                    }
-                }).ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
-
-                byte[]? image = null;
-                string imageUrl = pfd.PreviewUrl;
-                try
-                {
-                    invalid = await addonTaskCreator.StartNew(self => blockMove.Dispose()).ConfigureAwait(false);
-                    if (invalid)
-                    {
-                        return;
-                    }
-                    // NOTE: Only download the preview image when the local cache
-                    // file is missing. Refetching it on every check wastes
-                    // bandwidth for large libraries (DoGetImageAsync is
-                    // cache-first as well).
-                    if (!File.Exists(imageCacheFilePath))
-                    {
-                        image = await httpClient.GetByteArrayAsync(imageUrl, cancellationToken).ConfigureAwait(false);
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
-                }
-                finally
-                {
-                    if (!invalid)
-                    {
-                        invalid = await addonTaskCreator.StartNew(self =>
-                        {
-                            blockMove = self.BlockMove();
-                            UpdatePaths(self);
-                        }).ConfigureAwait(false);
-                    }
-                }
-                if (invalid)
-                {
-                    return;
-                }
-                if (image is not null)
-                {
-                    try
-                    {
-                        await File.WriteAllBytesAsync(imageCacheFilePath, image).ConfigureAwait(false);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during writing the image cache file: {FilePath}", imageCacheFilePath);
-                    }
-                }
-
-                bool needDownload = false;
-                bool updateAvailable = false;
-                bool fileMissing = false;
-
-                if (metaInfo is null)
-                {
-                    needDownload = true;
-                    fileMissing = true;
-                }
-                else
-                {
-                    if (metaInfo.PublishedFileId != publishedFileId)
-                    {
-                        needDownload = true;
-                        fileMissing = true;
-                    }
-                    if (metaInfo.TimeUpdated != pfd.TimeUpdated)
-                    {
-                        updateAvailable = true;
-                        bool isAutoUpdate = false;
-                        invalid = await addonTaskCreator.StartNew(self => isAutoUpdate = self.IsAutoUpdateActually).ConfigureAwait(false);
-                        if (invalid)
-                        {
-                            return;
-                        }
-                        if (isAutoUpdate)
-                        {
-                            needDownload = true;
-                        }
-                    }
-                    if (!File.Exists(Path.Join(dirPath, metaInfo.CurrentFile)))
-                    {
-                        needDownload = true;
-                        fileMissing = true;
-                    }
-                }
-
-                // A manual download always downloads the current version
-                // when the details are available (it also repairs a corrupt
-                // local file); a plain check only marks the item.
-                bool shouldDownload = forceDownload || needDownload;
-
-                if (forceDownload)
-                {
-                    string fileUrlHost = Uri.TryCreate(pfd.FileUrl, UriKind.Absolute, out var fileUrlUri) ? fileUrlUri.Host : "<invalid>";
-                    Log.Information("Manual download for published file {PublishedFileId}: needDownload={NeedDownload}, updateAvailable={UpdateAvailable}, shouldDownload={ShouldDownload}, fileUrlHost={FileUrlHost}.", publishedFileId, needDownload, updateAvailable, shouldDownload, fileUrlHost);
-                }
-
-                if ((needDownload || updateAvailable) && !forceDownload && !Root.IsAutoDownloadOnCheck)
-                {
-                    // Check-only mode: report the state instead of silently
-                    // downloading the whole file during a check. A missing
-                    // file is labelled "download required"; an update-only
-                    // item is labelled "update available". The user can
-                    // download manually, or enable the auto-download-on-check
-                    // setting.
-                    invalid = await addonTaskCreator.StartNew(self =>
-                    {
-                        if (fileMissing)
-                        {
-                            self.SetProblem(new AddonDownloadRequiredProblem(self));
-                            self.InvalidateProblem<AddonUpdateAvailableProblem>();
-                        }
-                        else
-                        {
-                            self.SetProblem(new AddonUpdateAvailableProblem(self));
-                            self.InvalidateProblem<AddonDownloadRequiredProblem>();
-                        }
+                        blockMove.Current = self.BlockMove();
+                        dirPath = self.FullFilePath;
                     }).ConfigureAwait(false);
-                    if (invalid)
-                    {
-                        return;
-                    }
-                }
-                else if (shouldDownload)
-                {
-                    string downloadFileName = $"{pfd.Title}-time_updated-{pfd.TimeUpdated}.vpk";
-                    downloadFileName = FileSystemUtils.SanitizeFileName(downloadFileName);
-                    if (downloadFileName == "")
-                    {
-                        downloadFileName = "UNNAMED.vpk";
-                    }
-                    downloadFileName = FileSystemUtils.GetUniqueFileName(downloadFileName, dirPath);
-                    string downloadFilePath = Path.Join(dirPath, downloadFileName);
-                    string url = pfd.FileUrl;
+                    return hookInvalid ? null : dirPath;
+                },
+                SetDownloadItemAsync = item => addonTaskCreator.StartNew(self => self.DownloadItem = item),
+            };
 
-                    using (var download = downloadService.Download(url, downloadFilePath))
-                    {
-                        invalid = await addonTaskCreator.StartNew(self => self.DownloadItem = download).ConfigureAwait(false);
-                        if (invalid)
-                        {
-                            return;
-                        }
-                        await download.WaitAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-                        invalid = await addonTaskCreator.StartNew(self => self.DownloadItem = null).ConfigureAwait(false);
-                        if (invalid)
-                        {
-                            return;
-                        }
-                        var status = download.Status;
-                        Log.Information("Download for published file {PublishedFileId} finished with status {Status}: {FileName}", publishedFileId, status, downloadFileName);
-                        if (status == DownloadStatus.Succeeded)
-                        {
-                            metaInfo = new WorkshopVpkMetaInfo()
-                            {
-                                PublishedFileId = publishedFileId,
-                                TimeUpdated = pfd.TimeUpdated,
-                                CurrentFile = downloadFileName
-                            };
-                            File.WriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, s_metaInfoJsonSettings));
-                            DeleteDownloadTempFiles(true);
-
-                            invalid = await addonTaskCreator.StartNew(self =>
-                            {
-                                self.InvalidateProblem<AddonDownloadRequiredProblem>();
-                                self.InvalidateProblem<AddonUpdateAvailableProblem>();
-                            }).ConfigureAwait(false);
-                            if (invalid)
-                            {
-                                return;
-                            }
-
-                            invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadFailedProblem>())
-                                .ConfigureAwait(false);
-                            if (invalid)
-                            {
-                                return;
-                            }
-                        }
-                        else if (status == DownloadStatus.Failed)
-                        {
-                            Log.Warning(download.Exception, "Download for published file {PublishedFileId} failed: {FilePath}", publishedFileId, downloadFilePath);
-                            invalid = await addonTaskCreator.StartNew(
-                                self => self.SetProblem(new AddonDownloadFailedProblem(self)
-                                {
-                                    Url = url,
-                                    FilePath = downloadFilePath,
-                                    Exception = download.Exception
-                                })).ConfigureAwait(false);
-                            if (invalid)
-                            {
-                                return;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    DeleteDownloadTempFiles(true);
-
-                    invalid = await addonTaskCreator.StartNew(self =>
-                    {
-                        self.InvalidateProblem<AddonDownloadRequiredProblem>();
-                        self.InvalidateProblem<AddonUpdateAvailableProblem>();
-                    }).ConfigureAwait(false);
-                    if (invalid)
-                    {
-                        return;
-                    }
-
-                    invalid = await addonTaskCreator.StartNew(self => self.InvalidateProblem<AddonDownloadFailedProblem>())
-                        .ConfigureAwait(false);
-                    if (invalid)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            if (metaInfo is not null)
+            var outcome = await WorkshopCheckScanner.ScanAsync(snapshot, httpClient, downloadService, hooks, cancellationToken)
+                .ConfigureAwait(false);
+            if (outcome is null)
             {
-                invalid = await addonTaskCreator.StartNew(self =>
-                {
-                    self.CurrentVpkFileName = metaInfo.CurrentFile;
-                    self.InvalidateProblem<WorkshopVpkNotLoadedProblem>();
-                }).ConfigureAwait(false);
-                if (invalid)
-                {
-                    return;
-                }
+                // Node went away mid-scan; nothing to apply.
+                invalid = true;
+                return;
             }
 
-            DeleteDownloadTempFiles(false);
+            invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove))
+                .ConfigureAwait(false);
         }
-        catch (OperationCanceledException) 
+        catch (OperationCanceledException)
         {
             return;
         }
@@ -1126,10 +759,133 @@ public class WorkshopVpkAddon : VpkAddon
             {
                 invalid = await addonTaskCreator.StartNew(self =>
                 {
-                    blockMove.Dispose();
+                    blockMove.Current.Dispose();
                 }).ConfigureAwait(false);
             }
         }
+    }
+
+    // Apply phase of the workshop download check: runs on the root task
+    // scheduler and replays the scan outcome onto the live node in a fixed
+    // order, with the auto-rename last, after the download decision has
+    // landed (Hadwin's option (a): same check cycle, rename at the end).
+    private void ApplyWorkshopCheckOutcome(WorkshopCheckSnapshot snapshot, WorkshopCheckOutcome outcome, MoveBlockHolder blockMove)
+    {
+        // Cheap stale-result recheck: discard when the node was retargeted
+        // to another published file or moved after the scan's last path
+        // refresh.
+        if (PublishedFileId != snapshot.PublishedFileId || FullFilePath != outcome.FinalDirPath)
+        {
+            return;
+        }
+
+        // The details-cache write lives here, in the apply phase. A failed
+        // fetch clears the cache, as before the split; the scan already
+        // fell back to the snapshot's cached copy for its own decisions.
+        PublishedFileDetailsCache = outcome.FreshDetails;
+
+        var pfd = outcome.EffectiveDetails;
+        if (outcome.InvalidPublishedFileId)
+        {
+            SetProblem(new InvalidPublishedFileIdProblem(this, snapshot.PublishedFileId));
+        }
+        else if (pfd is not null)
+        {
+            InvalidateProblem<InvalidPublishedFileIdProblem>();
+            InvalidateProblem<AddonDetailsUnavailableProblem>();
+        }
+        else
+        {
+            // The details could not be obtained and no cached copy survived,
+            // so nothing could be checked or downloaded for this item. Say
+            // so instead of silently doing nothing: the Steam API reports
+            // some existing items as not found (see PublishedFileUtils), and
+            // those items stay in this state until their details become
+            // available.
+            SetProblem(new AddonDetailsUnavailableProblem(this));
+        }
+
+        switch (outcome.DownloadProblemAction)
+        {
+            case WorkshopDownloadProblemAction.CheckOnly:
+                if (outcome.Decision is { FileMissing: true })
+                {
+                    SetProblem(new AddonDownloadRequiredProblem(this));
+                    InvalidateProblem<AddonUpdateAvailableProblem>();
+                }
+                else
+                {
+                    SetProblem(new AddonUpdateAvailableProblem(this));
+                    InvalidateProblem<AddonDownloadRequiredProblem>();
+                }
+                break;
+            case WorkshopDownloadProblemAction.Clear:
+                InvalidateProblem<AddonDownloadRequiredProblem>();
+                InvalidateProblem<AddonUpdateAvailableProblem>();
+                InvalidateProblem<AddonDownloadFailedProblem>();
+                break;
+            case WorkshopDownloadProblemAction.Failed:
+                SetProblem(new AddonDownloadFailedProblem(this)
+                {
+                    Url = outcome.FailedDownloadUrl!,
+                    FilePath = outcome.FailedDownloadFilePath!,
+                    Exception = outcome.FailedDownloadException
+                });
+                break;
+            case WorkshopDownloadProblemAction.None:
+                break;
+        }
+
+        if (outcome.MetaInfo is not null)
+        {
+            CurrentVpkFileName = outcome.MetaInfo.CurrentFile;
+            InvalidateProblem<WorkshopVpkNotLoadedProblem>();
+        }
+        else
+        {
+            CurrentVpkFileName = null;
+        }
+
+        if (pfd is not null && snapshot.RequestApplyTagsFromWorkshop && RequestApplyTagsFromWorkshop)
+        {
+            var tags = pfd.Tags;
+            if (tags is not null)
+            {
+                foreach (var tagObj in tags)
+                {
+                    AddTag(tagObj?.Tag);
+                }
+                RequestApplyTagsFromWorkshop = false;
+            }
+        }
+
+        // Auto-rename last: the scan never renamed, so the download above
+        // landed in the pre-rename folder and the rename now moves the
+        // whole folder, meta info included. Only rename when the request
+        // is still standing (a manual rename during the scan clears it).
+        if (pfd is not null && snapshot.RequestAutoSetName && RequestAutoSetName)
+        {
+            blockMove.Current.Dispose();
+
+            var name = Parent.GetUniqueChildName(pfd.Title);
+            try
+            {
+                Name = name;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during setting the name of the workshop vpk addon.");
+            }
+
+            blockMove.Current = BlockMove();
+        }
+    }
+
+    // Mutable holder so the scan hooks and the apply phase can swap the
+    // move-block token across scheduler hops.
+    private sealed class MoveBlockHolder
+    {
+        public required IDisposable Current { get; set; }
     }
 
     protected override async Task<byte[]?> DoGetImageAsync(CancellationToken cancellationToken)
