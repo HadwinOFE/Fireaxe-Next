@@ -34,17 +34,17 @@
           Margin="0, 0, 5, 0"/>
         <SelectableTextBlock
           Text="FireAxe"
-          FontSize="22"
+          FontSize="{DynamicResource font_title}"
           FontWeight="Bold"/>
       </StackPanel>
       <StackPanel
         Orientation="Horizontal">
         <SelectableTextBlock
           Text="{x:Static r:Texts.VersionColon}"
-          FontSize="15"/>
+          FontSize="{DynamicResource font_body}"/>
         <SelectableTextBlock
           Text="{x:Static local:AppGlobal.VersionString}"
-          FontSize="15"/>
+          FontSize="{DynamicResource font_body}"/>
         
         <SelectableTextBlock
           Text="Powered by Avalonia!"
@@ -60,7 +60,7 @@
       Margin="0, 5, 5, 5">
       <SelectableTextBlock
         Text="{x:Static r:Texts.AppDescription}"
-        FontSize="16"/>
+        FontSize="{DynamicResource font_body_large}"/>
     </Panel>
     
     <StackPanel

@@ -47,7 +47,7 @@
       <Panel Height="30">
         <TextBlock
           Text="{Binding Addon.Name}"
-          FontSize="12"
+          FontSize="{DynamicResource font_caption}"
           MaxWidth="{Binding #iconView.ImageSize}"
           HorizontalAlignment="Center"
           VerticalAlignment="Center"
@@ -59,7 +59,7 @@
       <TextBlock
         Text="{Binding GroupCountText}"
         IsVisible="{Binding GroupCountText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-        FontSize="11"
+        FontSize="{DynamicResource font_micro}"
         Foreground="{DynamicResource brush_foreground}"
         HorizontalAlignment="Center"
         TextAlignment="Center"/>

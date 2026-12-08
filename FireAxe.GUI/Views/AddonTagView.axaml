@@ -19,8 +19,7 @@
     VerticalAlignment="Center">
     <TextBlock
       Text="{Binding}"
-      Foreground="{DynamicResource color_text_secondary}"
-      FontSize="12"
+      Classes="Caption"
       VerticalAlignment="Center"/>
   </Border>
 </UserControl>

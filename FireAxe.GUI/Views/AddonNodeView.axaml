@@ -44,7 +44,7 @@
       HorizontalAlignment="Center">
       <v:EditableTextBlock.Styles>
         <Style Selector=":is(TextBlock)">
-          <Setter Property="FontSize" Value="20"/>
+          <Setter Property="FontSize" Value="{DynamicResource font_title}"/>
           <Setter Property="FontWeight" Value="Bold"/>
           <Setter Property="TextWrapping" Value="Wrap"/>
           <Setter Property="TextAlignment" Value="Center"/>
@@ -64,7 +64,7 @@
       <TextBlock
         Text="{x:Static r:Texts.EnabledOrDisabled}"
         VerticalAlignment="Center"
-        FontSize="16"/>
+        FontSize="{DynamicResource font_body_large}"/>
       <v:AddonNodeEnableButton/>
     </StackPanel>
 

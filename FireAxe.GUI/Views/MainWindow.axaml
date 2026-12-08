@@ -20,7 +20,7 @@
       <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
       <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
       <Setter Property="Padding" Value="10,6"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource font_body_small}"/>
     </Style>
     <Style Selector="Button.HeaderButton /template/ ContentPresenter">
       <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
@@ -61,7 +61,7 @@
           <Control Width="8"/>
           <TextBlock
             Text="FireAxe"
-            FontSize="16"
+            FontSize="{DynamicResource font_body_large}"
             FontWeight="SemiBold"
             Foreground="{DynamicResource color_text}"
             VerticalAlignment="Center"/>
@@ -291,7 +291,7 @@
             <Control Width="10"/>
             <TextBlock
               Text="{x:Static r:Texts.OpenDirectory}"
-              FontSize="26"
+              FontSize="{DynamicResource font_display}"
               Foreground="{DynamicResource color_text_on_accent}"
               VerticalAlignment="Center"/>
           </StackPanel>
@@ -308,7 +308,7 @@
       <TextBlock
         Text="{x:Static r:Texts.OpeningDirectory}"
         IsVisible="{Binding IsOpeningDirectory, FallbackValue=False}"
-        FontSize="30"
+        FontSize="{DynamicResource font_hero}"
         Foreground="{DynamicResource color_text_secondary}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"/>

@@ -149,6 +149,16 @@
   <Thickness x:Key="space_md">16</Thickness>
   <Thickness x:Key="space_lg">24</Thickness>
 
+  <!-- Type scale tokens (theme-independent) -->
+  <sys:Double x:Key="font_micro">11</sys:Double>
+  <sys:Double x:Key="font_caption">12</sys:Double>
+  <sys:Double x:Key="font_body_small">13</sys:Double>
+  <sys:Double x:Key="font_body">14</sys:Double>
+  <sys:Double x:Key="font_body_large">16</sys:Double>
+  <sys:Double x:Key="font_title">20</sys:Double>
+  <sys:Double x:Key="font_display">26</sys:Double>
+  <sys:Double x:Key="font_hero">30</sys:Double>
+
   <!-- Addon tile size tokens -->
   <sys:Double x:Key="size_addon_tile">100</sys:Double>
   <sys:Double x:Key="size_addon_tile_small">75</sys:Double>

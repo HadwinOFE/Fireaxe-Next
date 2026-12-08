@@ -21,7 +21,7 @@
         Content="{x:Static r:Texts.Confirm}"
         HorizontalAlignment="Stretch"
         HorizontalContentAlignment="Center"
-        FontSize="20"
+        FontSize="{DynamicResource font_title}"
         Margin="2.5"/>
     </Panel>
 

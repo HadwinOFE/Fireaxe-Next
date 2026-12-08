@@ -43,7 +43,12 @@
 
     <Style Selector=":is(TextBlock).Heading1">
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontSize" Value="{DynamicResource font_title}"/>
+    </Style>
+
+    <Style Selector=":is(TextBlock).Caption">
+      <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
     </Style>
 
     <Style Selector=":is(TextBlock).PropertyName">
