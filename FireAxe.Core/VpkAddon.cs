@@ -52,14 +52,23 @@ public abstract class VpkAddon : AddonNode
     {
         this.ThrowIfInvalid();
 
-        if (!_addonInfo.TryGetTarget(out var addonInfo))
+        if (!_addonInfo.TryGetTarget(out var addonInfo) || addonInfo is null)
         {
-            if (TryCreatePackage(VpkFilePath, out var pak))
+            var vpkPath = VpkFilePath;
+            if (vpkPath is not null && Root.TryGetCachedAddonInfo(vpkPath, out addonInfo))
+            {
+                _addonInfo.SetTarget(addonInfo);
+            }
+            else if (TryCreatePackage(vpkPath, out var pak))
             {
                 using (pak)
                 {
                     addonInfo = VpkUtils.GetAddonInfo(pak);
                     _addonInfo.SetTarget(addonInfo);
+                    if (vpkPath is not null && addonInfo is not null)
+                    {
+                        Root.CacheAddonInfo(vpkPath, addonInfo);
+                    }
                 }
             }
         }
@@ -260,6 +269,7 @@ public abstract class VpkAddon : AddonNode
         base.OnClearCaches();
 
         _addonInfo.SetTarget(null);
+        Root.ClearAddonInfoCacheEntry(VpkFilePath);
     }
 
     protected override void OnCreateSave(AddonNodeSave save0)

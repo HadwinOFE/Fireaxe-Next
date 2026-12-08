@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using Serilog;
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Enumeration;
@@ -45,6 +46,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private readonly HashSet<string> _customTagSet = new();
 
     private readonly Dictionary<Guid, AddonNode> _idToNode = new();
+
+    private readonly ConcurrentDictionary<string, AddonInfoCacheEntry> _addonInfoCache = new();
+    private int _addonInfoCacheLoaded = 0;
+    private volatile bool _addonInfoCacheDirty = false;
 
     private int _problemCount = 0;
 
@@ -1146,6 +1151,146 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
+    internal bool TryGetCachedAddonInfo(string vpkPath, out VpkAddonInfo? info)
+    {
+        info = null;
+        try
+        {
+            EnsureAddonInfoCacheLoaded();
+            var fileInfo = new FileInfo(vpkPath);
+            if (!fileInfo.Exists)
+            {
+                return false;
+            }
+            if (_addonInfoCache.TryGetValue(vpkPath, out var entry)
+                && entry.LastWriteTimeUtc == fileInfo.LastWriteTimeUtc
+                && entry.Length == fileInfo.Length)
+            {
+                info = entry.ToInfo();
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Exception occurred during reading the addoninfo cache.");
+        }
+        return false;
+    }
+
+    internal void CacheAddonInfo(string vpkPath, VpkAddonInfo info)
+    {
+        try
+        {
+            EnsureAddonInfoCacheLoaded();
+            var fileInfo = new FileInfo(vpkPath);
+            if (!fileInfo.Exists)
+            {
+                return;
+            }
+            _addonInfoCache[vpkPath] = AddonInfoCacheEntry.FromInfo(fileInfo.LastWriteTimeUtc, fileInfo.Length, info);
+            _addonInfoCacheDirty = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Exception occurred during writing the addoninfo cache.");
+        }
+    }
+
+    internal void ClearAddonInfoCacheEntry(string? vpkPath)
+    {
+        if (vpkPath is not null && _addonInfoCache.TryRemove(vpkPath, out _))
+        {
+            _addonInfoCacheDirty = true;
+        }
+    }
+
+    private void EnsureAddonInfoCacheLoaded()
+    {
+        if (Interlocked.Exchange(ref _addonInfoCacheLoaded, 1) != 0 || !IsDirectoryPathSet)
+        {
+            return;
+        }
+        try
+        {
+            string path = Path.Join(CacheDirectoryPath, "addoninfo-cache.json");
+            if (!File.Exists(path))
+            {
+                return;
+            }
+            var entries = JsonConvert.DeserializeObject<Dictionary<string, AddonInfoCacheEntry>>(File.ReadAllText(path));
+            if (entries is null)
+            {
+                return;
+            }
+            foreach (var pair in entries)
+            {
+                if (pair.Value is not null)
+                {
+                    _addonInfoCache[pair.Key] = pair.Value;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // Corrupt cache is discarded and rebuilt from the VPK files.
+            _addonInfoCache.Clear();
+            Log.Warning(ex, "Exception occurred during loading the addoninfo cache; discarding it.");
+        }
+    }
+
+    private void FlushAddonInfoCache()
+    {
+        if (!_addonInfoCacheDirty || !IsDirectoryPathSet)
+        {
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(CacheDirectoryPath);
+            string path = Path.Join(CacheDirectoryPath, "addoninfo-cache.json");
+            File.WriteAllText(path, JsonConvert.SerializeObject(_addonInfoCache));
+            _addonInfoCacheDirty = false;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Exception occurred during flushing the addoninfo cache.");
+        }
+    }
+
+    private sealed class AddonInfoCacheEntry
+    {
+        public DateTime LastWriteTimeUtc { get; set; }
+        public long Length { get; set; }
+        public string? Version { get; set; }
+        public string? Title { get; set; }
+        public string? Author { get; set; }
+        public string? Description { get; set; }
+
+        public static AddonInfoCacheEntry FromInfo(DateTime lastWriteTimeUtc, long length, VpkAddonInfo info)
+        {
+            return new AddonInfoCacheEntry
+            {
+                LastWriteTimeUtc = lastWriteTimeUtc,
+                Length = length,
+                Version = info.Version,
+                Title = info.Title,
+                Author = info.Author,
+                Description = info.Description
+            };
+        }
+
+        public VpkAddonInfo ToInfo()
+        {
+            return new VpkAddonInfo
+            {
+                Version = Version,
+                Title = Title,
+                Author = Author,
+                Description = Description
+            };
+        }
+    }
+
     public void LoadFile()
     {
         this.ThrowIfInvalid();
@@ -1166,6 +1311,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         this.ThrowIfInvalid();
 
         SaveFileToDirectory(DirectoryPath, CreateSave());
+        FlushAddonInfoCache();
     }
 
     public static void SaveFileToDirectory(string dirPath, AddonRootSave save)
@@ -1297,6 +1443,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             {
                 tasks.Add(node.DestroyAsync());
             }
+
+            FlushAddonInfoCache();
 
             _disposed = true;
             NotifyChanged(nameof(IsValid));
