@@ -1,4 +1,4 @@
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using ReactiveUI;
 using Serilog;
 using System;
@@ -391,7 +391,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             
             if (_addonRoot is not null)
             {
-                using var blockAutoCheck = _addonRoot.BlockAutoCheck();
+                var root = _addonRoot;
+                var blockAutoCheck = root.BlockAutoCheck();
 
                 _addonRoot.NewDownloadItem += OnAddonRootNewDownloadItem;
                 _addonRoot.Pushed += OnAddonRootPushed;
@@ -406,14 +407,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 }
                 catch (AddonRootDeserializationException)
                 {
+                    blockAutoCheck.Dispose();
                     DisposeAddonRoot();
                     this.RaisePropertyChanged();
                     throw;
-                }
-
-                using (PerformanceLog.Measure("root-check-sync"))
-                {
-                    _addonRoot.Check();
                 }
 
                 AddonNodeExplorerViewModel = new(_addonRoot);
@@ -422,6 +419,27 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 Dispatcher.UIThread.Post(
                     () => PerformanceLog.Record("first-render", firstRenderStopwatch.ElapsedMilliseconds),
                     DispatcherPriority.Render);
+
+                // Defer the initial Check fan-out until after the first frame so
+                // the list becomes visible/interactive before the synchronous
+                // per-node checks block the UI thread.
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        using (blockAutoCheck)
+                        {
+                            if (!ReferenceEquals(_addonRoot, root))
+                            {
+                                return;
+                            }
+
+                            using (PerformanceLog.Measure("root-check-sync"))
+                            {
+                                root.Check();
+                            }
+                        }
+                    },
+                    DispatcherPriority.Background);
             }
 
             this.RaisePropertyChanged();
