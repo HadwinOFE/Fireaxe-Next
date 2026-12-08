@@ -120,12 +120,16 @@ public partial class App : Application
                     }){ IsBackground = true }.Start();
                 };
 
-                services.GetRequiredService<AppSettings>();
+                using (PerformanceLog.Measure("settings"))
+                {
+                    services.GetRequiredService<AppSettings>();
+                }
 
                 var mainWindowViewModel = services.GetRequiredService<MainWindowViewModel>();
                 var mainWindow = services.GetRequiredService<IAppWindowManager>().CreateMainWindow(mainWindowViewModel);
                 desktop.MainWindow = mainWindow;
                 mainWindow.Show();
+                PerformanceLog.End("app-init");
 
                 var saveManager = services.GetRequiredService<SaveManager>();
                 saveManager.Register(services.GetRequiredService<MainWindowViewModel>());

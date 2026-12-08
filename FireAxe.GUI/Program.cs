@@ -19,6 +19,7 @@ internal sealed class Program
         SetupLogger();
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         Log.Information("FireAxe Start (Version: {Version})", AppGlobal.VersionString);
+        PerformanceLog.Begin("app-init");
 
         try
         {

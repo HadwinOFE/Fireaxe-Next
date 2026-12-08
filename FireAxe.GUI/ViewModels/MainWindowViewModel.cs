@@ -411,9 +411,17 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                     throw;
                 }
 
-                _addonRoot.Check();
+                using (PerformanceLog.Measure("root-check-sync"))
+                {
+                    _addonRoot.Check();
+                }
 
                 AddonNodeExplorerViewModel = new(_addonRoot);
+
+                var firstRenderStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                Dispatcher.UIThread.Post(
+                    () => PerformanceLog.Record("first-render", firstRenderStopwatch.ElapsedMilliseconds),
+                    DispatcherPriority.Render);
             }
 
             this.RaisePropertyChanged();

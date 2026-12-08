@@ -382,6 +382,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         this.ThrowIfInvalid();
 
+        var checkStopwatch = System.Diagnostics.Stopwatch.StartNew();
+
         var tasks = new List<Task>();
 
         this.CheckDescendants();
@@ -408,6 +410,11 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             {
                 Log.Error(ex, "Exception occurred during checking the AddonRoot.");
             }
+
+            PerformanceLog.Record("check-tail", checkStopwatch.ElapsedMilliseconds);
+            var descendants = this.GetDescendants().ToList();
+            PerformanceLog.LogSummary(
+                $"nodes={descendants.Count}, vpk={descendants.OfType<VpkAddon>().Count()}, workshop={descendants.OfType<WorkshopVpkAddon>().Count()}");
         }, TaskScheduler);
     }
 
@@ -1148,7 +1155,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             return;
         }
-        LoadSave(save);
+        using (PerformanceLog.Measure("root-build"))
+        {
+            LoadSave(save);
+        }
     }
 
     public void Save()
@@ -1182,8 +1192,15 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             return null;
         }
 
-        string content = File.ReadAllText(path);
-        return Deserialize(content);
+        string content;
+        using (PerformanceLog.Measure("root-read"))
+        {
+            content = File.ReadAllText(path);
+        }
+        using (PerformanceLog.Measure("root-parse"))
+        {
+            return Deserialize(content);
+        }
     }
 
     public static string Serialize(AddonRootSave save)
