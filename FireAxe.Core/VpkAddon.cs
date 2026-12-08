@@ -220,28 +220,7 @@ public abstract class VpkAddon : AddonNode
         taskSubmitter(CheckVpkValidity());
     }
 
-    protected override long? GetFileSize()
-    {
-        var path = VpkFilePath;
-        if (path == null)
-        {
-            return null;
-        }
-
-        try
-        {
-            if (File.Exists(path))
-            {
-                return new FileInfo(path).Length;
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during VpkAddon.GetFileSize.");
-        }
-
-        return null;
-    }
+    protected override string? FileSizePath => VpkFilePath;
 
     protected override Task<byte[]?> DoGetImageAsync(CancellationToken cancellationToken)
     {

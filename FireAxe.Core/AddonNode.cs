@@ -716,15 +716,14 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     public void CheckDependencies()
     {
-        InvalidateProblem<AddonDependencyProblem>();
-        if (!IsEnabledInHierarchy)
-        {
-            return;
-        }
-        if (!IsDependenciesAllEnabled)
-        {
-            SetProblem(new AddonDependencyProblem(this));
-        }
+        // Pure compute on snapshot values; single apply point below.
+        bool hasProblem = IsEnabledInHierarchy && !IsDependenciesAllEnabled;
+        ApplyDependencyCheck(hasProblem);
+    }
+
+    private void ApplyDependencyCheck(bool hasProblem)
+    {
+        SetProblem(hasProblem ? new AddonDependencyProblem(this) : null);
     }
 
     public string? TryGetLinkedImageFilePath()
@@ -1274,47 +1273,92 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     protected virtual void OnPostCheck(Action<Task> taskSubmitter)
     {
-        CheckFiles();
+        taskSubmitter(CheckFilesAsync());
+    }
+
+    // B0 scan/apply split: snapshot values on the calling thread, stat on a
+    // background thread, apply FileSize/problem on Root.TaskScheduler.
+    internal readonly record struct FileCheckSnapshot(
+        string FullFilePath, string? FileSizePath, bool RequireFile, bool IsDirectory);
+
+    internal readonly record struct FileCheckResult(
+        long? FileSize, bool Exists, AddonFileTypeMismatch? Mismatch);
+
+    protected virtual string? FileSizePath => FullFilePath;
+
+    private FileCheckSnapshot TakeFileCheckSnapshot() =>
+        new(FullFilePath, FileSizePath, RequireFile, IsDirectory);
+
+    internal static FileCheckResult ScanFiles(FileCheckSnapshot snapshot)
+    {
+        long? fileSize = ScanFileSize(snapshot.FileSizePath);
+        bool exists = false;
+        AddonFileTypeMismatch? mismatch = null;
+        if (snapshot.RequireFile)
+        {
+            try
+            {
+                exists = FileSystemUtils.Exists(snapshot.FullFilePath);
+                if (exists && snapshot.IsDirectory && !Directory.Exists(snapshot.FullFilePath))
+                {
+                    mismatch = AddonFileTypeMismatch.ShouldBeDirectory;
+                }
+                else if (exists && !snapshot.IsDirectory && !File.Exists(snapshot.FullFilePath))
+                {
+                    mismatch = AddonFileTypeMismatch.ShouldBeFile;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during AddonNode.CheckFiles scan.");
+                exists = true; // preserve prior behavior: scan error -> no missing problem
+            }
+        }
+        return new FileCheckResult(fileSize, exists, mismatch);
+    }
+
+    private void ApplyFileCheck(FileCheckSnapshot snapshot, FileCheckResult result)
+    {
+        // Discard stale results: node moved/renamed or existence flipped since scan.
+        if (FullFilePath != snapshot.FullFilePath || FileSizePath != snapshot.FileSizePath)
+        {
+            return;
+        }
+        if (snapshot.RequireFile && FileSystemUtils.Exists(snapshot.FullFilePath) != result.Exists)
+        {
+            return;
+        }
+
+        FileSize = result.FileSize;
+        AddonFileMissingProblem? problem = null;
+        if (snapshot.RequireFile && (!result.Exists || result.Mismatch is not null))
+        {
+            problem = new AddonFileMissingProblem(this, snapshot.FullFilePath)
+            {
+                FileTypeMismatch = result.Mismatch ?? AddonFileTypeMismatch.None
+            };
+        }
+        SetProblem(problem);
+    }
+
+    private Task CheckFilesAsync()
+    {
+        var snapshot = TakeFileCheckSnapshot();
+        var addonTaskCreator = this.GetValidTaskCreator();
+        return Task.Run(async () =>
+        {
+            var result = ScanFiles(snapshot);
+            await addonTaskCreator.StartNew(self => self.ApplyFileCheck(snapshot, result))
+                .ConfigureAwait(false);
+        });
     }
 
     public void CheckFiles()
     {
         this.ThrowIfInvalid();
 
-        FileSize = GetFileSize();
-
-        AddonFileMissingProblem? fileMissingProblem = null;
-        if (RequireFile)
-        {
-            var fullFilePath = FullFilePath;
-
-            try
-            {
-                if (!FileSystemUtils.Exists(fullFilePath))
-                {
-                    fileMissingProblem = new AddonFileMissingProblem(this, fullFilePath);
-                }
-                else if (IsDirectory && !Directory.Exists(fullFilePath))
-                {
-                    fileMissingProblem = new AddonFileMissingProblem(this, fullFilePath)
-                    {
-                        FileTypeMismatch = AddonFileTypeMismatch.ShouldBeDirectory
-                    };
-                }
-                else if (!IsDirectory && !File.Exists(fullFilePath))
-                {
-                    fileMissingProblem = new AddonFileMissingProblem(this, fullFilePath)
-                    {
-                        FileTypeMismatch = AddonFileTypeMismatch.ShouldBeFile
-                    };
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during AddonNode.CheckFiles.");
-            }
-        }
-        SetProblem(fileMissingProblem);
+        var snapshot = TakeFileCheckSnapshot();
+        ApplyFileCheck(snapshot, ScanFiles(snapshot));
     }
 
     public void AddProblem(AddonProblem problem)
@@ -1370,9 +1414,12 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         }
     }
 
-    protected virtual long? GetFileSize()
+    internal static long? ScanFileSize(string? path)
     {
-        string path = FullFilePath;
+        if (path is null)
+        {
+            return null;
+        }
 
         try
         {
@@ -1388,6 +1435,8 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
         return null;
     }
+
+    protected virtual long? GetFileSize() => ScanFileSize(FileSizePath);
 
     protected virtual void OnCreateSave(AddonNodeSave save)
     {
