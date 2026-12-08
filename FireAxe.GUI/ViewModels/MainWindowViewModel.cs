@@ -724,6 +724,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             {
                 addonNode.ClearCaches();
             }
+            ThumbnailCache.Clear(_addonRoot);
         }
     }
 

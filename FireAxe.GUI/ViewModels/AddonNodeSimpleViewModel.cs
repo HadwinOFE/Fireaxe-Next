@@ -373,6 +373,27 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
             try
             {
+                // Fast path: a cached thumbnail needs neither the gate
+                // nor opening the VPK / reading the original image.
+                string? thumbKey = ThumbnailCache.ComputeKey(
+                    addon, addon.ActualImageFilePath, ImageDecodingWidth);
+                if (thumbKey is not null)
+                {
+                    var cached = await Task.Run(
+                        () => ThumbnailCache.TryLoad(_addonRoot, thumbKey),
+                        cancellationToken);
+                    if (cached is not null)
+                    {
+                        if (refreshId != CurrentRefreshId)
+                        {
+                            cached.Dispose();
+                            return;
+                        }
+                        Image = cached;
+                        return;
+                    }
+                }
+
                 await s_imageLoadGate.WaitAsync(cancellationToken);
                 gateEntered = true;
                 if (refreshId != CurrentRefreshId)
@@ -422,7 +443,19 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                     try
                     {
                         bitmap = await Task.Run(
-                            () => Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth),
+                            () =>
+                            {
+                                var decoded = Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth);
+                                // Recompute: a workshop original may only
+                                // exist after the fetch above.
+                                string? storeKey = ThumbnailCache.ComputeKey(
+                                    addon, addon.ActualImageFilePath, decodingWidth);
+                                if (storeKey is not null)
+                                {
+                                    ThumbnailCache.Store(_addonRoot, storeKey, decoded);
+                                }
+                                return decoded;
+                            },
                             cancellationToken);
                     }
                     catch (OperationCanceledException)
