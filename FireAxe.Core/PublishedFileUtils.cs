@@ -128,7 +128,7 @@ public static class PublishedFileUtils
         }
     }
 
-    private static (PublishedFileDetails? Content, bool ApiSaysInvalid) ParseDetailsResponse(string responseContentStr)
+    internal static (PublishedFileDetails? Content, bool ApiSaysInvalid) ParseDetailsResponse(string responseContentStr)
     {
         PublishedFileDetails? content = null;
         bool apiSaysInvalid = false;

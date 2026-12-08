@@ -7,6 +7,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FireAxe.GUI", "FireAxe.GUI\
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FireAxe.Core", "FireAxe.Core\FireAxe.Core.csproj", "{6619B1C8-CC2B-4A28-9B73-1E9F6A768289}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FireAxe.Core.Tests", "FireAxe.Core.Tests\FireAxe.Core.Tests.csproj", "{A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SolutionItems", "SolutionItems", "{962B7D1D-4333-4D2D-B402-A18CB808DDD4}"
 	ProjectSection(SolutionItems) = preProject
 		.gitattributes = .gitattributes
@@ -34,6 +36,10 @@ Global
 		{6619B1C8-CC2B-4A28-9B73-1E9F6A768289}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6619B1C8-CC2B-4A28-9B73-1E9F6A768289}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6619B1C8-CC2B-4A28-9B73-1E9F6A768289}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

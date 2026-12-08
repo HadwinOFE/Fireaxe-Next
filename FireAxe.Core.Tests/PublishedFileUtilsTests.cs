@@ -1,0 +1,249 @@
+using System.Net;
+using Xunit;
+
+namespace FireAxe.Core.Tests;
+
+public class PublishedFileUtilsTests
+{
+    // ---- ParseDetailsResponse: the two Steam dialects ----
+
+    [Fact]
+    public void Parse_LegacyDialect_Succeeds()
+    {
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(Fixtures.LegacyOk);
+        Assert.False(invalid);
+        Assert.NotNull(content);
+        Assert.Equal("https://example.com/a.vpk", content.FileUrl);
+        Assert.Equal("Legacy Title", content.Title);
+        Assert.Equal(12345UL, content.TimeUpdated);
+    }
+
+    [Fact]
+    public void Parse_GetDetailsDialect_Succeeds()
+    {
+        // pre.12 regression shape: consumer_appid + url-only download link.
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(Fixtures.GetDetailsOk);
+        Assert.False(invalid);
+        Assert.NotNull(content);
+        Assert.Equal("https://example.com/b.vpk", content.FileUrl);
+        Assert.Equal("GetDetails Title", content.Title);
+    }
+
+    [Fact]
+    public void Parse_GetDetailsDialect_OtherAppId_Invalid()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":730,\"url\":\"https://example.com/x.vpk\"");
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.Null(content);
+        Assert.True(invalid);
+    }
+
+    [Fact]
+    public void Parse_Legacy_Result9_Invalid()
+    {
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(Fixtures.Result9);
+        Assert.Null(content);
+        Assert.True(invalid);
+    }
+
+    [Fact]
+    public void Parse_MissingConsumerAppId_StillSucceeds()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"file_url\":\"https://example.com/c.vpk\",\"title\":\"No App\"");
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.False(invalid);
+        Assert.NotNull(content);
+        Assert.Equal("https://example.com/c.vpk", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_EmptyFileUrl_FallsBackToUrl()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":550,\"file_url\":\"\",\"url\":\"https://example.com/d.vpk\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.Equal("https://example.com/d.vpk", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_FileUrlPresent_NotOverwrittenByUrl()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":550,\"file_url\":\"https://example.com/e.vpk\",\"url\":\"https://example.com/other\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.Equal("https://example.com/e.vpk", content.FileUrl);
+    }
+
+    // ---- GetPublishedFileDetailsAsync end-to-end (stub HTTP) ----
+
+    [Fact]
+    public async Task GetDetails_BadKeyHtml_FallsBackAndRejectsKey()
+    {
+        // Unique valid-format key: rejected-key state is process-wide static.
+        const string key = "0123456789abcdef0123456789abcdef";
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.Forbidden, Fixtures.HtmlError)
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk);
+        using var client = new HttpClient(handler);
+
+        var first = await PublishedFileUtils.GetPublishedFileDetailsAsync(111, client, key, CancellationToken.None);
+        Assert.True(first.IsSucceeded);
+        Assert.Equal(1, handler.Hits(Fixtures.GetDetailsFragment));
+
+        var second = await PublishedFileUtils.GetPublishedFileDetailsAsync(111, client, key, CancellationToken.None);
+        Assert.True(second.IsSucceeded);
+        // Circuit breaker: the rejected key route is not retried.
+        Assert.Equal(1, handler.Hits(Fixtures.GetDetailsFragment));
+        Assert.Equal(2, handler.Hits(Fixtures.LegacyFragment));
+    }
+
+    [Fact]
+    public async Task GetDetails_HtmlWith200_NoException()
+    {
+        const string key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, Fixtures.HtmlError)
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(222, client, key, CancellationToken.None);
+        Assert.True(result.IsSucceeded);
+    }
+
+    [Fact]
+    public async Task Legacy_HtmlResponse_Fails()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.HtmlError);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(333, client, null, CancellationToken.None);
+        Assert.Equal(GetPublishedFileDetailsResultStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task Legacy_Result9_PageExists_DowngradesToFailed()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.Result9)
+            .Map(Fixtures.PageFragment, HttpStatusCode.OK,
+                "<html><a href=\"https://steamcommunity.com/sharedfiles/filedetails/?id=444\">item</a></html>");
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(444, client, null, CancellationToken.None);
+        Assert.Equal(GetPublishedFileDetailsResultStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task Legacy_Result9_Page404_StaysInvalid()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.Result9)
+            .Map(Fixtures.PageFragment, HttpStatusCode.NotFound, "not found");
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(555, client, null, CancellationToken.None);
+        Assert.Equal(GetPublishedFileDetailsResultStatus.InvalidPublishedFileId, result.Status);
+    }
+
+    [Fact]
+    public async Task KeyRoute_Success_SkipsLegacy()
+    {
+        const string key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, Fixtures.GetDetailsOk)
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(666, client, key, CancellationToken.None);
+        Assert.True(result.IsSucceeded);
+        Assert.Equal(0, handler.Hits(Fixtures.LegacyFragment));
+    }
+
+    // ---- Key format + key test classification ----
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789ABCDEF", true)]
+    [InlineData("0123456789abcdef0123456789abcde", false)]   // 31
+    [InlineData("0123456789abcdef0123456789abcdef0", false)] // 33
+    [InlineData("0123456789abcdef0123456789abcdeg", false)]  // non-hex
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsValidSteamApiKeyFormat_Cases(string? key, bool expected)
+    {
+        Assert.Equal(expected, PublishedFileUtils.IsValidSteamApiKeyFormat(key));
+    }
+
+    [Fact]
+    public async Task TestKey_InvalidFormat_NoHttp()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, Fixtures.GetDetailsOk);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.TestSteamApiKeyAsync("not-a-key", client, CancellationToken.None);
+        Assert.Equal(SteamApiKeyTestResult.InvalidFormat, result);
+        Assert.Equal(0, handler.Hits(Fixtures.GetDetailsFragment));
+    }
+
+    [Fact]
+    public async Task TestKey_Rejected()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.Forbidden, Fixtures.HtmlError);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.TestSteamApiKeyAsync(
+            "cccccccccccccccccccccccccccccccc", client, CancellationToken.None);
+        Assert.Equal(SteamApiKeyTestResult.Rejected, result);
+    }
+
+    [Fact]
+    public async Task TestKey_Valid()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, Fixtures.GetDetailsOk);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.TestSteamApiKeyAsync(
+            "dddddddddddddddddddddddddddddddd", client, CancellationToken.None);
+        Assert.Equal(SteamApiKeyTestResult.Valid, result);
+    }
+
+    [Fact]
+    public async Task TestKey_GarbageBody_Inconclusive()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, Fixtures.HtmlError);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.TestSteamApiKeyAsync(
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", client, CancellationToken.None);
+        Assert.Equal(SteamApiKeyTestResult.Inconclusive, result);
+    }
+
+    [Fact]
+    public async Task TestKey_NetworkError()
+    {
+        var handler = new StubHttpMessageHandler().MapThrow(Fixtures.GetDetailsFragment);
+        using var client = new HttpClient(handler);
+
+        var result = await PublishedFileUtils.TestSteamApiKeyAsync(
+            "ffffffffffffffffffffffffffffffff", client, CancellationToken.None);
+        Assert.Equal(SteamApiKeyTestResult.NetworkError, result);
+    }
+
+    // ---- Published-file ID parsing ----
+
+    [Theory]
+    [InlineData("https://steamcommunity.com/sharedfiles/filedetails/?id=123456", true, 123456UL)]
+    [InlineData("https://steamcommunity.com/workshop/filedetails/?id=789", true, 789UL)]
+    [InlineData("123456", true, 123456UL)]
+    [InlineData("not a link", false, 0UL)]
+    public void TryParsePublishedFileId_Cases(string input, bool expected, ulong expectedId)
+    {
+        bool ok = PublishedFileUtils.TryParsePublishedFileId(input, out ulong id);
+        Assert.Equal(expected, ok);
+        Assert.Equal(expectedId, id);
+    }
+}
