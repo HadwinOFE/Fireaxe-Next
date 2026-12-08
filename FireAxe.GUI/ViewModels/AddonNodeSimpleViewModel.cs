@@ -8,6 +8,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace FireAxe.ViewModels;
 
@@ -29,6 +30,8 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private ObservableAsPropertyHelper<bool>? _shouldShowFolderIcon = null;
     private ObservableAsPropertyHelper<bool>? _shouldShowUnknownIcon = null; 
     private ObservableAsPropertyHelper<bool>? _shouldShowImage = null;
+
+    private static readonly SemaphoreSlim s_imageLoadGate = new(4);
 
     private object? _currentRefreshId = null;
     private CancellationTokenSource? _refreshCts = null;
@@ -366,9 +369,17 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             }
 
             byte[]? imageData = null;
+            bool gateEntered = false;
 
             try
             {
+                await s_imageLoadGate.WaitAsync(cancellationToken);
+                gateEntered = true;
+                if (refreshId != CurrentRefreshId)
+                {
+                    return;
+                }
+
                 var customImagePath = addon.ActualImageFilePath;
                 if (customImagePath != null)
                 {
@@ -402,21 +413,47 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                     }
                     _rawImage = imageData;
                 }
+
+                if (imageData != null)
+                {
+                    var data = imageData;
+                    int decodingWidth = ImageDecodingWidth;
+                    Bitmap? bitmap = null;
+                    try
+                    {
+                        bitmap = await Task.Run(
+                            () => Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth),
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        bitmap?.Dispose();
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Exception occurred during Bitmap.DecodeToWidth at AddonNodeSimpleViewModel.OnRefresh.");
+                    }
+                    if (bitmap != null)
+                    {
+                        if (refreshId != CurrentRefreshId)
+                        {
+                            bitmap.Dispose();
+                            return;
+                        }
+                        Image = bitmap;
+                    }
+                }
             }
-            catch (OperationCanceledException) 
+            catch (OperationCanceledException)
             {
                 return;
             }
-
-            if (imageData != null)
+            finally
             {
-                try
+                if (gateEntered)
                 {
-                    Image = Bitmap.DecodeToWidth(new MemoryStream(imageData), ImageDecodingWidth);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during Bitmap.DecodeToWidth at AddonNodeSimpleViewModel.OnRefresh.");
+                    s_imageLoadGate.Release();
                 }
             }
         }
