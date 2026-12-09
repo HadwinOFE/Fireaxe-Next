@@ -373,6 +373,26 @@
               VerticalAlignment="Top"
               Margin="20"/>
 
+            <!--concave-corner fillet patches (drawn from code-behind in
+                content coordinates): above the ListBoxes, below the box
+                selection overlay. The outer canvas clips to the viewport;
+                the inner one carries the scroll transform, so the clip
+                itself does not shift with the content.-->
+            <Canvas
+              Name="selectionConcavePatchCanvas"
+              IsHitTestVisible="False"
+              ClipToBounds="True"
+              ZIndex="9">
+              <Canvas.Styles>
+                <Style Selector="Path">
+                  <Setter Property="Fill" Value="{DynamicResource color_accent_subtle}"/>
+                </Style>
+              </Canvas.Styles>
+              <Canvas
+                Name="selectionConcavePatchContentCanvas"
+                IsHitTestVisible="False"/>
+            </Canvas>
+
             <!--box selection overlay (positioned from code-behind)-->
             <Canvas
               Name="boxSelectionCanvas"

@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FireAxe.Resources;
@@ -73,6 +74,27 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         HashSet<int> SelectedIndexes,
         List<(Control Container, int Index)> Realized);
 
+    // Concave-corner fillet patches (tile view only): rebuilt in the same
+    // pass as the corner radii, but guarded separately, because clearing
+    // them for the grid view must not let the corner guard skip the
+    // rebuild when the tile view returns with an unchanged selection.
+    // Patches are positioned in content coordinates; the content canvas
+    // transform carries the scroll offset (plus the ListBox template
+    // inset, captured as the content origin at zero scroll), so scrolling
+    // only moves one transform and never rebuilds geometry.
+    private sealed record ConcavePatchState(
+        bool Show,
+        int Columns,
+        int ItemCount,
+        double CellWidth,
+        double CellHeight,
+        HashSet<int> SelectedIndexes);
+
+    private ConcavePatchState? _concavePatchState;
+    private readonly TranslateTransform _concavePatchTransform = new();
+    private ScrollViewer? _tileScrollViewer;
+    private Point? _concavePatchContentOrigin;
+
     static AddonNodeExplorerView()
     {
         DoubleTappedEvent.AddClassHandler<AddonNodeExplorerView>((x, e) => x.AddonNodeExplorerView_DoubleTapped(e));
@@ -109,6 +131,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         }
         AddHandler(KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
         _boxAutoScrollTimer.Tick += OnBoxAutoScrollTick;
+        selectionConcavePatchContentCanvas.RenderTransform = _concavePatchTransform;
 
         this.WhenAnyValue(x => x.IsSingleSelectionEnabled)
             .Select(singleSelection => singleSelection ? SelectionMode.Single : SelectionMode.Multiple)
@@ -612,6 +635,21 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 _ => 1,
             };
 
+        // Concave-corner patches share this pass (same triggers), with
+        // their own guard inside; the grid view (1 column) has no concave
+        // vertices and only clears the layer.
+        var (cellWidth, cellHeight) = listBox.ItemsPanelRoot switch
+        {
+            VirtualizingTilePanel tilePanel => (tilePanel.CellWidth, tilePanel.CellHeight),
+            WrapPanel => realized
+                .Select(entry => entry.Container.Bounds)
+                .Where(bounds => bounds.Width > 0 && bounds.Height > 0)
+                .Select(bounds => (bounds.Width, bounds.Height))
+                .FirstOrDefault(),
+            _ => (0.0, 0.0),
+        };
+        UpdateConcavePatches(listBox, selectedIndexes, columns, cellWidth, cellHeight);
+
         // Guard over everything the result depends on: columns, item
         // count, the selected index set and the realized container->index
         // mapping (container identity included, so recycling a container
@@ -656,6 +694,183 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             {
                 item.CornerRadius = radius;
             }
+        }
+    }
+
+    // Rebuilds the concave-corner fillet patches when (and only when)
+    // everything they depend on changed. Runs on every corner-radius
+    // pass, before that pass's own guard, so a layer cleared for the
+    // grid view is rebuilt on return to the tile view even when the
+    // selection never changed. Selection edits during a box drag rebuild
+    // per frame, the same order of work as the per-corner recompute.
+    private void UpdateConcavePatches(
+        ListBox listBox, HashSet<int> selectedIndexes, int columns,
+        double cellWidth, double cellHeight)
+    {
+        if (listBox == tileListBox && tileListBox.IsVisible)
+        {
+            EnsureTileScrollViewerHooked();
+            SyncConcavePatchTransform();
+        }
+
+        // Only the visible tile view shows patches: the grid view is a
+        // single column (no concave vertices), and a pass from the hidden
+        // ListBox (its selection follows the same binding) must neither
+        // draw over the visible view nor clear the visible view's layer,
+        // so it leaves the layer and its guard state untouched.
+        if (!listBox.IsVisible)
+        {
+            return;
+        }
+        var show = listBox == tileListBox
+            && columns > 1 && cellWidth > 0 && cellHeight > 0;
+
+        var state = new ConcavePatchState(
+            show, columns, listBox.ItemCount, cellWidth, cellHeight, selectedIndexes);
+        if (_concavePatchState is { } applied
+            && applied.Show == state.Show
+            && applied.Columns == state.Columns
+            && applied.ItemCount == state.ItemCount
+            && applied.CellWidth == state.CellWidth
+            && applied.CellHeight == state.CellHeight
+            && applied.SelectedIndexes.SetEquals(state.SelectedIndexes))
+        {
+            return;
+        }
+        _concavePatchState = state;
+
+        selectionConcavePatchContentCanvas.Children.Clear();
+        if (!show)
+        {
+            return;
+        }
+
+        foreach (var vertex in SelectionCornerGeometry.ConcaveVertices(
+                     selectedIndexes, columns, listBox.ItemCount))
+        {
+            selectionConcavePatchContentCanvas.Children.Add(new Avalonia.Controls.Shapes.Path
+            {
+                Data = CreateConcavePatchGeometry(vertex, cellWidth, cellHeight),
+            });
+        }
+    }
+
+    // The fillet for one concave vertex: the FullRadius square in the
+    // notch quadrant minus the quarter disc of the same radius centered
+    // FullRadius into the notch, so the arc is tangent to both straight
+    // selection edges. The same cap serves both notch kinds: with an
+    // item in the notch, the card corner (inset 3, radius 12, concentric
+    // with the arc) leaves the 3px annulus between the arcs as the same
+    // transparent gap the straight edges have, and the cap never paints
+    // over the card; with an empty notch the whole cap is the fillet.
+    // The straight sides extend 1px into the selected quadrants (same
+    // fill, invisible) so antialiasing leaves no hairline seam.
+    private static PathGeometry CreateConcavePatchGeometry(
+        SelectionCornerGeometry.ConcaveVertex vertex, double cellWidth, double cellHeight)
+    {
+        const double overlap = 1;
+        var radius = SelectionCornerGeometry.FullRadius;
+        var directionX = vertex.NotchDirectionX;
+        var directionY = vertex.NotchDirectionY;
+        var vertexPoint = new Point(
+            vertex.VertexColumn * cellWidth, vertex.VertexRow * cellHeight);
+        var center = new Point(
+            vertexPoint.X + directionX * radius, vertexPoint.Y + directionY * radius);
+
+        var figure = new PathFigure
+        {
+            StartPoint = new Point(
+                vertexPoint.X - directionX * overlap,
+                vertexPoint.Y - directionY * overlap),
+            IsClosed = true,
+            Segments =
+            [
+                new LineSegment
+                {
+                    Point = new Point(center.X, vertexPoint.Y - directionY * overlap),
+                },
+                new LineSegment
+                {
+                    Point = new Point(center.X, vertexPoint.Y),
+                },
+                new ArcSegment
+                {
+                    Point = new Point(vertexPoint.X, center.Y),
+                    Size = new Size(radius, radius),
+                    IsLargeArc = false,
+                    SweepDirection = directionX * directionY > 0
+                        ? SweepDirection.CounterClockwise
+                        : SweepDirection.Clockwise,
+                },
+                new LineSegment
+                {
+                    Point = new Point(vertexPoint.X - directionX * overlap, center.Y),
+                },
+            ],
+        };
+        return new PathGeometry { Figures = [figure] };
+    }
+
+    // The tile ScrollViewer lives in the ListBox template, so it is
+    // discovered lazily and re-hooked if the template replaces it.
+    // ScrollChanged is required in addition to the layout passes: with
+    // the WrapPanel fallback, scrolling triggers no layout, so nothing
+    // else would move the patches.
+    private void EnsureTileScrollViewerHooked()
+    {
+        if (_tileScrollViewer is not null
+            && _tileScrollViewer.GetVisualAncestors().Contains(tileListBox))
+        {
+            return;
+        }
+
+        if (_tileScrollViewer is not null)
+        {
+            _tileScrollViewer.ScrollChanged -= OnTileScrollChanged;
+        }
+        _tileScrollViewer = tileListBox.GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .FirstOrDefault();
+        if (_tileScrollViewer is not null)
+        {
+            _tileScrollViewer.ScrollChanged += OnTileScrollChanged;
+        }
+    }
+
+    private void OnTileScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        // The items panel's visual position may not reflect the new
+        // offset yet at event time, so translate from the captured
+        // zero-scroll content origin instead of re-measuring it.
+        if (_concavePatchContentOrigin is { } origin && _tileScrollViewer is { } scrollViewer)
+        {
+            _concavePatchTransform.X = origin.X - scrollViewer.Offset.X;
+            _concavePatchTransform.Y = origin.Y - scrollViewer.Offset.Y;
+        }
+        else
+        {
+            SyncConcavePatchTransform();
+        }
+    }
+
+    // Aligns the patch layer with the items panel: patches are in
+    // content coordinates, so the transform is the panel origin in
+    // container coordinates (template inset minus scroll offset).
+    // Captures that origin at zero scroll for OnTileScrollChanged.
+    private void SyncConcavePatchTransform()
+    {
+        var panelOrigin = tileListBox.ItemsPanelRoot
+            ?.TranslatePoint(new Point(0, 0), currentNodesContainerControl);
+        if (panelOrigin is not { } origin)
+        {
+            return;
+        }
+
+        _concavePatchTransform.X = origin.X;
+        _concavePatchTransform.Y = origin.Y;
+        if (_tileScrollViewer is { } scrollViewer)
+        {
+            _concavePatchContentOrigin = origin + scrollViewer.Offset;
         }
     }
 
