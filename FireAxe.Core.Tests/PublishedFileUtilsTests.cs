@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Xunit;
 
 namespace FireAxe.Core.Tests;
@@ -93,6 +93,19 @@ public class PublishedFileUtilsTests
         // Legacy endpoint: no file_type; the preview-image filename is
         // the secondary collection signal.
         string json = Fixtures.DetailsJson("\"result\":1,\"consumer_app_id\":550,\"filename\":\"1446884172_preview_abc.png\",\"file_url\":\"https://images.example.com/preview.png\",\"title\":\"A Collection\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.True(content.IsCollection);
+        Assert.Equal("", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_CollectionObservedShape_NoFileUrl()
+    {
+        // Observed failure (2026-12-09): a collection whose details
+        // carried no usable file_type/filename signal, but whose
+        // file_url was the preview image itself.
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":550,\"filename\":\"\",\"file_url\":\"https://images.steamusercontent.com/ugc/123/ABC/\",\"preview_url\":\"https://images.steamusercontent.com/ugc/123/ABC/\",\"title\":\"furry\",\"num_children\":42");
         var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
         Assert.NotNull(content);
         Assert.True(content.IsCollection);
