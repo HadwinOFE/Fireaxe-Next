@@ -71,10 +71,21 @@ public class PublishedFileDetails
     // required-item dependencies, and GetDetails returns an empty
     // filename for regular items, so either one flags ordinary mods
     // that have dependencies as collections.
+    // Set by the parser once a collection is detected: clearing the
+    // preview-image file_url (so it is never downloaded) would
+    // otherwise erase the very signal the legacy-endpoint detection
+    // relied on, and IsCollection would flip back to false.
+    private bool _isCollection;
+
     [JsonIgnore]
-    public bool IsCollection => FileType == 2
-        || (FileUrl.Contains("images.steamusercontent.com", StringComparison.OrdinalIgnoreCase)
-            && !FileName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
+    public bool IsCollection
+    {
+        get => _isCollection
+            || FileType == 2
+            || (FileUrl.Contains("images.steamusercontent.com", StringComparison.OrdinalIgnoreCase)
+                && !FileName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
+        internal set => _isCollection = value;
+    }
 
     [JsonProperty("tags")]
     public IReadOnlyList<TagObject?>? Tags { get; init; } = null;

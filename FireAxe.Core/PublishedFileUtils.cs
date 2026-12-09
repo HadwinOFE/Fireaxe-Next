@@ -166,6 +166,13 @@ public static class PublishedFileUtils
                                         // URL (upstream issue #4).
                                         element["file_url"] = "";
                                         content = element.ToObject<PublishedFileDetails>();
+                                        // Clearing file_url removes the
+                                        // detection signal on the legacy
+                                        // endpoint; keep the verdict.
+                                        if (content is not null)
+                                        {
+                                            content.IsCollection = true;
+                                        }
                                     }
                                     else
                                     {
