@@ -342,6 +342,7 @@
 
             <!--grid view-->
             <ListBox
+              Name="gridListBox"
               IsVisible="{Binding IsGridView, FallbackValue=False}"
               ItemsSource="{Binding CurrentNodes}"
               SelectedItems="{Binding SelectedNodes}"
@@ -369,6 +370,21 @@
               HorizontalAlignment="Center"
               VerticalAlignment="Top"
               Margin="20"/>
+
+            <!--box selection overlay (positioned from code-behind)-->
+            <Canvas
+              Name="boxSelectionCanvas"
+              IsHitTestVisible="False"
+              ClipToBounds="True"
+              ZIndex="10">
+              <Rectangle
+                Name="boxSelectionRectangle"
+                IsVisible="False"
+                Stroke="{DynamicResource color_accent}"
+                StrokeThickness="1"
+                Fill="{DynamicResource color_accent_subtle}"
+                Opacity="0.6"/>
+            </Canvas>
         </Panel>
       </DockPanel>
 

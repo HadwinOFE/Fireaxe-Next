@@ -1,9 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FireAxe.Resources;
 using FireAxe.ViewModels;
 using ReactiveUI;
@@ -37,6 +41,27 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private SelectionMode _expectedSelectionMode = SelectionMode.Multiple;
 
+    // Rubber-band box selection state. A press on blank ListBox area starts
+    // a pending drag; it becomes active once the pointer moves past the
+    // threshold. Points are kept in container (overlay) coordinates, with
+    // the start also converted to items-panel ("content") coordinates so
+    // auto-scroll can grow the rectangle over unrealized items.
+    private readonly DispatcherTimer _boxAutoScrollTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(30)
+    };
+    private ListBox? _boxListBox;
+    private IPointer? _boxPointer;
+    private ScrollViewer? _boxScrollViewer;
+    private bool _boxActive;
+    private bool _boxUnion;
+    private Point _boxStartContainerPoint;
+    private Point _boxCurrentContainerPoint;
+    private Point _boxStartContentPoint;
+    private Vector _boxStartScrollOffset;
+    private HashSet<int> _boxSnapshot = new();
+    private readonly Dictionary<int, Rect> _boxContainerBounds = new();
+
     static AddonNodeExplorerView()
     {
         DoubleTappedEvent.AddClassHandler<AddonNodeExplorerView>((x, e) => x.AddonNodeExplorerView_DoubleTapped(e));
@@ -50,6 +75,21 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
         AddHandler(DragDrop.DropEvent, OnFileDrop);
+
+        // Box selection: tunnel so the pre-drag selection snapshot is taken
+        // before the ListBox's own press handling, and so an active drag can
+        // suppress the ListBox's pointer handling. Presses landing on an
+        // item are left completely alone (click / Ctrl / Shift / double-click
+        // / enable button keep their existing behavior).
+        foreach (var listBox in new[] { tileListBox, gridListBox })
+        {
+            listBox.AddHandler(PointerPressedEvent, OnBoxPointerPressed, RoutingStrategies.Tunnel);
+            listBox.AddHandler(PointerMovedEvent, OnBoxPointerMoved, RoutingStrategies.Tunnel);
+            listBox.AddHandler(PointerReleasedEvent, OnBoxPointerReleased, RoutingStrategies.Tunnel);
+            listBox.AddHandler(PointerCaptureLostEvent, OnBoxPointerCaptureLost, RoutingStrategies.Bubble);
+        }
+        AddHandler(KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
+        _boxAutoScrollTimer.Tick += OnBoxAutoScrollTick;
 
         this.WhenAnyValue(x => x.IsSingleSelectionEnabled)
             .Select(singleSelection => singleSelection ? SelectionMode.Single : SelectionMode.Multiple)
@@ -109,6 +149,16 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     {
         viewModel.WhenAnyValue(x => x.CurrentGroup)
             .Subscribe(_ => Focus())
+            .DisposeWith(disposables);
+
+        // A box drag's snapshot / cached bounds are only valid for the item
+        // set and layout it started in; abort (without restoring indexes
+        // that may now point at different items) if either changes mid-drag.
+        viewModel.WhenAnyValue(x => x.CurrentNodes)
+            .Subscribe(_ => CancelBoxSelection())
+            .DisposeWith(disposables);
+        viewModel.WhenAnyValue(x => x.ListItemViewKind)
+            .Subscribe(_ => CancelBoxSelection())
             .DisposeWith(disposables);
 
         viewModel.WhenAnyValue(x => x.TileViewSize)
@@ -226,6 +276,278 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+    }
+
+    private void OnBoxPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_boxListBox is not null
+            || IsSingleSelectionEnabled
+            || ViewModel is null
+            || sender is not ListBox listBox
+            || e.Pointer.Type != PointerType.Mouse
+            || !e.Properties.IsLeftButtonPressed
+            || e.Source is not Visual source)
+        {
+            return;
+        }
+
+        // Only blank area starts a box drag: presses on an item (including
+        // its enable button) or on the scroll bar keep existing behavior.
+        foreach (var ancestor in source.GetSelfAndVisualAncestors())
+        {
+            if (ancestor is ListBoxItem || ancestor is ScrollBar)
+            {
+                return;
+            }
+            if (ancestor == listBox)
+            {
+                break;
+            }
+        }
+
+        _boxListBox = listBox;
+        _boxPointer = e.Pointer;
+        _boxActive = false;
+        // Ctrl and Shift both mean union with the pre-drag selection.
+        _boxUnion = e.KeyModifiers.HasFlag(KeyModifiers.Control)
+            || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _boxSnapshot = new HashSet<int>(listBox.Selection.SelectedIndexes);
+        _boxContainerBounds.Clear();
+        CacheRealizedContainerBounds(listBox);
+        _boxScrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        _boxStartScrollOffset = _boxScrollViewer?.Offset ?? default;
+        _boxStartContainerPoint = e.GetPosition(currentNodesContainerControl);
+        _boxCurrentContainerPoint = _boxStartContainerPoint;
+
+        var panel = listBox.ItemsPanelRoot;
+        var panelOrigin = panel?.TranslatePoint(new Point(0, 0), currentNodesContainerControl)
+            ?? _boxStartContainerPoint;
+        _boxStartContentPoint = _boxStartContainerPoint - panelOrigin;
+
+        e.Pointer.Capture(listBox);
+    }
+
+    private void OnBoxPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_boxListBox is null || e.Pointer != _boxPointer)
+        {
+            return;
+        }
+        if (!e.Properties.IsLeftButtonPressed)
+        {
+            EndBoxSelection(restoreSnapshot: true, releaseCapture: true);
+            return;
+        }
+
+        _boxCurrentContainerPoint = e.GetPosition(currentNodesContainerControl);
+        if (!_boxActive)
+        {
+            if (!BoxSelectionGeometry.ExceedsDragThreshold(
+                    _boxStartContainerPoint, _boxCurrentContainerPoint))
+            {
+                return;
+            }
+            _boxActive = true;
+            Focus();
+            _boxAutoScrollTimer.Start();
+        }
+
+        e.Handled = true;
+        UpdateBoxSelection();
+    }
+
+    private void OnBoxPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_boxListBox is not { } listBox || e.Pointer != _boxPointer
+            || e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        if (_boxActive)
+        {
+            e.Handled = true;
+            EndBoxSelection(restoreSnapshot: false, releaseCapture: true);
+        }
+        else
+        {
+            // Blank click below the drag threshold: clear the selection, or
+            // keep it when a union modifier was held. Done explicitly rather
+            // than relying on the ListBox template's blank-click behavior.
+            var snapshot = _boxSnapshot;
+            var union = _boxUnion;
+            EndBoxSelection(restoreSnapshot: false, releaseCapture: true);
+            ApplyBoxSelection(listBox, union ? snapshot : new HashSet<int>());
+        }
+    }
+
+    private void OnBoxPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_boxListBox is not null && e.Pointer == _boxPointer)
+        {
+            EndBoxSelection(restoreSnapshot: true, releaseCapture: false);
+        }
+    }
+
+    private void OnBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_boxListBox is not null && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            EndBoxSelection(restoreSnapshot: true, releaseCapture: true);
+        }
+    }
+
+    private void OnBoxAutoScrollTick(object? sender, EventArgs e)
+    {
+        if (!_boxActive || _boxListBox is not { } listBox)
+        {
+            return;
+        }
+
+        if (_boxScrollViewer is { } scrollViewer)
+        {
+            var pointerY = _boxCurrentContainerPoint.Y
+                - (listBox.TranslatePoint(new Point(0, 0), currentNodesContainerControl)?.Y ?? 0);
+            var delta = BoxSelectionGeometry.AutoScrollDelta(pointerY, listBox.Bounds.Height);
+            if (delta != 0)
+            {
+                var maxOffsetY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+                var offsetY = Math.Clamp(scrollViewer.Offset.Y + delta, 0, maxOffsetY);
+                scrollViewer.Offset = new Vector(scrollViewer.Offset.X, offsetY);
+            }
+        }
+
+        // Also refreshes realized-container bounds after the scroll layout.
+        UpdateBoxSelection();
+    }
+
+    private void CancelBoxSelection()
+    {
+        if (_boxListBox is not null)
+        {
+            EndBoxSelection(restoreSnapshot: false, releaseCapture: true);
+        }
+    }
+
+    private void EndBoxSelection(bool restoreSnapshot, bool releaseCapture)
+    {
+        var listBox = _boxListBox;
+        var pointer = _boxPointer;
+        var snapshot = _boxSnapshot;
+
+        // Clear state first so the PointerCaptureLost raised by releasing
+        // capture does not re-enter as a cancellation.
+        _boxListBox = null;
+        _boxPointer = null;
+        _boxScrollViewer = null;
+        _boxActive = false;
+        _boxUnion = false;
+        _boxSnapshot = new HashSet<int>();
+        _boxContainerBounds.Clear();
+        _boxAutoScrollTimer.Stop();
+        boxSelectionRectangle.IsVisible = false;
+
+        if (restoreSnapshot && listBox is not null)
+        {
+            ApplyBoxSelection(listBox, snapshot);
+        }
+        if (releaseCapture)
+        {
+            pointer?.Capture(null);
+        }
+    }
+
+    private void UpdateBoxSelection()
+    {
+        if (!_boxActive || _boxListBox is not { } listBox)
+        {
+            return;
+        }
+        if (IsSingleSelectionEnabled)
+        {
+            CancelBoxSelection();
+            return;
+        }
+
+        var scrollDelta = (_boxScrollViewer?.Offset ?? default) - _boxStartScrollOffset;
+        var currentContentPoint = _boxStartContentPoint
+            + (_boxCurrentContainerPoint - _boxStartContainerPoint)
+            + scrollDelta;
+        var contentRect = BoxSelectionGeometry.Normalize(_boxStartContentPoint, currentContentPoint);
+
+        HashSet<int> hitIndexes;
+        if (listBox.ItemsPanelRoot is VirtualizingTilePanel tilePanel)
+        {
+            // Geometry alone covers unrealized tiles beyond the viewport.
+            hitIndexes = BoxSelectionGeometry.TileIndexes(
+                contentRect, tilePanel.Columns, tilePanel.CellWidth, tilePanel.CellHeight,
+                listBox.ItemCount);
+        }
+        else
+        {
+            // Grid view / WrapPanel fallback: only containers realized so
+            // far (scrolled into the viewport) have known bounds. Caching
+            // them keeps rows selected while they are scrolled out of view
+            // but still inside the rectangle, and lets shrinking the
+            // rectangle deselect them again.
+            CacheRealizedContainerBounds(listBox);
+            hitIndexes = BoxSelectionGeometry.ContainerIndexes(contentRect, _boxContainerBounds);
+        }
+
+        ApplyBoxSelection(listBox, BoxSelectionGeometry.MergeTarget(
+            hitIndexes, _boxUnion ? _boxSnapshot : null));
+
+        // The start point is fixed in content coordinates, so on screen it
+        // shifts opposite the scroll offset.
+        var overlayRect = BoxSelectionGeometry.Normalize(
+            _boxStartContainerPoint - scrollDelta, _boxCurrentContainerPoint);
+        Canvas.SetLeft(boxSelectionRectangle, overlayRect.X);
+        Canvas.SetTop(boxSelectionRectangle, overlayRect.Y);
+        boxSelectionRectangle.Width = overlayRect.Width;
+        boxSelectionRectangle.Height = overlayRect.Height;
+        boxSelectionRectangle.IsVisible = true;
+    }
+
+    private void CacheRealizedContainerBounds(ListBox listBox)
+    {
+        foreach (var container in listBox.GetRealizedContainers())
+        {
+            var index = listBox.IndexFromContainer(container);
+            if (index >= 0)
+            {
+                _boxContainerBounds[index] = container.Bounds;
+            }
+        }
+    }
+
+    private static void ApplyBoxSelection(ListBox listBox, HashSet<int> targetIndexes)
+    {
+        var selection = listBox.Selection;
+        var currentIndexes = new HashSet<int>(selection.SelectedIndexes);
+        targetIndexes.RemoveWhere(index => index < 0 || index >= listBox.ItemCount);
+        var (toSelect, toDeselect) = BoxSelectionGeometry.Diff(currentIndexes, targetIndexes);
+        if (toSelect.Count == 0 && toDeselect.Count == 0)
+        {
+            return;
+        }
+
+        selection.BeginBatchUpdate();
+        try
+        {
+            foreach (var index in toDeselect)
+            {
+                selection.Deselect(index);
+            }
+            foreach (var index in toSelect)
+            {
+                selection.Select(index);
+            }
+        }
+        finally
+        {
+            selection.EndBatchUpdate();
+        }
     }
 
     private void OnFileDragOver(object? sender, DragEventArgs e)

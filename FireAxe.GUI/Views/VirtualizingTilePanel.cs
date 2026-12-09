@@ -57,9 +57,14 @@ public class VirtualizingTilePanel : VirtualizingPanel
         set => SetValue(TileSizeProperty, value);
     }
 
-    private double CellWidth => TileSize + CellWidthExtra;
+    // Read-only geometry for box selection: the explorer view maps a drag
+    // rectangle to tile indexes from these values instead of duplicating
+    // the cell-size formula.
+    internal int Columns => _columns;
 
-    private double CellHeight => TileSize + CellHeightExtra;
+    internal double CellWidth => TileSize + CellWidthExtra;
+
+    internal double CellHeight => TileSize + CellHeightExtra;
 
     protected override Size MeasureOverride(Size availableSize)
     {
