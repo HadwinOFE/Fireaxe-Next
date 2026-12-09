@@ -5,8 +5,6 @@ using ReactiveUI;
 using System;
 using System.Reactive.Disposables;
 using System.Reactive;
-using MsBox.Avalonia;
-using MsBox.Avalonia.Models;
 using ReactiveUI.Avalonia;
 using System.Reactive.Disposables.Fluent;
 
@@ -214,30 +212,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         .DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
-            var version = context.Input;
-            var reply = UpdateRequestReply.None;
-            var textIgnore = Texts.Ignore;
-            var textGoToDownload = Texts.GoToDownload;
-            var result = await MessageBoxManager.GetMessageBoxCustom(new MsBox.Avalonia.Dto.MessageBoxCustomParams()
-            {
-                ButtonDefinitions =
-                [
-                    new ButtonDefinition{ Name = textGoToDownload },
-                    new ButtonDefinition{ Name = textIgnore }
-                ],
-                ContentTitle = Texts.Update,
-                ContentMessage = string.Format(Texts.NewVersionAvailable, version),
-                WindowStartupLocation = WindowStartupLocation.CenterOwner
-            }).ShowWindowDialogAsync(this);
-            if (result == textGoToDownload)
-            {
-                reply = UpdateRequestReply.GoToDownload;
-            }
-            else if (result == textIgnore)
-            {
-                reply = UpdateRequestReply.Ignore;
-            }
-            context.SetOutput(reply);
+            context.SetOutput(await CommonMessageBoxes.GetUpdateRequestReply(this, context.Input));
         })
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(async (context) =>

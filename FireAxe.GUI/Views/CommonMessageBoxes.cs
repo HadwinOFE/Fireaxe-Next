@@ -1,11 +1,12 @@
 ﻿using System;
 using System.Threading.Tasks;
 using FireAxe.Resources;
-using MsBox.Avalonia;
-using MsBox.Avalonia.Dto;
-using MsBox.Avalonia.Models;
-using MsBox.Avalonia.Enums;
+using FireAxe.ViewModels;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Irihi.Avalonia.Shared.Contracts;
 using Avalonia.Platform.Storage;
 using System.IO;
 using Serilog;
@@ -159,43 +160,25 @@ public static class CommonMessageBoxes
         return result == MessageBoxResult.Yes;
     }
 
-    // Retained on MessageBox.Avalonia: Ursa 1.15.1 MessageBox has no custom
-    // button texts (only OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort
-    // cannot be expressed without changing the labels.
-    public static async Task<OperationInterruptReply> GetOperationInterruptReply(Window ownerWindow, string message, string? title = null)
+    // Ursa 1.15.1 MessageBox has no custom button texts (only
+    // OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort are shown as
+    // custom content in an Ursa Dialog window instead. Skip stays the
+    // default (Enter) button, and Esc / closing the window also yields
+    // Skip, matching the old dialog's fall-through result.
+    public static Task<OperationInterruptReply> GetOperationInterruptReply(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(message);
         title ??= Texts.Error;
-        
-        var textSkip = Texts.Skip;
-        var textSkipAll = Texts.SkipAll;
-        var textAbort = Texts.Abort;
-        var result = await MessageBoxManager.GetMessageBoxCustom(new MessageBoxCustomParams
-        {
-            ButtonDefinitions =
-            [
-                new ButtonDefinition{ Name = textSkip, IsDefault = true },
-                new ButtonDefinition{ Name = textSkipAll },
-                new ButtonDefinition{ Name = textAbort },
-            ],
-            ContentTitle = title,
-            ContentMessage = message,
-            Icon = Icon.Error,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        }).ShowWindowDialogAsync(ownerWindow);
-        if (result == textSkipAll)
-        {
-            return OperationInterruptReply.SkipAll;
-        }
-        else if (result == textAbort)
-        {
-            return OperationInterruptReply.Abort;
-        }
-        else
-        {
-            return OperationInterruptReply.Skip;
-        }
+
+        var context = new CustomDialogContext<OperationInterruptReply>();
+        var content = CreateDialogContent(message, null,
+        [
+            CreateDialogButton(Texts.Skip, context, OperationInterruptReply.Skip, isDefault: true),
+            CreateDialogButton(Texts.SkipAll, context, OperationInterruptReply.SkipAll),
+            CreateDialogButton(Texts.Abort, context, OperationInterruptReply.Abort),
+        ], context, OperationInterruptReply.Skip);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
     public static Task<OperationInterruptReply> GetOperationInterruptReply(Window ownerWindow, Exception exception, string? message = null, string? title = null)
@@ -234,36 +217,171 @@ public static class CommonMessageBoxes
             MessageBoxIcon.None, MessageBoxButton.OK);
     }
 
-    // Retained on MessageBox.Avalonia: Ursa 1.15.1 MessageBox has no input field.
-    public static async Task<string?> Input(Window ownerWindow, string message, string title, string defaultValue = "")
+    // Ursa 1.15.1 MessageBox has no input field, so the text box and
+    // OK/Cancel buttons are custom content in an Ursa Dialog window.
+    // Enter accepts (OK), Esc / closing the window cancels (null), and
+    // the input starts focused with its default value selected.
+    public static Task<string?> Input(Window ownerWindow, string message, string title, string defaultValue = "")
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(defaultValue);
 
-        var msgbox = MessageBoxManager.GetMessageBoxStandard(new MessageBoxStandardParams()
+        var context = new CustomDialogContext<string?>();
+        var textBox = new TextBox { Text = defaultValue };
+        textBox.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            InputParams = new InputParams()
+            if (e.Key == Key.Enter)
             {
-                DefaultValue = defaultValue
-            },
-            ButtonDefinitions = ButtonEnum.OkCancel,
-            EnterDefaultButton = ClickEnum.Ok,
-            EscDefaultButton = ClickEnum.Cancel,
-            ContentMessage = message,
-            ContentTitle = title,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
+                e.Handled = true;
+                context.CloseWith(textBox.Text ?? "");
+            }
+        }, RoutingStrategies.Tunnel);
+        var content = CreateDialogContent(message, textBox,
+        [
+            CreateDialogButton(Texts.Ok, context, () => textBox.Text ?? "", isDefault: true),
+            CreateDialogButton(Texts.Cancel, context, (string?)null),
+        ], context, null, () =>
+        {
+            textBox.Focus();
+            textBox.SelectAll();
         });
-        var result = await msgbox.ShowWindowDialogAsync(ownerWindow);
-        if (result == ButtonResult.Ok)
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
+    }
+
+    // Update prompt with custom GoToDownload/Ignore buttons, formerly a
+    // custom dialog in MainWindow. GoToDownload is
+    // the default (Enter) button; Esc / closing the window yields None
+    // (not Ignore), so dismissing it does not suppress the version.
+    public static Task<UpdateRequestReply> GetUpdateRequestReply(Window ownerWindow, string version)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(version);
+
+        var context = new CustomDialogContext<UpdateRequestReply>();
+        var content = CreateDialogContent(string.Format(Texts.NewVersionAvailable, version), null,
+        [
+            CreateDialogButton(Texts.GoToDownload, context, UpdateRequestReply.GoToDownload, isDefault: true),
+            CreateDialogButton(Texts.Ignore, context, UpdateRequestReply.Ignore),
+        ], context, UpdateRequestReply.None);
+        return ShowCustomDialogAsync(ownerWindow, Texts.Update, content, context);
+    }
+
+    // Result plumbing for Ursa custom dialogs (verified against the
+    // shipped Irihi.Ursa 1.15.1 package): Dialog.ShowCustomModal wraps
+    // the content in a DialogWindow whose DataContext is this context;
+    // the window subscribes to IDialogContext.RequestClose and closes
+    // with the event argument as the ShowDialog result. Closing the
+    // window directly yields default(TResult).
+    private sealed class CustomDialogContext<TResult> : IDialogContext
+    {
+        private bool _closed;
+
+        public event EventHandler<object>? RequestClose;
+
+        public void Close() => CloseWith(default!);
+
+        public void CloseWith(TResult result)
         {
-            return msgbox.InputValue;
+            if (_closed)
+            {
+                return;
+            }
+            _closed = true;
+            RequestClose?.Invoke(this, result!);
         }
-        else
+    }
+
+    private static async Task<TResult> ShowCustomDialogAsync<TResult>(
+        Window ownerWindow, string title, Control content, CustomDialogContext<TResult> context)
+    {
+        // ShowCustomModal is annotated Task<TResult?>; a null result is
+        // only possible when TResult itself is nullable (Input cancel).
+        return (await Dialog.ShowCustomModal<TResult>(content, context, ownerWindow, new DialogOptions
         {
-            return null;
+            Title = title,
+            StartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskBar = false,
+            CanResize = false,
+            IsCloseButtonVisible = true,
+        }))!;
+    }
+
+    private static Button CreateDialogButton<TResult>(
+        string text, CustomDialogContext<TResult> context, TResult result, bool isDefault = false)
+    {
+        return CreateDialogButton(text, context, () => result, isDefault);
+    }
+
+    private static Button CreateDialogButton<TResult>(
+        string text, CustomDialogContext<TResult> context, Func<TResult> result, bool isDefault = false)
+    {
+        var button = new Button
+        {
+            Content = text,
+            MinWidth = 80,
+            IsDefault = isDefault,
+        };
+        if (isDefault)
+        {
+            button.Classes.Add("Primary");
         }
+        button.Click += (_, _) => context.CloseWith(result());
+        return button;
+    }
+
+    private static Control CreateDialogContent<TResult>(
+        string message, Control? extra, IReadOnlyList<Button> buttons,
+        CustomDialogContext<TResult> context, TResult escapeResult, Action? onLoaded = null)
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20),
+            Spacing = 16,
+            MinWidth = 320,
+            MaxWidth = 520,
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = message,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+        if (extra is not null)
+        {
+            panel.Children.Add(extra);
+        }
+        var buttonRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8,
+        };
+        foreach (var button in buttons)
+        {
+            buttonRow.Children.Add(button);
+        }
+        panel.Children.Add(buttonRow);
+        panel.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                context.CloseWith(escapeResult);
+            }
+        };
+        panel.Loaded += (_, _) =>
+        {
+            if (onLoaded is not null)
+            {
+                onLoaded();
+            }
+            else
+            {
+                buttons.FirstOrDefault(button => button.IsDefault)?.Focus();
+            }
+        };
+        return panel;
     }
 
     private static string CombineMessageAndException(string? message, Exception exception)
