@@ -2844,7 +2844,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Push succeeded. If your game is running, go to the game menu to refresh addons..
+        ///   Looks up a localized string similar to Push succeeded: {0} file(s), total size {1}. If your game is running, go to the game menu to refresh addons..
         /// </summary>
         public static string PushSuccessMessage {
             get {
@@ -3554,6 +3554,15 @@ namespace FireAxe.Resources {
         public static string ShowGroupCount {
             get {
                 return ResourceManager.GetString("ShowGroupCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show Push Success Message.
+        /// </summary>
+        public static string ShowPushSuccessMessage {
+            get {
+                return ResourceManager.GetString("ShowPushSuccessMessage", resourceCulture);
             }
         }
         

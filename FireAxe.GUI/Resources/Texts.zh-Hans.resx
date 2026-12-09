@@ -583,7 +583,7 @@
     <value>推送失败。</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>推送成功。如果你的游戏正在运行，请进入游戏菜单内刷新。</value>
+    <value>推送成功：共{0}个文件，总大小{1}。如果你的游戏正在运行，请进入游戏菜单内刷新。</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>推送所有模组的启用状态给游戏。</value>
@@ -713,6 +713,9 @@
   </data>
   <data name="ShowGroupCount" xml:space="preserve">
     <value>显示分组计数</value>
+  </data>
+  <data name="ShowPushSuccessMessage" xml:space="preserve">
+    <value>显示推送成功提示</value>
   </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>瓷砖视图虚拟化</value>

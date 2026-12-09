@@ -818,7 +818,20 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return new ImportResult(resultItems);
     }
 
-    public void Push()
+    public class PushResult
+    {
+        internal PushResult(int linkedFileCount, long totalFileSize)
+        {
+            LinkedFileCount = linkedFileCount;
+            TotalFileSize = totalFileSize;
+        }
+
+        public int LinkedFileCount { get; }
+
+        public long TotalFileSize { get; }
+    }
+
+    public PushResult Push()
     {
         this.ThrowIfInvalid();
 
@@ -927,6 +940,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         // Add enabled addons to entries.
         int nextLinkVpkFileId = 1;
+        int linkedFileCount = 0;
+        long totalFileSize = 0;
         foreach (var addon in Nodes.SelectMany(addon => addon.GetAllNodesEnabledInHierarchy()))
         {
             var actualAddon = addon;
@@ -952,6 +967,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
                 var linkFilePath = BuildLinkVpkFilePath(addonsPath, ref nextLinkVpkFileId);
                 File.CreateSymbolicLink(linkFilePath, vpkPath);
+                linkedFileCount++;
+                totalFileSize += AddonNode.ScanFileSize(vpkPath) ?? 0;
                 var linkFileName = Path.GetFileName(linkFilePath);
                 addonEntries[linkFileName] = ("1", addon.PriorityInHierarchy);
             }
@@ -971,6 +988,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
 
         Pushed?.Invoke();
+
+        return new PushResult(linkedFileCount, totalFileSize);
 
         // File name format-related functions
         string BuildLinkVpkFilePath(string addonsPath, ref int nextId)

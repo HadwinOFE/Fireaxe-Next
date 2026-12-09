@@ -89,6 +89,13 @@
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsTileVirtualizationEnabled}"/>
+
+          <!--push success message-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.ShowPushSuccessMessage}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsPushSuccessMessageVisible}"/>
         </u:FormGroup>
 
         <!--game information-->

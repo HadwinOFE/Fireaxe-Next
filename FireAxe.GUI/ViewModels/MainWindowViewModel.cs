@@ -542,7 +542,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<Exception, Unit> ShowImportErrorInteraction { get; } = new();
 
-    public Interaction<Unit, Unit> ShowPushSuccessInteraction { get; } = new();
+    public Interaction<AddonRoot.PushResult, Unit> ShowPushSuccessInteraction { get; } = new();
 
     public Interaction<Exception, Unit> ShowPushErrorInteraction { get; } = new();
 
@@ -693,9 +693,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         
         _addonRoot.Check();
+        AddonRoot.PushResult result;
         try
         {
-            await Task.Run(() => _addonRoot.Push());
+            result = await Task.Run(() => _addonRoot.Push());
         }
         catch (InvalidGamePathException)
         {
@@ -708,7 +709,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowPushErrorInteraction.Handle(ex);
             return;
         }
-        await ShowPushSuccessInteraction.Handle(Unit.Default);
+        if (_appSettings.IsPushSuccessMessageVisible)
+        {
+            await ShowPushSuccessInteraction.Handle(result);
+        }
     }
 
     public void Check()

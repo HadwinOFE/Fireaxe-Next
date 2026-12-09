@@ -133,7 +133,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
         viewModel.ShowPushSuccessInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.PushSuccessMessage, Texts.Success);
+            var result = context.Input;
+            await CommonMessageBoxes.ShowInfo(this, Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)), Texts.Success);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>

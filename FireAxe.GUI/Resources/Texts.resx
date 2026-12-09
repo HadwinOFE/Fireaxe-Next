@@ -583,7 +583,7 @@
     <value>Push failed.</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>Push succeeded. If your game is running, go to the game menu to refresh addons.</value>
+    <value>Push succeeded: {0} file(s), total size {1}. If your game is running, go to the game menu to refresh addons.</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>Push enablement states of all addons to the game.</value>
@@ -713,6 +713,9 @@
   </data>
   <data name="ShowGroupCount" xml:space="preserve">
     <value>Show Group Count</value>
+  </data>
+  <data name="ShowPushSuccessMessage" xml:space="preserve">
+    <value>Show Push Success Message</value>
   </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>Tile View Virtualization</value>
