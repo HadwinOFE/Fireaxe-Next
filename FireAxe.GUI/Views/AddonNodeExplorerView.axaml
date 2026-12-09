@@ -299,6 +299,7 @@
                   </Style>
                 </Style>
                 <Setter Property="Padding" Value="3"/>
+                <Setter Property="CornerRadius" Value="15"/>
               </Style>
 
               <Style Selector="Border.NodeBorder">
