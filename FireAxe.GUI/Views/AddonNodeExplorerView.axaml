@@ -150,7 +150,8 @@
     <Border
       Grid.Row="2"
       Grid.Column="0"
-      Classes="Panel">
+      Classes="Panel"
+      CornerRadius="{StaticResource radius_xl}">
       <DockPanel>
         <!--moving nodes-->
         <DockPanel
@@ -448,6 +449,7 @@
       Grid.RowSpan="3"
       IsVisible="{Binding $parent[v:AddonNodeExplorerView].IsAddonNodeViewEnabled}"
       Classes="Panel"
+      CornerRadius="{StaticResource radius_xl}"
       HorizontalAlignment="Stretch"
       VerticalAlignment="Stretch">
       <ScrollViewer>
