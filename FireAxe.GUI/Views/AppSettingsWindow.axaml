@@ -9,6 +9,7 @@
         xmlns:me="using:FireAxe.MarkupExtensions"
         xmlns:dt="using:FireAxe.DataTemplates"
         xmlns:local="using:FireAxe"
+        xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="2000"
         x:Class="FireAxe.Views.AppSettingsWindow"
         x:DataType="vm:AppSettingsViewModel"
@@ -41,30 +42,13 @@
           Content="{x:Static r:Texts.Open}"/>
       </DockPanel>
 
-      <!--user interface-->
-      <TextBlock
-        Text="{x:Static r:Texts.UserInterface}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+      <u:Form LabelPosition="Left" LabelWidth="200">
+        <!--user interface-->
+        <u:FormGroup Header="{x:Static r:Texts.UserInterface}">
           <!--language-->
-          <DockPanel>
-            <StackPanel
-              DockPanel.Dock="Left"
-              Orientation="Horizontal">
-              <TextBlock
-                Classes="PropertyName"
-                Text="{x:Static r:Texts.Language}"/>
-              <TextBlock
-                Classes="PropertyName"
-                Text="{x:Static r:Texts.NeedRestartHint}"/>
-            </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8"
+                      u:FormItem.Label="{x:Static r:Texts.Language}">
             <ComboBox
-              Classes="PropertyValue"
               ItemsSource="{Binding LanguageItemsSource}"
               SelectedItem="{Binding Settings.Language}">
               <ComboBox.ItemTemplate>
@@ -73,119 +57,74 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-          </DockPanel>
+            <TextBlock
+              Text="{x:Static r:Texts.NeedRestartHint}"
+              VerticalAlignment="Center"/>
+          </StackPanel>
 
           <!--color theme-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.ColorTheme}"/>
-            <ComboBox
-              Classes="EnumComboBox PropertyValue"
-              ItemsSource="{Binding Source={me:EnumValues {x:Type local:AppColorTheme}}}"
-              SelectedItem="{Binding Settings.ColorTheme}"/>
-          </DockPanel>
+          <ComboBox
+            Classes="EnumComboBox"
+            u:FormItem.Label="{x:Static r:Texts.ColorTheme}"
+            ItemsSource="{Binding Source={me:EnumValues {x:Type local:AppColorTheme}}}"
+            SelectedItem="{Binding Settings.ColorTheme}"/>
 
           <!--source badge-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.ShowSourceBadge}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.ShowSourceBadge}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
 
           <!--group count-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.ShowGroupCount}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsGroupCountVisible}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.ShowGroupCount}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsGroupCountVisible}"/>
 
           <!--tile virtualization-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.TileVirtualization}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsTileVirtualizationEnabled}"/>
-          </DockPanel>
-        </StackPanel>
-      </Border>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.TileVirtualization}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsTileVirtualizationEnabled}"/>
+        </u:FormGroup>
 
-      <!--game information-->
-      <TextBlock
-        Text="{x:Static r:Texts.GameInformation}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--game information-->
+        <u:FormGroup Header="{x:Static r:Texts.GameInformation}">
           <!--game path-->
-          <TextBlock
-            Classes="PropertyName"
-            Text="{x:Static r:Texts.GamePath}"/>
-          <StackPanel
-            Orientation="Horizontal"
-            HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="8"
+                      u:FormItem.Label="{x:Static r:Texts.GamePath}">
             <TextBox
               Text="{Binding Settings.GamePath}"
-              Width="350" 
-              Margin="0, 5, 5, 5"/>
+              Width="200"/>
             <Button
               Command="{Binding SelectGamePathCommand}"
-              Content="{x:Static r:Texts.Select}"
-              Margin="5"/>
+              Content="{x:Static r:Texts.Select}"/>
             <Button
               Command="{Binding FindGamePathCommand}"
-              Content="{x:Static r:Texts.Find}"
-              Margin="5"/>
+              Content="{x:Static r:Texts.Find}"/>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </u:FormGroup>
 
-      <!--VPK addon conflict-->
-      <TextBlock
-        Text="{x:Static r:Texts.VpkAddonConflict}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--VPK addon conflict-->
+        <u:FormGroup Header="{x:Static r:Texts.VpkAddonConflict}">
           <!--ignore Half Life 2 files for VPK addon conficts-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Text="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
-              Classes="PropertyName"/>
-            <CheckBox
-              IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"
-              Classes="PropertyValue"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
 
           <!--customize VPK addon conflict ignoring files note-->
-          <DockPanel
-            LastChildFill="False"
-            Margin="0, 5, 0, 5">
+          <DockPanel LastChildFill="False" u:FormItem.NoLabel="True">
             <SelectableTextBlock
               DockPanel.Dock="Left"
               Text="{Binding Settings.CustomVpkAddonConflictIgnoringFilesDirectoryPath, StringFormat={x:Static r:Texts.CustomizeVpkAddonConflictIgnoringFilesNote}}"
               TextWrapping="Wrap"
               TextAlignment="Left"
-              MaxWidth="400"
+              MaxWidth="300"
               VerticalAlignment="Center"/>
             <Control DockPanel.Dock="Left" Width="10"/>
             <Button
@@ -204,88 +143,48 @@
               VerticalAlignment="Center"
               Margin="10, 0, 10, 0"/>
           </DockPanel>
-        </StackPanel>
-      </Border>
+        </u:FormGroup>
 
-      <!--workshop-->
-      <TextBlock
-        Text="{x:Static r:Texts.Workshop}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--workshop-->
+        <u:FormGroup Header="{x:Static r:Texts.Workshop}">
           <!--workshop item auto update-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.WorkshopItemAutoUpdate}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
 
           <!--auto detect workshop item link in clipboard-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
-          </DockPanel>
-        </StackPanel>
-      </Border>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
+        </u:FormGroup>
 
-      <!--download-->
-      <TextBlock
-        Text="{x:Static r:Texts.Download}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--download-->
+        <u:FormGroup Header="{x:Static r:Texts.Download}">
           <!--auto redownload-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.AutoRedownload}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsAutoRedownload}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.AutoRedownload}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoRedownload}"/>
 
           <!--auto download on check-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.AutoDownloadOnCheck}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.AutoDownloadOnCheck}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
 
           <!--steam api key-->
-          <TextBlock
-            Text="{x:Static r:Texts.SteamApiKey}"
-            Margin="0, 5, 0, 2.5"/>
           <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.SteamApiKey}"
             Value="{Binding Settings.SteamApiKey}"
             Display="{Binding Settings.SteamApiKey, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
-          <StackPanel
-            Orientation="Horizontal"
-            Margin="0, 2.5, 0, 5"
-            Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="8" u:FormItem.NoLabel="True">
             <Button
               Content="{x:Static r:Texts.TestSteamApiKey}"
               Command="{Binding TestSteamApiKeyCommand}"/>
@@ -293,7 +192,7 @@
               Text="{Binding SteamApiKeyStatusText}"
               VerticalAlignment="Center"/>
           </StackPanel>
-          <WrapPanel Margin="0, 2.5, 0, 5">
+          <WrapPanel u:FormItem.NoLabel="True">
             <TextBlock
               Text="{x:Static r:Texts.SteamApiKeyHintBefore}"
               VerticalAlignment="Center"/>
@@ -308,105 +207,66 @@
               TextWrapping="Wrap"
               VerticalAlignment="Center"/>
           </WrapPanel>
-        </StackPanel>
-      </Border>
+        </u:FormGroup>
 
-      <!--web proxy-->
-      <StackPanel
-        Orientation="Horizontal"
-        Margin="0, 5, 0, 2.5">
-        <TextBlock
-          Text="{x:Static r:Texts.WebProxy}"
-          Classes="Heading1"/>
-        <TextBlock
-          Text="{x:Static r:Texts.NeedRestartHint}"
-          Margin="2.5, 0, 0, 0"
-          VerticalAlignment="Center"/>
-      </StackPanel>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--web proxy-->
+        <u:FormGroup>
+          <u:FormGroup.Header>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{x:Static r:Texts.WebProxy}"/>
+              <TextBlock
+                Text="{x:Static r:Texts.NeedRestartHint}"
+                Margin="2.5, 0, 0, 0"
+                VerticalAlignment="Center"/>
+            </StackPanel>
+          </u:FormGroup.Header>
           <!--web proxy address-->
-          <TextBlock
-            Text="{x:Static r:Texts.WebProxyAddress}"
-            Margin="0, 5, 0, 2.5"/>
           <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}"
             Value="{Binding Settings.WebProxyAddress}"
             Display="{Binding Settings.WebProxyAddress, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
 
           <!--web proxy credential user name-->
-          <TextBlock
-            Text="{x:Static r:Texts.WebProxyCredentialUserName}"
-            Margin="0, 5, 0, 2.5"/>
           <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}"
             Value="{Binding Settings.WebProxyCredentialUserName}"
             Display="{Binding Settings.WebProxyCredentialUserName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
 
           <!--web proxy credential password-->
-          <TextBlock
-            Text="{x:Static r:Texts.WebProxyCredentialPassword}"
-            Margin="0, 5, 0, 2.5"/>
           <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}"
             Value="{Binding Settings.WebProxyCredentialPassword}"
             Display="{x:Static r:Texts.Hidden}"
-            Margin="0, 2.5, 0, 5"
             HorizontalAlignment="Left"/>
-        </StackPanel>
-      </Border>
+        </u:FormGroup>
 
-      <!--file backup-->
-      <TextBlock
-        Text="{x:Static r:Texts.FileBackup}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--file backup-->
+        <u:FormGroup Header="{x:Static r:Texts.FileBackup}">
           <!--file backup enablement-->
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.FileBackup}"/>
-            <CheckBox
-              Classes="PropertyValue"
-              IsChecked="{Binding Settings.IsFileBackupEnabled}"/>
-          </DockPanel>
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.FileBackup}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsFileBackupEnabled}"/>
 
           <!--max retained backup file count-->
-          <DockPanel IsVisible="{Binding Settings.IsFileBackupEnabled}">
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.MaxRetainedBackupFileCount}"/>
+          <u:FormItem IsVisible="{Binding Settings.IsFileBackupEnabled}">
             <v:EditableTextBlock
-              Classes="PropertyValue"
+              u:FormItem.Label="{x:Static r:Texts.MaxRetainedBackupFileCount}"
               Value="{Binding MaxRetainedBackupFileCount}"/>
-          </DockPanel>
+          </u:FormItem>
 
           <!--file backup interval minutes-->
-          <DockPanel IsVisible="{Binding Settings.IsFileBackupEnabled}">
-            <TextBlock
-              DockPanel.Dock="Left"
-              Classes="PropertyName"
-              Text="{x:Static r:Texts.FileBackupIntervalMinutes}"/>
+          <u:FormItem IsVisible="{Binding Settings.IsFileBackupEnabled}">
             <v:EditableTextBlock
-              Classes="PropertyValue"
+              u:FormItem.Label="{x:Static r:Texts.FileBackupIntervalMinutes}"
               Value="{Binding FileBackupIntervalMinutes}"/>
-          </DockPanel>
+          </u:FormItem>
 
           <!--file backup directory location note-->
-          <StackPanel
-            Orientation="Horizontal"
-            Margin="0, 5, 0, 5">
+          <StackPanel Orientation="Horizontal" u:FormItem.NoLabel="True">
             <TextBlock
               Text="{x:Static r:Texts.AddonRootBackupDirectoryLocationNote}"
               VerticalAlignment="Center"/>
@@ -415,77 +275,39 @@
               Command="{Binding OpenBackupDirectoryCommand}"
               Content="{x:Static r:Texts.Open}"/>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </u:FormGroup>
 
-      <!--process file customization-->
-      <TextBlock
-        Text="{x:Static r:Texts.ProcessFileCustomization}"
-        Classes="Heading1"
-        Margin="0, 5, 0, 2.5"/>
-      <Border
-        Classes="Level1"
-        Margin="0, 2.5, 0, 5"
-        Padding="5">
-        <StackPanel Orientation="Vertical">
+        <!--process file customization-->
+        <u:FormGroup Header="{x:Static r:Texts.ProcessFileCustomization}">
           <!--open directory-->
           <TextBlock
             Text="{x:Static r:Texts.OpenDirectory}"
-            Margin="0, 5, 0, 0"
-            VerticalAlignment="Center"/>
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Text="{x:Static r:Texts.ProcessFileName}"
-              Classes="PropertyName"/>
-            <v:EditableTextBlock
-              Classes="PropertyValue"
-              Value="{Binding Settings.OpenDirectoryCustomProcessFileName}"
-              Display="{Binding Settings.OpenDirectoryCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"/>
-          </DockPanel>
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Text="{x:Static r:Texts.ProcessArguments}"
-              Classes="PropertyName"/>
-            <v:EditableTextBlock
-              Classes="PropertyValue"
-              Value="{Binding Settings.OpenDirectoryCustomProcessArguments}"
-              Display="{Binding Settings.OpenDirectoryCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-              Watermark="{x:Static r:Texts.OpenDirectoryCustomProcessArgumentsWatermark}"/>
-          </DockPanel>
-
-          <Control Height="15"/>
+            u:FormItem.NoLabel="True"/>
+          <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"
+            Value="{Binding Settings.OpenDirectoryCustomProcessFileName}"
+            Display="{Binding Settings.OpenDirectoryCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"/>
+          <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.ProcessArguments}"
+            Value="{Binding Settings.OpenDirectoryCustomProcessArguments}"
+            Display="{Binding Settings.OpenDirectoryCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+            Watermark="{x:Static r:Texts.OpenDirectoryCustomProcessArgumentsWatermark}"/>
 
           <!--show file-->
           <TextBlock
             Text="{x:Static r:Texts.ShowFile}"
-            Margin="0, 5, 0, 0"
-            VerticalAlignment="Center"/>
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Text="{x:Static r:Texts.ProcessFileName}"
-              Classes="PropertyName"/>
-            <v:EditableTextBlock
-              Classes="PropertyValue"
-              Value="{Binding Settings.ShowFileCustomProcessFileName}"
-              Display="{Binding Settings.ShowFileCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"/>
-          </DockPanel>
-          <DockPanel>
-            <TextBlock
-              DockPanel.Dock="Left"
-              Text="{x:Static r:Texts.ProcessArguments}"
-              Classes="PropertyName"/>
-            <v:EditableTextBlock
-              Classes="PropertyValue"
-              Value="{Binding Settings.ShowFileCustomProcessArguments}"
-              Display="{Binding Settings.ShowFileCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-              Watermark="{x:Static r:Texts.ShowFileCustomProcessArgumentsWatermark}"/>
-          </DockPanel>
-        </StackPanel>
-      </Border>
-
+            u:FormItem.NoLabel="True"/>
+          <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"
+            Value="{Binding Settings.ShowFileCustomProcessFileName}"
+            Display="{Binding Settings.ShowFileCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"/>
+          <v:EditableTextBlock
+            u:FormItem.Label="{x:Static r:Texts.ProcessArguments}"
+            Value="{Binding Settings.ShowFileCustomProcessArguments}"
+            Display="{Binding Settings.ShowFileCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+            Watermark="{x:Static r:Texts.ShowFileCustomProcessArgumentsWatermark}"/>
+        </u:FormGroup>
+      </u:Form>
     </StackPanel>
   </ScrollViewer>
 </Window>
