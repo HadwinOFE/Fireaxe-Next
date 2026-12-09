@@ -980,7 +980,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.ThrowIfInvalid();
         ArgumentNullException.ThrowIfNull(nodes);
 
-        _selectedNodes.Reset(nodes.Where(node => node.Root == AddonRoot));
+        _selectedNodes.Reset(nodes.Where(node => node.Root == AddonRoot).Distinct());
     }
 
     public void GotoGroup(AddonGroup? group)
@@ -1142,7 +1142,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         var disposables = new CompositeDisposable();
         _currentNodesSubscription = disposables;
 
-        var rawNodes = Search(CurrentGroup?.Children ?? AddonRoot.Nodes);
+        var rawNodes = Search(CurrentGroup?.Children ?? AddonRoot.Nodes, out var isSearching);
         var nodesObservableChangeSet = rawNodes.ToObservableChangeSet();
         var sortMethod = SortMethod;
         if (sortMethod is not AddonNodeSortMethod.None)
@@ -1154,7 +1154,12 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             .DisposeWith(disposables);
         CurrentNodes = nodes;
 
-        SelectNodes(selectedNodes);
+        // Restore only the part of the selection that is still visible, so
+        // nodes hidden by un-flattening or clearing a filter do not linger
+        // in SelectedNodes (and in batch operations). While a search is
+        // running the result list is still empty, so the intersection is
+        // deferred to search completion in Search().
+        SelectNodes(isSearching ? selectedNodes : selectedNodes.Intersect(nodes));
     }
 
     private async void RefreshCurrentNodesDeferred()
@@ -1193,14 +1198,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    private ReadOnlyObservableCollection<AddonNode> Search(ReadOnlyObservableCollection<AddonNode> nodes)
+    private ReadOnlyObservableCollection<AddonNode> Search(ReadOnlyObservableCollection<AddonNode> nodes, out bool isSearching)
     {
         CancelSearch();
 
         if (SearchText.Length == 0 && !IsFilterEnabled && !SearchOptions.IsFlatten)
         {
+            isSearching = false;
             return nodes;
         }
+        isSearching = true;
 
         _searchCts = new();
         var cancellationToken = _searchCts.Token;
@@ -1226,6 +1233,17 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             {
                 _currentSearchId = null;
                 IsSearching = false;
+                // The consumer above backfills through Dispatcher.Invoke,
+                // which blocks the search thread until each Add has run on
+                // the UI thread, so resultNodes is complete here. Only now
+                // intersect the restored selection with the results: doing
+                // it at refresh time would clear it against an empty list.
+                // Intersect the current selection (not the pre-refresh
+                // snapshot) so selections made while searching survive.
+                if (IsValid)
+                {
+                    SelectNodes(SelectedNodes.ToArray().Intersect(resultNodes));
+                }
             }
         }
 
