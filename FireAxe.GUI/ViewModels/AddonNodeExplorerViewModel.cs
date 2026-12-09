@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using DynamicData;
 using DynamicData.Alias;
 using DynamicData.Binding;
+using Microsoft.Extensions.DependencyInjection;
 using FireAxe.Resources;
 using ReactiveUI;
 using Serilog;
@@ -99,6 +100,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _isGridView;
     private readonly ObservableAsPropertyHelper<bool> _isTileView;
     private readonly ObservableAsPropertyHelper<double> _tileViewSize;
+    private readonly ObservableAsPropertyHelper<bool> _isTileVirtualizationEnabled;
 
     private string _searchText = "";
     private readonly ObservableAsPropertyHelper<bool> _isSearchTextClearable;
@@ -188,6 +190,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                 _ => null
             }).GetValueOrDefault(200))
             .ToProperty(this, nameof(TileViewSize));
+        var appSettings = (Application.Current as App)?.Services.GetService<AppSettings>();
+        _isTileVirtualizationEnabled = (appSettings?.WhenAnyValue(x => x.IsTileVirtualizationEnabled)
+                ?? Observable.Return(true))
+            .ToProperty(this, nameof(IsTileVirtualizationEnabled));
 
         _isSearchTextClearable = this.WhenAnyValue(x => x.SearchText)
             .Select(searchText => searchText.Length > 0)
@@ -441,6 +447,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsTileView => _isTileView.Value;
 
     public double TileViewSize => _tileViewSize.Value;
+
+    public bool IsTileVirtualizationEnabled => _isTileVirtualizationEnabled.Value;
 
     public IEnumerable<AddonNodeNavBarItemViewModel> NavBarItemViewModels => _navBarItemViewModels.Value;
 

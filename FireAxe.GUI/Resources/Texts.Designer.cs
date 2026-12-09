@@ -3548,6 +3548,15 @@ namespace FireAxe.Resources {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Tile View Virtualization.
+        /// </summary>
+        public static string TileVirtualization {
+            get {
+                return ResourceManager.GetString("TileVirtualization", resourceCulture);
+            }
+        }
+        
         public static string WorkshopItemAutoUpdate {
             get {
                 return ResourceManager.GetString("WorkshopItemAutoUpdate", resourceCulture);

@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using FireAxe.Resources;
@@ -113,6 +115,23 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             .Subscribe(size =>
             {
                 Resources["AddonTileSize"] = size;
+            })
+            .DisposeWith(disposables);
+
+        // Tile virtualization kill-switch: swap only the tile ListBox
+        // ItemsPanel between the virtualizing panel and a plain WrapPanel.
+        viewModel.WhenAnyValue(x => x.IsTileVirtualizationEnabled)
+            .Subscribe(enabled =>
+            {
+                tileListBox.ItemsPanel = enabled
+                    ? new FuncTemplate<Panel?>(() =>
+                    {
+                        var panel = new VirtualizingTilePanel();
+                        panel[!VirtualizingTilePanel.TileSizeProperty] =
+                            new Binding(nameof(AddonNodeExplorerViewModel.TileViewSize));
+                        return panel;
+                    })
+                    : new FuncTemplate<Panel?>(() => new WrapPanel());
             })
             .DisposeWith(disposables);
 

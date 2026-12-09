@@ -714,6 +714,9 @@
   <data name="ShowGroupCount" xml:space="preserve">
     <value>显示分组计数</value>
   </data>
+  <data name="TileVirtualization" xml:space="preserve">
+    <value>瓷砖视图虚拟化</value>
+  </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>创意工坊项目自动更新</value>
   </data>

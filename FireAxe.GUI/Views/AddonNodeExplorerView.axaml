@@ -319,6 +319,7 @@
             </Panel.Styles>
             <!--tile view-->
             <ListBox
+              Name="tileListBox"
               IsVisible="{Binding IsTileView, FallbackValue=False}"
               ItemsSource="{Binding CurrentNodes}"
               SelectedItems="{Binding SelectedNodes}"
@@ -334,7 +335,7 @@
               </ListBox.ItemTemplate>
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <WrapPanel/>
+                  <v:VirtualizingTilePanel TileSize="{Binding TileViewSize}"/>
                 </ItemsPanelTemplate>
               </ListBox.ItemsPanel>
             </ListBox>

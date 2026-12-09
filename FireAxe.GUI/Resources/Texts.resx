@@ -714,6 +714,9 @@
   <data name="ShowGroupCount" xml:space="preserve">
     <value>Show Group Count</value>
   </data>
+  <data name="TileVirtualization" xml:space="preserve">
+    <value>Tile View Virtualization</value>
+  </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>Workshop Item Auto Update</value>
   </data>

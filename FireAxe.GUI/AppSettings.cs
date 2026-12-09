@@ -59,6 +59,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isAutoDownloadOnCheck = false;
     private bool _isSourceBadgeVisible = true;
     private bool _isGroupCountVisible = false;
+    private bool _isTileVirtualizationEnabled = true;
     private string _steamApiKey = "";
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
@@ -410,6 +411,21 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isGroupCountVisible, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    // Kill-switch for the tile view virtualizing panel; when off the tile
+    // ListBox falls back to a plain WrapPanel that realizes every item.
+    [JsonProperty]
+    public bool IsTileVirtualizationEnabled
+    {
+        get => _isTileVirtualizationEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isTileVirtualizationEnabled, value))
             {
                 RequestSave = true;
             }
