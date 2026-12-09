@@ -14,25 +14,20 @@
   <DockPanel
     Margin="10">
     <DockPanel
+      Classes="BottomBar"
       DockPanel.Dock="Bottom"
       LastChildFill="False">
       <Button
         DockPanel.Dock="Left"
         Command="{Binding FindFromDirectoryCommand}"
-        Content="{x:Static r:Texts.FindFromDirectory}"
-        Margin="5"/>
+        Content="{x:Static r:Texts.FindFromDirectory}"/>
 
       <Button
         DockPanel.Dock="Right"
         Command="{Binding CreateCommand}"
-        Content="{x:Static r:Texts.Create}"
-        Margin="5"/>
+        Content="{x:Static r:Texts.Create}"/>
     </DockPanel>
-    <Border
-      Margin="0, 5, 0, 5"
-      Padding="5"
-      BorderBrush="{DynamicResource color_border}"
-      BorderThickness="2">
+    <Border Classes="ListFrame">
       <ScrollViewer>
         <Panel>
           <ItemsControl
@@ -40,6 +35,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <DockPanel
+                  Classes="ListRow"
                   LastChildFill="False">
                   <StackPanel
                     DockPanel.Dock="Left"
@@ -90,11 +86,8 @@
           </ItemsControl>
 
           <TextBlock
-            IsVisible="{Binding StagedItems.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}}"
-            Text="{x:Static r:Texts.Empty}"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Margin="10"/>
+            Classes="EmptyHint"
+            IsVisible="{Binding StagedItems.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}}"/>
         </Panel>
       </ScrollViewer>
     </Border>

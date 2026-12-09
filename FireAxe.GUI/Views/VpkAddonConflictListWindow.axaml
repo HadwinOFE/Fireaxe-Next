@@ -15,25 +15,24 @@
   WindowStartupLocation="CenterScreen">
   
   <DockPanel
-    Margin="5">
+    Margin="10">
     <DockPanel
-      DockPanel.Dock="Top">
+      DockPanel.Dock="Top"
+      Margin="0, 0, 0, 10">
       <StackPanel
         DockPanel.Dock="Right"
         Orientation="Horizontal">
         <TextBlock
           Text="{x:Static r:Texts.RefreshingHint}"
           IsVisible="{Binding IsRefreshing, FallbackValue=False}"
-          Margin="5"
+          Margin="0, 0, 5, 0"
           VerticalAlignment="Center"/>
         <Button
           Command="{Binding RefreshCommand}"
-          Content="{x:Static r:Texts.Refresh}"
-          Margin="5"/>
+          Content="{x:Static r:Texts.Refresh}"/>
       </StackPanel>
       <TabStrip
-        DockPanel.Dock="Left"
-        Margin="5">
+        DockPanel.Dock="Left">
         <TabStripItem
           Name="conflictingAddonsTab"
           Content="{x:Static r:Texts.ConflictingAddons}"/>
@@ -42,9 +41,8 @@
           Content="{x:Static r:Texts.ConflictingFiles}"/>
       </TabStrip>
     </DockPanel>
-    <ScrollViewer
-      DockPanel.Dock="Top"
-      Margin="5">
+    <Border Classes="ListFrame">
+      <ScrollViewer>
       <Panel>
         <Panel.Styles>
           <Style Selector="Expander">
@@ -59,6 +57,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Expander
+                  Classes="ListRow"
                   IsExpanded="False">
                   <Expander.Header>
                     <v:AddonRefView DataContext="{Binding Addon, Converter={x:Static conv:AddonNodeConverters.ToSimpleViewModel}}"/>
@@ -85,6 +84,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Expander
+                  Classes="ListRow"
                   IsExpanded="False">
                   <Expander.Header>
                     <SelectableTextBlock
@@ -120,6 +120,7 @@
             IsVisible="{Binding ConflictingFileWithAddonsViewModels, Converter={x:Static conv:CollectionConverters.IsEnumerableEmpty}}"/>
         </Panel>
       </Panel>
-    </ScrollViewer>
+      </ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>

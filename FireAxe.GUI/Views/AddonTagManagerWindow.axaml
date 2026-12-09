@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:conv="using:FireAxe.ValueConverters"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="600"
         x:Class="FireAxe.Views.AddonTagManagerWindow"
         x:DataType="vm:AddonTagManagerViewModel"
@@ -11,11 +12,11 @@
         Width="400" Height="600"
         WindowStartupLocation="CenterScreen">
   <DockPanel
-    Margin="5">
+    Margin="10">
     <StackPanel
       DockPanel.Dock="Right"
       Orientation="Vertical"
-      Margin="5" Classes="SidePanel">
+      Margin="5, 0, 0, 0" Classes="SidePanel">
       <Button
         Content="{x:Static r:Texts.Refresh}"
         Command="{Binding RefreshCommand}"/>
@@ -42,13 +43,18 @@
         Command="{Binding MoveDownCommand}"/>
     </StackPanel>
     
-    <ScrollViewer
-      Margin="5">
-      <ListBox
-        ItemsSource="{Binding MainWindowViewModel.AddonRoot.CustomTags}"
-        SelectedItems="{Binding SelectedTags}"
-        SelectionMode="Multiple">
-      </ListBox>
+    <ScrollViewer>
+      <Panel>
+        <ListBox
+          Classes="ListRows"
+          ItemsSource="{Binding MainWindowViewModel.AddonRoot.CustomTags}"
+          SelectedItems="{Binding SelectedTags}"
+          SelectionMode="Multiple">
+        </ListBox>
+        <TextBlock
+          Classes="EmptyHint"
+          IsVisible="{Binding MainWindowViewModel.AddonRoot.CustomTags.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+      </Panel>
     </ScrollViewer>
   </DockPanel>
 </Window>

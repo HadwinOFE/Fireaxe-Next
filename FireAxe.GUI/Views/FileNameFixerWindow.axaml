@@ -18,18 +18,16 @@
       Text="{x:Static r:Texts.FileNameFixerTip}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
-      Margin="5"/>
+      Margin="0, 0, 0, 10"/>
     <Button
       DockPanel.Dock="Bottom"
       Command="{Binding FixAllCommand}"
       Content="{x:Static r:Texts.Fix}"
       HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Center"
-      Margin="5"/>
-    <Border
-      BorderBrush="{DynamicResource color_border}"
-      BorderThickness="2"
-      CornerRadius="3">
+      MinHeight="32"
+      Margin="0, 10, 0, 0"/>
+    <Border Classes="ListFrame">
       <ScrollViewer>
         <Panel>
           <ItemsControl
@@ -37,7 +35,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <DockPanel
-                  Margin="5">
+                  Classes="ListRow">
                   <StackPanel
                     DockPanel.Dock="Right"
                     Orientation="Horizontal">
@@ -75,11 +73,9 @@
           </ItemsControl>
 
           <TextBlock
+            Classes="EmptyHint"
             Text="{x:Static r:Texts.NoItemsToFix}"
-            IsVisible="{Binding Items.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Margin="10"/>
+            IsVisible="{Binding Items.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
         </Panel>
       </ScrollViewer>
     </Border>

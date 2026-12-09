@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:conv="using:FireAxe.ValueConverters"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="450"
         x:Class="FireAxe.Views.AddonTagEditorWindow"
         x:DataType="vm:AddonTagEditorViewModel"
@@ -11,14 +12,14 @@
         Width="400" Height="600"
         WindowStartupLocation="CenterOwner">
   <DockPanel
-    Margin="5">
+    Margin="10">
     <TextBlock
       DockPanel.Dock="Top"
       Text="{Binding Addon.Name, StringFormat={x:Static r:Texts.TagsOf}}"
-      Margin="5"/>
+      Margin="0, 0, 0, 10"/>
     <DockPanel>
       <StackPanel
-        DockPanel.Dock="Right" Classes="SidePanel">
+        DockPanel.Dock="Right" Classes="SidePanel" Margin="5, 0, 0, 0">
         
         <Button
           Content="{x:Static r:Texts.Add}"
@@ -34,13 +35,18 @@
           Content="{x:Static r:Texts.MoveDown}"
           Command="{Binding MoveDownCommand}"/>
       </StackPanel>
-      <ScrollViewer
-        Margin="5">
-        <ListBox
-          ItemsSource="{Binding Addon.Tags}"
-          SelectedItems="{Binding SelectedTags}"
-          SelectionMode="Multiple">
-        </ListBox>
+      <ScrollViewer>
+        <Panel>
+          <ListBox
+            Classes="ListRows"
+            ItemsSource="{Binding Addon.Tags}"
+            SelectedItems="{Binding SelectedTags}"
+            SelectionMode="Multiple">
+          </ListBox>
+          <TextBlock
+            Classes="EmptyHint"
+            IsVisible="{Binding Addon.Tags.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+        </Panel>
       </ScrollViewer>
     </DockPanel>
   </DockPanel>

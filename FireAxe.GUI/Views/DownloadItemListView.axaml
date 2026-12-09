@@ -11,11 +11,12 @@
              x:DataType="vm:DownloadItemListViewModel">
   <Panel>
     <ListBox
+      Classes="ListRows"
       ItemsSource="{Binding DownloadItemViewModels}"
       SelectionMode="Multiple">
       <ListBox.ItemTemplate>
         <DataTemplate>
-          <Panel Margin="5">
+          <Panel>
             <v:DownloadItemView/>
           </Panel>
         </DataTemplate>
@@ -31,10 +32,7 @@
     </ListBox>
     
     <TextBlock
-      IsVisible="{Binding DownloadItemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}"
-      Text="{x:Static r:Texts.Empty}"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Top"
-      Margin="20"/>
+      Classes="EmptyHint"
+      IsVisible="{Binding DownloadItemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}"/>
   </Panel>
 </UserControl>
