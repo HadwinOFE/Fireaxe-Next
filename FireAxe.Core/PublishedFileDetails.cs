@@ -60,26 +60,21 @@ public class PublishedFileDetails
     [AllowNull]
     public string FileName { get; init => field = value ?? ""; } = "";
 
-    [JsonProperty("num_children")]
-    public uint NumChildren { get; init; } = 0;
-
     // A collection has no VPK of its own: its file_url points at a
     // preview image, so it must never be downloaded as a mod file
-    // (upstream issue #4). No single signal is reliable across both
-    // endpoints (observed in the wild: a collection whose details
-    // carried neither file_type==2 nor a preview filename, yet whose
-    // file_url was the preview image on images.steamusercontent.com),
-    // so accept any of them. A regular L4D2 item has num_children 0,
-    // an empty or .vpk filename, and a file_url distinct from its
-    // preview_url on the CDN host.
+    // (upstream issue #4). Only authoritative signals count:
+    // file_type==2 (key-based GetDetails), or a file_url on the
+    // preview-image host combined with a filename that does not end
+    // in .vpk (legacy endpoint; a collection's filename is its
+    // preview image or empty, never a .vpk). Weaker signals must
+    // NOT be used alone: num_children also counts a regular item's
+    // required-item dependencies, and GetDetails returns an empty
+    // filename for regular items, so either one flags ordinary mods
+    // that have dependencies as collections.
     [JsonIgnore]
     public bool IsCollection => FileType == 2
-        || NumChildren > 0
-        || (!string.IsNullOrEmpty(FileName)
-            && !FileName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase))
-        || (!string.IsNullOrEmpty(FileUrl)
-            && string.Equals(FileUrl, PreviewUrl, StringComparison.OrdinalIgnoreCase))
-        || FileUrl.Contains("images.steamusercontent.com", StringComparison.OrdinalIgnoreCase);
+        || (FileUrl.Contains("images.steamusercontent.com", StringComparison.OrdinalIgnoreCase)
+            && !FileName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
 
     [JsonProperty("tags")]
     public IReadOnlyList<TagObject?>? Tags { get; init; } = null;

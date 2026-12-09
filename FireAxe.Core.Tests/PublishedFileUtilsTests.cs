@@ -90,9 +90,10 @@ public class PublishedFileUtilsTests
     [Fact]
     public void Parse_LegacyCollectionFilename_NoFileUrl()
     {
-        // Legacy endpoint: no file_type; the preview-image filename is
-        // the secondary collection signal.
-        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_app_id\":550,\"filename\":\"1446884172_preview_abc.png\",\"file_url\":\"https://images.example.com/preview.png\",\"title\":\"A Collection\"");
+        // Legacy endpoint: no file_type. Real shape (collection
+        // 549542901): filename is the preview image and file_url is
+        // that image on images.steamusercontent.com.
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_app_id\":550,\"filename\":\"1446884172_preview_abc.png\",\"file_url\":\"https://images.steamusercontent.com/ugc/123/ABC/\",\"preview_url\":\"https://images.steamusercontent.com/ugc/123/ABC/\",\"title\":\"A Collection\"");
         var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
         Assert.NotNull(content);
         Assert.True(content.IsCollection);
@@ -120,6 +121,21 @@ public class PublishedFileUtilsTests
         Assert.NotNull(content);
         Assert.False(content.IsCollection);
         Assert.Equal("https://example.com/f.vpk", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_RegularItemWithDependencies_NotCollection()
+    {
+        // Observed false positive (2026-12-09): GetDetails returns an
+        // empty filename for regular items, and num_children counts
+        // required-item dependencies, so a regular mod with
+        // dependencies was flagged as a collection. Its file_url is
+        // the VPK on the CDN host, distinct from the preview image.
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":550,\"file_type\":0,\"filename\":\"\",\"num_children\":3,\"file_url\":\"https://cdn.steamusercontent.com/ugc/456/DEF/\",\"preview_url\":\"https://images.steamusercontent.com/ugc/789/GHI/\",\"title\":\"A Mod\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.False(content.IsCollection);
+        Assert.Equal("https://cdn.steamusercontent.com/ugc/456/DEF/", content.FileUrl);
     }
 
     // ---- GetPublishedFileDetailsAsync end-to-end (stub HTTP) ----
