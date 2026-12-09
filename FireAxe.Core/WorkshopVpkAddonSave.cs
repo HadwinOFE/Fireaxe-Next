@@ -10,6 +10,11 @@ public class WorkshopVpkAddonSave : VpkAddonSave
 
     public bool? IsAutoUpdate { get; set; } = null;
 
+    // Workshop version (TimeUpdated) whose update the user chose to ignore
+    // in the update summary prompt; null when nothing is ignored. Missing
+    // in older saves, which deserialize as null.
+    public ulong? IgnoredUpdateTimeUpdated { get; set; } = null;
+
     // for backward compatibility
     public string? AutoUpdateStrategy
     {

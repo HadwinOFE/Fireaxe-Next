@@ -268,6 +268,36 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, Texts.Update, content, context);
     }
 
+    // Workshop update summary prompt (#52): lists the first 10 items with
+    // an available update plus the total count. Later is the default
+    // (Enter/focus) button so a stray Enter cannot start downloads, and
+    // Esc / closing the window also yields Later (the enum default).
+    public static Task<WorkshopUpdatePromptReply> GetWorkshopUpdatePromptReply(Window ownerWindow, IReadOnlyList<string> itemNames)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(itemNames);
+
+        var lines = new List<string>
+        {
+            Texts.WorkshopUpdatesAvailableMessage.FormatNoThrow(itemNames.Count),
+            "",
+        };
+        lines.AddRange(itemNames.Take(10).Select(name => "• " + name));
+        if (itemNames.Count > 10)
+        {
+            lines.Add(Texts.WorkshopUpdatesMoreMessage.FormatNoThrow(itemNames.Count));
+        }
+
+        var context = new CustomDialogContext<WorkshopUpdatePromptReply>();
+        var content = CreateDialogContent(string.Join('\n', lines), null,
+        [
+            CreateDialogButton(Texts.UpdateAll, context, WorkshopUpdatePromptReply.UpdateAll),
+            CreateDialogButton(Texts.Later, context, WorkshopUpdatePromptReply.Later, isDefault: true),
+            CreateDialogButton(Texts.IgnoreThisVersion, context, WorkshopUpdatePromptReply.IgnoreThisVersion),
+        ], context, WorkshopUpdatePromptReply.Later);
+        return ShowCustomDialogAsync(ownerWindow, Texts.WorkshopUpdatesAvailable, content, context);
+    }
+
     // Result plumbing for Ursa custom dialogs (verified against the
     // shipped Irihi.Ursa 1.15.1 package): Dialog.ShowCustomModal wraps
     // the content in a DialogWindow whose DataContext is this context;

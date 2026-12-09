@@ -76,12 +76,14 @@ public class WorkshopCheckDecisionTests
     [Fact]
     public void UpdateAvailable_AutoDownloadOnCheck_WithoutAutoUpdate_NoDownload()
     {
-        // Preserved quirk: auto-download-on-check alone does not download
-        // an update-only item; needDownload requires auto-update.
+        // Auto-download-on-check alone does not download an update-only
+        // item; needDownload requires auto-update. The item is still
+        // marked check-only so the update summary prompt can offer it
+        // (#52; previously the mark was silently cleared).
         var decision = Decide(Meta(), isAutoDownloadOnCheck: true, detailsTimeUpdated: 200);
         Assert.True(decision.UpdateAvailable);
         Assert.False(decision.ShouldDownload);
-        Assert.False(decision.IsCheckOnly);
+        Assert.True(decision.IsCheckOnly);
     }
 
     [Fact]

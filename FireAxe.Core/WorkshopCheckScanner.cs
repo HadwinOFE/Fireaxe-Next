@@ -141,8 +141,12 @@ internal static class WorkshopCheckScanner
         bool shouldDownload = forceDownload || needDownload;
 
         // Check-only mode: report the state instead of silently
-        // downloading the whole file during a check.
-        bool isCheckOnly = (needDownload || updateAvailable) && !forceDownload && !isAutoDownloadOnCheck;
+        // downloading the whole file during a check. Auto-download-on-check
+        // only suppresses the report when this check will actually download
+        // (shouldDownload); with auto-update off for the item, an available
+        // update must still be marked so the update summary prompt can
+        // offer it (upstream issue #52).
+        bool isCheckOnly = (needDownload || updateAvailable) && !forceDownload && !(isAutoDownloadOnCheck && shouldDownload);
 
         return new WorkshopCheckDecision(needDownload, updateAvailable, fileMissing, shouldDownload, isCheckOnly);
     }

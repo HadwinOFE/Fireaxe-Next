@@ -52,6 +52,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string _gamePath = "";
     private bool _ignoreHalfLife2FilesForVpkAddonConflicts = true;
     private bool _isAutoUpdateWorkshopItem = true;
+    private bool _isWorkshopUpdatePromptEnabled = true;
     private string? _suppressedUpdateRequestVersion = null;
     private bool _isAutoDetectWorkshopItemLinkInClipboard = true;
     private bool _isAutoRedownload = false;
@@ -334,6 +335,21 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isAutoUpdateWorkshopItem, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    // Workshop update summary prompt after the first check on opening a
+    // directory and after a manual check-all (#52).
+    [JsonProperty]
+    public bool IsWorkshopUpdatePromptEnabled
+    {
+        get => _isWorkshopUpdatePromptEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isWorkshopUpdatePromptEnabled, value))
             {
                 RequestSave = true;
             }

@@ -75,6 +75,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _hasSelection;
 
     private bool _isCheckingUpdate = false;
+
+    // Guards the workshop update summary prompt against stacking when a
+    // manual check finishes while the first-check prompt is still open.
+    private bool _isWorkshopUpdatePromptShowing = false;
     private object? _checkUpdateActivity = null;
     private CancellationTokenSource? _checkUpdateCts = null;
 
@@ -437,6 +441,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                             {
                                 root.Check();
                             }
+                            // First check after opening the directory: one
+                            // of the two update-prompt triggers (#52).
+                            _ = PromptWorkshopUpdatesAfterCheckAsync(root);
                         }
                     },
                     DispatcherPriority.Background);
@@ -571,6 +578,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<int, bool> ConfirmDeleteAddonsWithMissingFilesInteraction { get; } = new();
 
     public Interaction<Unit, Unit> ShowAddonsWithMissingFilesNotFoundInteraction { get; } = new();
+
+    public Interaction<IReadOnlyList<string>, WorkshopUpdatePromptReply> ShowWorkshopUpdatePromptInteraction { get; } = new();
 
     public async void InitIfNot()
     {
@@ -717,7 +726,118 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public void Check()
     {
-        AddonRoot?.Check();
+        // Manual check-all: the other update-prompt trigger (#52). Push,
+        // import and refresh call AddonRoot.Check() directly and never
+        // prompt.
+        if (AddonRoot is { } root)
+        {
+            root.Check();
+            _ = PromptWorkshopUpdatesAfterCheckAsync(root);
+        }
+    }
+
+    // Waits for the just-started root check to finish, then offers the
+    // workshop update summary prompt once. Abandons silently when the
+    // setting is off, the directory was switched/closed meanwhile, or a
+    // prompt is already showing.
+    private async Task PromptWorkshopUpdatesAfterCheckAsync(AddonRoot root)
+    {
+        try
+        {
+            if (root.CheckTask is { } checkTask)
+            {
+                await checkTask;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred while waiting for the check before the workshop update prompt.");
+            return;
+        }
+
+        if (!_appSettings.IsWorkshopUpdatePromptEnabled
+            || _isWorkshopUpdatePromptShowing
+            || !ReferenceEquals(_addonRoot, root)
+            || !root.IsValid)
+        {
+            return;
+        }
+
+        var candidates = WorkshopUpdatePromptPlanner.GetPromptCandidates(
+            root.GetDescendants().OfType<WorkshopVpkAddon>());
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        WorkshopUpdatePromptReply reply;
+        _isWorkshopUpdatePromptShowing = true;
+        try
+        {
+            reply = await ShowWorkshopUpdatePromptInteraction.Handle(
+                candidates.Select(addon => addon.Name).ToArray());
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during the workshop update prompt.");
+            return;
+        }
+        finally
+        {
+            _isWorkshopUpdatePromptShowing = false;
+        }
+
+        if (!ReferenceEquals(_addonRoot, root) || !root.IsValid)
+        {
+            return;
+        }
+
+        switch (reply)
+        {
+            case WorkshopUpdatePromptReply.UpdateAll:
+                // Two-step manual download per item, started together;
+                // DownloadService limits the actual downloads. Failures
+                // only leave their problem marks, no second prompt.
+                await Task.WhenAll(candidates.Select(UpdateWorkshopAddonAsync));
+                break;
+            case WorkshopUpdatePromptReply.IgnoreThisVersion:
+                foreach (var addon in candidates)
+                {
+                    if (addon.IsValid
+                        && WorkshopUpdatePromptPlanner.GetUpdateAvailableProblem(addon) is { } problem)
+                    {
+                        addon.IgnoredUpdateTimeUpdated = problem.TimeUpdated;
+                    }
+                }
+                break;
+            case WorkshopUpdatePromptReply.Later:
+            default:
+                break;
+        }
+    }
+
+    private static async Task UpdateWorkshopAddonAsync(WorkshopVpkAddon addon)
+    {
+        // Re-verify at execution time: the item may have been removed,
+        // updated or ignored while the prompt was open.
+        if (!WorkshopUpdatePromptPlanner.IsPromptCandidate(addon))
+        {
+            return;
+        }
+        try
+        {
+            // Same two steps as the property panel's manual download: wait
+            // out any running check first, then force the download.
+            await addon.CheckDownloadAsync();
+            if (addon.IsValid)
+            {
+                await addon.CheckDownloadAsync(forceDownload: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during updating a workshop addon from the update prompt.");
+        }
     }
 
     public void ClearCaches()

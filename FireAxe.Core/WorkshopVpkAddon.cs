@@ -22,6 +22,8 @@ public class WorkshopVpkAddon : VpkAddon
 
     private bool? _isAutoUpdate = null;
 
+    private ulong? _ignoredUpdateTimeUpdated = null;
+
     private readonly WeakReference<PublishedFileDetails?> _publishedFileDetailsCache = new(null);
     private Task<GetPublishedFileDetailsResult>? _getPublishedFileDetailsTask = null;
 
@@ -79,6 +81,16 @@ public class WorkshopVpkAddon : VpkAddon
             _publishedFileId = value;
             NotifyChanged();
 
+            // An ignored version belongs to the previous published file;
+            // it must not suppress updates of the new one. (OnLoadSave sets
+            // the id first and the ignored version afterwards, so a loaded
+            // record survives.)
+            if (_ignoredUpdateTimeUpdated is not null)
+            {
+                _ignoredUpdateTimeUpdated = null;
+                NotifyChanged(nameof(IgnoredUpdateTimeUpdated));
+            }
+
             _download?.Cancel();
             AutoCheck();
             Root.RequestSave = true;
@@ -93,6 +105,27 @@ public class WorkshopVpkAddon : VpkAddon
             this.ThrowIfInvalid();
 
             if (NotifyAndSetIfChanged(ref _isAutoUpdate, value))
+            {
+                Root.RequestSave = true;
+            }
+        }
+    }
+
+    // The workshop version (PublishedFileDetails.TimeUpdated) whose update
+    // the user ignored in the update summary prompt, persisted in the node
+    // save. While the available update is exactly this version the prompt
+    // skips the item (the update-available problem stays, so manual
+    // download still works); a newer version is offered again. Cleared
+    // when the published file changes, when a check confirms the item is
+    // up to date, or from the ignored-updates tool.
+    public ulong? IgnoredUpdateTimeUpdated
+    {
+        get => _ignoredUpdateTimeUpdated;
+        set
+        {
+            this.ThrowIfInvalid();
+
+            if (NotifyAndSetIfChanged(ref _ignoredUpdateTimeUpdated, value))
             {
                 Root.RequestSave = true;
             }
@@ -826,7 +859,9 @@ public class WorkshopVpkAddon : VpkAddon
                 }
                 else
                 {
-                    SetProblem(new AddonUpdateAvailableProblem(this));
+                    // pfd is non-null here: CheckOnly is only produced when
+                    // details were available.
+                    SetProblem(new AddonUpdateAvailableProblem(this, pfd!.TimeUpdated));
                     InvalidateProblem<AddonDownloadRequiredProblem>();
                 }
                 break;
@@ -834,6 +869,17 @@ public class WorkshopVpkAddon : VpkAddon
                 InvalidateProblem<AddonDownloadRequiredProblem>();
                 InvalidateProblem<AddonUpdateAvailableProblem>();
                 InvalidateProblem<AddonDownloadFailedProblem>();
+                // Confirmed up to date (nothing to download, or the download
+                // just landed): an ignored version that is not newer than
+                // the current details is stale, e.g. the item was updated
+                // from elsewhere. Drop the record so it does not pile up
+                // in the ignored-updates tool. A newer ignored version
+                // (details fetch fell back to an older cache) is kept.
+                if (pfd is not null && _ignoredUpdateTimeUpdated is { } ignoredTimeUpdated
+                    && ignoredTimeUpdated <= pfd.TimeUpdated)
+                {
+                    IgnoredUpdateTimeUpdated = null;
+                }
                 break;
             case WorkshopDownloadProblemAction.Failed:
                 SetProblem(new AddonDownloadFailedProblem(this)
@@ -1004,6 +1050,7 @@ public class WorkshopVpkAddon : VpkAddon
         var save = (WorkshopVpkAddonSave)save0;
         save.PublishedFileId = PublishedFileId;
         save.IsAutoUpdate = IsAutoUpdate;
+        save.IgnoredUpdateTimeUpdated = IgnoredUpdateTimeUpdated;
         save.RequestAutoSetName = RequestAutoSetName;
         save.RequestApplyTagsFromWorkshop = RequestApplyTagsFromWorkshop;
     }
@@ -1018,6 +1065,9 @@ public class WorkshopVpkAddon : VpkAddon
             PublishedFileId = save.PublishedFileId;
         }
         IsAutoUpdate = save.IsAutoUpdate;
+        // After PublishedFileId above: changing the id clears the ignored
+        // version, so the loaded record must be applied last.
+        IgnoredUpdateTimeUpdated = save.IgnoredUpdateTimeUpdated;
         RequestAutoSetName = save.RequestAutoSetName;
         RequestApplyTagsFromWorkshop = save.RequestApplyTagsFromWorkshop;
     }

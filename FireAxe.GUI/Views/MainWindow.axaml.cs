@@ -278,5 +278,10 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             await CommonMessageBoxes.ShowInfo(this, Texts.AddonsWithMissingFilesNotFound);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+
+        viewModel.ShowWorkshopUpdatePromptInteraction.RegisterHandler(async context =>
+        {
+            context.SetOutput(await CommonMessageBoxes.GetWorkshopUpdatePromptReply(this, context.Input));
+        }).DisposeWith(disposables);
     }
 }

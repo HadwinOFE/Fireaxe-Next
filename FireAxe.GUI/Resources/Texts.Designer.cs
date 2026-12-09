@@ -3634,5 +3634,68 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("Yes", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show Workshop Update Summary Prompt.
+        /// </summary>
+        public static string ShowWorkshopUpdatePrompt {
+            get {
+                return ResourceManager.GetString("ShowWorkshopUpdatePrompt", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Workshop Updates Available.
+        /// </summary>
+        public static string WorkshopUpdatesAvailable {
+            get {
+                return ResourceManager.GetString("WorkshopUpdatesAvailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The following {0} workshop item(s) have updates available:.
+        /// </summary>
+        public static string WorkshopUpdatesAvailableMessage {
+            get {
+                return ResourceManager.GetString("WorkshopUpdatesAvailableMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to … {0} in total.
+        /// </summary>
+        public static string WorkshopUpdatesMoreMessage {
+            get {
+                return ResourceManager.GetString("WorkshopUpdatesMoreMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Update All.
+        /// </summary>
+        public static string UpdateAll {
+            get {
+                return ResourceManager.GetString("UpdateAll", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Later.
+        /// </summary>
+        public static string Later {
+            get {
+                return ResourceManager.GetString("Later", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ignore This Version.
+        /// </summary>
+        public static string IgnoreThisVersion {
+            get {
+                return ResourceManager.GetString("IgnoreThisVersion", resourceCulture);
+            }
+        }
     }
 }

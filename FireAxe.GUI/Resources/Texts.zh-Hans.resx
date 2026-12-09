@@ -1318,4 +1318,25 @@
   <data name="AddonsWithMissingFilesNotFound" xml:space="preserve">
     <value>未发现文件不存在的模组。</value>
   </data>
+  <data name="ShowWorkshopUpdatePrompt" xml:space="preserve">
+    <value>显示工坊更新汇总提示</value>
+  </data>
+  <data name="WorkshopUpdatesAvailable" xml:space="preserve">
+    <value>工坊更新</value>
+  </data>
+  <data name="WorkshopUpdatesAvailableMessage" xml:space="preserve">
+    <value>以下 {0} 个工坊物品有可用更新：</value>
+  </data>
+  <data name="WorkshopUpdatesMoreMessage" xml:space="preserve">
+    <value>…等共 {0} 个</value>
+  </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>全部更新</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>稍后</value>
+  </data>
+  <data name="IgnoreThisVersion" xml:space="preserve">
+    <value>忽略此版本</value>
+  </data>
 </root>

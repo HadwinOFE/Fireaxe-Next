@@ -161,6 +161,13 @@
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
 
+          <!--workshop update summary prompt-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsWorkshopUpdatePromptEnabled}"/>
+
           <!--auto detect workshop item link in clipboard-->
           <ToggleSwitch
             u:FormItem.Label="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"

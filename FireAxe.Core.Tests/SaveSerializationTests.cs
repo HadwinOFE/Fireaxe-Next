@@ -76,6 +76,7 @@ public class SaveSerializationTests
                             Name = "Workshop",
                             PublishedFileId = 424242,
                             IsAutoUpdate = true,
+                            IgnoredUpdateTimeUpdated = 1700000000,
                         },
                         new RefAddonNodeSave
                         {
@@ -104,6 +105,7 @@ public class SaveSerializationTests
         var workshop = Assert.IsType<WorkshopVpkAddonSave>(group.Children[1]);
         Assert.Equal(424242UL, workshop.PublishedFileId);
         Assert.True(workshop.IsAutoUpdate);
+        Assert.Equal(1700000000UL, workshop.IgnoredUpdateTimeUpdated);
 
         var reference = Assert.IsType<RefAddonNodeSave>(group.Children[2]);
         Assert.Equal(depId, reference.SourceAddonId);
@@ -136,6 +138,13 @@ public class SaveSerializationTests
         Assert.True(enabled.IsAutoUpdate);
         var disabled = new WorkshopVpkAddonSave { AutoUpdateStrategy = "Disabled" };
         Assert.False(disabled.IsAutoUpdate);
+    }
+
+    [Fact]
+    public void WorkshopSave_IgnoredUpdate_DefaultsToNull()
+    {
+        // Saves written before #52 have no IgnoredUpdateTimeUpdated field.
+        Assert.Null(new WorkshopVpkAddonSave().IgnoredUpdateTimeUpdated);
     }
 
     [Fact]
