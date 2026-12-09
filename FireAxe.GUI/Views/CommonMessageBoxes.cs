@@ -298,7 +298,7 @@ public static class CommonMessageBoxes
     {
         // ShowCustomModal is annotated Task<TResult?>; a null result is
         // only possible when TResult itself is nullable (Input cancel).
-        return (await Dialog.ShowCustomModal<TResult>(content, context, ownerWindow, new DialogOptions
+        return (await Dialog.ShowCustomAsync<TResult>(content, context, ownerWindow, new DialogOptions
         {
             Title = title,
             StartupLocation = WindowStartupLocation.CenterOwner,

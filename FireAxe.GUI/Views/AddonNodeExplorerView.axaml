@@ -108,7 +108,7 @@
         <TextBox
           Name="searchTextBox"
           Text="{Binding SearchText}"
-          Watermark="{x:Static r:Texts.Search}"
+          PlaceholderText="{x:Static r:Texts.Search}"
           VerticalAlignment="Center"
           Margin="5"
           MinWidth="150"

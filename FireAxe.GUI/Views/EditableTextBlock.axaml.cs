@@ -156,7 +156,7 @@ public class EditableTextBlock : TemplatedControl
         this.WhenAnyValue(x => x.Value, x => x.Display, (value, display) => display ?? value)
             .Subscribe(text => textBlock.Text = text)
             .DisposeWith(_partDisposables);
-        textBox.Bind(TextBox.WatermarkProperty, this.WhenAnyValue(x => x.Watermark))
+        textBox.Bind(TextBox.PlaceholderTextProperty, this.WhenAnyValue(x => x.Watermark))
             .DisposeWith(_partDisposables);
         editButton.Click += EditButton_Click;
         submitButton.Click += SubmitButton_Click;

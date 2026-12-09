@@ -152,7 +152,7 @@
                       VerticalAlignment="Center"/>
                     <Control Width="5"/>
                     <Button
-                      Command="{Binding $parent[v:AddonNameAutoSetterWindow].ViewModel.RemoveJobViewModel}"
+                      Command="{Binding $parent[v:AddonNameAutoSetterWindow].((vm:AddonNameAutoSetterViewModel)ViewModel).RemoveJobViewModel}"
                       CommandParameter="{Binding}"
                       Content="{x:Static r:Texts.Remove}"/>
                     <Control Width="5"/>

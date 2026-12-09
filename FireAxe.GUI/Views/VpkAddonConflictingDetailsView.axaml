@@ -110,7 +110,7 @@
                       LastChildFill="False">
                       <Button
                         DockPanel.Dock="Right"
-                        Command="{Binding $parent[v:VpkAddonConflictingDetailsView].ViewModel.IgnoreConflictingFile}"
+                        Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}"
                         CommandParameter="{Binding}"
                         Content="{x:Static r:Texts.Ignore}"
                         Margin="2.5"
@@ -183,7 +183,7 @@
                   LastChildFill="False">
                   <Button
                     DockPanel.Dock="Right"
-                    Command="{Binding $parent[v:VpkAddonConflictingDetailsView].ViewModel.RemoveConflictIgnoringFile}"
+                    Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).RemoveConflictIgnoringFile}"
                     CommandParameter="{Binding}"
                     Content="{x:Static r:Texts.Remove}"
                     Margin="2.5"

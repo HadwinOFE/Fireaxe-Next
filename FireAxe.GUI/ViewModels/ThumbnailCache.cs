@@ -98,7 +98,7 @@ internal static class ThumbnailCache
             string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             using (var stream = File.Create(tempPath))
             {
-                bitmap.Save(stream);
+                bitmap.Save(stream, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             }
             File.Move(tempPath, path, overwrite: true);
 

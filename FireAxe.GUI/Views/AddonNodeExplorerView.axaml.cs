@@ -68,7 +68,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 }
             });
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             
         });
@@ -255,11 +255,11 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private static IEnumerable<string> GetDroppedFilePaths(DragEventArgs e)
     {
-        if (!e.Data.Contains(DataFormats.Files))
+        if (!e.DataTransfer.Contains(DataFormat.File))
         {
             return [];
         }
-        var files = e.Data.GetFiles();
+        var files = e.DataTransfer.TryGetFiles();
         if (files is null)
         {
             return [];

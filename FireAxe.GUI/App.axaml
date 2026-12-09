@@ -22,7 +22,7 @@
     <semi:SemiPopupAnimations/>
     <!-- Ursa stage 1 compatibility gate: theme only, no Ursa controls yet.
          Locale follows the app language via CultureManager (default zh-CN). -->
-    <u-semi:SemiTheme/>
+    <semi:UrsaSemiTheme/>
     <!-- Shared window baseline: every window (main + secondary) sits on the
          same token surface. DynamicResource only: App styles load before
          Application.Resources merges CommonResources (see a73aae7). -->

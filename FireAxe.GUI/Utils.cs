@@ -197,7 +197,7 @@ internal static class Utils
     {
         ArgumentNullException.ThrowIfNull(visual);
 
-        return (visual.GetVisualRoot() as Window) ?? throw new InvalidOperationException($"Failed to get the root window of {visual.GetType().FullName}");
+        return (TopLevel.GetTopLevel(visual) as Window) ?? throw new InvalidOperationException($"Failed to get the root window of {visual.GetType().FullName}");
     }
 
     public static void RegisterViewModelConnection<TViewModel>(this IViewFor<TViewModel> view, Action<TViewModel, CompositeDisposable> connect) where TViewModel : class
@@ -205,7 +205,7 @@ internal static class Utils
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(connect);
 
-        view.WhenActivated((CompositeDisposable disposables) =>
+        view.WhenActivated((MultipleDisposable disposables) =>
         {
             CompositeDisposable? connectionDisposable = null;
 

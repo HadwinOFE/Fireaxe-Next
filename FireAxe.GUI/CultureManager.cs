@@ -1,6 +1,6 @@
 ﻿using Avalonia;
 using Semi.Avalonia;
-using UrsaSemiTheme = Ursa.Themes.Semi.SemiTheme;
+using UrsaSemiTheme = Ursa.Themes.Semi.UrsaSemiTheme;
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
@@ -39,7 +39,7 @@ public sealed class CultureManager
         if (Application.Current is { } app) 
         {
             SemiTheme.OverrideLocaleResources(app, culture);
-            // Ursa 1.15.1 locale keys are exact zh-CN/en-US/fr-FR/ru-RU,
+            // Ursa locale keys (1.15.1; re-verify for 2.3.2) are exact zh-CN/en-US/fr-FR/ru-RU,
             // while the app uses zh-Hans/en; map before overriding.
             UrsaSemiTheme.OverrideLocaleResources(app, MapToUrsaLocale(culture));
         }
