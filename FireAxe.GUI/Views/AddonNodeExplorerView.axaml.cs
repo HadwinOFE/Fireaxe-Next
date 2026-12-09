@@ -118,13 +118,13 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         viewModel.ConfirmDeleteInteraction.RegisterHandler(async (context) =>
         {
-            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmDeleteMessage, Texts.ConfirmDelete);
+            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmDeleteMessage, Texts.ConfirmDelete);
             context.SetOutput(result);
         }).DisposeWith(disposables);
 
         viewModel.ConfirmPermanentDeleteInteraction.RegisterHandler(async (context) =>
         {
-            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmPermanentDeleteMessage, Texts.ConfirmPermanentDelete);
+            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmPermanentDeleteMessage, Texts.ConfirmPermanentDelete);
             context.SetOutput(result);
         }).DisposeWith(disposables);
 

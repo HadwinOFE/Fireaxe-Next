@@ -9,6 +9,8 @@
   xmlns:r="using:FireAxe.Resources"
   xmlns:semi="https://irihi.tech/semi"
   xmlns:u-semi="https://irihi.tech/ursa/themes/semi"
+  xmlns:u="https://irihi.tech/ursa"
+  xmlns:iri="https://irihi.tech/shared"
   xmlns:sys="using:System">
 
   <Application.DataTemplates>
@@ -29,6 +31,15 @@
       <Setter Property="Background" Value="{DynamicResource color_surface}"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+    </Style>
+
+    <!-- Delete confirmations (ConfirmDanger): swap Yes/No button colors
+         from the Ursa theme default (Yes Primary/blue, No Danger/red). -->
+    <Style Selector="u|MessageBoxWindow.delete-confirm /template/ Button#PART_YesButton">
+      <Setter Property="(iri:ClassHelper.Classes)" Value="Danger"/>
+    </Style>
+    <Style Selector="u|MessageBoxWindow.delete-confirm /template/ Button#PART_NoButton">
+      <Setter Property="(iri:ClassHelper.Classes)" Value="Primary"/>
     </Style>
 
     <!-- Empty-list hint, formerly copied into the problem/conflict windows. -->

@@ -146,6 +146,19 @@ public static class CommonMessageBoxes
         return result == MessageBoxResult.Yes;
     }
 
+    // Delete confirmations only: same dialog, but the "delete-confirm" style
+    // class swaps the Yes/No button colors (Yes red, No blue) via App.axaml.
+    public static async Task<bool> ConfirmDanger(Window ownerWindow, string message, string? title = null)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(message);
+        title ??= Texts.Confirm;
+
+        var result = await MessageBox.ShowAsync(ownerWindow, message, title,
+            MessageBoxIcon.None, MessageBoxButton.YesNo, styleClass: "delete-confirm");
+        return result == MessageBoxResult.Yes;
+    }
+
     // Retained on MessageBox.Avalonia: Ursa 1.15.1 MessageBox has no custom
     // button texts (only OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort
     // cannot be expressed without changing the labels.
