@@ -7,6 +7,7 @@
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:r="using:FireAxe.Resources"
         xmlns:conv="using:FireAxe.ValueConverters"
+        xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.FileCleanerWindow"
         x:DataType="vm:FileCleanerViewModel"
@@ -48,65 +49,61 @@
         </StackPanel>
       </DockPanel>
 
-      <!--global search-->
-      <StackPanel
-        Orientation="Horizontal"
-        Margin="0, 5, 0, 5">
-        <TextBlock
-          Text="{x:Static r:Texts.GlobalSearch}"
-          VerticalAlignment="Center"/>
-        <Control Width="5"/>
-        <CheckBox IsChecked="{Binding IsGlobalSearch}"/>
-      </StackPanel>
+      <!--options-->
+      <u:Form LabelPosition="Left" LabelWidth="160" Margin="0, 5, 0, 5">
+        <u:FormGroup>
+          <!--global search-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.GlobalSearch}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding IsGlobalSearch}"/>
 
-      <!--sources-->
-      <StackPanel
-        Orientation="Vertical"
+          <!--sources-->
+          <u:FormItem IsVisible="{Binding !IsGlobalSearch}">
+            <Button
+              Name="addSourceButton"
+              u:FormItem.Label="{x:Static r:Texts.SearchSources}"
+              HorizontalAlignment="Left"
+              Content="{x:Static r:Texts.Add}"/>
+          </u:FormItem>
+        </u:FormGroup>
+      </u:Form>
+
+      <!--sources list (visibility follows the former sources panel)-->
+      <Border
         IsVisible="{Binding !IsGlobalSearch}"
-        Margin="0, 5, 0, 5">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock
-            Text="{x:Static r:Texts.SearchSources}"
-            VerticalAlignment="Center"/>
-          <Control Width="10"/>
-          <Button
-            Name="addSourceButton"
-            Content="{x:Static r:Texts.Add}"/>
-        </StackPanel>
-
-        <Control Height="10"/>
-
-        <Border
-          BorderBrush="{DynamicResource color_border}"
-          BorderThickness="2"
-          MinHeight="75" MaxHeight="150">
-          <ScrollViewer>
-            <ItemsControl
-              ItemsSource="{Binding SourceAddonViewModels}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Border
-                    BorderBrush="{DynamicResource color_border}"
-                    BorderThickness="1"
-                    CornerRadius="15"
-                    Padding="3"
+        Margin="0, 5, 0, 5"
+        BorderBrush="{DynamicResource color_border}"
+        BorderThickness="2"
+        MinHeight="75" MaxHeight="150">
+        <ScrollViewer>
+          <ItemsControl
+            ItemsSource="{Binding SourceAddonViewModels}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border
+                  BorderBrush="{DynamicResource color_border}"
+                  BorderThickness="1"
+                  CornerRadius="15"
+                  Padding="3"
+                  Margin="5">
+                  <StackPanel
+                    Orientation="Horizontal"
                     Margin="5">
-                    <StackPanel
-                      Orientation="Horizontal"
-                      Margin="5">
-                      <StackPanel.Styles>
-                        <Style Selector="v|AddonNodeEnableButton">
-                          <Setter Property="IsVisible" Value="False"/>
-                        </Style>
-                      </StackPanel.Styles>
+                    <StackPanel.Styles>
+                      <Style Selector="v|AddonNodeEnableButton">
+                        <Setter Property="IsVisible" Value="False"/>
+                      </Style>
+                    </StackPanel.Styles>
 
-                      <v:AddonRefView/>
-                      <Button
-                        Command="{Binding Remove}"
-                        Background="Transparent">
-                        <PathIcon Data="{StaticResource icon_dismiss}"/>
-                      </Button>
-                    </StackPanel>
+                    <v:AddonRefView/>
+                    <Button
+                      Command="{Binding Remove}"
+                      Background="Transparent">
+                      <PathIcon Data="{StaticResource icon_dismiss}"/>
+                    </Button>
+                  </StackPanel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -118,8 +115,7 @@
               </ItemsControl.ItemsPanel>
             </ItemsControl>
           </ScrollViewer>
-        </Border>
-      </StackPanel>
+      </Border>
 
       <!--finding commands-->
       <WrapPanel

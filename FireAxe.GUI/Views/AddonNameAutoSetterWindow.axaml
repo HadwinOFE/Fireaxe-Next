@@ -5,6 +5,7 @@
         xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:r="using:FireAxe.Resources"
+        xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.AddonNameAutoSetterWindow"
         x:DataType="vm:AddonNameAutoSetterViewModel"
@@ -46,28 +47,24 @@
 
       <Control Height="10"/>
 
-      <!--ForceUseWorkshopTitle-->
-      <StackPanel Orientation="Horizontal">
-        <CheckBox
-          IsChecked="{Binding ForceUseWorkshopTitle}"/>
-        <Control Width="3"/>
-        <TextBlock
-          Text="{x:Static r:Texts.ForceUseWorkshopTitle}"
-          VerticalAlignment="Center"/>
-      </StackPanel>
+      <!--options-->
+      <u:Form LabelPosition="Left" LabelWidth="200">
+        <u:FormGroup>
+          <!--ForceUseWorkshopTitle-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.ForceUseWorkshopTitle}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding ForceUseWorkshopTitle}"/>
 
-      <Control Height="10"/>
-
-      <!--targets-->
-      <StackPanel Orientation="Horizontal">
-        <TextBlock
-          Text="{x:Static r:Texts.Targets}"
-          VerticalAlignment="Center"/>
-        <Control Width="10"/>
-        <Button
-          Name="addTargetButton"
-          Content="{x:Static r:Texts.Add}"/>
-      </StackPanel>
+          <!--targets-->
+          <Button
+            Name="addTargetButton"
+            u:FormItem.Label="{x:Static r:Texts.Targets}"
+            HorizontalAlignment="Left"
+            Content="{x:Static r:Texts.Add}"/>
+        </u:FormGroup>
+      </u:Form>
       <Control Height="10"/>
       <Border
         BorderBrush="{DynamicResource color_border}"
