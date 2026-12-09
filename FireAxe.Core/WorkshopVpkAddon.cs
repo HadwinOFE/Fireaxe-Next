@@ -793,6 +793,17 @@ public class WorkshopVpkAddon : VpkAddon
         {
             InvalidateProblem<InvalidPublishedFileIdProblem>();
             InvalidateProblem<AddonDetailsUnavailableProblem>();
+            if (pfd.IsCollection)
+            {
+                // Mis-created single node for a collection: never
+                // downloaded (see WorkshopCheckScanner.Decide); tell
+                // the user to use the collection flow instead.
+                SetProblem(new AddonIsCollectionProblem(this));
+            }
+            else
+            {
+                InvalidateProblem<AddonIsCollectionProblem>();
+            }
         }
         else
         {

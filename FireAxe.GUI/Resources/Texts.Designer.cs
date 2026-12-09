@@ -142,6 +142,15 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This is a collection; please add it via Add Collection.
+        /// </summary>
+        public static string AddonIsCollectionProblemExplain {
+            get {
+                return ResourceManager.GetString("AddonIsCollectionProblemExplain", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Update available.
         /// </summary>
         public static string AddonUpdateAvailable {

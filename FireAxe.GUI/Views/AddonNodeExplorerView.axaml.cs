@@ -184,10 +184,10 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         viewModel.ShowNewWorkshopCollectionWindowInteraction.RegisterHandler(context =>
         {
-            var (addonRoot, addonGroup) = context.Input;
+            var (addonRoot, addonGroup, collectionId) = context.Input;
             var window = new NewWorkshopCollectionWindow
             {
-                DataContext = new NewWorkshopCollectionViewModel(addonRoot, addonGroup)
+                DataContext = new NewWorkshopCollectionViewModel(addonRoot, addonGroup, collectionId)
             };
             window.Show();
             window.Activate();

@@ -1073,6 +1073,9 @@
   <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
     <value>Steam 接口未能返回该工坊物品的详情，暂时无法检测更新或下载。已知该接口会把部分真实存在的物品误报为不存在；为这类物品配置 Steam API Key 后可恢复检测与下载。如果该物品已被作者删除且本地文件完好，也可在详情面板的工坊区域将其转换为本地模组保留。</value>
   </data>
+  <data name="AddonIsCollectionProblemExplain" xml:space="preserve">
+    <value>这是合集，请用合集添加</value>
+  </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>存在更新</value>
   </data>

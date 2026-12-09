@@ -74,6 +74,41 @@ public class PublishedFileUtilsTests
         Assert.Equal("https://example.com/e.vpk", content.FileUrl);
     }
 
+    // ---- Collections (upstream issue #4) ----
+
+    [Fact]
+    public void Parse_CollectionFileType_NoFileUrl()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_appid\":550,\"file_type\":2,\"file_url\":\"https://images.example.com/preview.png\",\"url\":\"https://images.example.com/preview.png\",\"title\":\"A Collection\"");
+        var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.False(invalid);
+        Assert.NotNull(content);
+        Assert.True(content.IsCollection);
+        Assert.Equal("", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_LegacyCollectionFilename_NoFileUrl()
+    {
+        // Legacy endpoint: no file_type; the preview-image filename is
+        // the secondary collection signal.
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_app_id\":550,\"filename\":\"1446884172_preview_abc.png\",\"file_url\":\"https://images.example.com/preview.png\",\"title\":\"A Collection\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.True(content.IsCollection);
+        Assert.Equal("", content.FileUrl);
+    }
+
+    [Fact]
+    public void Parse_RegularItem_NotCollection()
+    {
+        string json = Fixtures.DetailsJson("\"result\":1,\"consumer_app_id\":550,\"filename\":\"myl4d2addons/root.vpk\",\"file_url\":\"https://example.com/f.vpk\"");
+        var (content, _) = PublishedFileUtils.ParseDetailsResponse(json);
+        Assert.NotNull(content);
+        Assert.False(content.IsCollection);
+        Assert.Equal("https://example.com/f.vpk", content.FileUrl);
+    }
+
     // ---- GetPublishedFileDetailsAsync end-to-end (stub HTTP) ----
 
     [Fact]

@@ -27,10 +27,11 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
     private bool _valid = true;
     private bool _disposed = false;
 
-    public NewWorkshopCollectionViewModel(AddonRoot addonRoot, AddonGroup? addonGroup)
+    public NewWorkshopCollectionViewModel(AddonRoot addonRoot, AddonGroup? addonGroup, string? collectionId = null)
     {
         ArgumentNullException.ThrowIfNull(addonRoot);
         _addonRoot = addonRoot;
+        _collectionId = collectionId ?? "";
         if (addonGroup is not null)
         {
             _addonGroupRef = new(addonGroup);

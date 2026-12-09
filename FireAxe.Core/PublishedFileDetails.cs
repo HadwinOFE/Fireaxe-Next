@@ -50,6 +50,27 @@ public class PublishedFileDetails
     [JsonProperty("views")]
     public uint Views { get; init; } = 0;
 
+    // Steam file_type: 0 = regular item, 2 = collection. Only the
+    // key-based GetDetails endpoint returns it; the legacy endpoint
+    // omits it, hence nullable.
+    [JsonProperty("file_type")]
+    public int? FileType { get; init; } = null;
+
+    [JsonProperty("filename")]
+    [AllowNull]
+    public string FileName { get; init => field = value ?? ""; } = "";
+
+    // A collection has no VPK of its own: its file_url points at a
+    // preview image, so it must never be downloaded as a mod file
+    // (upstream issue #4). file_type is authoritative when present;
+    // on the legacy endpoint (no file_type) a non-.vpk filename is
+    // the secondary signal (collections report a *_preview_*.png).
+    [JsonIgnore]
+    public bool IsCollection => FileType == 2
+        || (FileType is null
+            && !string.IsNullOrEmpty(FileName)
+            && !FileName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
+
     [JsonProperty("tags")]
     public IReadOnlyList<TagObject?>? Tags { get; init; } = null;
 }

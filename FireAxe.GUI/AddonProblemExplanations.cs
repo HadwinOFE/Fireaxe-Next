@@ -29,6 +29,7 @@ internal static class AddonProblemExplanations
         manager.Register<AddonDownloadRequiredProblem>((problem, arg) => Texts.AddonDownloadRequiredProblemExplain);
         manager.Register<AddonUpdateAvailableProblem>((problem, arg) => Texts.AddonUpdateAvailableProblemExplain);
         manager.Register<AddonDetailsUnavailableProblem>((problem, arg) => Texts.AddonDetailsUnavailableProblemExplain);
+        manager.Register<AddonIsCollectionProblem>((problem, arg) => Texts.AddonIsCollectionProblemExplain);
         manager.Register<AddonInvalidRefSourceProblem>((problem, arg) => Texts.AddonInvalidRefSourceProblemExplain);
         manager.Register<InvalidVpkFileProblem>((problem, arg) => Texts.InvalidVpkFileProblemExplain);
     }

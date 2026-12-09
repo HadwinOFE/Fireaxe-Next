@@ -178,8 +178,46 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 return;
             }
 
-            addon.PublishedFileId = id;
+            // Check first: a collection ID entered here must route to
+            // the collection flow instead of becoming a single node
+            // that downloads a preview image as a fake VPK (#4). The
+            // ID is only assigned once it is known not to be a
+            // collection (or detection failed; the check-time guard
+            // still prevents a fake download then).
+            _ = AssignItemIdAsync(addon, id);
         }
+    }
+
+    private async System.Threading.Tasks.Task AssignItemIdAsync(WorkshopVpkAddon addon, ulong id)
+    {
+        bool isCollection = false;
+        try
+        {
+            var details = await PublishedFileUtils.GetPublishedFileDetailsAsync(id, addon.Root.HttpClient, addon.Root.SteamApiKey, System.Threading.CancellationToken.None);
+            isCollection = details.IsSucceeded && details.Content.IsCollection;
+        }
+        catch (System.Exception)
+        {
+            // Detection failed: assign as before.
+        }
+
+        if (!addon.IsValid)
+        {
+            return;
+        }
+        if (isCollection)
+        {
+            try
+            {
+                await RouteToCollectionInteraction.Handle(id);
+            }
+            catch (System.Exception)
+            {
+                // No handler (section view gone): leave the node as is.
+            }
+            return;
+        }
+        addon.PublishedFileId = id;
     }
 
     public string DisplayItemId => _displayItemId.Value;
@@ -223,6 +261,10 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, Unit> ShowDeleteRedundantVpkFilesSuccessInteraction { get; } = new();
 
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
+
+    // Raised when a manually entered ID turns out to be a collection;
+    // the section view opens the collection window prefilled (#4 B).
+    public Interaction<ulong, Unit> RouteToCollectionInteraction { get; } = new();
 
     public void OpenWorkshopPage()
     {

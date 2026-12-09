@@ -156,16 +156,30 @@ public static class PublishedFileUtils
                                 var consumerAppIdToken = element.GetValue("consumer_app_id") ?? element.GetValue("consumer_appid");
                                 if (consumerAppIdToken is null || (consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550))
                                 {
-                                    // GetDetails may carry the download URL in
-                                    // "url" instead of "file_url".
-                                    var fileUrlToken = element.GetValue("file_url");
-                                    if ((fileUrlToken is null || (fileUrlToken.Type == JTokenType.String && string.IsNullOrEmpty((string?)fileUrlToken)))
-                                        && element.GetValue("url") is { Type: JTokenType.String } urlToken
-                                        && !string.IsNullOrEmpty((string?)urlToken))
-                                    {
-                                        element["file_url"] = urlToken;
-                                    }
                                     content = element.ToObject<PublishedFileDetails>();
+                                    if (content is { IsCollection: true })
+                                    {
+                                        // A collection has no VPK: its
+                                        // file_url (legacy endpoint) or
+                                        // url points at a preview image.
+                                        // Never expose it as a download
+                                        // URL (upstream issue #4).
+                                        element["file_url"] = "";
+                                        content = element.ToObject<PublishedFileDetails>();
+                                    }
+                                    else
+                                    {
+                                        // GetDetails may carry the download
+                                        // URL in "url" instead of "file_url".
+                                        var fileUrlToken = element.GetValue("file_url");
+                                        if ((fileUrlToken is null || (fileUrlToken.Type == JTokenType.String && string.IsNullOrEmpty((string?)fileUrlToken)))
+                                            && element.GetValue("url") is { Type: JTokenType.String } urlToken
+                                            && !string.IsNullOrEmpty((string?)urlToken))
+                                        {
+                                            element["file_url"] = urlToken;
+                                            content = element.ToObject<PublishedFileDetails>();
+                                        }
+                                    }
                                 }
                                 else
                                 {

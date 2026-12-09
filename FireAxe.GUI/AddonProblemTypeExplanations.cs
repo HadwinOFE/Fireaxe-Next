@@ -20,6 +20,7 @@ public static class AddonProblemTypeExplanations
         new KeyValuePair<Type, string>(typeof(AddonDownloadRequiredProblem), Texts.AddonDownloadRequired),
         new KeyValuePair<Type, string>(typeof(AddonUpdateAvailableProblem), Texts.AddonUpdateAvailable),
         new KeyValuePair<Type, string>(typeof(AddonDetailsUnavailableProblem), Texts.AddonDetailsUnavailable),
+        new KeyValuePair<Type, string>(typeof(AddonIsCollectionProblem), Texts.AddonIsCollectionProblemExplain),
         new KeyValuePair<Type, string>(typeof(InvalidVpkFileProblem), Texts.InvalidVpkFileProblemExplain),
     ]);
 

@@ -1073,6 +1073,9 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="AddonDetailsUnavailableProblemExplain" xml:space="preserve">
     <value>The Steam API did not return details for this workshop item, so updates cannot be checked and downloads cannot start. The API is known to report some existing items as not found; configuring a Steam API Key restores checking and downloading for such items. If the item has been deleted by its author and the local file is intact, you can also keep it by converting it to a local addon from the Workshop section of the details panel.</value>
   </data>
+  <data name="AddonIsCollectionProblemExplain" xml:space="preserve">
+    <value>This is a collection; please add it via Add Collection</value>
+  </data>
   <data name="AddonUpdateAvailable" xml:space="preserve">
     <value>Update available</value>
   </data>

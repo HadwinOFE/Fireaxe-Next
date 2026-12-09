@@ -862,8 +862,34 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                         bool confirm = await ShowAutoDetectWorkshopItemLinkDialogInteraction.Handle(clipboardText);
                         if (confirm)
                         {
-                            var addon = explorerViewModel.NewWorkshopAddon();
-                            addon.PublishedFileId = id;
+                            // A collection link looks like an item link;
+                            // route it to the collection flow instead of
+                            // creating a single node that would download
+                            // a preview image as a fake VPK (#4).
+                            bool isCollection = false;
+                            if (_addonRoot is { } root)
+                            {
+                                try
+                                {
+                                    var details = await PublishedFileUtils.GetPublishedFileDetailsAsync(id, root.HttpClient, root.SteamApiKey, CancellationToken.None);
+                                    isCollection = details.IsSucceeded && details.Content.IsCollection;
+                                }
+                                catch (Exception)
+                                {
+                                    // Detection failed: fall through to the
+                                    // single-item path; the check-time
+                                    // guard still prevents a fake download.
+                                }
+                            }
+                            if (isCollection)
+                            {
+                                await explorerViewModel.OpenNewWorkshopCollectionAsync(id.ToString());
+                            }
+                            else
+                            {
+                                var addon = explorerViewModel.NewWorkshopAddon();
+                                addon.PublishedFileId = id;
+                            }
                         }
                     }
                 }

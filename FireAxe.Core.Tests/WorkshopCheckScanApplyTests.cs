@@ -102,6 +102,17 @@ public class WorkshopCheckDecisionTests
     }
 
     [Fact]
+    public void Collection_NeverDownloads()
+    {
+        var decision = WorkshopCheckScanner.Decide(null, 42, 100, false, true, true, true, isCollection: true);
+        Assert.False(decision.NeedDownload);
+        Assert.False(decision.UpdateAvailable);
+        Assert.False(decision.FileMissing);
+        Assert.False(decision.ShouldDownload);
+        Assert.False(decision.IsCheckOnly);
+    }
+
+    [Fact]
     public void ForceDownload_AlwaysDownloads_NeverCheckOnly()
     {
         var decision = Decide(Meta(), forceDownload: true);

@@ -95,8 +95,15 @@ internal static class WorkshopCheckScanner
         bool currentFileExists,
         bool isAutoUpdateActually,
         bool forceDownload,
-        bool isAutoDownloadOnCheck)
+        bool isAutoDownloadOnCheck,
+        bool isCollection = false)
     {
+        // A collection has no file to download (upstream issue #4).
+        if (isCollection)
+        {
+            return new WorkshopCheckDecision(false, false, false, false, false);
+        }
+
         bool needDownload = false;
         bool updateAvailable = false;
         bool fileMissing = false;
@@ -325,7 +332,8 @@ internal static class WorkshopCheckScanner
                 currentFileExists,
                 snapshot.IsAutoUpdateActually,
                 snapshot.ForceDownload,
-                snapshot.IsAutoDownloadOnCheck);
+                snapshot.IsAutoDownloadOnCheck,
+                pfd.IsCollection);
 
             if (snapshot.ForceDownload)
             {

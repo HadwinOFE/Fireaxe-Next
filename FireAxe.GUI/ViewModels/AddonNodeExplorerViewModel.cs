@@ -258,11 +258,9 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         NewGroupCommand = ReactiveCommand.Create(() => { NewGroup(); });
         NewRefAddonCommand = ReactiveCommand.Create(() => { NewRefAddon(); });
         NewWorkshopAddonCommand = ReactiveCommand.Create(() => { NewWorkshopAddon(); });
-        NewWorkshopCollectionCommand = ReactiveCommand.CreateFromTask(async () => 
+        NewWorkshopCollectionCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            this.ThrowIfInvalid();
-
-            await ShowNewWorkshopCollectionWindowInteraction.Handle((_addonRoot, CurrentGroup));
+            await OpenNewWorkshopCollectionAsync();
         });
 
         CreateRefAddonsBasedOnSelectedCommand = ReactiveCommand.Create(() => { CreateRefAddonsBasedOnSelected(); }, this.WhenAnyValue(x => x.HasSelection));
@@ -941,7 +939,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<(Exception, string), OperationInterruptReply> ShowBatchMoveExceptionInteraction { get; } = new();
 
-    public Interaction<(AddonRoot, AddonGroup?), Unit> ShowNewWorkshopCollectionWindowInteraction { get; } = new();
+    public Interaction<(AddonRoot, AddonGroup?, string?), Unit> ShowNewWorkshopCollectionWindowInteraction { get; } = new();
+
+    // Opens the collection window, optionally prefilled with a
+    // collection ID detected at a single-item entry point (#4 B).
+    public async Task OpenNewWorkshopCollectionAsync(string? collectionId = null)
+    {
+        this.ThrowIfInvalid();
+
+        await ShowNewWorkshopCollectionWindowInteraction.Handle((_addonRoot, CurrentGroup, collectionId));
+    }
 
     public Interaction<AddonRoot.ImportResult, Unit> ShowImportResultInteraction { get; } = new();
 
