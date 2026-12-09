@@ -120,4 +120,10 @@
       <SubType>Designer</SubType>
     </AvaloniaResource>
   </ItemGroup>
+<Target Name="RemovePdbsFromSingleFilePublish" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
+  <ItemGroup>
+    <_PdbFilesToRemove Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+    <ResolvedFileToPublish Remove="@(_PdbFilesToRemove)" />
+  </ItemGroup>
+</Target>
 </Project>
