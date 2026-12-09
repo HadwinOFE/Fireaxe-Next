@@ -60,10 +60,11 @@
             IsChecked="{Binding IsGlobalSearch}"/>
 
           <!--sources-->
-          <u:FormItem IsVisible="{Binding !IsGlobalSearch}">
+          <u:FormItem
+            u:FormItem.Label="{x:Static r:Texts.SearchSources}"
+            IsVisible="{Binding !IsGlobalSearch}">
             <Button
               Name="addSourceButton"
-              u:FormItem.Label="{x:Static r:Texts.SearchSources}"
               HorizontalAlignment="Left"
               Content="{x:Static r:Texts.Add}"/>
           </u:FormItem>
