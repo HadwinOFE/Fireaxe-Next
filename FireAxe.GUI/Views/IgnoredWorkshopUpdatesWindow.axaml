@@ -10,32 +10,83 @@
         x:DataType="vm:IgnoredWorkshopUpdatesViewModel"
         Title="{x:Static r:Texts.IgnoredWorkshopUpdates}"
         Width="700" Height="700"
+        MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <!-- Two-line rows need more breathing room than the shared single-line
+         ListRows padding (8,4); override locally, other windows keep it. -->
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="Padding" Value="12, 8"/>
+    </Style>
+    <!-- Status badge: AddonTagView geometry, subtle token colors per state.
+         In-progress uses the base surface_3 / text_secondary colors. -->
+    <Style Selector="Border.StatusBadge">
+      <Setter Property="Padding" Value="10, 4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge > TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-newer">
+      <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-newer > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-pending">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-pending > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-unknown">
+      <Setter Property="Background" Value="{DynamicResource color_danger_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-unknown > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-no-marker">
+      <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-no-marker > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+  </Window.Styles>
   <DockPanel
     Margin="10">
     <StackPanel
       DockPanel.Dock="Right"
       Orientation="Vertical"
+      Width="150"
       Margin="5, 0, 0, 0" Classes="SidePanel">
       <Button
         Content="{x:Static r:Texts.Refresh}"
+        MinHeight="32"
         Command="{Binding RefreshCommand}"/>
       <Panel Margin="10"/>
       <Button
         Content="{x:Static r:Texts.UpdateNow}"
+        MinHeight="32"
         Command="{Binding UpdateNowSelectedCommand}"/>
       <Button
         Content="{x:Static r:Texts.CancelIgnore}"
+        MinHeight="32"
         Command="{Binding CancelIgnoreSelectedCommand}"/>
       <Button
         Content="{x:Static r:Texts.CancelAllIgnores}"
+        MinHeight="32"
         Command="{Binding CancelAllIgnoresCommand}"/>
       <Panel Margin="10"/>
       <Button
         Content="{x:Static r:Texts.LocateAddon}"
+        MinHeight="32"
         Command="{Binding LocateSelectedCommand}"/>
       <Button
         Content="{x:Static r:Texts.OpenWorkshopPage}"
+        MinHeight="32"
         Command="{Binding OpenWorkshopPageSelectedCommand}"/>
     </StackPanel>
 
@@ -48,24 +99,38 @@
           SelectionMode="Multiple">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:IgnoredWorkshopUpdatesViewModel+RowViewModel">
-              <StackPanel Orientation="Vertical" Spacing="2">
-                <DockPanel>
-                  <TextBlock
-                    DockPanel.Dock="Right"
-                    Text="{Binding StatusText}"
-                    VerticalAlignment="Center"
-                    Margin="10, 0, 0, 0"/>
-                  <TextBlock
-                    Text="{Binding Name}"
-                    TextWrapping="Wrap"
-                    VerticalAlignment="Center"/>
-                </DockPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <TextBlock Text="{Binding GroupPathText}"/>
-                  <TextBlock Text="{Binding IgnoredVersionTimeText}"/>
-                  <TextBlock Text="{Binding PublishedFileIdText}"/>
-                </StackPanel>
-              </StackPanel>
+              <Grid ColumnDefinitions="*, Auto" RowDefinitions="Auto, Auto" RowSpacing="4">
+                <TextBlock
+                  Text="{Binding Name}"
+                  ToolTip.Tip="{Binding Name}"
+                  FontSize="{DynamicResource font_body}"
+                  FontWeight="SemiBold"
+                  MaxLines="1"
+                  TextTrimming="CharacterEllipsis"
+                  VerticalAlignment="Center"/>
+                <!-- Right margin 8 keeps the badge clear of the overlay
+                     scrollbar; left margin separates it from the name. -->
+                <Border
+                  Grid.Column="1"
+                  Classes="StatusBadge"
+                  Classes.status-newer="{Binding IsStatusNewer}"
+                  Classes.status-pending="{Binding IsStatusPending}"
+                  Classes.status-in-progress="{Binding IsStatusInProgress}"
+                  Classes.status-unknown="{Binding IsStatusUnknown}"
+                  Classes.status-no-marker="{Binding IsStatusNoMarker}"
+                  Margin="8, 0, 8, 0"
+                  VerticalAlignment="Top">
+                  <TextBlock Text="{Binding StatusText}"/>
+                </Border>
+                <TextBlock
+                  Grid.Row="1"
+                  Grid.ColumnSpan="2"
+                  Classes="Caption"
+                  Text="{Binding MetadataText}"
+                  ToolTip.Tip="{Binding MetadataText}"
+                  MaxLines="1"
+                  TextTrimming="CharacterEllipsis"/>
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

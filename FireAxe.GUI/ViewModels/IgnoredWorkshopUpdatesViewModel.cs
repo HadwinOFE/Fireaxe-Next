@@ -28,14 +28,23 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
         {
             Addon = addon;
             Name = addon.Name;
-            GroupPathText = addon.Group?.NodePath ?? Texts.RootGroup;
-            IgnoredVersionTimeText = addon.IgnoredUpdateTimeUpdated is { } ignored
+            // Second row line, composed as one string so the window can
+            // ellipsize it as a whole: group path, ignored version (to
+            // the minute; seconds only added width), labeled id.
+            string groupPathText = addon.Group?.NodePath ?? Texts.RootGroup;
+            string ignoredVersionTimeText = addon.IgnoredUpdateTimeUpdated is { } ignored
                 ? Texts.IgnoredVersionTimeFormat.FormatNoThrow(
                     DateTimeOffset.FromUnixTimeSeconds((long)ignored).LocalDateTime
-                        .ToString("yyyy-MM-dd HH:mm:ss"))
+                        .ToString("yyyy-MM-dd HH:mm"))
                 : "";
-            PublishedFileIdText = addon.PublishedFileId?.ToString() ?? "";
-            StatusText = WorkshopUpdatePromptPlanner.ClassifyIgnoredUpdate(addon) switch
+            string publishedFileIdText = addon.PublishedFileId is { } publishedFileId
+                ? $"ID {publishedFileId}"
+                : "";
+            MetadataText = string.Join(" · ",
+                new[] { groupPathText, ignoredVersionTimeText, publishedFileIdText }
+                    .Where(part => part.Length > 0));
+            Status = WorkshopUpdatePromptPlanner.ClassifyIgnoredUpdate(addon);
+            StatusText = Status switch
             {
                 IgnoredWorkshopUpdateStatus.NewerVersionAvailable => Texts.IgnoredUpdateStatusNewer,
                 IgnoredWorkshopUpdateStatus.IgnoredVersionPending => Texts.IgnoredUpdateStatusPending,
@@ -49,13 +58,22 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
 
         public string Name { get; }
 
-        public string GroupPathText { get; }
+        public string MetadataText { get; }
 
-        public string IgnoredVersionTimeText { get; }
-
-        public string PublishedFileIdText { get; }
+        public IgnoredWorkshopUpdateStatus Status { get; }
 
         public string StatusText { get; }
+
+        // Badge color selection for the window's local styles.
+        public bool IsStatusNewer => Status == IgnoredWorkshopUpdateStatus.NewerVersionAvailable;
+
+        public bool IsStatusPending => Status == IgnoredWorkshopUpdateStatus.IgnoredVersionPending;
+
+        public bool IsStatusInProgress => Status == IgnoredWorkshopUpdateStatus.InProgress;
+
+        public bool IsStatusUnknown => Status == IgnoredWorkshopUpdateStatus.Unknown;
+
+        public bool IsStatusNoMarker => Status == IgnoredWorkshopUpdateStatus.NoUpdateMarker;
     }
 
     private CompositeDisposable? _rowSubscriptions = null;

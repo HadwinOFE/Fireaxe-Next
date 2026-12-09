@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Irihi.Avalonia.Shared.Contracts;
 using Avalonia.Platform.Storage;
 using System.IO;
@@ -277,19 +278,47 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(itemNames);
 
-        var lines = new List<string>
+        // Count line, then one hanging-indent row per item (bullet column
+        // 16 wide, wrapped names stay aligned under the name, not the
+        // bullet), then the overflow line as a caption.
+        var body = new StackPanel();
+        var countLine = new TextBlock
         {
-            Texts.WorkshopUpdatesAvailableMessage.FormatNoThrow(itemNames.Count),
-            "",
+            Text = Texts.WorkshopUpdatesAvailableMessage.FormatNoThrow(itemNames.Count),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Margin = new Avalonia.Thickness(0, 0, 0, 8),
         };
-        lines.AddRange(itemNames.Take(10).Select(name => "• " + name));
+        countLine[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("font_body");
+        body.Children.Add(countLine);
+        var itemList = new StackPanel { Spacing = 2 };
+        foreach (string name in itemNames.Take(10))
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
+            row.Children.Add(new TextBlock { Text = "•", LineHeight = 20 });
+            var nameBlock = new TextBlock
+            {
+                Text = name,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                LineHeight = 20,
+            };
+            Grid.SetColumn(nameBlock, 1);
+            row.Children.Add(nameBlock);
+            itemList.Children.Add(row);
+        }
+        body.Children.Add(itemList);
         if (itemNames.Count > 10)
         {
-            lines.Add(Texts.WorkshopUpdatesMoreMessage.FormatNoThrow(itemNames.Count));
+            var moreLine = new TextBlock
+            {
+                Text = Texts.WorkshopUpdatesMoreMessage.FormatNoThrow(itemNames.Count),
+                Margin = new Avalonia.Thickness(16, 4, 0, 0),
+            };
+            moreLine.Classes.Add("Caption");
+            body.Children.Add(moreLine);
         }
 
         var context = new CustomDialogContext<WorkshopUpdatePromptReply>();
-        var content = CreateDialogContent(string.Join('\n', lines), null,
+        var content = CreateDialogContent(body, null,
         [
             CreateDialogButton(Texts.UpdateAll, context, WorkshopUpdatePromptReply.UpdateAll),
             CreateDialogButton(Texts.Later, context, WorkshopUpdatePromptReply.Later, isDefault: true),
@@ -351,6 +380,7 @@ public static class CommonMessageBoxes
         {
             Content = text,
             MinWidth = 80,
+            MinHeight = 32,
             IsDefault = isDefault,
         };
         if (isDefault)
@@ -365,18 +395,30 @@ public static class CommonMessageBoxes
         string message, Control? extra, IReadOnlyList<Button> buttons,
         CustomDialogContext<TResult> context, TResult escapeResult, Action? onLoaded = null)
     {
+        return CreateDialogContent(new TextBlock
+        {
+            Text = message,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        }, extra, buttons, context, escapeResult, onLoaded);
+    }
+
+    private static Control CreateDialogContent<TResult>(
+        Control body, Control? extra, IReadOnlyList<Button> buttons,
+        CustomDialogContext<TResult> context, TResult escapeResult, Action? onLoaded = null)
+    {
+        // Ursa's CustomDialogWindow template overlays its title bar on the
+        // content (content starts at y=0, title at Margin 24,24), so the
+        // top margin reserves the title height: 24 title offset + ~20
+        // title line + 12 gap. Sides/bottom 24 align with the title,
+        // close button and MessageBox footer.
         var panel = new StackPanel
         {
-            Margin = new Avalonia.Thickness(20),
+            Margin = new Avalonia.Thickness(24, 56, 24, 24),
             Spacing = 16,
             MinWidth = 320,
             MaxWidth = 520,
         };
-        panel.Children.Add(new TextBlock
-        {
-            Text = message,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-        });
+        panel.Children.Add(body);
         if (extra is not null)
         {
             panel.Children.Add(extra);
