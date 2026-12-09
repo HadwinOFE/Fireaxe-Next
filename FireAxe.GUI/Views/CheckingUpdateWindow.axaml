@@ -9,7 +9,7 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterScreen">
   <Panel
-    Margin="50">
+    Margin="20">
     <TextBlock
       Text="{x:Static r:Texts.CheckingForUpdatesMessage}"
       HorizontalAlignment="Center"

@@ -10,13 +10,13 @@
         x:DataType="vm:OperationsProgressViewModel"
         WindowStartupLocation="CenterScreen"
         Width="500" Height="200">
-  <DockPanel Margin="5">
+  <DockPanel Margin="10">
     <StackPanel
+      Classes="BottomBar"
       DockPanel.Dock="Bottom"
       Orientation="Horizontal"
       HorizontalAlignment="Right"
-      VerticalAlignment="Center"
-      Margin="5">
+      VerticalAlignment="Center">
       <Button
         Content="{x:Static r:Texts.Confirm}"
         Command="{Binding CloseCommand}"/>

@@ -9,7 +9,7 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterScreen">
   <Panel
-    Margin="30">
+    Margin="20">
     <TextBlock
       Text="{x:Static r:Texts.AppAlreadyRunningMessage}"
       TextWrapping="Wrap"

@@ -13,7 +13,7 @@
   <StackPanel
     Orientation="Vertical"
     VerticalAlignment="Top"
-    Margin="15">
+    Margin="10">
     <StackPanel.Styles>
       <Style Selector=":is(Control)">
         <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -23,15 +23,15 @@
 
     <StackPanel
       Orientation="Vertical"
-      Margin="0, 0, 5, 5">
+      Margin="0, 0, 0, 5">
       <StackPanel
         Orientation="Horizontal"
-        Margin="0, 0, 5, 5">
+        Margin="0, 0, 0, 5">
         <Image
           Source="/Assets/AppLogo.ico"
           Width="64"
           Height="64"
-          Margin="0, 0, 5, 0"/>
+          Margin="0, 0, 8, 0"/>
         <SelectableTextBlock
           Text="FireAxe"
           FontSize="{DynamicResource font_title}"
@@ -48,7 +48,7 @@
         
         <SelectableTextBlock
           Text="Powered by Avalonia!"
-          Margin="10, 0, 0, 0"/>
+          Margin="8, 0, 0, 0"/>
       </StackPanel>
     </StackPanel>
 
@@ -57,7 +57,7 @@
       Margin="0, 0, 0, 5"/>
 
     <Panel
-      Margin="0, 5, 5, 5">
+      Margin="0, 5, 0, 5">
       <SelectableTextBlock
         Text="{x:Static r:Texts.AppDescription}"
         FontSize="{DynamicResource font_body_large}"/>
@@ -65,7 +65,7 @@
     
     <StackPanel
       Orientation="Horizontal"
-      Margin="0, 5, 5, 5">
+      Margin="0, 5, 0, 5">
       <SelectableTextBlock
         Text="{x:Static r:Texts.AuthorColon}"/>
       <SelectableTextBlock
@@ -74,7 +74,7 @@
 
     <StackPanel
       Orientation="Horizontal"
-      Margin="0, 5, 5, 5">
+      Margin="0, 5, 0, 5">
       <SelectableTextBlock
         Text="Github Repo Link: "/>
       <SelectableTextBlock
@@ -83,7 +83,7 @@
 
     <StackPanel
       Orientation="Horizontal"
-      Margin="0, 5, 5, 5">
+      Margin="0, 5, 0, 5">
       <SelectableTextBlock
         Text="License: "/>
       <SelectableTextBlock
