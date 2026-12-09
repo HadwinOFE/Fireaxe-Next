@@ -49,9 +49,17 @@
                 <ItemsControl ItemsSource="{Binding Files}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <SelectableTextBlock
-                        Text="{Binding}"
-                        Margin="2.5"/>
+                      <StackPanel Orientation="Vertical" Margin="2.5">
+                        <SelectableTextBlock
+                          Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
+                          FontWeight="Bold"
+                          TextWrapping="Wrap"/>
+                        <SelectableTextBlock
+                          Text="{Binding}"
+                          TextWrapping="Wrap"
+                          FontSize="{DynamicResource font_caption}"
+                          Foreground="{DynamicResource color_text_secondary}"/>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                   <ItemsControl.ItemsPanel>
@@ -107,11 +115,17 @@
                         Content="{x:Static r:Texts.Ignore}"
                         Margin="2.5"
                         VerticalAlignment="Center"/>
-                      <SelectableTextBlock
-                        DockPanel.Dock="Left"
-                        Text="{Binding}"
-                        TextTrimming="CharacterEllipsis"
-                        VerticalAlignment="Center"/>
+                      <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
+                        <SelectableTextBlock
+                          Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
+                          FontWeight="Bold"
+                          TextWrapping="Wrap"/>
+                        <SelectableTextBlock
+                          Text="{Binding}"
+                          TextWrapping="Wrap"
+                          FontSize="{DynamicResource font_caption}"
+                          Foreground="{DynamicResource color_text_secondary}"/>
+                      </StackPanel>
                     </DockPanel>
                   </Expander.Header>
                   <ItemsControl ItemsSource="{Binding AddonViewModels}">
@@ -174,11 +188,17 @@
                     Content="{x:Static r:Texts.Remove}"
                     Margin="2.5"
                     VerticalAlignment="Center"/>
-                  <SelectableTextBlock
-                    DockPanel.Dock="Left"
-                    Text="{Binding}"
-                    TextTrimming="CharacterEllipsis"
-                    VerticalAlignment="Center"/>
+                  <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
+                    <SelectableTextBlock
+                      Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
+                      FontWeight="Bold"
+                      TextWrapping="Wrap"/>
+                    <SelectableTextBlock
+                      Text="{Binding}"
+                      TextWrapping="Wrap"
+                      FontSize="{DynamicResource font_caption}"
+                      Foreground="{DynamicResource color_text_secondary}"/>
+                  </StackPanel>
                 </DockPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

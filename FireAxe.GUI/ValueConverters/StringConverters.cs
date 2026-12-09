@@ -14,4 +14,15 @@ public static class StringConverters
         }
         return value;
     });
+
+    // Last path segment, for showing a conflicting file's name before its full path.
+    public static IValueConverter FileName { get; } = new FuncValueConverter<string?, string>(value =>
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+        int separatorIndex = value.LastIndexOfAny(['/', '\\']);
+        return separatorIndex >= 0 ? value[(separatorIndex + 1)..] : value;
+    });
 }

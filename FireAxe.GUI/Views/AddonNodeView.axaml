@@ -41,7 +41,7 @@
     <v:EditableTextBlock
       Name="nameEditingControl"
       Value="{Binding Addon.Name}"
-      HorizontalAlignment="Center">
+      HorizontalAlignment="Stretch">
       <v:EditableTextBlock.Styles>
         <Style Selector=":is(TextBlock)">
           <Setter Property="FontSize" Value="{DynamicResource font_title}"/>
@@ -51,6 +51,8 @@
         </Style>
         <Style Selector="TextBox">
           <Setter Property="TextWrapping" Value="Wrap"/>
+          <Setter Property="HorizontalAlignment" Value="Stretch"/>
+          <Setter Property="AcceptsReturn" Value="False"/>
         </Style>
       </v:EditableTextBlock.Styles>
     </v:EditableTextBlock>
@@ -68,59 +70,121 @@
       <v:AddonNodeEnableButton/>
     </StackPanel>
 
-    <!--path-->
-    <DockPanel
-      Classes="PropertyRow"
-      IsVisible="{Binding Addon.Group, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock
-        DockPanel.Dock="Left"
-        Classes="PropertyName"
-        Text="{x:Static r:Texts.PathColon}"/>
-      <TextBlock
-        DockPanel.Dock="Right"
-        Classes="PropertyValue"
-        Text="{Binding Addon.NodePath}"
-        TextWrapping="Wrap"/>
-    </DockPanel>
-
-    <!--parent group-->
-    <DockPanel
-      Classes="PropertyRow"
-      IsVisible="{Binding Addon.Group, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock
-        DockPanel.Dock="Left"
-        Classes="PropertyName"
-        Text="{x:Static r:Texts.ParentGroupColon}"/>
-      <v:AddonRefView
-        DockPanel.Dock="Right"
-        DataContext="{Binding Addon.Group, Converter={x:Static conv:AddonNodeConverters.ToSimpleViewModel}}"
-        HorizontalAlignment="Right"
-        VerticalAlignment="Center"/>
-    </DockPanel>
-
-    <!--priority-->
-    <DockPanel Classes="PropertyRow">
+    <!--priority (merged with global priority)-->
+    <DockPanel Classes="PropertyRow" LastChildFill="False">
       <TextBlock
         Classes="PropertyName"
         DockPanel.Dock="Left"
         Text="{x:Static r:Texts.Priority}"/>
-      <v:EditableTextBlock
+      <StackPanel
         DockPanel.Dock="Right"
-        Value="{Binding Priority}"
-        HorizontalAlignment="Right"
-        VerticalAlignment="Center"/>
+        Orientation="Horizontal"
+        VerticalAlignment="Center">
+        <v:EditableTextBlock
+          Value="{Binding Priority}"
+          VerticalAlignment="Center"/>
+        <TextBlock
+          Classes="PropertyName"
+          Text="{x:Static r:Texts.GlobalPriority}"
+          Margin="10, 0, 5, 0"
+          VerticalAlignment="Center"/>
+        <SelectableTextBlock
+          Classes="PropertyValue"
+          Text="{Binding Addon.PriorityInHierarchy}"
+          VerticalAlignment="Center"/>
+      </StackPanel>
     </DockPanel>
-    <DockPanel Classes="PropertyRow">
+
+    <!--file size-->
+    <DockPanel
+      Classes="PropertyRow"
+      IsVisible="{Binding Addon.FileSize, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
       <TextBlock
         Classes="PropertyName"
         DockPanel.Dock="Left"
-        Text="{x:Static r:Texts.GlobalPriority}"/>
-      <SelectableTextBlock
+        Text="{x:Static r:Texts.FileSizeColon}"/>
+      <TextBlock
         Classes="PropertyValue"
         DockPanel.Dock="Right"
-        Text="{Binding Addon.PriorityInHierarchy}"/>
+        Text="{Binding Addon.FileSize, Converter={StaticResource converter_readable_bytes}}"/>
     </DockPanel>
 
+    <!--buttons-->
+    <StackPanel
+      Orientation="Vertical">
+      <StackPanel.Styles>
+        <Style Selector="Button">
+          <Setter Property="HorizontalAlignment" Value="Stretch"/>
+          <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+      </StackPanel.Styles>
+      <Button
+        Content="{x:Static r:Texts.Check}"
+        Command="{Binding Check}"/>
+      <Button
+        Content="{x:Static r:Texts.ClearCaches}"
+        Command="{Binding ClearCaches}"/>
+      <Button
+        Content="{x:Static r:Texts.ShowInFileExplorer}"
+        Command="{Binding ShowInFileExplorer}"/>
+    </StackPanel>
+
+    <!--checking hint-->
+    <TextBlock
+      Text="{x:Static r:Texts.Checking}"
+      IsVisible="{Binding Addon.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+      Margin="0, 5, 0, 5"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"/>
+
+    <!--problems-->
+    <Border
+      IsVisible="{Binding Addon.Problems.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
+      Background="{DynamicResource color_warning_subtle}"
+      BorderBrush="{DynamicResource color_warning}"
+      BorderThickness="1"
+      CornerRadius="8"
+      Padding="12"
+      Margin="0, 5, 0, 5">
+      <StackPanel
+        Orientation="Vertical">
+        <StackPanel.Styles>
+          <Style Selector=":is(TextBlock)">
+            <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+          </Style>
+        </StackPanel.Styles>
+      
+        <TextBlock
+          Text="{x:Static r:Texts.Problems}"
+          Classes="Heading1"
+          Foreground="{DynamicResource color_warning}"
+          Margin="0, 5, 0, 5"/>
+        <ItemsControl
+          ItemsSource="{Binding Addon.Problems}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Vertical"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <SelectableTextBlock
+                Text="{Binding Converter={x:Static conv:ObjectExplanationConverter.Default}}"
+                TextWrapping="Wrap"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Margin="0, 5, 0, 5"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!--section views-->
+    <StackPanel
+      Name="sectionViewContainerControl"
+      Orientation="Vertical"/>
     <!--tags-->
     <Border
       Classes="Level1"
@@ -180,20 +244,6 @@
       <v:AddonNodeDependenciesView DataContext="{Binding DependenciesViewModel}"/>
     </Expander>
 
-    <!--file size-->
-    <DockPanel
-      Classes="PropertyRow"
-      IsVisible="{Binding Addon.FileSize, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-      <TextBlock
-        Classes="PropertyName"
-        DockPanel.Dock="Left"
-        Text="{x:Static r:Texts.FileSizeColon}"/>
-      <TextBlock
-        Classes="PropertyValue"
-        DockPanel.Dock="Right"
-        Text="{Binding Addon.FileSize, Converter={StaticResource converter_readable_bytes}}"/>
-    </DockPanel>
-
     <!--creation time-->
     <DockPanel
       Classes="PropertyRow">
@@ -207,28 +257,13 @@
         Text="{Binding Addon.CreationTime}"/>
     </DockPanel>
     
-    <!--buttons-->
-    <StackPanel
-      Orientation="Vertical">
-      <StackPanel.Styles>
-        <Style Selector="Button">
-          <Setter Property="HorizontalAlignment" Value="Stretch"/>
-          <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-      </StackPanel.Styles>
-      <Button
-        Content="{x:Static r:Texts.Check}"
-        Command="{Binding Check}"/>
-      <Button
-        Content="{x:Static r:Texts.ClearCaches}"
-        Command="{Binding ClearCaches}"/>
-      <Button
-        Content="{x:Static r:Texts.ShowInFileExplorer}"
-        Command="{Binding ShowInFileExplorer}"/>
-      <Button
-        Name="customizeImageButton"
-        Content="{x:Static r:Texts.CustomizePreviewImage}"/>
-    </StackPanel>
+    <!--customize image (low frequency)-->
+    <Button
+      Name="customizeImageButton"
+      Content="{x:Static r:Texts.CustomizePreviewImage}"
+      HorizontalAlignment="Stretch"
+      HorizontalContentAlignment="Center"
+      Margin="0, 5, 0, 5"/>
 
     <!--advanced panel-->
     <Expander
@@ -261,61 +296,5 @@
       </StackPanel>
     </Expander>
     
-    <!--checking hint-->
-    <TextBlock
-      Text="{x:Static r:Texts.Checking}"
-      IsVisible="{Binding Addon.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-      Margin="0, 5, 0, 5"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Center"/>
-
-    <!--problems-->
-    <Border
-      IsVisible="{Binding Addon.Problems.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
-      Background="{DynamicResource color_warning_subtle}"
-      BorderBrush="{DynamicResource color_warning}"
-      BorderThickness="1"
-      CornerRadius="8"
-      Padding="12"
-      Margin="0, 5, 0, 5">
-      <StackPanel
-        Orientation="Vertical">
-        <StackPanel.Styles>
-          <Style Selector=":is(TextBlock)">
-            <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
-          </Style>
-        </StackPanel.Styles>
-      
-        <TextBlock
-          Text="{x:Static r:Texts.Problems}"
-          Classes="Heading1"
-          Foreground="{DynamicResource color_warning}"
-          Margin="0, 5, 0, 5"/>
-        <ItemsControl
-          ItemsSource="{Binding Addon.Problems}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Vertical"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <SelectableTextBlock
-                Text="{Binding Converter={x:Static conv:ObjectExplanationConverter.Default}}"
-                TextWrapping="Wrap"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                Margin="0, 5, 0, 5"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
       </StackPanel>
-    </Border>
-
-    <!--section views-->
-    <StackPanel
-      Name="sectionViewContainerControl"
-      Orientation="Vertical"/>
-  </StackPanel>
 </UserControl>
