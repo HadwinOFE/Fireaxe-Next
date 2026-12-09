@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using SteamDatabase.ValvePak;
 using Xunit;
 
@@ -117,6 +117,35 @@ public class VpkUtilsTests
         Assert.Equal("Hadwin", info.Author);
         Assert.Equal("1.2", info.Version);
         Assert.Equal("A test mod", info.Description);
+    }
+
+    [Fact]
+    public void GetAddonInfo_Truncated_RecoversFields()
+    {
+        // Missing closing brace and the description value is cut off mid-string:
+        // strict KeyValues parsing throws, tolerant extraction should recover.
+        string kv = """
+            "AddonInfo"
+            {
+                "addontitle" "My Mod"
+                "addonauthor" "Hadwin"
+                "addonversion" "1.2"
+                "addondescription" "A test mo
+            """;
+        using var pak = MakePackage(("addoninfo.txt", Encoding.UTF8.GetBytes(kv)));
+        var info = VpkUtils.GetAddonInfo(pak, "some/path/mod.vpk");
+        Assert.NotNull(info);
+        Assert.Equal("My Mod", info.Title);
+        Assert.Equal("Hadwin", info.Author);
+        Assert.Equal("1.2", info.Version);
+        Assert.Equal("A test mo", info.Description);
+    }
+
+    [Fact]
+    public void GetAddonInfo_Garbage_ReturnsNull()
+    {
+        using var pak = MakePackage(("addoninfo.txt", Encoding.UTF8.GetBytes("\"AddonInfo\" { \"addontitle")));
+        Assert.Null(VpkUtils.GetAddonInfo(pak, "some/path/mod.vpk"));
     }
 
     [Fact]

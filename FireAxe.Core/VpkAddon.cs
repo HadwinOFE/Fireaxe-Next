@@ -63,7 +63,7 @@ public abstract class VpkAddon : AddonNode
             {
                 using (pak)
                 {
-                    addonInfo = VpkUtils.GetAddonInfo(pak);
+                    addonInfo = VpkUtils.GetAddonInfo(pak, vpkPath);
                     _addonInfo.SetTarget(addonInfo);
                     if (vpkPath is not null && addonInfo is not null)
                     {
