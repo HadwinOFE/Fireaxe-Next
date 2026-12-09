@@ -20,7 +20,7 @@ public partial class FileCleanerWindow : ReactiveWindow<FileCleanerViewModel>
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

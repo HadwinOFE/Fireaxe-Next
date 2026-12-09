@@ -244,13 +244,13 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         private set => this.RaiseAndSetIfChanged(ref _publishedFileDetails, value);
     }
 
-    public ReactiveCommand<Unit, Unit> ApplyTagsFromWorkshopCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ApplyTagsFromWorkshopCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DownloadCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DownloadCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteRedundantVpkFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteRedundantVpkFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ConvertToLocalCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ConvertToLocalCommand { get; }
 
     public Interaction<string, bool> ConfirmConvertToLocalInteraction { get; } = new();
 

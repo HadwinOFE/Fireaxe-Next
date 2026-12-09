@@ -17,7 +17,7 @@ public partial class AddonNodeView : ReactiveUserControl<AddonNodeViewModel>
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             this.WhenAnyValue(x => x.ViewModel)
                 .Subscribe(viewModel =>

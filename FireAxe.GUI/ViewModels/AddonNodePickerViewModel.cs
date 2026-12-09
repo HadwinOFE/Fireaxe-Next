@@ -27,7 +27,7 @@ public class AddonNodePickerViewModel : ViewModelBase, IActivatableViewModel, IV
 
         ConfirmCommand = ReactiveCommand.Create(() => CloseRequested?.Invoke(), ExplorerViewModel.WhenAnyValue(x => x.HasSelection));
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addonRoot = AddonRoot;
 
@@ -65,7 +65,7 @@ public class AddonNodePickerViewModel : ViewModelBase, IActivatableViewModel, IV
 
     public bool AllowMultiple { get; init; } = true;
 
-    public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ConfirmCommand { get; }
 
     public event Action? CloseRequested = null;
 

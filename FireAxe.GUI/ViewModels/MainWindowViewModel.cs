@@ -301,7 +301,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         this.WhenAnyValue(x => x.AddonRoot)
             .Subscribe(_ => LastPushDateTime = null);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             
         });
@@ -478,55 +478,55 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         private set => this.RaiseAndSetIfChanged(ref _lastPushDateTime, value);
     }
 
-    public ReactiveCommand<Unit, Unit> OpenDirectoryCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenDirectoryCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> CloseDirectoryCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CloseDirectoryCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ImportCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ImportCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ImportAddonRootFileCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ImportAddonRootFileCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenSettingsWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenSettingsWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenDownloadListWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenDownloadListWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenProblemListWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenProblemListWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenTagManagerWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenVpkConflictListWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenVpkConflictListWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenWorkshopVpkFinderWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenWorkshopVpkFinderWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenFileCleanerWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenFileCleanerWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenAddonNameAutoSetterWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenAddonNameAutoSetterWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenFileNameFixerWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenFileNameFixerWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> PushCommand { get; } 
+    public ReactiveCommand<RxVoid, RxVoid> PushCommand { get; } 
 
-    public ReactiveCommand<Unit, Unit> CheckCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CheckCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ClearCachesCommand { get; } 
+    public ReactiveCommand<RxVoid, RxVoid> ClearCachesCommand { get; } 
 
-    public ReactiveCommand<Unit, Unit> RandomlySelectCommand { get; }
+    public ReactiveCommand<RxVoid, Unit> RandomlySelectCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RandomlySelectForSelectedItemsCommand { get; }
+    public ReactiveCommand<RxVoid, Unit> RandomlySelectForSelectedItemsCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteRedundantVpkFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteRedundantVpkFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteRedundantVpkFilesForSelectedItemsCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteRedundantVpkFilesForSelectedItemsCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ExportSelectedItemsAsAddonRootFile { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ExportSelectedItemsAsAddonRootFile { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteAddonsWithMissingFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteAddonsWithMissingFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteAddonsWithMissingFilesForSelectedItemsCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteAddonsWithMissingFilesForSelectedItemsCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenAboutWindowCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenAboutWindowCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> CheckUpdateCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CheckUpdateCommand { get; }
 
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
 

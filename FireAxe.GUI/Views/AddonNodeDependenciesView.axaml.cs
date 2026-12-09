@@ -20,7 +20,7 @@ public partial class AddonNodeDependenciesView : ReactiveUserControl<AddonNodeDe
         addDependencyButton.Click += AddDependencyButton_Click;
         enableAllDependenciesButton.Click += EnableAllDependenciesButton_Click;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

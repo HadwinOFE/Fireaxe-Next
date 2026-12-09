@@ -19,7 +19,7 @@ public partial class DownloadItemListView : ReactiveUserControl<DownloadItemList
 
         AddHandler(ListBox.SelectionChangedEvent, DownloadItemListView_SelectionChanged);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             Disposable.Create(() =>
             {

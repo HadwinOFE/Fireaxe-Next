@@ -34,7 +34,7 @@ public partial class OperationsProgressView : ReactiveUserControl<OperationsProg
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });
@@ -51,7 +51,7 @@ public partial class OperationsProgressView : ReactiveUserControl<OperationsProg
     public string? Message
     {
         get => _message;
-        private set => SetAndRaise(MessageProperty, ref _message, value);
+        internal set => SetAndRaise(MessageProperty, ref _message, value);
     }
 
     public ReadOnlyObservableCollection<string> DetailedMessages

@@ -12,7 +12,7 @@ public class AddonNodeListItemView : ReactiveUserControl<AddonNodeListItemViewMo
 {
     public AddonNodeListItemView()
     {
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

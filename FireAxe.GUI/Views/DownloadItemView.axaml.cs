@@ -14,7 +14,7 @@ public partial class DownloadItemView : ReactiveUserControl<DownloadItemViewMode
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

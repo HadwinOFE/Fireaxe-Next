@@ -20,7 +20,7 @@ public partial class RefAddonNodeSectionView : ReactiveUserControl<RefAddonNodeV
 
         setSourceButton.Click += SetSourceButton_Click;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

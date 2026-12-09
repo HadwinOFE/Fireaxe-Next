@@ -18,7 +18,7 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             
         });

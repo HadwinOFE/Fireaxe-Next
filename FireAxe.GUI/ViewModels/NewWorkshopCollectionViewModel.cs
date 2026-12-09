@@ -39,7 +39,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
 
         CreateCommand = ReactiveCommand.CreateFromTask(CreateAsync);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             _addonRoot.RegisterInvalidHandler(() => IsValid = false)
                 .DisposeWith(disposables);
@@ -85,7 +85,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
         set => this.RaiseAndSetIfChanged(ref _includeLinkedCollections, value);
     }
 
-    public ReactiveCommand<Unit, Unit> CreateCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CreateCommand { get; }
 
     public Interaction<Unit, Unit> ShowInvalidCollectionIdInteraction { get; } = new();
 

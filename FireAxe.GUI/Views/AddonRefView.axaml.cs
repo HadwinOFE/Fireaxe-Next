@@ -16,7 +16,7 @@ public partial class AddonRefView : ReactiveUserControl<AddonNodeSimpleViewModel
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

@@ -15,7 +15,7 @@ public partial class FileNameFixerWindow : ReactiveWindow<FileNameFixerViewModel
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

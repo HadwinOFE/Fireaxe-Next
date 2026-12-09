@@ -129,7 +129,7 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
             CloseRequested?.Invoke();
         }, this.WhenAnyValue(x => x.IsAddonRootPresent, x => x.StagedItems.Count).Select(_ => IsAddonRootPresent && StagedItems.Count > 0));
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             ThrowIfDisposed();
 
@@ -153,13 +153,13 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ViewModelActivator Activator { get; } = new();
 
-    public ReactiveCommand<Unit, Unit> FindFromDirectoryCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindFromDirectoryCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> CreateCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CreateCommand { get; }
 
     public Interaction<string?, string?> ChooseDirectoryInteraction { get; } = new();
 
-    private bool IsAddonRootPresent
+    internal bool IsAddonRootPresent
     {
         get => _isAddonRootPresent;
         set => this.RaiseAndSetIfChanged(ref _isAddonRootPresent, value);

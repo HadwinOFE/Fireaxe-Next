@@ -61,7 +61,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         this.WhenAnyValue(x => x.WindowState)
             .Subscribe(windowState => ViewModel?.AppSettings.IsMainWindowMaximized = windowState == WindowState.Maximized);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             this.WhenAnyValue(x => x.ViewModel)
                 .Subscribe(viewModel =>

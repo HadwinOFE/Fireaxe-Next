@@ -49,7 +49,7 @@ public class DownloadItemListViewModel : ViewModelBase, IActivatableViewModel, I
             return true;
         }, CleanInterval);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             Disposable.Create(() =>
             {

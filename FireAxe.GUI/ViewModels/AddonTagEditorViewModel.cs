@@ -110,7 +110,7 @@ public class AddonTagEditorViewModel : ViewModelBase, IActivatableViewModel, IVa
 
         }, this.WhenAnyValue(x => x.HasSelection));
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addon = Addon;
 
@@ -141,13 +141,13 @@ public class AddonTagEditorViewModel : ViewModelBase, IActivatableViewModel, IVa
         private set => this.RaiseAndSetIfChanged(ref _hasSelection, value);
     }
 
-    public ReactiveCommand<Unit, Unit> AddCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> AddCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveUpCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveUpCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveDownCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveDownCommand { get; }
 
     public Interaction<string, string?> AddTagInteraction { get; } = new();
 

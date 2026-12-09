@@ -14,7 +14,7 @@ public partial class AddonGroupSectionView : ReactiveUserControl<AddonGroupViewM
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

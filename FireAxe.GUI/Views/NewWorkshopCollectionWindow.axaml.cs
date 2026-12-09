@@ -20,7 +20,7 @@ public partial class NewWorkshopCollectionWindow : ReactiveWindow<NewWorkshopCol
 
         Closed += NewWorkshopCollectionWindow_Closed;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

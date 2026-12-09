@@ -18,7 +18,7 @@ public partial class OperationsProgressWindow : ReactiveWindow<OperationsProgres
 
         Closing += OperationsProgressWindow_Closing;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

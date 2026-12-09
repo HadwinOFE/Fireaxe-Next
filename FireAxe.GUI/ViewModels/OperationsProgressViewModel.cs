@@ -45,7 +45,7 @@ public class OperationsProgressViewModel : ViewModelBase, IActivatableViewModel,
 
         CloseCommand = ReactiveCommand.Create(() => CloseRequested?.Invoke(), this.WhenAnyValue(x => x.IsDone));
         
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });
@@ -93,7 +93,7 @@ public class OperationsProgressViewModel : ViewModelBase, IActivatableViewModel,
         private set => this.RaiseAndSetIfChanged(ref _hasFailedOperation, value);
     }
 
-    public ReactiveCommand<Unit, Unit> CloseCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CloseCommand { get; }
 
     public event Action<string>? OperationSucceeded = null;
 

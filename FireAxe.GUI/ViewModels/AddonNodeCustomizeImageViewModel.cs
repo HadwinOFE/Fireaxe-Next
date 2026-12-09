@@ -26,7 +26,7 @@ public class AddonNodeCustomizeImageViewModel : ViewModelBase, IActivatableViewM
             CustomImagePath = path;
         });
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             _addon.WhenAnyValue(x => x.CustomImagePath)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(CustomImagePath)))
@@ -47,7 +47,7 @@ public class AddonNodeCustomizeImageViewModel : ViewModelBase, IActivatableViewM
         }
     }
 
-    public ReactiveCommand<Unit, Unit> SelectCustomImagePathCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SelectCustomImagePathCommand { get; }
 
     public Interaction<Unit, string?> SelectCustomImagePathInteraction { get; } = new();
 }

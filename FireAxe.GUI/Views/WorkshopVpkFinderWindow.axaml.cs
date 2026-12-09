@@ -19,7 +19,7 @@ public partial class WorkshopVpkFinderWindow : ReactiveWindow<WorkshopVpkFinderV
 
         Closed += OnClosed;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

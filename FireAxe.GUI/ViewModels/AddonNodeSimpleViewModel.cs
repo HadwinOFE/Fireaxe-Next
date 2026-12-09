@@ -76,7 +76,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             }
         });
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             _isActive = true;
 
@@ -244,7 +244,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
     public bool ShowGroupBadge => _showGroupBadge?.Value ?? false;
 
-    public ReactiveCommand<Unit, Unit> ToggleEnabledCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ToggleEnabledCommand { get; }
 
     protected object? CurrentRefreshId => _currentRefreshId;
 
@@ -317,11 +317,11 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             .DisposeWith(disposables);
 
         _enableState = addon.WhenAnyValue(x => x.IsEnabled, x => x.IsEnabledInHierarchy)
-            .Select(((bool IsEnabled, bool IsEnabledInHierarchy) enableState) =>
+            .Select(enableState =>
             {
-                if (enableState.IsEnabled)
+                if (enableState.Property1)
                 {
-                    if (enableState.IsEnabledInHierarchy)
+                    if (enableState.Property2)
                     {
                         return AddonNodeEnableState.Enabled;
                     }
@@ -340,7 +340,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
         
         addon.WhenAnyValue(x => x.CustomImagePath)
             .Skip(1)
-            .Throttle(TimeSpan.FromSeconds(0.5), RxApp.MainThreadScheduler)
+            .Throttle(TimeSpan.FromSeconds(0.5), new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
             .Subscribe(_ => Refresh())
             .DisposeWith(disposables);
         void OnImageChanged()

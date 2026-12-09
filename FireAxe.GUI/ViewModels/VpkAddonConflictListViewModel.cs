@@ -35,7 +35,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
 
         RefreshCommand = ReactiveCommand.CreateFromTask(RefreshAsync);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             addonRoot.RegisterInvalidHandler(() => IsValid = false)
                 .DisposeWith(disposables);
@@ -79,7 +79,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         private set => this.RaiseAndSetIfChanged(ref _conflictingFileWithAddonsViewModels, value);
     }
 
-    public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RefreshCommand { get; }
 
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
 

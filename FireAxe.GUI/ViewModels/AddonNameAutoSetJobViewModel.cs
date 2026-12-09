@@ -98,7 +98,7 @@ public sealed class AddonNameAutoSetJobViewModel : AddonNodeSimpleViewModel, IDi
         private set => this.RaiseAndSetIfChanged(ref _isApplied, value);
     }
 
-    public ReactiveCommand<Unit, bool> ApplyCommand { get; }
+    public ReactiveCommand<RxVoid, bool> ApplyCommand { get; }
 
     public event Action? ApplyRequested = null;
 

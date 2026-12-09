@@ -17,7 +17,7 @@ public partial class AddonProblemListWindow : ReactiveWindow<AddonProblemListVie
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

@@ -32,7 +32,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
         _languageItemsSource = [null, .. CultureManager.SupportedCultureStrings];
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             _mainWindowViewModel.WhenAnyValue(x => x.AddonRoot)
                 .Subscribe(addonRoot => AddonRootNotNull = addonRoot is not null)
@@ -162,17 +162,17 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         }
     }
 
-    public ReactiveCommand<Unit, Unit> ShowSettingsFileCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ShowSettingsFileCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> SelectGamePathCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SelectGamePathCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> FindGamePathCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindGamePathCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenCustomVpkAddonConflictIgnoringFilesDirectory { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenCustomVpkAddonConflictIgnoringFilesDirectory { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenBackupDirectoryCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenBackupDirectoryCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> TestSteamApiKeyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> TestSteamApiKeyCommand { get; }
 
     public string SteamApiKeyStatusText
     {
@@ -195,7 +195,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
     public Interaction<Unit, Unit> ReportGamePathNotFoundInteraction { get; } = new();
 
-    private bool AddonRootNotNull
+    internal bool AddonRootNotNull
     {
         get => _addonRootNotNull;
         set => this.RaiseAndSetIfChanged(ref _addonRootNotNull, value);

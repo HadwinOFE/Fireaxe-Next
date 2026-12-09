@@ -18,7 +18,7 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

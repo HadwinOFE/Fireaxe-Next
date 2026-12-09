@@ -25,7 +25,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         ArgumentNullException.ThrowIfNull(vpkAddon);
         Addon = vpkAddon;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addon = Addon;
             addon.RegisterInvalidHandler(() => IsValid = false)
@@ -110,9 +110,9 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         private set => this.RaiseAndSetIfChanged(ref _conflictingFileWithAddonsViewModels, value);
     }
 
-    public ReactiveCommand<Unit, Unit> IgnoreAllConflictingFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> IgnoreAllConflictingFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RemoveAllConflictIgnoringFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RemoveAllConflictIgnoringFilesCommand { get; }
 
     public Interaction<Unit, bool> ConfirmIgnoreAllConflictingFilesInteraction { get; } = new();
 

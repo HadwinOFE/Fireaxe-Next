@@ -112,7 +112,7 @@ public sealed class AddonProblemListViewModel : ViewModelBase, IActivatableViewM
 
         AddonRoot = addonRoot;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addonRoot = AddonRoot;
 

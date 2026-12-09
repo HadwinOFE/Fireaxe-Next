@@ -89,7 +89,7 @@ public class FileNameFixerViewModel : ViewModelBase, IActivatableViewModel, IVal
             }
         }, this.WhenAnyValue(x => x.IsAllFixed).Select(allFixed => !allFixed));
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addonRoot = AddonRoot;
 
@@ -112,7 +112,7 @@ public class FileNameFixerViewModel : ViewModelBase, IActivatableViewModel, IVal
 
     public bool IsAllFixed { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = true;
 
-    public ReactiveCommand<Unit, Unit> FixAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FixAllCommand { get; }
 
     private IEnumerable<Item> FindItems()
     {

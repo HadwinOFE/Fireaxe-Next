@@ -19,7 +19,7 @@ public partial class VpkAddonConflictListWindow : ReactiveWindow<VpkAddonConflic
 
         Closed += VpkAddonConflictListWindow_Closed;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

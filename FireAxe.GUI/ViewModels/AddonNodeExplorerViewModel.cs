@@ -48,7 +48,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             });
         }
 
-        public ReactiveCommand<Unit, Unit> MoveHereCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> MoveHereCommand { get; }
 
         public void Remove()
         {
@@ -139,7 +139,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             .ToProperty(this, nameof(NavBarItemViewModels));
 
         _selectedNodes.DisposeWith(_disposables);
-        _selectedNode = _selectedNodes.ObserveCollectionChanges()
+        _selectedNode = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
             .Select(_ =>
             {
                 if (_selectedNodes is [AddonNode selectedNode])
@@ -158,7 +158,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         _isMultipleSelection = this.WhenAnyValue(x => x.SelectedNodes.Count)
             .Select(count => count > 1)
             .ToProperty(this, nameof(IsMultipleSelection));
-        _selectionNames = _selectedNodes.ObserveCollectionChanges()
+        _selectionNames = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
             .Select(_ =>
             {
                 if (_selectedNodes.Count == 0)
@@ -191,7 +191,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             }).GetValueOrDefault(200))
             .ToProperty(this, nameof(TileViewSize));
         var appSettings = (Application.Current as App)?.Services.GetService<AppSettings>();
-        _isTileVirtualizationEnabled = (appSettings?.WhenAnyValue(x => x.IsTileVirtualizationEnabled)
+        _isTileVirtualizationEnabled = (appSettings?.WhenAnyValueUnsafe(x => x.IsTileVirtualizationEnabled)
                 ?? Observable.Return(true))
             .ToProperty(this, nameof(IsTileVirtualizationEnabled));
 
@@ -268,7 +268,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         DeleteCommand = ReactiveCommand.CreateFromTask(() => DeleteSelectionAsync(permanent: false), this.WhenAnyValue(x => x.HasSelection));
         PermanentDeleteCommand = ReactiveCommand.CreateFromTask(() => DeleteSelectionAsync(permanent: true), this.WhenAnyValue(x => x.HasSelection));
 
-        var hasSelectedWorkshopVpkAddon = _selectedNodes.ObserveCollectionChanges()
+        var hasSelectedWorkshopVpkAddon = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
             .Select(_ => SelectedNodes.SelectMany(addon => addon.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>().Any());
         var hasSelectedUpdateableAddon = hasSelectedWorkshopVpkAddon;
         SetAutoUpdateStrategyToDefaultRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(null), hasSelectedUpdateableAddon);
@@ -310,7 +310,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         UpdateFilterTags();
         this.WhenAnyValue(x => x.SelectedTags, x => x.IsFilterEnabled)
             .Skip(1)
-            .Throttle(SearchThrottleTime, RxApp.MainThreadScheduler)
+            .Throttle(SearchThrottleTime, new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
             .Subscribe(_ => 
             {
                 if (IsValid)
@@ -325,7 +325,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             x => x.TagFilterMode, 
             x => x.FilterTags)
             .Skip(1)
-            .Throttle(SearchThrottleTime, RxApp.MainThreadScheduler)
+            .Throttle(SearchThrottleTime, new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
             .Subscribe(_ => 
             {
                 if (IsValid)
@@ -336,7 +336,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         this.WhenAnyValue(x => x.SearchText)
             .Skip(1)
-            .Throttle(SearchThrottleTime, RxApp.MainThreadScheduler)
+            .Throttle(SearchThrottleTime, new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
             .Subscribe(_ => 
             {
                 if (IsValid)
@@ -348,7 +348,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             .Skip(1)
             .Subscribe(_ => RefreshCurrentNodes());
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             AddonRoot.RegisterInvalidHandler(() => IsValid = false)
                 .DisposeWith(disposables);
@@ -374,7 +374,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                 .DisposeWith(disposables);
 
             UpdateExistingTags();
-            AddonRoot.CustomTags.ObserveCollectionChanges()
+            DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(AddonRoot.CustomTags)
                 .Subscribe(_ => UpdateExistingTags())
                 .DisposeWith(disposables);
 
@@ -527,47 +527,47 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
 
-    public ReactiveCommand<Unit, Unit> GotoParentCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> GotoParentCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> GotoRootCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> GotoRootCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> EnableCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> EnableCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DisableCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DisableCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> EnableRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> EnableRecursivelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DisableRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DisableRecursivelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveHereCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveHereCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> CancelMoveCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CancelMoveCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> NewGroupCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> NewGroupCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> NewRefAddonCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> NewRefAddonCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> NewWorkshopAddonCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> NewWorkshopAddonCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> NewWorkshopCollectionCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> NewWorkshopCollectionCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> CreateRefAddonsBasedOnSelectedCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CreateRefAddonsBasedOnSelectedCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> PermanentDeleteCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> PermanentDeleteCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> SetAutoUpdateStrategyToDefaultRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SetAutoUpdateStrategyToDefaultRecursivelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> SetAutoUpdateStrategyToEnabledRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SetAutoUpdateStrategyToEnabledRecursivelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> SetAutoUpdateStrategyToDisabledRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SetAutoUpdateStrategyToDisabledRecursivelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenWorkshopPageCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> OpenWorkshopPageCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ConvertSelectionToLocalAddonsCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ConvertSelectionToLocalAddonsCommand { get; }
 
 
     private string? _dropImportStatusText;

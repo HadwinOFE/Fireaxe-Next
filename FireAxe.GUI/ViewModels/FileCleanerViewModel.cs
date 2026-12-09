@@ -67,11 +67,11 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
             private set => this.RaiseAndSetIfChanged(ref _deletionException, value);
         }
 
-        public ReactiveCommand<Unit, Unit> DeleteCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> DeleteCommand { get; }
 
-        public ReactiveCommand<Unit, Unit> RetainCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> RetainCommand { get; }
 
-        public ReactiveCommand<Unit, Unit> ShowInFileExplorerCommand { get; }
+        public ReactiveCommand<RxVoid, RxVoid> ShowInFileExplorerCommand { get; }
 
         public async void Delete()
         {
@@ -183,7 +183,7 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
             .CombineLatest(_sourceAddonIds.WhenAnyValue(x => x.Count))
             .Select(((bool IsGlobalSearch, int Count) args) => args.IsGlobalSearch || args.Count > 0);
 
-        ReactiveCommand<Unit, Unit> CreateFindingCommand(Func<int> find, string findingFuncName)
+        ReactiveCommand<RxVoid, RxVoid> CreateFindingCommand(Func<int> find, string findingFuncName)
         {
             return ReactiveCommand.CreateFromTask(async () =>
             {
@@ -209,7 +209,7 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
         FindDownloadTempFilesCommand = CreateFindingCommand(FindDownloadTempFiles, nameof(FindDownloadTempFiles));
         FindEmptyDirectoriesCommand = CreateFindingCommand(FindEmptyDirectories, nameof(FindEmptyDirectories));
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addonRoot = AddonRoot;
 
@@ -271,17 +271,17 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
 
     public long TotalFileSize => _totalFileSize.Value;
 
-    public ReactiveCommand<Unit, Unit> FindAllCleanableCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindAllCleanableCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> FindRedundantVpkFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindRedundantVpkFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> FindDownloadTempFilesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindDownloadTempFilesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> FindEmptyDirectoriesCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> FindEmptyDirectoriesCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteAllCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RetainAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RetainAllCommand { get; }
 
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
 

@@ -721,7 +721,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     } = "";
 
-    public ReactiveCommand<Unit, IReadOnlySet<string>?> LoadCustomVpkAddonConflictIgnoringFilesCommand { get; }
+    public ReactiveCommand<RxVoid, IReadOnlySet<string>?> LoadCustomVpkAddonConflictIgnoringFilesCommand { get; }
 
     public IReadOnlySet<string>? WaitCustomVpkAddonConflictIgnoringFiles()
     {

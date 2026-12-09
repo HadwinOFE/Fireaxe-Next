@@ -60,7 +60,7 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
         ResumeCommand = ReactiveCommand.Create(() => { _download.Resume(); Refresh(); });
         PauseCommand = ReactiveCommand.Create(() => { _download.Pause(); Refresh(); });
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             DispatcherTimer.Run(() =>
             {
@@ -74,11 +74,11 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
 
     public ViewModelActivator Activator { get; } = new();
 
-    public ReactiveCommand<Unit, Unit> CancelCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CancelCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ResumeCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ResumeCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> PauseCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> PauseCommand { get; }
 
     public IDownloadItem DownloadItem => _download;
 

@@ -16,7 +16,7 @@ public partial class VpkAddonSectionView : ReactiveUserControl<VpkAddonViewModel
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

@@ -25,7 +25,7 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
 
     public AddonNodeListItemViewModel(AddonNode addon) : base(addon)
     {
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var settings = (Application.Current as App)?.Services.GetService<AppSettings>();
 

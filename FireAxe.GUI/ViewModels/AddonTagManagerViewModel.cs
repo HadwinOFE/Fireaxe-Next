@@ -207,7 +207,7 @@ public class AddonTagManagerViewModel : ViewModelBase, IActivatableViewModel
                 _selectedTags.Add(tag);
             }
         }, this.WhenAnyValue(x => x.HasSelection));
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             _mainWindowViewModel.WhenAnyValue(x => x.AddonRoot)
             .Subscribe(addonRoot =>
@@ -249,19 +249,19 @@ public class AddonTagManagerViewModel : ViewModelBase, IActivatableViewModel
         private set => this.RaiseAndSetIfChanged(ref _hasSingleSelection, value);
     }
 
-    public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RefreshCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> AddCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> AddCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RenameCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RenameCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> DeleteCompletelyCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> DeleteCompletelyCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveUpCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveUpCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> MoveDownCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveDownCommand { get; }
 
     public Interaction<string, string?> AddTagInteraction { get; } = new();
 
@@ -273,7 +273,7 @@ public class AddonTagManagerViewModel : ViewModelBase, IActivatableViewModel
 
     public Interaction<Unit, bool> ConfirmDeleteTagCompletelyInteraction { get; } = new();
 
-    private bool IsAddonRootPresent
+    internal bool IsAddonRootPresent
     {
         get => _addonRootPresent;
         set => this.RaiseAndSetIfChanged(ref _addonRootPresent, value);

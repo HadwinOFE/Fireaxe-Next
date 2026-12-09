@@ -16,7 +16,7 @@ public partial class VpkAddonConflictingDetailsView : ReactiveUserControl<VpkAdd
     {
         InitializeComponent();
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

@@ -25,7 +25,7 @@ public partial class AddonNameAutoSetterWindow : ReactiveWindow<AddonNameAutoSet
 
         addTargetButton.Click += AddTargetButton_Click;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
 
         });

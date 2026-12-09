@@ -35,7 +35,7 @@ public class AddonNodeDependenciesViewModel : ViewModelBase, IActivatableViewMod
 
         Addon = addon;
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addon = Addon;
 

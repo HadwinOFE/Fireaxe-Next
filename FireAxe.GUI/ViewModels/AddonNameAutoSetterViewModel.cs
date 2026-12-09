@@ -101,7 +101,7 @@ public sealed class AddonNameAutoSetterViewModel : ViewModelBase, IActivatableVi
             _jobViewModels.Clear();
         }, jobsNotEmpty);
 
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addonRoot = AddonRoot;
 
@@ -151,13 +151,13 @@ public sealed class AddonNameAutoSetterViewModel : ViewModelBase, IActivatableVi
         set => this.RaiseAndSetIfChanged(ref _forceUseWorkshopTitle, value);
     }
 
-    public ReactiveCommand<Unit, Unit> StartCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> StartCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> ApplyAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ApplyAllCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RetryAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RetryAllCommand { get; }
 
-    public ReactiveCommand<Unit, Unit> RemoveAllCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RemoveAllCommand { get; }
 
     public Interaction<Unit, Unit> ShowNoItemsToStartInteraction { get; } = new();
 

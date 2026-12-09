@@ -23,7 +23,7 @@ public partial class AddonNodeEnableButton : ReactiveUserControl<AddonNodeSimple
         var iconEnabled = (Geometry?)app.FindResource("icon_enabled");
         var iconEnabledSuppressed = (Geometry?)app.FindResource("icon_enabled_suppressed");
         var iconDisabled = (Geometry?)app.FindResource("icon_disabled");
-        this.WhenActivated((CompositeDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) =>
         {
             this.WhenAnyValue(x => x.ViewModel!.EnableState)
                 .Subscribe(enableState =>
