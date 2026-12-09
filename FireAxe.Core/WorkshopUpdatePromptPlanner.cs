@@ -55,4 +55,86 @@ public static class WorkshopUpdatePromptPlanner
 
         return addon.Problems.OfType<AddonUpdateAvailableProblem>().FirstOrDefault();
     }
+
+    // Items with an ignored-update record, for the ignored-updates tool,
+    // sorted by status priority (newer version first) then by name.
+    // Disabled groups are included; reference nodes are not workshop
+    // addons and never appear.
+    public static IReadOnlyList<WorkshopVpkAddon> GetIgnoredUpdates(IEnumerable<WorkshopVpkAddon> addons)
+    {
+        ArgumentNullException.ThrowIfNull(addons);
+
+        return addons
+            .Where(addon => addon.IsValid && addon.IgnoredUpdateTimeUpdated.HasValue)
+            .OrderBy(addon => GetStatusPriority(ClassifyIgnoredUpdate(addon)))
+            .ThenBy(addon => addon.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(addon => addon.PublishedFileId)
+            .ToArray();
+    }
+
+    public static IgnoredWorkshopUpdateStatus ClassifyIgnoredUpdate(WorkshopVpkAddon addon)
+    {
+        ArgumentNullException.ThrowIfNull(addon);
+
+        return ClassifyIgnoredUpdate(
+            addon.DownloadItem is not null || addon.DownloadCheckTask is { IsCompleted: false },
+            GetUpdateAvailableProblem(addon)?.TimeUpdated,
+            addon.IgnoredUpdateTimeUpdated,
+            addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem
+                or AddonDownloadFailedProblem
+                or AddonDetailsUnavailableProblem
+                or InvalidPublishedFileIdProblem
+                or AddonIsCollectionProblem));
+    }
+
+    internal static IgnoredWorkshopUpdateStatus ClassifyIgnoredUpdate(
+        bool isDownloadingOrChecking,
+        ulong? updateTimeUpdated,
+        ulong? ignoredUpdateTimeUpdated,
+        bool hasUnknownProblem)
+    {
+        if (isDownloadingOrChecking)
+        {
+            return IgnoredWorkshopUpdateStatus.InProgress;
+        }
+        if (updateTimeUpdated.HasValue)
+        {
+            return updateTimeUpdated == ignoredUpdateTimeUpdated
+                ? IgnoredWorkshopUpdateStatus.IgnoredVersionPending
+                : IgnoredWorkshopUpdateStatus.NewerVersionAvailable;
+        }
+        if (hasUnknownProblem)
+        {
+            return IgnoredWorkshopUpdateStatus.Unknown;
+        }
+        // No update mark: either up to date or not checked yet; the two
+        // cannot be told apart from the marks alone.
+        return IgnoredWorkshopUpdateStatus.NoUpdateMarker;
+    }
+
+    internal static int GetStatusPriority(IgnoredWorkshopUpdateStatus status) => status switch
+    {
+        IgnoredWorkshopUpdateStatus.NewerVersionAvailable => 0,
+        IgnoredWorkshopUpdateStatus.IgnoredVersionPending => 1,
+        IgnoredWorkshopUpdateStatus.InProgress => 2,
+        IgnoredWorkshopUpdateStatus.Unknown => 3,
+        _ => 4,
+    };
+}
+
+// Status of an item in the ignored-updates tool, derived from its current
+// problem marks (the tool never triggers a network check itself).
+public enum IgnoredWorkshopUpdateStatus
+{
+    // An update newer than the ignored version is available.
+    NewerVersionAvailable,
+    // The ignored version is still the available update.
+    IgnoredVersionPending,
+    // Downloading or checking right now.
+    InProgress,
+    // Download required/failed, details unavailable, invalid id or a
+    // collection: the update state cannot be determined.
+    Unknown,
+    // No update mark (up to date, or not checked yet).
+    NoUpdateMarker,
 }

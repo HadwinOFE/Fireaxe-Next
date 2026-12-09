@@ -19,6 +19,7 @@ public class AppWindowManager : IAppWindowManager
     private WindowReference<AboutWindow>? _aboutWindowRef = null;
     private WindowReference<AddonTagManagerWindow>? _tagManagerWindowRef = null;
     private WindowReference<AddonProblemListWindow>? _problemListWindowRef = null;
+    private WindowReference<IgnoredWorkshopUpdatesWindow>? _ignoredWorkshopUpdatesWindowRef = null;
     private WindowReference<VpkAddonConflictListWindow>? _vpkConflictListWindowRef = null;
 
     public AppWindowManager(AppSettings settings, DownloadItemListViewModel downloadItemListViewModel, HttpClient httpClient)
@@ -88,6 +89,22 @@ public class AppWindowManager : IAppWindowManager
         OpenWindow(ref _problemListWindowRef, () => new AddonProblemListWindow
         {
             DataContext = new AddonProblemListViewModel(addonRoot)
+        });
+    }
+
+    public void OpenIgnoredWorkshopUpdatesWindow()
+    {
+        var addonRoot = MainWindowViewModel?.AddonRoot;
+        if (addonRoot is null)
+        {
+            return;
+        }
+        // Single instance bound to the root it was opened with; it closes
+        // itself when that root goes away, so reopening after a directory
+        // switch creates a fresh window for the new root.
+        OpenWindow(ref _ignoredWorkshopUpdatesWindowRef, () => new IgnoredWorkshopUpdatesWindow
+        {
+            DataContext = new IgnoredWorkshopUpdatesViewModel(addonRoot)
         });
     }
 

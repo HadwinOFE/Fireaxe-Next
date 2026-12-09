@@ -103,6 +103,7 @@
                 <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}"/>
                 <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}"/>
                 <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}"/>
                 <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}"/>
                 <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"/>
                 <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}"/>

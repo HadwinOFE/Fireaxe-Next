@@ -3697,5 +3697,131 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("IgnoreThisVersion", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ignored Workshop Updates.
+        /// </summary>
+        public static string IgnoredWorkshopUpdates {
+            get {
+                return ResourceManager.GetString("IgnoredWorkshopUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Items appear here after you ignore a workshop update..
+        /// </summary>
+        public static string IgnoredWorkshopUpdatesEmptyHint {
+            get {
+                return ResourceManager.GetString("IgnoredWorkshopUpdatesEmptyHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unignore.
+        /// </summary>
+        public static string CancelIgnore {
+            get {
+                return ResourceManager.GetString("CancelIgnore", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unignore All.
+        /// </summary>
+        public static string CancelAllIgnores {
+            get {
+                return ResourceManager.GetString("CancelAllIgnores", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unignore all {0} item(s)? They will be offered again on the next check..
+        /// </summary>
+        public static string ConfirmCancelAllIgnoresMessage {
+            get {
+                return ResourceManager.GetString("ConfirmCancelAllIgnoresMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Update Now.
+        /// </summary>
+        public static string UpdateNow {
+            get {
+                return ResourceManager.GetString("UpdateNow", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Locate.
+        /// </summary>
+        public static string LocateAddon {
+            get {
+                return ResourceManager.GetString("LocateAddon", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Root.
+        /// </summary>
+        public static string RootGroup {
+            get {
+                return ResourceManager.GetString("RootGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ignored version: {0}.
+        /// </summary>
+        public static string IgnoredVersionTimeFormat {
+            get {
+                return ResourceManager.GetString("IgnoredVersionTimeFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Newer version available (not ignored).
+        /// </summary>
+        public static string IgnoredUpdateStatusNewer {
+            get {
+                return ResourceManager.GetString("IgnoredUpdateStatusNewer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ignored version pending.
+        /// </summary>
+        public static string IgnoredUpdateStatusPending {
+            get {
+                return ResourceManager.GetString("IgnoredUpdateStatusPending", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading/checking.
+        /// </summary>
+        public static string IgnoredUpdateStatusInProgress {
+            get {
+                return ResourceManager.GetString("IgnoredUpdateStatusInProgress", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unknown/error state.
+        /// </summary>
+        public static string IgnoredUpdateStatusUnknown {
+            get {
+                return ResourceManager.GetString("IgnoredUpdateStatusUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No update mark currently.
+        /// </summary>
+        public static string IgnoredUpdateStatusNoMarker {
+            get {
+                return ResourceManager.GetString("IgnoredUpdateStatusNoMarker", resourceCulture);
+            }
+        }
     }
 }

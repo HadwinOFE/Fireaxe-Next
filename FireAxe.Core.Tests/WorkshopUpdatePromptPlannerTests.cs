@@ -100,3 +100,71 @@ public class WorkshopUpdatePromptPlannerTests
         await root.DisposeAsync();
     }
 }
+
+public class IgnoredWorkshopUpdateStatusTests
+{
+    [Theory]
+    // Newer version than the ignored one.
+    [InlineData(false, 300L, 200L, false, IgnoredWorkshopUpdateStatus.NewerVersionAvailable)]
+    // The ignored version is still pending.
+    [InlineData(false, 200L, 200L, false, IgnoredWorkshopUpdateStatus.IgnoredVersionPending)]
+    // Downloading/checking wins over the marks.
+    [InlineData(true, 300L, 200L, false, IgnoredWorkshopUpdateStatus.InProgress)]
+    [InlineData(true, null, 200L, false, IgnoredWorkshopUpdateStatus.InProgress)]
+    // Unknown/error problem without an update mark.
+    [InlineData(false, null, 200L, true, IgnoredWorkshopUpdateStatus.Unknown)]
+    // No marks at all.
+    [InlineData(false, null, 200L, false, IgnoredWorkshopUpdateStatus.NoUpdateMarker)]
+    public void ClassifyIgnoredUpdate_Matrix(
+        bool isDownloadingOrChecking,
+        long? updateTimeUpdated,
+        long? ignoredUpdateTimeUpdated,
+        bool hasUnknownProblem,
+        IgnoredWorkshopUpdateStatus expected)
+    {
+        Assert.Equal(expected, WorkshopUpdatePromptPlanner.ClassifyIgnoredUpdate(
+            isDownloadingOrChecking, (ulong?)updateTimeUpdated,
+            (ulong?)ignoredUpdateTimeUpdated, hasUnknownProblem));
+    }
+
+    [Fact]
+    public async Task GetIgnoredUpdates_SortsByStatusPriorityThenName()
+    {
+        using var temp = new TempDirectory();
+        var root = new AddonRoot
+        {
+            TaskScheduler = TaskScheduler.Default,
+            HttpClient = new HttpClient(new StubHttpMessageHandler()),
+            DownloadService = new FakeDownloadService(),
+            DirectoryPath = temp.Path,
+        };
+        using (root.BlockAutoCheck())
+        {
+            WorkshopVpkAddon Make(string name, ulong id, ulong? ignored, ulong? updateTimeUpdated = null)
+            {
+                var addon = AddonNode.Create<WorkshopVpkAddon>(root);
+                addon.Name = name;
+                addon.PublishedFileId = id;
+                addon.IgnoredUpdateTimeUpdated = ignored;
+                if (updateTimeUpdated.HasValue)
+                {
+                    addon.SetProblem(new AddonUpdateAvailableProblem(addon, updateTimeUpdated.Value));
+                }
+                return addon;
+            }
+
+            Make("ZNoMarker", 1, ignored: 200);
+            Make("APending", 2, ignored: 200, updateTimeUpdated: 200);
+            Make("MNewer", 3, ignored: 200, updateTimeUpdated: 300);
+            Make("BNewer", 4, ignored: 200, updateTimeUpdated: 300);
+            Make("NotIgnored", 5, ignored: null, updateTimeUpdated: 300);
+
+            var ignored = WorkshopUpdatePromptPlanner.GetIgnoredUpdates(
+                root.GetDescendants().OfType<WorkshopVpkAddon>());
+
+            Assert.Equal(["BNewer", "MNewer", "APending", "ZNoMarker"],
+                ignored.Select(addon => addon.Name).ToArray());
+        }
+        await root.DisposeAsync();
+    }
+}

@@ -186,6 +186,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenSettingsWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenSettingsWindow());
         OpenProblemListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenProblemListWindow(), _addonRootNotNullObservable);
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
+        OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
         OpenVpkConflictListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkConflictListWindow(), _addonRootNotNullObservable);
         OpenWorkshopVpkFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenWorkshopVpkFinderWindow());
@@ -339,6 +340,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                     return;
                 }
 
+                // Clear search/filter first: GotoNode alone would lose the
+                // selection when the target is filtered out of the list.
+                explorerViewModel.ClearSearchText();
+                explorerViewModel.IsFilterEnabled = false;
                 explorerViewModel.GotoNode(msg.Target);
                 _windowManager.MainWindow?.Activate();
             })
@@ -496,6 +501,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<RxVoid, RxVoid> OpenSettingsWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenDownloadListWindowCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenIgnoredWorkshopUpdatesWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenProblemListWindowCommand { get; }
 

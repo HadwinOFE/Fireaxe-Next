@@ -1339,4 +1339,46 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="IgnoreThisVersion" xml:space="preserve">
     <value>Ignore This Version</value>
   </data>
+  <data name="IgnoredWorkshopUpdates" xml:space="preserve">
+    <value>Ignored Workshop Updates</value>
+  </data>
+  <data name="IgnoredWorkshopUpdatesEmptyHint" xml:space="preserve">
+    <value>Items appear here after you ignore a workshop update.</value>
+  </data>
+  <data name="CancelIgnore" xml:space="preserve">
+    <value>Unignore</value>
+  </data>
+  <data name="CancelAllIgnores" xml:space="preserve">
+    <value>Unignore All</value>
+  </data>
+  <data name="ConfirmCancelAllIgnoresMessage" xml:space="preserve">
+    <value>Unignore all {0} item(s)? They will be offered again on the next check.</value>
+  </data>
+  <data name="UpdateNow" xml:space="preserve">
+    <value>Update Now</value>
+  </data>
+  <data name="LocateAddon" xml:space="preserve">
+    <value>Locate</value>
+  </data>
+  <data name="RootGroup" xml:space="preserve">
+    <value>Root</value>
+  </data>
+  <data name="IgnoredVersionTimeFormat" xml:space="preserve">
+    <value>Ignored version: {0}</value>
+  </data>
+  <data name="IgnoredUpdateStatusNewer" xml:space="preserve">
+    <value>Newer version available (not ignored)</value>
+  </data>
+  <data name="IgnoredUpdateStatusPending" xml:space="preserve">
+    <value>Ignored version pending</value>
+  </data>
+  <data name="IgnoredUpdateStatusInProgress" xml:space="preserve">
+    <value>Downloading/checking</value>
+  </data>
+  <data name="IgnoredUpdateStatusUnknown" xml:space="preserve">
+    <value>Unknown/error state</value>
+  </data>
+  <data name="IgnoredUpdateStatusNoMarker" xml:space="preserve">
+    <value>No update mark currently</value>
+  </data>
 </root>

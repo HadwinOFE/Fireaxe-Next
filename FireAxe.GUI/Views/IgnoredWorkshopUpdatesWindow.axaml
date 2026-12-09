@@ -1,0 +1,79 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:conv="using:FireAxe.ValueConverters"
+        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
+        x:Class="FireAxe.Views.IgnoredWorkshopUpdatesWindow"
+        x:DataType="vm:IgnoredWorkshopUpdatesViewModel"
+        Title="{x:Static r:Texts.IgnoredWorkshopUpdates}"
+        Width="700" Height="700"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel
+    Margin="10">
+    <StackPanel
+      DockPanel.Dock="Right"
+      Orientation="Vertical"
+      Margin="5, 0, 0, 0" Classes="SidePanel">
+      <Button
+        Content="{x:Static r:Texts.Refresh}"
+        Command="{Binding RefreshCommand}"/>
+      <Panel Margin="10"/>
+      <Button
+        Content="{x:Static r:Texts.UpdateNow}"
+        Command="{Binding UpdateNowSelectedCommand}"/>
+      <Button
+        Content="{x:Static r:Texts.CancelIgnore}"
+        Command="{Binding CancelIgnoreSelectedCommand}"/>
+      <Button
+        Content="{x:Static r:Texts.CancelAllIgnores}"
+        Command="{Binding CancelAllIgnoresCommand}"/>
+      <Panel Margin="10"/>
+      <Button
+        Content="{x:Static r:Texts.LocateAddon}"
+        Command="{Binding LocateSelectedCommand}"/>
+      <Button
+        Content="{x:Static r:Texts.OpenWorkshopPage}"
+        Command="{Binding OpenWorkshopPageSelectedCommand}"/>
+    </StackPanel>
+
+    <Border Classes="ListFrame">
+      <Panel>
+        <ListBox
+          Classes="ListRows"
+          ItemsSource="{Binding Rows}"
+          SelectedItems="{Binding SelectedRows}"
+          SelectionMode="Multiple">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:IgnoredWorkshopUpdatesViewModel+RowViewModel">
+              <StackPanel Orientation="Vertical" Spacing="2">
+                <DockPanel>
+                  <TextBlock
+                    DockPanel.Dock="Right"
+                    Text="{Binding StatusText}"
+                    VerticalAlignment="Center"
+                    Margin="10, 0, 0, 0"/>
+                  <TextBlock
+                    Text="{Binding Name}"
+                    TextWrapping="Wrap"
+                    VerticalAlignment="Center"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding GroupPathText}"/>
+                  <TextBlock Text="{Binding IgnoredVersionTimeText}"/>
+                  <TextBlock Text="{Binding PublishedFileIdText}"/>
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock
+          Classes="EmptyHint"
+          Text="{x:Static r:Texts.IgnoredWorkshopUpdatesEmptyHint}"
+          IsVisible="{Binding Rows.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+      </Panel>
+    </Border>
+  </DockPanel>
+</Window>

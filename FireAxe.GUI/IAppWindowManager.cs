@@ -16,6 +16,8 @@ public interface IAppWindowManager
 
     void OpenDownloadListWindow();
 
+    void OpenIgnoredWorkshopUpdatesWindow();
+
     void OpenAboutWindow();
 
     void OpenProblemListWindow();
