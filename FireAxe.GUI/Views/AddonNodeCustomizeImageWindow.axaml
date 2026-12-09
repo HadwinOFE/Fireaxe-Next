@@ -5,12 +5,13 @@
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:dt="using:FireAxe.DataTemplates"
-        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="120"
+        xmlns:u="https://irihi.tech/ursa"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="140"
         x:Class="FireAxe.Views.AddonNodeCustomizeImageWindow"
         x:DataType="vm:AddonNodeCustomizeImageViewModel"
         Title="{x:Static r:Texts.CustomizePreviewImage}"
         WindowStartupLocation="CenterOwner"
-        Width="600" Height="120">
+        Width="600" Height="140">
   <Window.DataTemplates>
     <dt:ExceptionExplainer Scene="Input"/>
   </Window.DataTemplates>
@@ -18,23 +19,19 @@
     Orientation="Vertical"
     VerticalAlignment="Center"
     Margin="10">
-    <StackPanel
-      Orientation="Horizontal"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Center">
-      <TextBlock
-        Text="{x:Static r:Texts.ImagePathColon}"
-        Margin="5"
-        VerticalAlignment="Center"/>
-      <TextBox
-        Text="{Binding CustomImagePath}"
-        Margin="5"
-        Width="400"/>
-      <Button
-        Content="{x:Static r:Texts.Select}"
-        Command="{Binding SelectCustomImagePathCommand}"
-        Margin="5"/>
-    </StackPanel>
+    <u:Form LabelPosition="Left" LabelWidth="100">
+      <u:FormGroup>
+        <StackPanel Orientation="Horizontal" Spacing="8"
+                    u:FormItem.Label="{x:Static r:Texts.ImagePathColon}">
+          <TextBox
+            Text="{Binding CustomImagePath}"
+            Width="400"/>
+          <Button
+            Content="{x:Static r:Texts.Select}"
+            Command="{Binding SelectCustomImagePathCommand}"/>
+        </StackPanel>
+      </u:FormGroup>
+    </u:Form>
     <Control Height="10"/>
     <TextBlock
       Text="{x:Static r:Texts.AlternativeCustomizeAddonPreviewImageNote}"
