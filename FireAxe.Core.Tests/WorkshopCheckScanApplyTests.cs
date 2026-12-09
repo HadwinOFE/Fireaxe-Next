@@ -266,3 +266,42 @@ public class WorkshopCheckScannerTests
         Assert.Equal(0, downloadService.DownloadCount);
     }
 }
+
+public class WorkshopCheckFileSizeTests
+{
+    [Fact]
+    public async Task FirstCheck_AppliesFileSizeFromMetaCurrentFile()
+    {
+        // Regression: CurrentVpkFileName is only backfilled in the workshop
+        // check's apply phase, after OnPostCheck snapshotted a null
+        // FileSizePath, so FileSize stayed null for the whole session.
+        using var temp = new TempDirectory();
+        var root = new AddonRoot
+        {
+            TaskScheduler = TaskScheduler.Default,
+            HttpClient = new HttpClient(new StubHttpMessageHandler()),
+            DownloadService = new FakeDownloadService(),
+            DirectoryPath = temp.Path,
+        };
+        using (root.BlockAutoCheck())
+        {
+            var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
+            workshop.Name = "Mod";
+            workshop.PublishedFileId = 42;
+            Directory.CreateDirectory(workshop.FullFilePath);
+            await File.WriteAllBytesAsync(Path.Join(workshop.FullFilePath, "mod.vpk"), new byte[123]);
+            var meta = new WorkshopVpkMetaInfo { PublishedFileId = 42, TimeUpdated = 100, CurrentFile = "mod.vpk" };
+            await File.WriteAllTextAsync(
+                Path.Join(workshop.FullFilePath, WorkshopVpkAddon.MetaInfoFileName),
+                JsonConvert.SerializeObject(meta, WorkshopVpkAddon.s_metaInfoJsonSettings));
+
+            Assert.Null(workshop.FileSize);
+            workshop.Check();
+            Assert.NotNull(workshop.CheckTask);
+            await workshop.CheckTask;
+
+            Assert.Equal(123, workshop.FileSize);
+        }
+        await root.DisposeAsync();
+    }
+}

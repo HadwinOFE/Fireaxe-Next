@@ -879,6 +879,15 @@ public class WorkshopVpkAddon : VpkAddon
 
             blockMove.Current = BlockMove();
         }
+
+        // CurrentVpkFileName was only backfilled above, after this check's
+        // OnPostCheck already snapshotted a null FileSizePath/VpkFilePath,
+        // so that pass computed no file size and skipped the VPK validity
+        // check (B3 timing regression: workshop mods showed no file size
+        // for the whole session). Re-run both now that the path is known;
+        // placed after the auto-rename so they see the final folder path.
+        CheckFiles();
+        _ = CheckVpkValidity();
     }
 
     // Mutable holder so the scan hooks and the apply phase can swap the
