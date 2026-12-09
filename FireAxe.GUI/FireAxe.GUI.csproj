@@ -41,18 +41,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.9" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.9" />
-    <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-    <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.9" />
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
-    <PackageReference Include="ReactiveUI.Avalonia" Version="11.3.8" />
-    <PackageReference Include="Semi.Avalonia" Version="11.3.7.1" />
-    <PackageReference Include="Irihi.Ursa" Version="1.15.1" />
-    <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="1.15.1" />
+    <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.9" />
+    <PackageReference Include="System.Reactive" Version="7.0.0" />
+    <PackageReference Include="DynamicData" Version="9.5.0" />
+    <PackageReference Include="Semi.Avalonia" Version="12.1.0.2" />
+    <PackageReference Include="Irihi.Ursa" Version="2.3.2" />
+    <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
