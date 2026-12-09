@@ -62,6 +62,17 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private HashSet<int> _boxSnapshot = new();
     private readonly Dictionary<int, Rect> _boxContainerBounds = new();
 
+    // Last applied neighbor-aware corner-radius state per ListBox
+    // (selection + columns + realized container mapping), so the frequent
+    // LayoutUpdated passes that change none of those skip recomputing.
+    private readonly Dictionary<ListBox, SelectionCornerState> _selectionCornerStates = new();
+
+    private sealed record SelectionCornerState(
+        int Columns,
+        int ItemCount,
+        HashSet<int> SelectedIndexes,
+        List<(Control Container, int Index)> Realized);
+
     static AddonNodeExplorerView()
     {
         DoubleTappedEvent.AddClassHandler<AddonNodeExplorerView>((x, e) => x.AddonNodeExplorerView_DoubleTapped(e));
@@ -87,6 +98,14 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             listBox.AddHandler(PointerMovedEvent, OnBoxPointerMoved, RoutingStrategies.Tunnel);
             listBox.AddHandler(PointerReleasedEvent, OnBoxPointerReleased, RoutingStrategies.Tunnel);
             listBox.AddHandler(PointerCaptureLostEvent, OnBoxPointerCaptureLost, RoutingStrategies.Bubble);
+
+            // Neighbor-aware selected corners: SelectionChanged covers
+            // selection edits (including box-selection drags); LayoutUpdated
+            // covers container realization/recycling while scrolling,
+            // resize column changes and tile/grid panel switches. Changing
+            // CornerRadius does not trigger layout, so this cannot loop.
+            listBox.SelectionChanged += OnSelectionCornerRadiusChanged;
+            listBox.LayoutUpdated += OnSelectionCornerRadiusLayoutUpdated;
         }
         AddHandler(KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
         _boxAutoScrollTimer.Tick += OnBoxAutoScrollTick;
@@ -547,6 +566,96 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         finally
         {
             selection.EndBatchUpdate();
+        }
+    }
+
+    private void OnSelectionCornerRadiusChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox listBox)
+        {
+            UpdateSelectionCornerRadius(listBox);
+        }
+    }
+
+    private void OnSelectionCornerRadiusLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (sender is ListBox listBox)
+        {
+            UpdateSelectionCornerRadius(listBox);
+        }
+    }
+
+    // Gives every realized selected container a per-corner CornerRadius so
+    // contiguous selections form one union outline (see
+    // SelectionCornerGeometry); unselected/recycled containers get their
+    // local value cleared back to the style radius. Full reassignment on
+    // every pass, never incremental, so a recycled container cannot keep a
+    // stale radius from its previous index. Hover does not participate:
+    // only selected neighbors square a corner off.
+    private void UpdateSelectionCornerRadius(ListBox listBox)
+    {
+        var realized = new List<(Control Container, int Index)>();
+        foreach (var container in listBox.GetRealizedContainers())
+        {
+            realized.Add((container, listBox.IndexFromContainer(container)));
+        }
+
+        var selectedIndexes = new HashSet<int>(listBox.Selection.SelectedIndexes);
+        // The grid view is a single column: only up/down neighbors exist.
+        var columns = listBox == gridListBox
+            ? 1
+            : listBox.ItemsPanelRoot switch
+            {
+                VirtualizingTilePanel tilePanel => Math.Max(1, tilePanel.Columns),
+                WrapPanel => SelectionCornerGeometry.ColumnsFromFirstRow(
+                    realized.Select(entry => entry.Container.Bounds.Y)),
+                _ => 1,
+            };
+
+        // Guard over everything the result depends on: columns, item
+        // count, the selected index set and the realized container->index
+        // mapping (container identity included, so recycling a container
+        // onto a different index within the same realized range still
+        // recomputes). Compared exactly, not hashed, so no collision can
+        // skip a needed pass; iteration-order flips only cause a harmless
+        // recompute.
+        if (_selectionCornerStates.TryGetValue(listBox, out var applied)
+            && applied.Columns == columns
+            && applied.ItemCount == listBox.ItemCount
+            && applied.SelectedIndexes.SetEquals(selectedIndexes)
+            && applied.Realized.SequenceEqual(realized))
+        {
+            return;
+        }
+        // Record before applying so a re-entrant pass cannot redo the work.
+        _selectionCornerStates[listBox] = new SelectionCornerState(
+            columns, listBox.ItemCount, selectedIndexes, realized);
+
+        var fullRadius = new CornerRadius(SelectionCornerGeometry.FullRadius);
+        foreach (var (container, index) in realized)
+        {
+            if (container is not ListBoxItem item)
+            {
+                continue;
+            }
+
+            if (index < 0 || !selectedIndexes.Contains(index))
+            {
+                item.ClearValue(ListBoxItem.CornerRadiusProperty);
+                continue;
+            }
+
+            var radius = SelectionCornerGeometry.ForSelectedIndex(
+                index, selectedIndexes, columns, listBox.ItemCount);
+            if (radius == fullRadius)
+            {
+                // Isolated selection: leave the style radius in charge.
+                item.ClearValue(ListBoxItem.CornerRadiusProperty);
+            }
+            else
+            {
+                item.CornerRadius = radius;
+            }
         }
     }
 
