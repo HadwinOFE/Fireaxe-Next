@@ -25,14 +25,32 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
 
         });
 
-        var imageSizeObservable = this.WhenAnyValue(x => x.ImageSize);
-        imageSizeObservable.BindTo(image, x => x.Width);
-        imageSizeObservable.BindTo(image, x => x.Height);
-        var specialIconSizeObservable = this.WhenAnyValue(x => x.SpecialIconSize);
-        specialIconSizeObservable.BindTo(unknownIcon, x => x.Width);
-        specialIconSizeObservable.BindTo(unknownIcon, x => x.Height);
-        specialIconSizeObservable.BindTo(folderIcon, x => x.Width);
-        specialIconSizeObservable.BindTo(folderIcon, x => x.Height);
+        ApplySizes();
+    }
+
+    // Direct property-change handling instead of six Rx BindTo subscriptions
+    // per icon instance; tile view realizes hundreds of these.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ImageSizeProperty || change.Property == SpecialIconSizeProperty)
+        {
+            ApplySizes();
+        }
+    }
+
+    private void ApplySizes()
+    {
+        if (image is null)
+        {
+            return;
+        }
+        image.Width = ImageSize;
+        image.Height = ImageSize;
+        unknownIcon.Width = SpecialIconSize;
+        unknownIcon.Height = SpecialIconSize;
+        folderIcon.Width = SpecialIconSize;
+        folderIcon.Height = SpecialIconSize;
     }
 
     public double ImageSize

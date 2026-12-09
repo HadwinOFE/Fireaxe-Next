@@ -24,7 +24,7 @@
         <v:AddonIconView
           Name="iconView"
           ImageSize="{DynamicResource AddonTileSize}"
-          SpecialIconSize="{Binding $self.ImageSize}"/>
+          SpecialIconSize="{DynamicResource AddonTileSize}"/>
         <Path
           Data="{StaticResource icon_steam}"
           IsVisible="{Binding ShowSourceBadge}"
@@ -48,7 +48,7 @@
         <TextBlock
           Text="{Binding Addon.Name}"
           FontSize="{DynamicResource font_caption}"
-          MaxWidth="{Binding #iconView.ImageSize}"
+          MaxWidth="{DynamicResource AddonTileSize}"
           HorizontalAlignment="Center"
           VerticalAlignment="Center"
           TextAlignment="Center"

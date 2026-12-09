@@ -12,6 +12,12 @@ namespace FireAxe.ViewModels;
 
 public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
 {
+    // Tile icons display at AddonTileSize (75 DIP) and grid icons at 40 DIP.
+    // Decode at 160px: above twice the tile width (150px) so 200% display
+    // scaling stays sharp, while each bitmap uses ~36% less memory than the
+    // previous 200px decode across hundreds of realized tile items.
+    public override int ImageDecodingWidth => 160;
+
     private bool _showSourceBadge = false;
     private string? _groupCountText = null;
     private string? _rawGroupCountText = null;

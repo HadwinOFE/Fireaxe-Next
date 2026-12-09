@@ -18,6 +18,11 @@ public class AddonNodeViewModel : AddonNodeSimpleViewModel
             .ToProperty(this, nameof(DependenciesViewModel), deferSubscription: true);
     }
 
+    // The property panel shows the image at 250 DIP; decode at twice that
+    // so it stays sharp on high-DPI displays. Only one panel exists, so the
+    // larger bitmap is negligible next to the list items' savings.
+    public override int ImageDecodingWidth => 500;
+
     public string? AddonIdString
     {
         get => Addon?.Id.ToString();
