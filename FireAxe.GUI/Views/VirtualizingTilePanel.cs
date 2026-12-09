@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -179,12 +180,12 @@ public class VirtualizingTilePanel : VirtualizingPanel
         }
     }
 
-    protected internal override Control? ContainerFromIndex(int index)
+    protected override Control? ContainerFromIndex(int index)
     {
         return _realized.TryGetValue(index, out var container) ? container : null;
     }
 
-    protected internal override int IndexFromContainer(Control container)
+    protected override int IndexFromContainer(Control container)
     {
         foreach (var (index, realized) in _realized)
         {
@@ -197,12 +198,12 @@ public class VirtualizingTilePanel : VirtualizingPanel
         return -1;
     }
 
-    protected internal override IEnumerable<Control>? GetRealizedContainers()
+    protected override IEnumerable<Control>? GetRealizedContainers()
     {
         return _realized.Values;
     }
 
-    protected internal override Control? ScrollIntoView(int index)
+    protected override Control? ScrollIntoView(int index)
     {
         if (index < 0 || index >= Items.Count || ItemsControl is null)
         {
