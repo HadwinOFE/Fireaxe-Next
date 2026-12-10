@@ -94,6 +94,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private readonly TranslateTransform _concavePatchTransform = new();
     private ScrollViewer? _tileScrollViewer;
     private Point? _concavePatchContentOrigin;
+    private int _fileDragGeneration;
+    private bool _isFileDropOverlayVisible;
 
     static AddonNodeExplorerView()
     {
@@ -106,8 +108,10 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         Focusable = true;
 
-        AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
-        AddHandler(DragDrop.DropEvent, OnFileDrop);
+        nodesContainerBorder.AddHandler(DragDrop.DragEnterEvent, OnFileDragOver);
+        nodesContainerBorder.AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
+        nodesContainerBorder.AddHandler(DragDrop.DragLeaveEvent, OnFileDragLeave);
+        nodesContainerBorder.AddHandler(DragDrop.DropEvent, OnFileDrop);
 
         // Box selection: tunnel so the pre-drag selection snapshot is taken
         // before the ListBox's own press handling, and so an active drag can
@@ -888,18 +892,57 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         }
     }
 
+    private void SetFileDropOverlayVisible(bool visible)
+    {
+        if (_isFileDropOverlayVisible == visible)
+        {
+            return;
+        }
+        _isFileDropOverlayVisible = visible;
+        fileDropOverlay.Opacity = visible ? 1d : 0d;
+    }
+
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
         if (!IsFileDropImportEnabled || ViewModel is null)
         {
+            SetFileDropOverlayVisible(false);
             return;
         }
-        e.DragEffects = GetDroppedFilePaths(e).Any(IsImportableFilePath) ? DragDropEffects.Copy : DragDropEffects.None;
+        bool canImport = GetDroppedFilePaths(e).Any(IsImportableFilePath);
+        e.DragEffects = canImport ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
+        if (canImport)
+        {
+            _fileDragGeneration++;
+            SetFileDropOverlayVisible(true);
+        }
+        else
+        {
+            SetFileDropOverlayVisible(false);
+        }
+    }
+
+    private void OnFileDragLeave(object? sender, DragEventArgs e)
+    {
+        // DragLeave bubbles from every child element inside a tile as the
+        // pointer crosses internal boundaries. Defer hiding until after input
+        // events in the same turn so an immediately-following DragEnter/DragOver
+        // on the sibling/parent keeps the overlay steady with zero flicker.
+        var generationAtLeave = _fileDragGeneration;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_fileDragGeneration == generationAtLeave)
+            {
+                SetFileDropOverlayVisible(false);
+            }
+        }, DispatcherPriority.Background);
     }
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
+        _fileDragGeneration++;
+        SetFileDropOverlayVisible(false);
         if (!IsFileDropImportEnabled || ViewModel is not { } viewModel)
         {
             return;

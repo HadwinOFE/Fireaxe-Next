@@ -12,7 +12,7 @@
   <StackPanel Orientation="Vertical">
     <TextBlock
       Text="{x:Static r:Texts.Reference}"
-      Classes="Heading1"
+      Classes="Heading2"
       HorizontalAlignment="Left"
       VerticalAlignment="Center"/>
     <Control Height="10"/>
@@ -28,6 +28,7 @@
         HorizontalAlignment="Right">
         <TextBlock
           Text="{x:Static r:Texts.Empty}"
+          Foreground="{DynamicResource color_text_secondary}"
           IsVisible="{Binding #sourceRefView.DataContext, Converter={x:Static ObjectConverters.IsNull}}"
           VerticalAlignment="Center"/>
         <v:AddonRefView

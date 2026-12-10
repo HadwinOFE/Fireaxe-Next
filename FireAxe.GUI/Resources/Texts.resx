@@ -595,7 +595,7 @@
     <value>Settings</value>
   </data>
   <data name="ShowInFileExplorer" xml:space="preserve">
-    <value>Show in File Explorer</value>
+    <value>Show in Folder</value>
   </data>
   <data name="Skip" xml:space="preserve">
     <value>Skip</value>
@@ -1347,5 +1347,11 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="IgnoredUpdateStatusNoMarker" xml:space="preserve">
     <value>No update mark currently</value>
+  </data>
+  <data name="DropFilesToImportHint" xml:space="preserve">
+    <value>Drop VPK or archive files to import into current group</value>
+  </data>
+  <data name="NoAddonSelectedHint" xml:space="preserve">
+    <value>Select an item to view its properties</value>
   </data>
 </root>

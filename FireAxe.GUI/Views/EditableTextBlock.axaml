@@ -33,7 +33,7 @@
               Margin="3"
               Width="{Binding $self.Height}"
               Background="{DynamicResource color_item_transparent}">
-              <PathIcon Data="{StaticResource icon_edit}"/>
+              <PathIcon Data="{StaticResource icon_edit}" Width="16" Height="16"/>
             </Button>
           </Grid>
           <Grid 
@@ -49,15 +49,17 @@
               Name="PART_SubmitButton"
               Grid.Column="1"
               Margin="3"
-              Width="{Binding $self.Height}">
-              <PathIcon Data="{StaticResource icon_checkmark}"/>
+              Width="{Binding $self.Height}"
+              Background="{DynamicResource color_item_transparent}">
+              <PathIcon Data="{StaticResource icon_checkmark}" Width="16" Height="16" Foreground="{DynamicResource color_success}"/>
             </Button>
             <Button
               Name="PART_CancelButton"
               Grid.Column="2"
               Margin="3"
-              Width="{Binding $self.Height}">
-              <PathIcon Data="{StaticResource icon_dismiss}"/>
+              Width="{Binding $self.Height}"
+              Background="{DynamicResource color_item_transparent}">
+              <PathIcon Data="{StaticResource icon_dismiss}" Width="16" Height="16"/>
             </Button>
           </Grid>
         </Panel>

@@ -14,7 +14,7 @@
     Background="{DynamicResource color_surface_3}"
     BorderBrush="{DynamicResource color_border_subtle}"
     BorderThickness="1"
-    CornerRadius="10"
+    CornerRadius="8"
     HorizontalAlignment="Center"
     VerticalAlignment="Center">
     <TextBlock

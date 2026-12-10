@@ -10,8 +10,7 @@
              xmlns:local="using:FireAxe"
              mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
              x:Class="FireAxe.Views.AddonNodeExplorerView"
-             x:DataType="vm:AddonNodeExplorerViewModel"
-             DragDrop.AllowDrop="True">
+             x:DataType="vm:AddonNodeExplorerViewModel">
   <Design.DataContext>
     <vm:AddonNodeExplorerViewModelDesign/>
   </Design.DataContext>
@@ -29,7 +28,7 @@
       <Grid.Styles>
         <Style Selector="Button">
           <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-          <Style Selector="^:disabled ContentPresenter">
+          <Style Selector="^:disabled /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
           </Style>
         </Style>
@@ -107,31 +106,53 @@
         Orientation="Horizontal"
         HorizontalAlignment="Left"
         VerticalAlignment="Center">
+        <StackPanel.Styles>
+          <Style Selector="Button#searchOptionsButton.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+          </Style>
+          <Style Selector="Button#searchOptionsButton.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle_hover}"/>
+          </Style>
+          <Style Selector="Button#searchOptionsButton.active PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+          </Style>
+        </StackPanel.Styles>
         <TextBox
           Name="searchTextBox"
           Text="{Binding SearchText}"
           PlaceholderText="{x:Static r:Texts.Search}"
           VerticalAlignment="Center"
           Margin="5"
-          MinWidth="150"
-          MaxWidth="300"/>
-        <PathIcon
-          Data="{StaticResource icon_search}"
-          v:Motion.FadeOnShow="True"
-          IsVisible="{Binding !IsSearchTextClearable}"
-          VerticalAlignment="Center"
-          Margin="5"/>
-        <Button
-          Command="{Binding ClearSearchText}"
-          v:Motion.FadeOnShow="True"
-          IsVisible="{Binding IsSearchTextClearable, FallbackValue=false}"
-          Background="{DynamicResource color_item_transparent}"
-          VerticalAlignment="Center"
-          Margin="5">
-          <PathIcon Data="{StaticResource icon_dismiss}"/>
-        </Button>
+          Width="220">
+          <TextBox.InnerLeftContent>
+            <PathIcon
+              Data="{StaticResource icon_search}"
+              Width="16" Height="16"
+              Foreground="{DynamicResource color_text_secondary}"
+              Margin="8,0,0,0"
+              VerticalAlignment="Center"/>
+          </TextBox.InnerLeftContent>
+          <TextBox.InnerRightContent>
+            <Button
+              Command="{Binding ClearSearchText}"
+              v:Motion.FadeOnShow="True"
+              IsVisible="{Binding IsSearchTextClearable, FallbackValue=false}"
+              Background="{DynamicResource color_item_transparent}"
+              Padding="4"
+              MinWidth="0" MinHeight="0"
+              Width="24" Height="24"
+              Margin="0,0,4,0"
+              VerticalAlignment="Center">
+              <PathIcon
+                Data="{StaticResource icon_dismiss}"
+                Width="14" Height="14"
+                Foreground="{DynamicResource color_text_secondary}"/>
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
         <Button
           Name="searchOptionsButton"
+          Classes.active="{Binding #searchOptionsControl.IsVisible}"
           Background="{DynamicResource color_item_transparent}"
           VerticalAlignment="Center"
           Margin="5">
@@ -154,16 +175,25 @@
 
     <!--container view-->
     <Border
+      Name="nodesContainerBorder"
+      DragDrop.AllowDrop="True"
       Grid.Row="2"
       Grid.Column="0"
       Classes="Panel"
-      CornerRadius="{StaticResource radius_xl}">
+      CornerRadius="{StaticResource radius_xl}"
+      ClipToBounds="True">
+      <Panel>
       <DockPanel>
         <!--moving nodes-->
-        <DockPanel
+        <Border
           DockPanel.Dock="Top"
+          Background="{DynamicResource color_surface_2}"
+          BorderBrush="{DynamicResource color_border}"
+          BorderThickness="0,0,0,1"
+          Padding="4"
           v:Motion.FadeOnShow="True"
           IsVisible="{Binding MovingNodeViewModels.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}}">
+        <DockPanel>
           <TextBlock
             DockPanel.Dock="Left"
             Text="{x:Static r:Texts.MovingColon}"
@@ -176,11 +206,12 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Border
-                    BorderBrush="{DynamicResource color_text}"
+                    Background="{DynamicResource color_surface}"
+                    BorderBrush="{DynamicResource color_border}"
                     BorderThickness="1"
-                    CornerRadius="5"
-                    Margin="5"
-                    Padding="5">
+                    CornerRadius="8"
+                    Margin="4"
+                    Padding="6, 4">
                     <StackPanel
                       Orientation="Horizontal">
                       <StackPanel.Styles>
@@ -214,10 +245,14 @@
             </ItemsControl>
           </ScrollViewer>
         </DockPanel>
+        </Border>
         <!--search options-->
-        <Panel
+        <Border
           DockPanel.Dock="Left"
           Name="searchOptionsControl"
+          Background="{DynamicResource color_surface_2}"
+          BorderBrush="{DynamicResource color_border}"
+          BorderThickness="0,0,1,0"
           v:Motion.FadeOnShow="True"
           IsVisible="False">
           <ScrollViewer
@@ -291,7 +326,7 @@
               </StackPanel>
             </StackPanel>
           </ScrollViewer>
-        </Panel>
+        </Border>
         <!--current nodes-->
         <Panel Name="currentNodesContainerControl">
             <Panel.Styles>
@@ -398,6 +433,7 @@
             <TextBlock
               IsVisible="{Binding CurrentNodes.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}"
               Text="{x:Static r:Texts.Empty}"
+              Foreground="{DynamicResource color_text_secondary}"
               HorizontalAlignment="Center"
               VerticalAlignment="Top"
               Margin="20"/>
@@ -440,6 +476,52 @@
             </Canvas>
         </Panel>
       </DockPanel>
+
+      <!--file drop import highlight overlay-->
+      <Panel
+        Name="fileDropOverlay"
+        IsVisible="True"
+        Opacity="0"
+        Transitions="{DynamicResource motion_opacity_150}"
+        IsHitTestVisible="False"
+        ZIndex="20">
+        <Border
+          Background="{DynamicResource color_accent}"
+          Opacity="0.08"
+          CornerRadius="{StaticResource radius_xl}"/>
+        <Border
+          BorderBrush="{DynamicResource color_accent}"
+          BorderThickness="2"
+          CornerRadius="{StaticResource radius_xl}"/>
+        <Border
+          Classes="Card"
+          Background="{DynamicResource color_surface}"
+          BorderBrush="{DynamicResource color_accent}"
+          BorderThickness="1.5"
+          Padding="24, 16"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+          <StackPanel
+            Orientation="Horizontal"
+            VerticalAlignment="Center"
+            Spacing="12">
+            <PathIcon
+              Data="{StaticResource icon_arrow_up_circle}"
+              Foreground="{DynamicResource color_accent}"
+              Width="28" Height="28"
+              VerticalAlignment="Center"/>
+            <TextBlock
+              Text="{x:Static r:Texts.DropFilesToImportHint}"
+              Foreground="{DynamicResource color_text}"
+              FontSize="{DynamicResource font_body_large}"
+              FontWeight="SemiBold"
+              TextWrapping="Wrap"
+              MaxWidth="320"
+              VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+      </Panel>
+      </Panel>
 
       <!--context menu-->
       <Border.ContextMenu>
@@ -501,40 +583,72 @@
       IsVisible="{Binding $parent[v:AddonNodeExplorerView].IsAddonNodeViewEnabled}"
       Classes="Panel"
       CornerRadius="{StaticResource radius_xl}"
+      ClipToBounds="True"
       HorizontalAlignment="Stretch"
       VerticalAlignment="Stretch">
+      <Panel>
+        <StackPanel
+          IsVisible="{Binding !HasSelection, FallbackValue=True}"
+          v:Motion.FadeOnShow="True"
+          v:Motion.FadeDuration="200"
+          v:Motion.IsPropertyPanelFade="True"
+          Orientation="Vertical"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Spacing="10"
+          Margin="24">
+          <PathIcon
+            Data="{StaticResource icon_folder}"
+            Foreground="{DynamicResource color_text_disabled}"
+            Width="36" Height="36"
+            HorizontalAlignment="Center"/>
+          <TextBlock
+            Text="{x:Static r:Texts.NoAddonSelectedHint}"
+            Foreground="{DynamicResource color_text_secondary}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"/>
+        </StackPanel>
       <ScrollViewer>
         <Panel>
           <StackPanel
             Orientation="Vertical"
-            Margin="5, 100, 5, 5"
+            Margin="16, 48, 16, 16"
+            Spacing="8"
             v:Motion.FadeOnShow="True"
+            v:Motion.FadeDuration="200"
             v:Motion.IsPropertyPanelFade="True"
             IsVisible="{Binding IsMultipleSelection, FallbackValue=False}">
             <TextBlock
               Text="{Binding SelectedNodes.Count, StringFormat={x:Static r:Texts.MultipleItemsSelected}}"
-              Margin="5"
+              FontSize="{DynamicResource font_body_large}"
+              FontWeight="SemiBold"
               TextAlignment="Center"/>
             <TextBlock
               Text="{Binding SelectionNames}"
-              Margin="5"
+              Foreground="{DynamicResource color_text_secondary}"
               TextAlignment="Center"
-              TextWrapping="Wrap"/>
+              TextWrapping="Wrap"
+              MaxLines="12"
+              TextTrimming="CharacterEllipsis"/>
           </StackPanel>
 
-          <Panel
-            IsVisible="{Binding IsSingleSelection, FallbackValue=False}"
-            v:Motion.FadeOnShow="True"
-            v:Motion.FadeTrigger="{Binding SelectedNode}"
-            v:Motion.FadeDuration="200"
-            v:Motion.IsPropertyPanelFade="True"
-            Margin="10">
-            <v:AddonNodeView
-              Name="addonNodeView"
-              DataContext="{Binding SelectedNode, Converter={x:Static conv:AddonNodeConverters.ToViewModel}}"/>
+          <Panel Margin="10">
+            <Panel
+              IsVisible="{Binding IsSingleSelection, FallbackValue=False}"
+              v:Motion.FadeOnShow="True"
+              v:Motion.FadeTrigger="{Binding SelectedNode}"
+              v:Motion.FadeDuration="220"
+              v:Motion.RetriggerStartOpacity="0.32"
+              v:Motion.SlideOffsetY="7"
+              v:Motion.IsPropertyPanelFade="True">
+              <v:AddonNodeView
+                Name="addonNodeView"
+                DataContext="{Binding SelectedNode, Converter={x:Static conv:AddonNodeConverters.ToViewModel}}"/>
+            </Panel>
           </Panel>
         </Panel>
       </ScrollViewer>
+      </Panel>
     </Border>
     
   </Grid>

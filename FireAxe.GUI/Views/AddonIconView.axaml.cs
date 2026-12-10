@@ -1,4 +1,7 @@
+using System;
 using System.Reactive.Disposables;
+using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
@@ -16,13 +19,50 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
     public static readonly StyledProperty<double> SpecialIconSizeProperty =
         AvaloniaProperty.Register<AddonIconView, double>(nameof(SpecialIconSize), defaultValue: 50);
 
+    public static readonly StyledProperty<bool> AnimateOnLoadProperty =
+        AvaloniaProperty.Register<AddonIconView, bool>(nameof(AnimateOnLoad), defaultValue: false);
+
     public AddonIconView()
     {
         InitializeComponent();
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-
+            bool hasObservedLoading = false;
+            Observable.Switch(
+                this.WhenAnyValue(x => x.AnimateOnLoad, x => x.ViewModel)
+                    .Select(pair =>
+                    {
+                        var (animateOnLoad, vm) = pair;
+                        if (!animateOnLoad || vm is null)
+                        {
+                            hasObservedLoading = false;
+                            loadingPlaceholder.IsVisible = false;
+                            return Observable.Empty<(bool Loading, bool HasContent)>();
+                        }
+                        return vm.WhenAnyValue(
+                            v => v.IsImageLoading,
+                            v => v.ShouldShowImage,
+                            v => v.ShouldShowUnknownIcon,
+                            v => v.ShouldShowFolderIcon,
+                            (isLoading, showImg, showUnknown, showFolder) =>
+                                (Loading: isLoading && !showImg && !showUnknown && !showFolder,
+                                 HasContent: showImg || showUnknown || showFolder));
+                    }))
+                .Subscribe(state =>
+                {
+                    loadingPlaceholder.IsVisible = state.Loading;
+                    if (state.Loading)
+                    {
+                        hasObservedLoading = true;
+                    }
+                    else if (state.HasContent && hasObservedLoading)
+                    {
+                        hasObservedLoading = false;
+                        Motion.RunPropertyPanelElementFade(contentPanel, 170d);
+                    }
+                })
+                .DisposeWith(disposables);
         });
 
         ApplySizes();
@@ -45,6 +85,8 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         {
             return;
         }
+        rootPanel.Width = ImageSize;
+        rootPanel.Height = ImageSize;
         image.Width = ImageSize;
         image.Height = ImageSize;
         unknownIcon.Width = SpecialIconSize;
@@ -63,5 +105,11 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
     {
         get => GetValue(SpecialIconSizeProperty);
         set => SetValue(SpecialIconSizeProperty, value);
+    }
+
+    public bool AnimateOnLoad
+    {
+        get => GetValue(AnimateOnLoadProperty);
+        set => SetValue(AnimateOnLoadProperty, value);
     }
 }

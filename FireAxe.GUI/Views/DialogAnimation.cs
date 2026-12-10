@@ -1,12 +1,16 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Transformation;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Ursa.Controls;
 
 namespace FireAxe.Views;
@@ -26,11 +30,14 @@ public static class DialogAnimation
         "motion_background_120",
         "motion_borderbrush_150",
         "motion_fill_120",
-        "motion_button_100"
+        "motion_button_100",
+        "motion_opacity_150"
     };
 
     private static Func<bool> _isEnabled = () => true;
     private static bool _registered;
+    private static IStyle? _popupAnimationsStyle;
+    private static int _popupAnimationsIndex = 1;
 
     public static void Register(Func<bool> isEnabled)
     {
@@ -44,9 +51,10 @@ public static class DialogAnimation
     }
 
     /// <summary>
-    /// Applies the setting to the shared color-transition resources.
-    /// DynamicResource subscribers pick the swap up immediately; removing
-    /// the override restores the merged-dictionary defaults.
+    /// Applies the setting to the shared color-transition resources and
+    /// popup animations. DynamicResource subscribers pick the resource
+    /// swap up immediately; removing the override restores the merged
+    /// dictionary defaults.
     /// </summary>
     public static void ApplySetting(Application application, bool enabled)
     {
@@ -61,6 +69,31 @@ public static class DialogAnimation
                 application.Resources[key] = new Transitions();
             }
         }
+
+        if (_popupAnimationsStyle is null)
+        {
+            for (var i = 0; i < application.Styles.Count; i++)
+            {
+                if (application.Styles[i].GetType().Name == "SemiPopupAnimations")
+                {
+                    _popupAnimationsStyle = application.Styles[i];
+                    _popupAnimationsIndex = i;
+                    break;
+                }
+            }
+        }
+
+        if (_popupAnimationsStyle is not null)
+        {
+            if (!enabled)
+            {
+                application.Styles.Remove(_popupAnimationsStyle);
+            }
+            else if (!application.Styles.Contains(_popupAnimationsStyle))
+            {
+                application.Styles.Insert(Math.Min(_popupAnimationsIndex, application.Styles.Count), _popupAnimationsStyle);
+            }
+        }
     }
 
     private static void OnWindowOpened(Window window, RoutedEventArgs args)
@@ -72,18 +105,28 @@ public static class DialogAnimation
 
         var closing = false;
         var allowClose = false;
+        var enterDuration = TimeSpan.FromMilliseconds(190);
+        var enterEasing = new SplineEasing(0.215, 0.61, 0.355, 1);
+        var scaleTarget = ResolveScaleTarget(window);
 
         window.Opacity = 0;
-        window.RenderTransform = TransformOperations.Parse("scale(0.98)");
-        window.Transitions = CreateTransitions(
-            TimeSpan.FromMilliseconds(190),
-            new SplineEasing(0.215, 0.61, 0.355, 1));
+        scaleTarget.RenderTransform = TransformOperations.Parse("scale(0.98)");
+        if (ReferenceEquals(scaleTarget, window))
+        {
+            window.Transitions = CreateTransitions(enterDuration, enterEasing);
+        }
+        else
+        {
+            window.Transitions = CreateOpacityTransitions(enterDuration, enterEasing);
+            scaleTarget.Transitions = CreateScaleTransitions(enterDuration, enterEasing);
+        }
+
         Dispatcher.UIThread.Post(() =>
         {
             if (!closing)
             {
                 window.Opacity = 1;
-                window.RenderTransform = TransformOperations.Parse("scale(1)");
+                scaleTarget.RenderTransform = TransformOperations.Parse("scale(1)");
             }
         }, DispatcherPriority.Render);
 
@@ -109,15 +152,24 @@ public static class DialogAnimation
                 InputElement.KeyDownEvent,
                 (_, keyArgs) => keyArgs.Handled = true,
                 RoutingStrategies.Tunnel);
-            window.Transitions = CreateTransitions(
-                TimeSpan.FromMilliseconds(130),
-                new SplineEasing(0.3, 0, 0.8, 0.15));
+
+            var exitDuration = TimeSpan.FromMilliseconds(130);
+            var exitEasing = new SplineEasing(0.3, 0, 0.8, 0.15);
+            if (ReferenceEquals(scaleTarget, window))
+            {
+                window.Transitions = CreateTransitions(exitDuration, exitEasing);
+            }
+            else
+            {
+                window.Transitions = CreateOpacityTransitions(exitDuration, exitEasing);
+                scaleTarget.Transitions = CreateScaleTransitions(exitDuration, exitEasing);
+            }
             window.Opacity = 0;
-            window.RenderTransform = TransformOperations.Parse("scale(0.99)");
+            scaleTarget.RenderTransform = TransformOperations.Parse("scale(0.99)");
 
             var timer = new DispatcherTimer
             {
-                Interval = TimeSpan.FromMilliseconds(130)
+                Interval = exitDuration
             };
             timer.Tick += (_, _) =>
             {
@@ -126,6 +178,38 @@ public static class DialogAnimation
                 window.Close();
             };
             timer.Start();
+        };
+    }
+
+    private static Visual ResolveScaleTarget(Window window)
+    {
+        return (window.GetVisualDescendants().OfType<VisualLayerManager>().FirstOrDefault()?.Child as Visual)
+            ?? window;
+    }
+
+    private static Transitions CreateOpacityTransitions(TimeSpan duration, Easing easing)
+    {
+        return new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = duration,
+                Easing = easing
+            }
+        };
+    }
+
+    private static Transitions CreateScaleTransitions(TimeSpan duration, Easing easing)
+    {
+        return new Transitions
+        {
+            new TransformOperationsTransition
+            {
+                Property = Visual.RenderTransformProperty,
+                Duration = duration,
+                Easing = easing
+            }
         };
     }
 

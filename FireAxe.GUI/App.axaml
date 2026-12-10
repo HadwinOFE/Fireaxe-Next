@@ -63,6 +63,7 @@
     <!-- Empty-list hint, formerly copied into the problem/conflict windows. -->
     <Style Selector="TextBlock.EmptyHint">
       <Setter Property="Text" Value="{x:Static r:Texts.Empty}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="VerticalAlignment" Value="Top"/>
       <Setter Property="Margin" Value="10"/>
@@ -90,13 +91,17 @@
       <Setter Property="MinHeight" Value="32"/>
       <Setter Property="Margin" Value="8, 4"/>
     </Style>
+    <Style Selector="Expander">
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
     <Style Selector="Expander.ListRow">
       <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Border.ListFrame">
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="4"/>
     </Style>
     <Style Selector="StackPanel.BottomBar">
@@ -138,6 +143,11 @@
       <Setter Property="FontSize" Value="{DynamicResource font_title}"/>
     </Style>
 
+    <Style Selector=":is(TextBlock).Heading2">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="{DynamicResource font_body_large}"/>
+    </Style>
+
     <Style Selector=":is(TextBlock).Caption">
       <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
@@ -177,8 +187,19 @@
       <Setter Property="Margin" Value="0, 5, 0, 5"/>
     </Style>
 
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="AutoCompleteBox">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
     <Style Selector="Button /template/ ContentPresenter">
-      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
     </Style>
 
@@ -198,7 +219,7 @@
     <Style Selector="Border.Level1">
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="8"/>
     </Style>
 
@@ -216,7 +237,7 @@
     <Style Selector="Border.Panel">
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="10"/>
     </Style>
 
     <!-- Primary (accent) button -->
@@ -249,13 +270,71 @@
     <!-- Ghost / transparent button keeps hover subtle -->
     <Style Selector="Button.Ghost">
       <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>
-      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.Ghost /template/ ContentPresenter">
-      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.Ghost:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Button.Ghost:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+
+    <!-- Equal-inset menu popups (fixes top/bottom gap vs side edges) -->
+    <Style Selector="MenuFlyoutPresenter, ContextMenu">
+      <Setter Property="Padding" Value="4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter MenuItem, ContextMenu MenuItem">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+
+    <!-- Shared segmented action card (property panel button groups) -->
+    <Style Selector="Border.ActionGroup">
+      <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.ActionDivider">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource color_border}"/>
+    </Style>
+    <Style Selector="Button.GroupedAction">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Padding" Value="12, 8"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+    </Style>
+    <Style Selector="Button.GroupedAction /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.GroupedAction.top /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="9,9,0,0"/>
+    </Style>
+    <Style Selector="Button.GroupedAction.bottom /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="0,0,9,9"/>
+    </Style>
+    <Style Selector="Button.GroupedAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+    </Style>
+    <Style Selector="Button.GroupedAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+    <Style Selector="Button.GroupedAction:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
     </Style>
   </Application.Styles>
 
@@ -266,6 +345,23 @@
         <ResourceInclude Source="/Views/EditableTextBlock.axaml"/>
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
+
+    <CornerRadius x:Key="SemiBorderRadiusExtraSmall">6</CornerRadius>
+    <CornerRadius x:Key="SemiBorderRadiusSmall">8</CornerRadius>
+    <CornerRadius x:Key="SemiBorderRadiusMedium">10</CornerRadius>
+    <CornerRadius x:Key="SemiBorderRadiusLarge">12</CornerRadius>
+    <CornerRadius x:Key="ButtonCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="ComboBoxSelectorCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="ComboBoxPopupBoxCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="TextBoxDefaultCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="AutoCompleteBoxPopupCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="ExpanderCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="MenuFlyoutCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="FlyoutCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="MenuItemCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="ListBoxItemCornerRadius">8</CornerRadius>
+    <Thickness x:Key="MenuFlyoutPadding">4</Thickness>
+    <Thickness x:Key="ComboBoxPopupBorderPadding">4</Thickness>
 
     <Thickness x:Key="ExpanderHeaderPadding">5</Thickness>
     <Thickness x:Key="ExpanderContentPadding">5</Thickness>

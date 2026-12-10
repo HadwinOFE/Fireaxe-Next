@@ -69,8 +69,11 @@
       VerticalAlignment="Center" 
       Margin="5">
       <Grid.Styles>
-        <Style Selector="Button, Button:disabled">
-          <Setter Property="Background" Value="Transparent"/>
+        <Style Selector="Button">
+          <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+          <Style Selector="^:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+          </Style>
         </Style>
       </Grid.Styles>
       

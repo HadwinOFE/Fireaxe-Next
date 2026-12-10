@@ -33,7 +33,7 @@
       Classes="Card">
       <Panel
         Margin="10">
-        <v:AddonIconView ImageSize="250" SpecialIconSize="150"/>
+        <v:AddonIconView ImageSize="250" SpecialIconSize="140" AnimateOnLoad="True"/>
       </Panel>
     </Border>
 
@@ -109,25 +109,29 @@
         Text="{Binding Addon.FileSize, Converter={StaticResource converter_readable_bytes}}"/>
     </DockPanel>
 
-    <!--buttons-->
-    <StackPanel
-      Orientation="Vertical">
-      <StackPanel.Styles>
-        <Style Selector="Button">
-          <Setter Property="HorizontalAlignment" Value="Stretch"/>
-          <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-      </StackPanel.Styles>
-      <Button
-        Content="{x:Static r:Texts.Check}"
-        Command="{Binding Check}"/>
-      <Button
-        Content="{x:Static r:Texts.ClearCaches}"
-        Command="{Binding ClearCaches}"/>
-      <Button
-        Content="{x:Static r:Texts.ShowInFileExplorer}"
-        Command="{Binding ShowInFileExplorer}"/>
-    </StackPanel>
+    <!--buttons (grouped 3-row action card)-->
+    <Border
+      Classes="ActionGroup"
+      Margin="0, 6, 0, 6">
+      <StackPanel Orientation="Vertical">
+        <Button
+          Classes="GroupedAction top"
+          CornerRadius="9,9,0,0"
+          Content="{x:Static r:Texts.Check}"
+          Command="{Binding Check}"/>
+        <Border Classes="ActionDivider"/>
+        <Button
+          Classes="GroupedAction"
+          Content="{x:Static r:Texts.ClearCaches}"
+          Command="{Binding ClearCaches}"/>
+        <Border Classes="ActionDivider"/>
+        <Button
+          Classes="GroupedAction bottom"
+          CornerRadius="0,0,9,9"
+          Content="{x:Static r:Texts.ShowInFileExplorer}"
+          Command="{Binding ShowInFileExplorer}"/>
+      </StackPanel>
+    </Border>
 
     <!--checking hint-->
     <v:BusyIndicator
@@ -144,7 +148,7 @@
       Background="{DynamicResource color_warning_subtle}"
       BorderBrush="{DynamicResource color_warning}"
       BorderThickness="1"
-      CornerRadius="8"
+      CornerRadius="10"
       Padding="12"
       Margin="0, 5, 0, 5">
       <StackPanel
@@ -157,7 +161,7 @@
       
         <TextBlock
           Text="{x:Static r:Texts.Problems}"
-          Classes="Heading1"
+          Classes="Heading2"
           Foreground="{DynamicResource color_warning}"
           Margin="0, 5, 0, 5"/>
         <ItemsControl
@@ -189,6 +193,7 @@
     <!--tags-->
     <Border
       Classes="Level1"
+      Padding="10"
       Margin="0, 5, 0, 5">
       <StackPanel Orientation="Vertical">
         <StackPanel
@@ -197,11 +202,14 @@
           Margin="0, 5, 0, 5">
           <TextBlock
             Text="{x:Static r:Texts.Tags}"
-            Classes="Heading1"
+            Classes="Heading2"
             VerticalAlignment="Center"
             Margin="5"/>
-          <Button Name="editTagButton">
-            <PathIcon Data="{StaticResource icon_edit}"/>
+          <Button
+            Name="editTagButton"
+            Background="{DynamicResource color_item_transparent}"
+            Padding="6">
+            <PathIcon Data="{StaticResource icon_edit}" Width="16" Height="16"/>
           </Button>
         </StackPanel>
         <Panel>
@@ -224,6 +232,7 @@
           <TextBlock
             IsVisible="{Binding Addon.TagsInHierarchy, Converter={x:Static conv:CollectionConverters.IsEnumerableEmpty}, FallbackValue=True}"
             Text="{x:Static r:Texts.Empty}"
+            Foreground="{DynamicResource color_text_secondary}"
             HorizontalAlignment="Left"
             VerticalAlignment="Center"
             Margin="5"/>
@@ -239,7 +248,7 @@
       <Expander.Header>
         <TextBlock
           Text="{x:Static r:Texts.Dependencies}"
-          Classes="Heading1"
+          Classes="Heading2"
           VerticalAlignment="Center"/>
       </Expander.Header>
       <v:AddonNodeDependenciesView DataContext="{Binding DependenciesViewModel}"/>
@@ -274,7 +283,7 @@
       <Expander.Header>
         <TextBlock
           Text="{x:Static r:Texts.AdvancedPanel}"
-          Classes="Heading1"
+          Classes="Heading2"
           VerticalAlignment="Center"/>
       </Expander.Header>
 
@@ -292,6 +301,8 @@
         </DockPanel>
         <TextBlock
           Text="{x:Static r:Texts.ChangeIdNote}"
+          Classes="Caption"
+          Margin="0, 4, 0, 0"
           TextWrapping="Wrap"
           VerticalAlignment="Center"/>
       </StackPanel>

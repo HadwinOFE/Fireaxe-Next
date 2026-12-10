@@ -17,6 +17,10 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     public MainWindow()
     {
         InitializeComponent();
+#if DEBUG
+        debugCrashSeparator.IsVisible = true;
+        debugCrashMenuItem.IsVisible = true;
+#endif
 
         this.WhenAnyValue(x => x.ViewModel)
             .Subscribe(viewModel =>

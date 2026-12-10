@@ -75,18 +75,18 @@
       <Border
         IsVisible="{Binding !IsGlobalSearch}"
         Margin="0, 5, 0, 5"
-        BorderBrush="{DynamicResource color_border}"
-        BorderThickness="2"
+        Classes="ListFrame"
         MinHeight="75" MaxHeight="150">
-        <ScrollViewer>
-          <ItemsControl
-            ItemsSource="{Binding SourceAddonViewModels}">
+        <Panel>
+          <ScrollViewer>
+            <ItemsControl
+              ItemsSource="{Binding SourceAddonViewModels}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Border
                   BorderBrush="{DynamicResource color_border}"
                   BorderThickness="1"
-                  CornerRadius="15"
+                  CornerRadius="8"
                   Padding="3"
                   Margin="5">
                   <StackPanel
@@ -101,7 +101,7 @@
                     <v:AddonRefView/>
                     <Button
                       Command="{Binding Remove}"
-                      Background="Transparent">
+                      Background="{DynamicResource color_item_transparent}">
                       <PathIcon Data="{StaticResource icon_dismiss}"/>
                     </Button>
                   </StackPanel>
@@ -116,6 +116,10 @@
               </ItemsControl.ItemsPanel>
             </ItemsControl>
           </ScrollViewer>
+          <TextBlock
+            Classes="EmptyHint"
+            IsVisible="{Binding SourceAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+        </Panel>
       </Border>
 
       <!--finding commands-->
@@ -146,9 +150,9 @@
 
     <!--staged items-->
     <Border
-      BorderBrush="{DynamicResource color_border}"
-      BorderThickness="2"
+      Classes="ListFrame"
       Margin="0, 0, 0, 5">
+      <Panel>
       <ScrollViewer>
         <ItemsControl
           ItemsSource="{Binding StagedItems}">
@@ -157,15 +161,16 @@
               <Border
                 BorderBrush="{DynamicResource color_border}"
                 BorderThickness="1"
-                CornerRadius="5"
+                CornerRadius="8"
                 Margin="5"
                 Padding="2.5">
                 <DockPanel>
                   <StackPanel
                     DockPanel.Dock="Right"
                     Orientation="Horizontal">
-                    <TextBlock
+                    <v:BusyIndicator
                       Text="{x:Static r:Texts.Deleting}"
+                      v:Motion.FadeOnShow="True"
                       IsVisible="{Binding IsDeleting}"
                       VerticalAlignment="Center"/>
                     <TextBlock
@@ -176,11 +181,12 @@
                     <Control Width="5"/>
                     <TextBlock
                       Text="{Binding FileSize, Converter={StaticResource converter_readable_bytes}}"
+                      Foreground="{DynamicResource color_text_secondary}"
                       VerticalAlignment="Center"/>
                     <Control Width="5"/>
                     <Button
                       Command="{Binding ShowInFileExplorerCommand}"
-                      Background="Transparent"
+                      Background="{DynamicResource color_item_transparent}"
                       ToolTip.Tip="{x:Static r:Texts.ShowInFileExplorer}">
                       <PathIcon Data="{StaticResource icon_folder}"/>
                     </Button>
@@ -210,6 +216,10 @@
           </ItemsControl.ItemsPanel>
         </ItemsControl>
       </ScrollViewer>
+      <TextBlock
+        Classes="EmptyHint"
+        IsVisible="{Binding StagedItems.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+      </Panel>
     </Border>
   </DockPanel>
 </Window>

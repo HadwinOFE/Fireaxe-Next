@@ -28,14 +28,14 @@
           <Border
             BorderBrush="{DynamicResource color_border}"
             BorderThickness="1"
-            CornerRadius="5"
+            CornerRadius="8"
             Margin="5"
             Padding="2.5">
             <DockPanel>
               <Button
                 DockPanel.Dock="Right"
                 Command="{Binding Remove}"
-                Background="Transparent">
+                Background="{DynamicResource color_item_transparent}">
                 <PathIcon Data="{StaticResource icon_dismiss}"/>
               </Button>
               <v:AddonRefView

@@ -203,6 +203,9 @@
   <Transitions x:Key="motion_button_100">
     <BrushTransition Property="{x:Static TemplatedControl.BackgroundProperty}" Duration="0:0:0.1"/>
   </Transitions>
+  <Transitions x:Key="motion_opacity_150">
+    <DoubleTransition Property="{x:Static Visual.OpacityProperty}" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+  </Transitions>
 
   <!-- Misc converters -->
   <conv:ReadableBytesConverter x:Key="converter_readable_bytes"/>

@@ -5,6 +5,7 @@
         xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:r="using:FireAxe.Resources"
+        xmlns:conv="using:FireAxe.ValueConverters"
         xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.AddonNameAutoSetterWindow"
@@ -67,10 +68,10 @@
       </u:Form>
       <Control Height="10"/>
       <Border
-        BorderBrush="{DynamicResource color_border}"
-        BorderThickness="2"
+        Classes="ListFrame"
         MinHeight="100"
         MaxHeight="200">
+        <Panel>
         <ScrollViewer>
           <ItemsControl
             ItemsSource="{Binding TargetAddonViewModels}">
@@ -79,7 +80,7 @@
                 <Border
                   BorderBrush="{DynamicResource color_border}"
                   BorderThickness="1"
-                  CornerRadius="15"
+                  CornerRadius="8"
                   Margin="5"
                   Padding="2.5">
                   <StackPanel Orientation="Horizontal">
@@ -91,7 +92,7 @@
                     <v:AddonRefView/>
                     <Button
                       Command="{Binding Remove}"
-                      Background="Transparent">
+                      Background="{DynamicResource color_item_transparent}">
                       <PathIcon
                         Data="{StaticResource icon_dismiss}"/>
                     </Button>
@@ -107,14 +108,18 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </ScrollViewer>
+        <TextBlock
+          Classes="EmptyHint"
+          IsVisible="{Binding TargetAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+        </Panel>
       </Border>
     </StackPanel>
 
     <Border
-      BorderBrush="{DynamicResource color_border}"
-      BorderThickness="2"
+      Classes="ListFrame"
       Margin="0, 5, 0, 5"
       Padding="5">
+      <Panel>
       <ScrollViewer>
         <ItemsControl
           ItemsSource="{Binding JobViewModels}">
@@ -123,7 +128,7 @@
               <Border
                 BorderBrush="{DynamicResource color_border}"
                 BorderThickness="1"
-                CornerRadius="5"
+                CornerRadius="8"
                 Margin="5"
                 Padding="2.5">
                 <DockPanel>
@@ -146,8 +151,9 @@
                       IsVisible="{Binding IsFailed}"
                       VerticalAlignment="Center"
                       Foreground="{DynamicResource color_warning}"/>
-                    <TextBlock
+                    <v:BusyIndicator
                       Text="{x:Static r:Texts.GettingName}"
+                      v:Motion.FadeOnShow="True"
                       IsVisible="{Binding IsRunning}"
                       VerticalAlignment="Center"/>
                     <Control Width="5"/>
@@ -183,6 +189,10 @@
           </ItemsControl.ItemsPanel>
         </ItemsControl>
       </ScrollViewer>
+      <TextBlock
+        Classes="EmptyHint"
+        IsVisible="{Binding JobViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+      </Panel>
     </Border>
   </DockPanel>
 </Window>

@@ -16,34 +16,46 @@
     <!--title, buttons-->
     <StackPanel
       Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
-      Orientation="Vertical">
-      <StackPanel.Styles>
-        <Style Selector="Button">
-          <Setter Property="HorizontalAlignment" Value="Stretch"/>
-          <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-      </StackPanel.Styles>
-      
+      Orientation="Vertical"
+      Spacing="8"
+      Margin="0, 0, 0, 8">
       <TextBlock
         Text="{x:Static r:Texts.Workshop}"
-        Classes="Heading1"/>
-      
-      <Button
-        Content="{x:Static r:Texts.OpenWorkshopPage}"
-        Command="{Binding OpenWorkshopPage}"/>
-      <Button
-        Content="{x:Static r:Texts.ApplyTagsFromWorkshop}"
-        Command="{Binding ApplyTagsFromWorkshopCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.DownloadUpdateNow}"
-        Command="{Binding DownloadCommand}"
-        IsVisible="{Binding HasPendingDownload}"/>
-      <Button
-        Content="{x:Static r:Texts.DeleteRedundantVpkFiles}"
-        Command="{Binding DeleteRedundantVpkFilesCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.ConvertToLocalAddon}"
-        Command="{Binding ConvertToLocalCommand}"/>
+        Classes="Heading2"/>
+
+      <Border Classes="ActionGroup">
+        <StackPanel Orientation="Vertical">
+          <Button
+            Classes="GroupedAction top"
+            CornerRadius="9,9,0,0"
+            Content="{x:Static r:Texts.OpenWorkshopPage}"
+            Command="{Binding OpenWorkshopPage}"/>
+          <Border Classes="ActionDivider"/>
+          <Button
+            Classes="GroupedAction"
+            Content="{x:Static r:Texts.ApplyTagsFromWorkshop}"
+            Command="{Binding ApplyTagsFromWorkshopCommand}"/>
+          <Border
+            Classes="ActionDivider"
+            IsVisible="{Binding HasPendingDownload}"/>
+          <Button
+            Classes="GroupedAction"
+            Content="{x:Static r:Texts.DownloadUpdateNow}"
+            Command="{Binding DownloadCommand}"
+            IsVisible="{Binding HasPendingDownload}"/>
+          <Border Classes="ActionDivider"/>
+          <Button
+            Classes="GroupedAction"
+            Content="{x:Static r:Texts.DeleteRedundantVpkFiles}"
+            Command="{Binding DeleteRedundantVpkFilesCommand}"/>
+          <Border Classes="ActionDivider"/>
+          <Button
+            Classes="GroupedAction bottom"
+            CornerRadius="0,0,9,9"
+            Content="{x:Static r:Texts.ConvertToLocalAddon}"
+            Command="{Binding ConvertToLocalCommand}"/>
+        </StackPanel>
+      </Border>
     </StackPanel>
 
     <!--item id-->
@@ -86,7 +98,7 @@
       ColumnDefinitions="Auto, *">
       <TextBlock
         Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
-        Classes="Heading1"
+        Classes="Heading2"
         Text="{x:Static r:Texts.PublishedFileDetails}"
         Margin="0, 5, 0, 5"/>
 
@@ -106,6 +118,8 @@
       <SelectableTextBlock
         Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
         Text="{Binding WorkshopTagsString}"
+        Foreground="{DynamicResource color_text_secondary}"
+        Margin="0, 2, 0, 6"
         TextWrapping="Wrap"/>
 
       <SelectableTextBlock
@@ -115,6 +129,8 @@
       <SelectableTextBlock
         Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
         Text="{Binding PublishedFileDetails.Description}"
+        Foreground="{DynamicResource color_text_secondary}"
+        Margin="0, 2, 0, 6"
         TextWrapping="Wrap"/>
 
       <SelectableTextBlock

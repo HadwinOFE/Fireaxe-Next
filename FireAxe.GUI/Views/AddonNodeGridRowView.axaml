@@ -12,30 +12,39 @@
     <vm:AddonNodeListItemViewModelDesign/>
   </Design.DataContext>
   <Grid
-    RowDefinitions="Auto" ColumnDefinitions="50, *, *, 75, Auto">
+    RowDefinitions="Auto" ColumnDefinitions="50, *, *, 84, Auto">
     <Panel
       Grid.Column="0"
       Margin="5, 0, 5, 0">
       <v:AddonIconView ImageSize="40" SpecialIconSize="{Binding $self.ImageSize}"/>
     </Panel>
-    <StackPanel
+    <Grid
       Grid.Column="1"
-      Orientation="Horizontal"
-      VerticalAlignment="Center">
+      ColumnDefinitions="*, Auto"
+      VerticalAlignment="Center"
+      Margin="4, 0, 8, 0">
       <TextBlock
+        Grid.Column="0"
         Text="{Binding Addon.Name}"
+        ToolTip.Tip="{Binding Addon.Name}"
         VerticalAlignment="Center"
-        TextWrapping="Wrap"/>
+        TextWrapping="Wrap"
+        MaxLines="2"
+        TextTrimming="CharacterEllipsis"/>
       <TextBlock
+        Grid.Column="1"
         Text="{Binding GroupCountText}"
         IsVisible="{Binding GroupCountText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+        FontSize="{DynamicResource font_caption}"
         Margin="6, 0, 0, 0"
         VerticalAlignment="Center"
-        Foreground="{DynamicResource color_text}"/>
-    </StackPanel>
+        Foreground="{DynamicResource color_text_secondary}"/>
+    </Grid>
     <Panel
       Grid.Column="2"
       ClipToBounds="True"
+      MaxHeight="56"
+      VerticalAlignment="Center"
       Margin="0, 0, 5, 0">
       <Panel.Styles>
         <Style Selector="TextBlock">
@@ -62,12 +71,16 @@
       Grid.Column="3"
       IsVisible="{Binding Addon.FileSize, Converter={x:Static ObjectConverters.IsNotNull}}"
       Text="{Binding Addon.FileSize, Converter={StaticResource converter_readable_bytes}}"
+      FontSize="{DynamicResource font_caption}"
+      Foreground="{DynamicResource color_text_secondary}"
+      HorizontalAlignment="Right"
       VerticalAlignment="Center"
+      Margin="0, 0, 8, 0"
       TextTrimming="CharacterEllipsis"/>
     <Grid
       Grid.Column="4"
       RowDefinitions="*"
-      ColumnDefinitions="*, *, *"
+      ColumnDefinitions="26, 24, Auto"
       HorizontalAlignment="Right"
       VerticalAlignment="Center"
       Margin="5, 0, 5, 0">
@@ -77,14 +90,16 @@
         IsVisible="{Binding Addon.Problems.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
         Foreground="{DynamicResource color_warning}"
         Width="20" Height="20"
-        Margin="5, 0, 5, 0"/>
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"/>
       <PathIcon
         Grid.Column="1"
         Data="{StaticResource icon_steam}"
         IsVisible="{Binding ShowSourceBadge}"
-        Foreground="{DynamicResource color_text}"
+        Foreground="{DynamicResource color_text_secondary}"
         Width="18" Height="18"
-        Margin="5, 0, 5, 0"/>
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"/>
       <v:AddonNodeEnableButton Grid.Column="2"/>
     </Grid>
   </Grid>

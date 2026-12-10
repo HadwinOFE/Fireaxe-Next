@@ -30,6 +30,7 @@
         Margin="0, 5, 0, 5">
         <SelectableTextBlock
           DockPanel.Dock="Left"
+          Classes="Caption"
           Text="{Binding Settings.SettingsFilePath, StringFormat={x:Static r:Texts.AppSettingsFileLocationNote}}"
           TextWrapping="Wrap"
           TextAlignment="Left"
@@ -58,6 +59,7 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <TextBlock
+              Classes="Caption"
               Text="{x:Static r:Texts.NeedRestartHint}"
               VerticalAlignment="Center"/>
           </StackPanel>
@@ -143,6 +145,7 @@
           <DockPanel LastChildFill="False" u:FormItem.NoLabel="True">
             <SelectableTextBlock
               DockPanel.Dock="Left"
+              Classes="Caption"
               Text="{Binding Settings.CustomVpkAddonConflictIgnoringFilesDirectoryPath, StringFormat={x:Static r:Texts.CustomizeVpkAddonConflictIgnoringFilesNote}}"
               TextWrapping="Wrap"
               TextAlignment="Left"
@@ -222,6 +225,8 @@
           <TextBlock
             u:FormItem.NoLabel="True"
             Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
+            Foreground="{DynamicResource color_danger}"
+            FontSize="{DynamicResource font_caption}"
             TextWrapping="Wrap"
             IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
           <StackPanel Orientation="Horizontal" Spacing="8" u:FormItem.NoLabel="True">
@@ -237,10 +242,11 @@
                button row it was measured at unbounded width and clipped. -->
           <TextBlock
             u:FormItem.NoLabel="True"
+            Classes="Caption"
             Text="{Binding SteamApiKeyStatusText}"
             TextWrapping="Wrap"
             IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock u:FormItem.NoLabel="True" TextWrapping="Wrap">
+          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap">
             <Run Text="{x:Static r:Texts.SteamApiKeyHintBefore}"/>
             <InlineUIContainer>
               <HyperlinkButton
@@ -259,6 +265,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.WebProxy}"/>
               <TextBlock
+                Classes="Caption"
                 Text="{x:Static r:Texts.NeedRestartHint}"
                 Margin="2.5, 0, 0, 0"
                 VerticalAlignment="Center"/>
@@ -298,6 +305,8 @@
           <TextBlock
             u:FormItem.NoLabel="True"
             Text="{x:Static r:Texts.WebProxyCredentialPasswordDecryptFailed}"
+            Foreground="{DynamicResource color_danger}"
+            FontSize="{DynamicResource font_caption}"
             TextWrapping="Wrap"
             IsVisible="{Binding Settings.HasUndecryptableWebProxyCredentialPassword}"/>
         </u:FormGroup>
@@ -314,6 +323,7 @@
           <!--max retained backup file count-->
           <u:FormItem
             u:FormItem.Label="{x:Static r:Texts.MaxRetainedBackupFileCount}"
+            v:Motion.FadeOnShow="True"
             IsVisible="{Binding Settings.IsFileBackupEnabled}">
             <v:EditableTextBlock
               Value="{Binding MaxRetainedBackupFileCount}"
@@ -323,6 +333,7 @@
           <!--file backup interval minutes-->
           <u:FormItem
             u:FormItem.Label="{x:Static r:Texts.FileBackupIntervalMinutes}"
+            v:Motion.FadeOnShow="True"
             IsVisible="{Binding Settings.IsFileBackupEnabled}">
             <v:EditableTextBlock
               Value="{Binding FileBackupIntervalMinutes}"
@@ -332,6 +343,7 @@
           <!--file backup directory location note-->
           <StackPanel Orientation="Horizontal" u:FormItem.NoLabel="True">
             <TextBlock
+              Classes="Caption"
               Text="{x:Static r:Texts.AddonRootBackupDirectoryLocationNote}"
               VerticalAlignment="Center"/>
             <Control Width="10"/>
@@ -346,6 +358,8 @@
           <!--open directory-->
           <TextBlock
             Text="{x:Static r:Texts.OpenDirectory}"
+            FontWeight="SemiBold"
+            Margin="0, 6, 0, 2"
             u:FormItem.NoLabel="True"/>
           <v:EditableTextBlock
             u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"
@@ -362,6 +376,8 @@
           <!--show file-->
           <TextBlock
             Text="{x:Static r:Texts.ShowFile}"
+            FontWeight="SemiBold"
+            Margin="0, 6, 0, 2"
             u:FormItem.NoLabel="True"/>
           <v:EditableTextBlock
             u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"

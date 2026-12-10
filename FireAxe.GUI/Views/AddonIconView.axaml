@@ -6,19 +6,39 @@
              mc:Ignorable="d" d:DesignWidth="100" d:DesignHeight="100"
              x:Class="FireAxe.Views.AddonIconView"
              x:DataType="vm:AddonNodeSimpleViewModel">
-  <Panel>
-    <Image
-      Name="image"
-      Source="{Binding Image}"
-      IsVisible="{Binding ShouldShowImage, FallbackValue=False}"
-      Stretch="Uniform"/>
-    <PathIcon
-      Name="unknownIcon"
-      Data="{StaticResource icon_question}"
-      IsVisible="{Binding ShouldShowUnknownIcon, FallbackValue=False}"/>
-    <PathIcon
-      Name="folderIcon"
-      Data="{StaticResource icon_folder}"
-      IsVisible="{Binding ShouldShowFolderIcon, FallbackValue=False}"/>
+  <Panel Name="rootPanel">
+    <Border
+      Name="loadingPlaceholder"
+      CornerRadius="8"
+      Background="{DynamicResource color_surface_3}"
+      HorizontalAlignment="Stretch"
+      VerticalAlignment="Stretch"
+      IsVisible="False"/>
+    <Panel Name="contentPanel">
+      <Border
+        CornerRadius="8"
+        ClipToBounds="True"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsVisible="{Binding ShouldShowImage, FallbackValue=False}">
+        <Image
+          Name="image"
+          Source="{Binding Image}"
+          Stretch="Uniform"/>
+      </Border>
+      <PathIcon
+        Name="unknownIcon"
+        Data="{StaticResource icon_question}"
+        Foreground="{DynamicResource color_text_secondary}"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsVisible="{Binding ShouldShowUnknownIcon, FallbackValue=False}"/>
+      <PathIcon
+        Name="folderIcon"
+        Data="{StaticResource icon_folder}"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsVisible="{Binding ShouldShowFolderIcon, FallbackValue=False}"/>
+    </Panel>
   </Panel>
 </UserControl>

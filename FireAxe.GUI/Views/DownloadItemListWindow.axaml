@@ -9,7 +9,7 @@
         Title="{x:Static r:Texts.DownloadList}"
         Width="700" Height="700"
         WindowStartupLocation="CenterScreen">
-  <ScrollViewer Margin="10">
+  <Border Classes="ListFrame" Margin="10">
     <v:DownloadItemListView/>
-  </ScrollViewer>
+  </Border>
 </Window>

@@ -13,7 +13,8 @@
   <StackPanel
     Orientation="Vertical"
     VerticalAlignment="Top"
-    Margin="10">
+    Spacing="4"
+    Margin="24, 20">
     <StackPanel.Styles>
       <Style Selector=":is(Control)">
         <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -48,11 +49,13 @@
         
         <SelectableTextBlock
           Text="Powered by Avalonia!"
+          Foreground="{DynamicResource color_text_secondary}"
           Margin="8, 0, 0, 0"/>
       </StackPanel>
     </StackPanel>
 
     <SelectableTextBlock
+      Classes="Caption"
       Text="{Binding Source={x:Static interopservices:RuntimeInformation.FrameworkDescription}, StringFormat=Framework: {0}}"
       Margin="0, 0, 0, 5"/>
 
@@ -77,8 +80,11 @@
       Margin="0, 5, 0, 5">
       <SelectableTextBlock
         Text="Github Repo Link: "/>
-      <SelectableTextBlock
-        Text="{x:Static local:AppGlobal.GithubRepoLink}"/>
+      <HyperlinkButton
+        Name="repoHyperlink"
+        Content="{x:Static local:AppGlobal.GithubRepoLink}"
+        Padding="0"
+        VerticalAlignment="Center"/>
     </StackPanel>
 
     <StackPanel

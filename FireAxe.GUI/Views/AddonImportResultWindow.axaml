@@ -28,9 +28,7 @@
         VerticalAlignment="Center"/>
     </StackPanel>
     <Border
-      BorderBrush="{DynamicResource color_border}"
-      BorderThickness="1"
-      CornerRadius="8"
+      Classes="ListFrame"
       Padding="8">
       <ScrollViewer
         HorizontalScrollBarVisibility="Auto">

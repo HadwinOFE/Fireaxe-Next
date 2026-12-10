@@ -25,15 +25,22 @@
     <Style Selector="Button.HeaderButton /template/ ContentPresenter">
       <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
     </Style>
-    <Style Selector="Button.HeaderButton:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.HeaderButton:pointerover /template/ ContentPresenter, Button.HeaderButton:flyout-open /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
     </Style>
-    <Style Selector="Button.HeaderButton:pointerover">
+    <Style Selector="Button.HeaderButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+    <Style Selector="Button.HeaderButton:pointerover, Button.HeaderButton:pressed, Button.HeaderButton:flyout-open">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
     <Style Selector="Button.HeaderButton PathIcon">
       <Setter Property="Width" Value="12"/>
       <Setter Property="Height" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Button.HeaderButton:pointerover PathIcon, Button.HeaderButton:pressed PathIcon, Button.HeaderButton:flyout-open PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
   </Window.Styles>
 
@@ -152,8 +159,8 @@
                     </MultiBinding>
                   </MenuItem.Header>
                 </MenuItem>
-                <Separator/>
-                <MenuItem Header="Crash?">
+                <Separator Name="debugCrashSeparator" IsVisible="False"/>
+                <MenuItem Name="debugCrashMenuItem" Header="Crash?" IsVisible="False">
                   <MenuItem Header="Crash!!!" Command="{Binding DummyCrash}"/>
                 </MenuItem>
               </MenuFlyout>

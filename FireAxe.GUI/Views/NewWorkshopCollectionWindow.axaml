@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:v="using:FireAxe.Views"
         xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="200"
         x:Class="FireAxe.Views.NewWorkshopCollectionWindow"
@@ -34,12 +35,14 @@
       Orientation="Horizontal"
       HorizontalAlignment="Right"
       Margin="0, 5, 0, 5">
-      <TextBlock
+      <v:BusyIndicator
         Text="{x:Static r:Texts.Creating}"
+        v:Motion.FadeOnShow="True"
         IsVisible="{Binding IsCreating, FallbackValue=False}"
         VerticalAlignment="Center"/>
       <Control Width="10"/>
       <Button
+        Classes="Primary"
         Content="{x:Static r:Texts.Create}"
         Command="{Binding CreateCommand}"/>
     </StackPanel>

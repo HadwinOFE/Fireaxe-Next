@@ -43,7 +43,7 @@
         Command="{Binding MoveDownCommand}"/>
     </StackPanel>
     
-    <ScrollViewer>
+    <Border Classes="ListFrame">
       <Panel>
         <ListBox
           Classes="ListRows"
@@ -55,6 +55,6 @@
           Classes="EmptyHint"
           IsVisible="{Binding MainWindowViewModel.AddonRoot.CustomTags.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
       </Panel>
-    </ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>

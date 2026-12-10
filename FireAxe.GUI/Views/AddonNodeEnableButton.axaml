@@ -30,7 +30,7 @@
     Command="{Binding ToggleEnabledCommand}"
     HorizontalAlignment="Center"
     VerticalAlignment="Center"
-    Background="Transparent">
+    Background="{DynamicResource color_item_transparent}">
     <Path
       Name="icon"
       Stretch="Uniform"

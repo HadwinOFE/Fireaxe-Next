@@ -9,7 +9,7 @@
         x:Class="FireAxe.Views.AddAddonTagWindow"
         x:DataType="vm:AddAddonTagViewModel"
         Title="{x:Static r:Texts.AddTag}"
-        Width="400" Height="800"
+        Width="400" Height="520"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="10">
     <StackPanel
@@ -27,13 +27,14 @@
         HorizontalAlignment="Right">
         <Button
           Name="okButton"
+          Classes="Primary"
           Content="{x:Static r:Texts.Ok}"/>
         <Button
           Name="cancelButton"
           Content="{x:Static r:Texts.Cancel}"/>
       </StackPanel>
     </StackPanel>
-    <ScrollViewer>
+    <Border Classes="ListFrame" Margin="0, 0, 0, 10">
       <Panel>
         <ListBox
           Name="existingTagsListBox"
@@ -45,6 +46,6 @@
           Classes="EmptyHint"
           IsVisible="{Binding ExistingTags, Converter={x:Static conv:CollectionConverters.IsEnumerableEmpty}}"/>
       </Panel>
-    </ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>

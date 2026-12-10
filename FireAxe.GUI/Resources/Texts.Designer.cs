@@ -3741,5 +3741,23 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("IgnoredUpdateStatusNoMarker", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Drop VPK or archive files to import into current group.
+        /// </summary>
+        public static string DropFilesToImportHint {
+            get {
+                return ResourceManager.GetString("DropFilesToImportHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Select an item to view its properties.
+        /// </summary>
+        public static string NoAddonSelectedHint {
+            get {
+                return ResourceManager.GetString("NoAddonSelectedHint", resourceCulture);
+            }
+        }
     }
 }

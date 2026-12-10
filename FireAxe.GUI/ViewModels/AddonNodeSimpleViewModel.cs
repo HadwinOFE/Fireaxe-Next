@@ -24,6 +24,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
     private Bitmap? _image = null;
     private byte[]? _rawImage = null;
+    private bool _isImageLoading = false;
 
     private ObservableAsPropertyHelper<AddonNodeEnableState>? _enableState = null;
 
@@ -126,8 +127,9 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
             bool IsAddonDefaultIconFolder(AddonNode addon) => addon is AddonGroup || (addon is RefAddonNode refAddon && refAddon.ActualSourceAddon is AddonGroup);
             var hasImageObservable = this.WhenAnyValue(x => x.Image).Select(img => img != null);
-            _shouldShowUnknownIcon = addonObservable.CombineLatest(hasImageObservable)
-                .Select(((AddonNode? Addon, bool HasImage) args) => args.Addon is not null && !args.HasImage && !IsAddonDefaultIconFolder(args.Addon))
+            var isImageLoadingObservable = this.WhenAnyValue(x => x.IsImageLoading);
+            _shouldShowUnknownIcon = addonObservable.CombineLatest(hasImageObservable, isImageLoadingObservable,
+                    (addon, hasImage, isLoading) => addon is not null && !hasImage && !isLoading && !IsAddonDefaultIconFolder(addon))
                 .ToProperty(this, nameof(ShouldShowUnknownIcon));
             this.RaisePropertyChanged(nameof(ShouldShowUnknownIcon));
             _shouldShowImage = addonObservable.CombineLatest(hasImageObservable)
@@ -160,6 +162,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                 Utils.DisposeAndSetNull(ref _shouldShowFolderIcon);
                 Utils.DisposeAndSetNull(ref _showGroupBadge);
 
+                IsImageLoading = false;
                 Image = null;
 
                 CancelRefreshTasks();
@@ -233,6 +236,12 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     }
 
     public virtual int ImageDecodingWidth => 200;
+
+    public bool IsImageLoading
+    {
+        get => _isImageLoading;
+        private set => this.RaiseAndSetIfChanged(ref _isImageLoading, value);
+    }
 
     public AddonNodeEnableState EnableState => _enableState?.Value ?? AddonNodeEnableState.Disabled;
 
@@ -371,13 +380,27 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
         async void RefreshImage()
         {
-            Image = null;
-            _rawImage = null;
-
             if (addon == null)
             {
+                IsImageLoading = false;
+                Image = null;
+                _rawImage = null;
                 return;
             }
+
+            bool isPlainFolder = (addon is AddonGroup || (addon is RefAddonNode refNode && refNode.ActualSourceAddon is AddonGroup))
+                && addon.ActualImageFilePath == null;
+            if (isPlainFolder)
+            {
+                IsImageLoading = false;
+                Image = null;
+                _rawImage = null;
+                return;
+            }
+
+            IsImageLoading = true;
+            Image = null;
+            _rawImage = null;
 
             byte[]? imageData = null;
             bool gateEntered = false;
@@ -498,6 +521,10 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                 if (gateEntered)
                 {
                     s_imageLoadGate.Release();
+                }
+                if (refreshId == CurrentRefreshId)
+                {
+                    IsImageLoading = false;
                 }
             }
         }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Avalonia;
 using Avalonia.Animation;
@@ -43,6 +45,17 @@ public static class Motion
         void OnMotionSettingChanged(bool enabled);
     }
 
+    private sealed class VisibilityStamp
+    {
+        public long LastHiddenTick;
+        public long LastTriggerTick;
+    }
+
+    private const long RapidReShowThresholdMs = 80;
+    private const long RapidTriggerThresholdMs = 90;
+    private static readonly ConditionalWeakTable<Control, VisibilityStamp> VisibilityStamps = new();
+    private static readonly Easing SmoothSettleEasing = new SplineEasing(0.16, 1, 0.3, 1);
+
     private static Func<bool> _isEnabled = () => true;
     private static Func<bool> _isPropertyPanelEnabled = () => true;
     private static readonly List<WeakReference<IMotionAware>> MotionAwareControls = new();
@@ -51,6 +64,7 @@ public static class Motion
     {
         public required CancellationTokenSource Cts { get; init; }
         public CompositionVisual? Visual { get; init; }
+        public bool HasOffsetAnimation { get; init; }
     }
 
     private static readonly Dictionary<Control, ActiveFade> ActiveFades = new();
@@ -136,6 +150,22 @@ public static class Motion
     public static readonly AttachedProperty<double> FadeDurationProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("FadeDuration", typeof(Motion), 100d);
 
+    /// <summary>
+    /// Starting opacity when FadeTrigger re-triggers on an already visible
+    /// control (default 0). Using e.g. 0.5 prevents blank flashing during rapid
+    /// keyboard navigation while FadeOnShow still fades from 0 on first reveal.
+    /// </summary>
+    public static readonly AttachedProperty<double> RetriggerStartOpacityProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("RetriggerStartOpacity", typeof(Motion), 0d);
+
+    /// <summary>
+    /// Optional Y-axis micro-slide distance in pixels for composition
+    /// fades (default 0). Note: the host control itself should not carry a
+    /// non-zero Margin so its composition Offset rests cleanly at (0, 0, 0).
+    /// </summary>
+    public static readonly AttachedProperty<double> SlideOffsetYProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("SlideOffsetY", typeof(Motion), 0d);
+
     public static bool GetFadeOnShow(Control control) => control.GetValue(FadeOnShowProperty);
     public static void SetFadeOnShow(Control control, bool value) => control.SetValue(FadeOnShowProperty, value);
 
@@ -151,6 +181,31 @@ public static class Motion
 
     public static double GetFadeDuration(Control control) => control.GetValue(FadeDurationProperty);
     public static void SetFadeDuration(Control control, double value) => control.SetValue(FadeDurationProperty, value);
+
+    public static double GetRetriggerStartOpacity(Control control) => control.GetValue(RetriggerStartOpacityProperty);
+    public static void SetRetriggerStartOpacity(Control control, double value) => control.SetValue(RetriggerStartOpacityProperty, value);
+
+    public static double GetSlideOffsetY(Control control) => control.GetValue(SlideOffsetYProperty);
+    public static void SetSlideOffsetY(Control control, double value) => control.SetValue(SlideOffsetYProperty, value);
+
+    /// <summary>
+    /// Runs a clean composition fade-in (0 -&gt; 1, no slide) for async
+    /// property-panel sub-elements such as the preview image/icon once loaded.
+    /// </summary>
+    public static void RunPropertyPanelElementFade(Control control, double durationMs = 170d)
+    {
+        CancelFade(control);
+        if (!IsPropertyPanelEnabled)
+        {
+            control.Opacity = 1;
+            return;
+        }
+        if (TryStartCompositionFade(control, 0d, 0d, durationMs))
+        {
+            return;
+        }
+        control.Opacity = 1;
+    }
 
     static Motion()
     {
@@ -168,24 +223,39 @@ public static class Motion
 
         FadeTriggerProperty.Changed.AddClassHandler<Control>((control, e) =>
         {
-            if (e.OldValue is null && e.NewValue is null)
+            if (e.OldValue is null || e.NewValue is null || Equals(e.OldValue, e.NewValue))
             {
                 return;
             }
             if (control.IsVisible)
             {
-                FadeIn(control);
+                FadeIn(control, GetRetriggerStartOpacity(control));
             }
         });
     }
 
     private static void OnFadeOnShowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (sender is Control control &&
-            e.Property == Visual.IsVisibleProperty &&
-            e.NewValue is true)
+        if (sender is not Control control || e.Property != Visual.IsVisibleProperty)
         {
-            FadeIn(control);
+            return;
+        }
+        if (e.NewValue is false)
+        {
+            VisibilityStamps.GetOrCreateValue(control).LastHiddenTick = Environment.TickCount64;
+        }
+        else if (e.NewValue is true)
+        {
+            var startOpacity = 0d;
+            if (VisibilityStamps.TryGetValue(control, out var stamp) &&
+                Environment.TickCount64 - stamp.LastHiddenTick <= RapidReShowThresholdMs)
+            {
+                // Selection replacement (Remove old + Add new) pulsed IsVisible
+                // true -> false -> true within the same tick; use the retrigger
+                // start opacity instead of flashing from 0.
+                startOpacity = GetRetriggerStartOpacity(control);
+            }
+            FadeIn(control, startOpacity);
         }
     }
 
@@ -210,6 +280,11 @@ public static class Motion
             {
                 visual.StopAnimation("Opacity");
                 visual.Opacity = 1f;
+                if (fade.HasOffsetAnimation)
+                {
+                    visual.StopAnimation("Offset");
+                    visual.Offset = default;
+                }
             }
             catch (Exception)
             {
@@ -219,7 +294,7 @@ public static class Motion
         control.Opacity = 1;
     }
 
-    private static void FadeIn(Control control)
+    private static void FadeIn(Control control, double startOpacity = 0d)
     {
         // Cancel any fade already running on this control so rapid
         // re-triggers (e.g. keyboard reselection) restart cleanly.
@@ -232,31 +307,43 @@ public static class Motion
             return;
         }
 
-        // Property panel: render-thread composition fade (see class
+        startOpacity = Math.Clamp(startOpacity, 0d, 1d);
+        var stamp = VisibilityStamps.GetOrCreateValue(control);
+        var now = Environment.TickCount64;
+        var isRapidBurst = now - stamp.LastTriggerTick < RapidTriggerThresholdMs;
+        stamp.LastTriggerTick = now;
+
+        var configuredDuration = Math.Max(1d, GetFadeDuration(control));
+        var effectiveDurationMs = isRapidBurst ? Math.Min(configuredDuration, 110d) : configuredDuration;
+        var effectiveStartOpacity = isRapidBurst ? Math.Max(startOpacity, 0.65d) : startOpacity;
+        var effectiveSlideOffsetY = isRapidBurst ? 0d : Math.Max(0d, GetSlideOffsetY(control));
+
+        // Property panel: render-thread composition fade + micro-slide (see class
         // remarks). Falls back to the UI-thread fade below when the
         // control has no composition visual yet (not attached).
-        if (isPropertyPanelFade && TryStartCompositionFade(control))
+        if (isPropertyPanelFade && TryStartCompositionFade(
+                control, effectiveStartOpacity, effectiveSlideOffsetY, effectiveDurationMs))
         {
             return;
         }
 
         var cts = new CancellationTokenSource();
         ActiveFades[control] = new ActiveFade { Cts = cts };
-        // Set synchronously so new content's first frame is invisible;
+        // Set synchronously so new content's first frame starts at startOpacity;
         // RunAsync only applies its first keyframe on the next clock tick.
-        control.Opacity = 0;
+        control.Opacity = effectiveStartOpacity;
 
         var animation = new Animation
         {
-            Duration = TimeSpan.FromMilliseconds(GetFadeDuration(control)),
+            Duration = TimeSpan.FromMilliseconds(effectiveDurationMs),
             FillMode = FillMode.None,
-            Easing = new SineEaseOut(),
+            Easing = SmoothSettleEasing,
             Children =
             {
                 new KeyFrame
                 {
                     Cue = new Cue(0d),
-                    Setters = { new Setter(Visual.OpacityProperty, 0d) }
+                    Setters = { new Setter(Visual.OpacityProperty, effectiveStartOpacity) }
                 },
                 new KeyFrame
                 {
@@ -270,16 +357,16 @@ public static class Motion
     }
 
     /// <summary>
-    /// Starts the fade as a composition (render-thread) opacity
-    /// animation. The control's base opacity stays 1 and the animation
-    /// overrides it from 0, so the first rendered frame of the new
-    /// content is already transparent without a synchronous
-    /// Opacity = 0, and completion (or StopAnimation, via
-    /// SetToFinalValue) lands back on full opacity. Returns false when
-    /// no composition visual is available, leaving the caller to run
-    /// the UI-thread fade instead.
+    /// Starts the fade as a composition (render-thread) opacity + optional
+    /// Y-offset animation. The control's base opacity stays 1 and the animation
+    /// overrides it from startOpacity, so the first rendered frame of the
+    /// new content starts smoothly without a synchronous Opacity drop, and
+    /// completion (or StopAnimation, via SetToFinalValue) lands back on
+    /// full opacity. Returns false when no composition visual is available,
+    /// leaving the caller to run the UI-thread fade instead.
     /// </summary>
-    private static bool TryStartCompositionFade(Control control)
+    private static bool TryStartCompositionFade(
+        Control control, double startOpacity, double slideOffsetY, double durationMs)
     {
         CompositionVisual? visual;
         try
@@ -297,20 +384,67 @@ public static class Motion
 
         try
         {
-            var duration = TimeSpan.FromMilliseconds(GetFadeDuration(control));
-            var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
-            animation.Duration = duration;
-            animation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
-            animation.InsertKeyFrame(0f, 0f);
-            animation.InsertKeyFrame(1f, 1f, new SineEaseOut());
+            var duration = TimeSpan.FromMilliseconds(durationMs);
+            var opacityAnimation = visual.Compositor.CreateScalarKeyFrameAnimation();
+            opacityAnimation.Duration = duration;
+            opacityAnimation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+            opacityAnimation.InsertKeyFrame(0f, (float)startOpacity);
+            opacityAnimation.InsertKeyFrame(1f, 1f, SmoothSettleEasing);
+
+            CompositionAnimation? offsetAnimation = null;
+            if (slideOffsetY > 0d)
+            {
+                try
+                {
+                    var vector3D = visual.Compositor.CreateVector3DKeyFrameAnimation();
+                    vector3D.Duration = duration;
+                    vector3D.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+                    vector3D.InsertKeyFrame(0f, new Vector3D(0, slideOffsetY, 0));
+                    vector3D.InsertKeyFrame(1f, default, SmoothSettleEasing);
+                    offsetAnimation = vector3D;
+                }
+                catch (Exception)
+                {
+                    try
+                    {
+                        var vector3 = visual.Compositor.CreateVector3KeyFrameAnimation();
+                        vector3.Duration = duration;
+                        vector3.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+                        vector3.InsertKeyFrame(0f, new Vector3(0f, (float)slideOffsetY, 0f));
+                        vector3.InsertKeyFrame(1f, Vector3.Zero, SmoothSettleEasing);
+                        offsetAnimation = vector3;
+                    }
+                    catch (Exception)
+                    {
+                        offsetAnimation = null;
+                    }
+                }
+            }
 
             // Register before starting so a failure mid-start cannot
             // leave a running composition animation that the UI-thread
             // fallback would then fight over the same opacity.
             var cts = new CancellationTokenSource();
-            ActiveFades[control] = new ActiveFade { Cts = cts, Visual = visual };
+            var activeFade = new ActiveFade
+            {
+                Cts = cts,
+                Visual = visual,
+                HasOffsetAnimation = offsetAnimation is not null,
+            };
+            ActiveFades[control] = activeFade;
             control.Opacity = 1;
-            visual.StartAnimation("Opacity", animation);
+            visual.StartAnimation("Opacity", opacityAnimation);
+            if (offsetAnimation is not null)
+            {
+                try
+                {
+                    visual.StartAnimation("Offset", offsetAnimation);
+                }
+                catch (Exception)
+                {
+                    // Offset channel unavailable; Opacity animation keeps running.
+                }
+            }
             _ = CleanupCompositionFadeAsync(control, cts, duration);
             return true;
         }
@@ -344,6 +478,23 @@ public static class Motion
             if (ActiveFades.TryGetValue(control, out var current) && current.Cts == cts)
             {
                 ActiveFades.Remove(control);
+                if (current.Visual is { } visual)
+                {
+                    try
+                    {
+                        visual.StopAnimation("Opacity");
+                        visual.Opacity = 1f;
+                        if (current.HasOffsetAnimation)
+                        {
+                            visual.StopAnimation("Offset");
+                            visual.Offset = default;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // Visual already detached/disposed; nothing to restore.
+                    }
+                }
             }
             cts.Dispose();
         }
