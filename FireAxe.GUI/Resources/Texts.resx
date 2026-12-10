@@ -720,6 +720,9 @@
   <data name="UiAnimation" xml:space="preserve">
     <value>Interface Animation</value>
   </data>
+  <data name="PropertyPanelAnimation" xml:space="preserve">
+    <value>Property Panel Animation</value>
+  </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>Tile View Virtualization</value>
   </data>

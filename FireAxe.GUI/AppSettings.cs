@@ -63,6 +63,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isPushSuccessMessageVisible = true;
     private bool _isTileVirtualizationEnabled = true;
     private bool _isUiAnimationEnabled = true;
+    private bool _isPropertyPanelAnimationEnabled = true;
     private string _steamApiKey = "";
     // Serialized (DPAPI) secret that could not be decrypted on this machine/user.
     // Kept verbatim so autosave never overwrites it with empty; cleared only when
@@ -476,6 +477,23 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isUiAnimationEnabled, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sub-toggle of <see cref="IsUiAnimationEnabled"/>: property-panel
+    /// fade only. Effective only while the master switch is on.
+    /// </summary>
+    [JsonProperty]
+    public bool IsPropertyPanelAnimationEnabled
+    {
+        get => _isPropertyPanelAnimationEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isPropertyPanelAnimationEnabled, value))
             {
                 RequestSave = true;
             }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Avalonia;
 using Avalonia.Animation;
@@ -33,14 +34,40 @@ public static class Motion
     }
 
     private static Func<bool> _isEnabled = () => true;
+    private static Func<bool> _isPropertyPanelEnabled = () => true;
     private static readonly List<WeakReference<IMotionAware>> MotionAwareControls = new();
     private static readonly Dictionary<Control, CancellationTokenSource> ActiveFades = new();
 
     public static bool IsEnabled => _isEnabled();
 
-    public static void Register(Func<bool> isEnabled)
+    /// <summary>Panel fade runs only when master and sub-toggle are on.</summary>
+    public static bool IsPropertyPanelEnabled => IsEnabled && _isPropertyPanelEnabled();
+
+    public static void Register(Func<bool> isEnabled, Func<bool> isPropertyPanelEnabled)
     {
         _isEnabled = isEnabled;
+        _isPropertyPanelEnabled = isPropertyPanelEnabled;
+    }
+
+    /// <summary>
+    /// Sub-toggle flipped off: cancel only property-panel fades (not the
+    /// busy indicator or other fades) and restore full opacity.
+    /// </summary>
+    public static void NotifyPropertyPanelSettingChanged(bool effectiveEnabled)
+    {
+        if (effectiveEnabled)
+        {
+            return;
+        }
+        foreach (var (control, cts) in ActiveFades.ToArray())
+        {
+            if (GetIsPropertyPanelFade(control))
+            {
+                cts.Cancel();
+                control.Opacity = 1;
+                ActiveFades.Remove(control);
+            }
+        }
     }
 
     /// <summary>
@@ -102,6 +129,13 @@ public static class Motion
     public static object? GetFadeTrigger(Control control) => control.GetValue(FadeTriggerProperty);
     public static void SetFadeTrigger(Control control, object? value) => control.SetValue(FadeTriggerProperty, value);
 
+    /// <summary>Marks a fade as property-panel content (sub-toggle gated).</summary>
+    public static readonly AttachedProperty<bool> IsPropertyPanelFadeProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsPropertyPanelFade", typeof(Motion));
+
+    public static bool GetIsPropertyPanelFade(Control control) => control.GetValue(IsPropertyPanelFadeProperty);
+    public static void SetIsPropertyPanelFade(Control control, bool value) => control.SetValue(IsPropertyPanelFadeProperty, value);
+
     public static double GetFadeDuration(Control control) => control.GetValue(FadeDurationProperty);
     public static void SetFadeDuration(Control control, double value) => control.SetValue(FadeDurationProperty, value);
 
@@ -152,7 +186,7 @@ public static class Motion
             ActiveFades.Remove(control);
         }
 
-        if (!IsEnabled)
+        if (!(GetIsPropertyPanelFade(control) ? IsPropertyPanelEnabled : IsEnabled))
         {
             control.Opacity = 1;
             return;

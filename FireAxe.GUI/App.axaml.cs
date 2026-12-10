@@ -128,13 +128,18 @@ public partial class App : Application
 
                 DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
                 DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
-                Motion.Register(() => appSettings.IsUiAnimationEnabled);
+                Motion.Register(() => appSettings.IsUiAnimationEnabled, () => appSettings.IsPropertyPanelAnimationEnabled);
                 appSettings.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(AppSettings.IsUiAnimationEnabled))
                     {
                         DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
                         Motion.NotifySettingChanged(appSettings.IsUiAnimationEnabled);
+                    }
+                    else if (e.PropertyName == nameof(AppSettings.IsPropertyPanelAnimationEnabled))
+                    {
+                        Motion.NotifyPropertyPanelSettingChanged(
+                            appSettings.IsUiAnimationEnabled && appSettings.IsPropertyPanelAnimationEnabled);
                     }
                 };
 

@@ -49,7 +49,7 @@
         HorizontalAlignment="Stretch"
         VerticalAlignment="Center"
         HorizontalContentAlignment="Stretch"
-        Background="Transparent"
+        Background="{DynamicResource color_surface_3_transparent}"
         CornerRadius="8"
         Padding="6,4">
         <Button.Styles>

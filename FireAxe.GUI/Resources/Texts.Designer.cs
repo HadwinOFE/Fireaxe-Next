@@ -3603,6 +3603,15 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Property Panel Animation.
+        /// </summary>
+        public static string PropertyPanelAnimation {
+            get {
+                return ResourceManager.GetString("PropertyPanelAnimation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Tile View Virtualization.
         /// </summary>
         public static string TileVirtualization {

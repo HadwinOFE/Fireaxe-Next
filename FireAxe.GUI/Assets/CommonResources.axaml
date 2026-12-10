@@ -50,6 +50,14 @@
            single alpha channel instead of overshooting. -->
       <SolidColorBrush x:Key="color_item_hover">#0D2E3238</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_pressed">#172E3238</SolidColorBrush>
+      <!-- Semi button backgrounds as alpha-in-color equivalents (Fill0/1/2):
+           theme brushes carry Brush.Opacity, which BrushTransition
+           multiplies with color alpha and overshoots (hover flicker on
+           every Transparent-resting button). -->
+      <SolidColorBrush x:Key="ButtonDefaultBackground">#0D2E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPointeroverBackground">#172E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPressedBackground">#212E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_transparent">#002E3238</SolidColorBrush>
 
       <!-- Semantic -->
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
@@ -85,6 +93,14 @@
            single alpha channel instead of overshooting. -->
       <SolidColorBrush x:Key="color_item_hover">#0D2E3238</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_pressed">#172E3238</SolidColorBrush>
+      <!-- Semi button backgrounds as alpha-in-color equivalents (Fill0/1/2):
+           theme brushes carry Brush.Opacity, which BrushTransition
+           multiplies with color alpha and overshoots (hover flicker on
+           every Transparent-resting button). -->
+      <SolidColorBrush x:Key="ButtonDefaultBackground">#0D2E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPointeroverBackground">#172E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPressedBackground">#212E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_transparent">#002E3238</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
@@ -116,6 +132,10 @@
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FF34466E</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_hover">#1FFFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_pressed">#29FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultBackground">#1FFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPointeroverBackground">#29FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="ButtonDefaultPressedBackground">#33FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_transparent">#00FFFFFF</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF23C343</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF9A2E</SolidColorBrush>
@@ -182,7 +202,6 @@
   </Transitions>
   <Transitions x:Key="motion_button_100">
     <BrushTransition Property="{x:Static TemplatedControl.BackgroundProperty}" Duration="0:0:0.1"/>
-    <BrushTransition Property="{x:Static TemplatedControl.ForegroundProperty}" Duration="0:0:0.1"/>
   </Transitions>
 
   <!-- Misc converters -->

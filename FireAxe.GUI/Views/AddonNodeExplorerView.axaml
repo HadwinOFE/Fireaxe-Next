@@ -320,6 +320,7 @@
                 <Setter Property="Padding" Value="3"/>
                 <Setter Property="CornerRadius" Value="15"/>
                 <Style Selector="^ /template/ ContentPresenter">
+                  <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
                   <Setter Property="Transitions" Value="{DynamicResource motion_background_120}"/>
                 </Style>
               </Style>
@@ -508,6 +509,7 @@
             Orientation="Vertical"
             Margin="5, 100, 5, 5"
             v:Motion.FadeOnShow="True"
+            v:Motion.IsPropertyPanelFade="True"
             IsVisible="{Binding IsMultipleSelection, FallbackValue=False}">
             <TextBlock
               Text="{Binding SelectedNodes.Count, StringFormat={x:Static r:Texts.MultipleItemsSelected}}"
@@ -525,6 +527,7 @@
             v:Motion.FadeOnShow="True"
             v:Motion.FadeTrigger="{Binding SelectedNode}"
             v:Motion.FadeDuration="200"
+            v:Motion.IsPropertyPanelFade="True"
             Margin="10">
             <v:AddonNodeView
               Name="addonNodeView"

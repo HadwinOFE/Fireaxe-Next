@@ -103,6 +103,14 @@
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsUiAnimationEnabled}"/>
+
+          <!--property panel animation (sub-toggle of interface animation)-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.PropertyPanelAnimation}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsEnabled="{Binding Settings.IsUiAnimationEnabled}"
+            IsChecked="{Binding Settings.IsPropertyPanelAnimationEnabled}"/>
         </u:FormGroup>
 
         <!--game information-->
