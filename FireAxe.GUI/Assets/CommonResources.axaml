@@ -30,6 +30,10 @@
       <SolidColorBrush x:Key="color_surface">#FFFFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_2">#FFF7F8FA</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_3">#FFF2F3F5</SolidColorBrush>
+      <!-- Same RGB as surface_3 at alpha 0: resting brush for hover-fade
+           buttons, so BrushTransition only interpolates alpha (Transparent
+           is white and flashes mid-transition). -->
+      <SolidColorBrush x:Key="color_surface_3_transparent">#00F2F3F5</SolidColorBrush>
 
       <!-- Borders -->
       <SolidColorBrush x:Key="color_border">#FFE5E6EB</SolidColorBrush>
@@ -66,6 +70,7 @@
       <SolidColorBrush x:Key="color_surface">#FFFFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_2">#FFF7F8FA</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_3">#FFF2F3F5</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_3_transparent">#00F2F3F5</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_border">#FFE5E6EB</SolidColorBrush>
       <SolidColorBrush x:Key="color_border_subtle">#FFE5E6EB</SolidColorBrush>
@@ -99,6 +104,7 @@
       <SolidColorBrush x:Key="color_surface">#FF232324</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_2">#FF2A2A2B</SolidColorBrush>
       <SolidColorBrush x:Key="color_surface_3">#FF323234</SolidColorBrush>
+      <SolidColorBrush x:Key="color_surface_3_transparent">#00323234</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_border">#FF484849</SolidColorBrush>
       <SolidColorBrush x:Key="color_border_subtle">#FF3C3C3D</SolidColorBrush>

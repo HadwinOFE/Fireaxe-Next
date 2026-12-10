@@ -160,12 +160,15 @@ public static class Motion
 
         var cts = new CancellationTokenSource();
         ActiveFades[control] = cts;
+        // Set synchronously so new content's first frame is invisible;
+        // RunAsync only applies its first keyframe on the next clock tick.
+        control.Opacity = 0;
 
         var animation = new Animation
         {
             Duration = TimeSpan.FromMilliseconds(GetFadeDuration(control)),
             FillMode = FillMode.None,
-            Easing = new CubicEaseOut(),
+            Easing = new SineEaseOut(),
             Children =
             {
                 new KeyFrame
@@ -207,6 +210,9 @@ public static class Motion
             if (ActiveFades.TryGetValue(control, out var current) && current == cts)
             {
                 ActiveFades.Remove(control);
+                // FillMode.None reverts to the base value (0, set above);
+                // restore unless a newer fade has taken over.
+                control.Opacity = 1;
             }
             cts.Dispose();
         }

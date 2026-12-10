@@ -16,7 +16,7 @@
   <Window.Styles>
     <!-- Modern header toolbar buttons (ghost with subtle hover) -->
     <Style Selector="Button.HeaderButton">
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
       <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
       <Setter Property="Padding" Value="10,6"/>

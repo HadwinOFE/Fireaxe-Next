@@ -524,6 +524,7 @@
             IsVisible="{Binding IsSingleSelection, FallbackValue=False}"
             v:Motion.FadeOnShow="True"
             v:Motion.FadeTrigger="{Binding SelectedNode}"
+            v:Motion.FadeDuration="200"
             Margin="10">
             <v:AddonNodeView
               Name="addonNodeView"

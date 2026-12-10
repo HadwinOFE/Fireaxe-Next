@@ -201,7 +201,9 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         set => this.RaiseAndSetIfChanged(ref _steamApiKeyInput, value ?? "");
     }
 
-    // Masked placeholder for the stored key, e.g. AB****...****CD. This is
+    // Masked placeholder for the stored key: first/last two characters
+    // with one asterisk per hidden character, preserving total length.
+    // This is
     // placeholder/background text only, never the text box's actual text.
     public string SteamApiKeyPlaceholder => MaskSteamApiKey(_settings.SteamApiKey);
 
@@ -228,9 +230,14 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     }
 
     private static string MaskSteamApiKey(string key)
-        => key.Length == 0 ? ""
-           : key.Length >= 8 ? $"{key[..2]}****...****{key[^2..]}"
-           : "****...****";
+        => key.Length switch
+        {
+            0 => "",
+            // Too short to reveal first/last two without exposing most of
+            // it; mask fully, still preserving length.
+            <= 4 => new string('*', key.Length),
+            _ => $"{key[..2]}{new string('*', key.Length - 4)}{key[^2..]}",
+        };
 
     private void RefreshSteamApiKeyPresentation()
     {

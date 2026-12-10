@@ -207,7 +207,7 @@
             u:FormItem.Label="{x:Static r:Texts.SteamApiKey}"
             Text="{Binding SteamApiKeyInput}"
             PlaceholderText="{Binding SteamApiKeyPlaceholder}"
-            Width="260"
+            Width="320"
             HorizontalAlignment="Left"
             LostFocus="SteamApiKeyTextBox_LostFocus"
             KeyDown="SteamApiKeyTextBox_KeyDown"/>
@@ -224,27 +224,25 @@
               Content="{x:Static r:Texts.ClearSteamApiKey}"
               Command="{Binding ClearSteamApiKeyCommand}"
               IsVisible="{Binding HasStoredSteamApiKey}"/>
-            <TextBlock
-              Text="{Binding SteamApiKeyStatusText}"
-              TextWrapping="Wrap"
-              MaxWidth="320"
-              VerticalAlignment="Center"/>
           </StackPanel>
-          <WrapPanel u:FormItem.NoLabel="True">
-            <TextBlock
-              Text="{x:Static r:Texts.SteamApiKeyHintBefore}"
-              VerticalAlignment="Center"/>
-            <HyperlinkButton
-              Content="steamcommunity.com/dev/apikey"
-              NavigateUri="https://steamcommunity.com/dev/apikey"
-              Padding="0"
-              Margin="2, 0"
-              VerticalAlignment="Center"/>
-            <TextBlock
-              Text="{x:Static r:Texts.SteamApiKeyHintAfter}"
-              TextWrapping="Wrap"
-              VerticalAlignment="Center"/>
-          </WrapPanel>
+          <!-- Status on its own full-width row: inside the horizontal
+               button row it was measured at unbounded width and clipped. -->
+          <TextBlock
+            u:FormItem.NoLabel="True"
+            Text="{Binding SteamApiKeyStatusText}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock u:FormItem.NoLabel="True" TextWrapping="Wrap">
+            <Run Text="{x:Static r:Texts.SteamApiKeyHintBefore}"/>
+            <InlineUIContainer>
+              <HyperlinkButton
+                Content="steamcommunity.com/dev/apikey"
+                NavigateUri="https://steamcommunity.com/dev/apikey"
+                Padding="0"
+                Margin="2, 0"/>
+            </InlineUIContainer>
+            <Run Text="{x:Static r:Texts.SteamApiKeyHintAfter}"/>
+          </TextBlock>
         </u:FormGroup>
 
         <!--web proxy-->
