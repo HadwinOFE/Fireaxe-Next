@@ -41,6 +41,11 @@
       <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
+      <!-- Item hover/pressed: Semi Fill0/Fill1 equivalents with alpha in the
+           color (not Brush.Opacity), so BrushTransition interpolates a
+           single alpha channel instead of overshooting. -->
+      <SolidColorBrush x:Key="color_item_hover">#0D2E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_pressed">#172E3238</SolidColorBrush>
 
       <!-- Semantic -->
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
@@ -70,6 +75,11 @@
       <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
+      <!-- Item hover/pressed: Semi Fill0/Fill1 equivalents with alpha in the
+           color (not Brush.Opacity), so BrushTransition interpolates a
+           single alpha channel instead of overshooting. -->
+      <SolidColorBrush x:Key="color_item_hover">#0D2E3238</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_pressed">#172E3238</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
@@ -98,6 +108,8 @@
       <SolidColorBrush x:Key="color_accent_active">#FF3370FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FF2B3A5E</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FF34466E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_hover">#1FFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_item_pressed">#29FFFFFF</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_success">#FF23C343</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF9A2E</SolidColorBrush>

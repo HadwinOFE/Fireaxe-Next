@@ -299,6 +299,16 @@
                     <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
                   </Style>
                 </Style>
+                <!-- Unselected hover/pressed: alpha-in-color equivalents of
+                     Semi Fill0/Fill1. The theme brushes carry opacity on
+                     Brush.Opacity, which BrushTransition multiplies with
+                     color alpha and overshoots (visible flicker). -->
+                <Style Selector="^:not(:selected):pointerover /template/ ContentPresenter">
+                  <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+                </Style>
+                <Style Selector="^:not(:selected):pressed /template/ ContentPresenter">
+                  <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+                </Style>
                 <Setter Property="Padding" Value="3"/>
                 <Setter Property="CornerRadius" Value="15"/>
                 <Style Selector="^ /template/ ContentPresenter">
