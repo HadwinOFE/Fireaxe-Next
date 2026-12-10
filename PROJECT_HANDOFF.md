@@ -1,343 +1,370 @@
-# FireAxe 项目交接文档（供 AI 智能体阅读）
+# Fireaxe-Next 项目交接文档（供 AI 智能体阅读）
 
-> 本文档记录了从接手 FireAxe 项目以来的全部调查结论、已完成的工作、踩过的坑与遗留问题，目标是让后续任何 AI 智能体（或人类开发者）无需重新摸索，即可快速理解项目并继续工作。
+> 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
-> 初版：2026-11-30
-> 最近更新：2026-12-04（补入 2026-12-03 晚间的全部改动与踩坑记录）
-> 工作区根目录：`C:\Users\Hadwin\Desktop\AIWorkFlow\FireAxe Next`
+> - 初版：2026-11-30
+> - 最近更新：2026-12-10（对应 `main` HEAD `ebe24c7`（功能状态至 `ecde97f`），见 §1.3；本文档自身的提交在其后）
+> - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
 
 ## 目录
 
-1. [项目概述](#1-项目概述)
-2. [项目架构与工作原理](#2-项目架构与工作原理)
-3. [构建环境与踩坑记录](#3-构建环境与踩坑记录)
-4. [已完成改动清单](#4-已完成改动清单)
-5. [关键文件定位地图](#5-关键文件定位地图)
-6. [已知遗留问题](#6-已知遗留问题)
-7. [给后续 AI 智能体的注意事项](#7-给后续-ai-智能体的注意事项)
-8. [常用命令](#8-常用命令)
+1. [项目概述与当前状态](#1-项目概述与当前状态)
+2. [架构与工作原理](#2-架构与工作原理)
+3. [构建、测试、发布与 CI](#3-构建测试发布与-ci)
+4. [近期已落地工作（2026-12-05 → 12-10）](#4-近期已落地工作2026-12-05--12-10)
+5. [关键坑（根因 + 正确做法）](#5-关键坑根因--正确做法)
+6. [待验证 / 未决 / 已放弃](#6-待验证--未决--已放弃)
+7. [与 Hadwin 协作的规矩](#7-与-hadwin-协作的规矩)
+8. [关键文件定位地图](#8-关键文件定位地图)
+9. [常用命令](#9-常用命令)
 
 ---
 
-## 1. 项目概述
+## 1. 项目概述与当前状态
 
-- **项目名**：FireAxe（旧称 L4D2AddonAssistant）
-- **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，桌面 GUI 工具
-- **本仓库**：https://github.com/HadwinOFE/Fireaxe-Next （私有，FireAxe 的现代化续作）
-- **上游主干**：https://github.com/ktxiaok/FireAxe
-- **当前版本**：`0.7.3`（见 [Directory.Build.props](Directory.Build.props)）
-- **许可证**：Apache-2.0
-- **发布方式**：GitHub Actions 预发布工作流 `.github/workflows/pre-release.yml`（手动 `workflow_dispatch` 触发，产出**单文件 exe** 的 prerelease，标签 `v<版本>-pre.<运行号>`）。注意：该工作流文件只能在 GitHub 网页端维护，原因见 3.2 第 10 条
-- **技术栈**：
-  - 语言：C# / .NET 10（`TargetFramework: net10.0`）
-  - GUI：Avalonia 11.3.9 + ReactiveUI（MVVM）+ Semi.Avalonia 主题
-  - 依赖注入：Microsoft.Extensions.DependencyInjection
-  - 日志：Serilog
-  - JSON：Newtonsoft.Json
-  - 关键第三方库：
-    - `ValvePak`（解析 VPK 文件）
-    - `ValveKeyValue`（解析 Valve KeyValues 文本）
-    - `Downloader`（下载，支持断点续传）
+### 1.1 是什么
 
-### 核心功能特性
+- **项目名**：Fireaxe-Next（程序集/窗口名仍为 FireAxe）
+- **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
+- **本仓库**：`HadwinOFE/Fireaxe-Next`（私有），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓。
+- **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
+- **许可证**：Apache-2.0（根目录 `LICENSE`）。
+- **当前版本**：`0.7.3`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
+- **界面语言**：简体中文 + 英文双语 resx（`FireAxe.GUI/Resources/Texts.resx` 英文、`Texts.zh-Hans.resx` 中文），新增文案必须双语同步。
 
-- 通过「组」层级式管理模组
-- 下载创意工坊物品和合集
-- 模组启用状态管理、标签管理
-- VPK 冲突检测系统
-- 模组优先级管理、依赖管理
-- 模组问题检测系统
-- 模组导入/导出（`.addonroot` 文件格式）
-- 本地 VPK 文件管理、VPK 信息显示
-- 创意工坊物品信息显示
-- 搜索与过滤
-- 引用模组（快速切换不同游玩方案）
+核心功能：
+
+- 层级「组」管理模组（组即磁盘目录，可嵌套）；启用/禁用、标签、优先级、依赖管理。
+- 创意工坊物品与合集的下载、更新检查（检查只读、下载显式触发，见 §2.4）。
+- 本地 VPK 管理与信息显示；VPK 冲突检测；模组问题检测系统（各种 `*Problem`）。
+- 引用模组（`RefAddonNode`，快速切换游玩方案）。
+- 导入/导出（`.addonroot` 存档格式）；拖拽导入 `.vpk` 与压缩包（zip/rar/7z 解压导入）。
+- **Push**：把启用模组以 NTFS 符号链接推入游戏 `left4dead2/addons` 并重写 `addonlist.txt`（核心操作，见 §2.4）。
+
+### 1.2 技术栈（2026-12-10 核实自 csproj）
+
+| 层 | 内容 |
+|---|---|
+| 语言/框架 | C# / .NET 10（`net10.0`），Nullable 开启 |
+| GUI | Avalonia **12.1.6**（+ Desktop / Fonts.Inter 同版）、Semi.Avalonia **12.1.0.2**、Irihi.Ursa + Ursa.Themes.Semi **2.3.2**、ReactiveUI.Avalonia **12.1.9**（ReactiveUI 28）、System.Reactive 7.0.0、DynamicData 9.5.0 |
+| GUI 其他 | Microsoft.Extensions.DependencyInjection 10.0.0、System.Security.Cryptography.ProtectedData 10.0.0（DPAPI）、SharpCompress 1.0.0（压缩包导入）、Serilog Sinks Console/File |
+| Core | Downloader 4.0.3（并行分块下载/断点续传）、Newtonsoft.Json 13.0.4、Serilog 4.3.0、ValveKeyValue 0.20.0.417、ValvePak 4.0.0.142 |
+| Tests | xUnit 2.9.3、Microsoft.NET.Test.Sdk 18.12.0 |
+| 发布形态 | win-x64 自包含单文件 exe（ReadyToRun、partial 裁剪，见 §3.3） |
+
+注意：Avalonia 12 / Ursa 2 是 2026-12-09 刚升的。任何「Avalonia 11.3 时代」的 API 结论（包括本文档旧版）引用前先核对当前版本；新依赖 API 一律对**已发布包**核实（§5.6）。
+
+### 1.3 当前 HEAD 与最近提交
+
+`main` HEAD（2026-12-10 核实）：`ebe24c7`「Delete LICENSE.txt」（删重复许可证文件）；其下功能 HEAD 为 `ecde97f0ea5607ee1f72a32554b52439a4fe2b98`
+「Smooth property panel fade, unify dialog button radius and text」。
+
+最近提交（新→旧，细节见 §4）：
+
+| SHA | 内容 |
+|---|---|
+| `ecde97f` | 属性面板淡入改渲染线程合成；弹窗按钮圆角统一 8、中间按钮白字 |
+| `6b3a8b1` | exe 瘦身：partial 裁剪 + 关 composite R2R（184.75→90.41 MB） |
+| `907529b` | 全界面 hover 闪烁修复；属性面板动画子开关 |
+| `92220c7` | 菜单 hover 闪烁、面板淡入、key 掩码长度、设置溢出修复 |
+| `b59ca4e` | 界面动画批 2：忙碌呼吸点 + 各处淡入 |
+| `8318176` | 资源管理器 hover 背景闪烁修复（画刷不透明度过冲） |
+| `5385a4f` | Steam API key 掩码输入；解密失败保密文；代理密码 DPAPI |
+| `94a3f01` | 界面动画批 1 + 「界面动画」总开关 |
+| `31a90a9` | #52 弹窗/管理工具可读性改版；四对话框标题重叠修复 |
+| `694043c` / `0285ff7` | #52 已忽略更新管理工具 / 工坊更新汇总弹窗 |
+| `a702d97` | 刷新后选区与可见节点取交集（选区残留修复） |
+| `659850f` / `e8dbca2` / `9eb144f` | 选区轮廓凹角补片 / 外框圆角 16 / 相邻感知逐角圆角 |
 
 ---
 
-## 2. 项目架构与工作原理
+## 2. 架构与工作原理
 
 ### 2.1 解决方案结构
 
-解决方案文件 [FireAxe.sln](FireAxe.sln) 只含两个项目：
+`FireAxe.sln` 含 **3 个项目**（旧文档说两个，已过期）：
 
-| 项目 | 作用 | 关键依赖 |
+| 项目 | 作用 | 备注 |
 |---|---|---|
-| [FireAxe.Core](FireAxe.Core/FireAxe.Core.csproj) | 纯逻辑核心，无 UI 依赖 | ValvePak、ValveKeyValue、Downloader、Newtonsoft.Json、Serilog |
-| [FireAxe.GUI](FireAxe.GUI/FireAxe.GUI.csproj) | Avalonia 桌面 UI，MVVM | Avalonia 11.3、ReactiveUI、Semi.Avalonia、Microsoft.Extensions.DependencyInjection |
+| `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺约 83 个文件、无子目录 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs` |
+| `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 31 文件 + 子目录（下） |
+| `FireAxe.Core.Tests/` | xUnit 测试，平铺约 11 文件 | Core 对它 `InternalsVisibleTo` |
 
-GUI 项目内部分层（均在 [FireAxe.GUI](FireAxe.GUI) 下）：
-- [ViewModels/](FireAxe.GUI/ViewModels) — 每个窗口/视图一个 ViewModel，`MainWindowViewModel` 是总控
-- [Views/](FireAxe.GUI/Views) — `.axaml` 界面 + code-behind
-- [ValueConverters/](FireAxe.GUI/ValueConverters)、[DataTemplates/](FireAxe.GUI/DataTemplates)、[MarkupExtensions/](FireAxe.GUI/MarkupExtensions) — 绑定辅助
-- [Assets/](FireAxe.GUI/Assets) — 图标、主题资源、令牌（`CommonResources.axaml`）
-- [Resources/](FireAxe.GUI/Resources) — 本地化（`Texts.resx` 英文、`Texts.zh-Hans.resx` 中文）
+GUI 子目录：`ViewModels/`（约 46 文件，`AddonNodeExplorerViewModel.cs`、`MainWindowViewModel.cs` 最大）、`Views/`（约 99 文件，含 `Motion.cs` 动画、`VirtualizingTilePanel.cs` 瓷砖虚拟化、`CommonMessageBoxes.cs` 全部对话框入口、`DialogAnimation.cs`）、`Assets/`（`CommonResources.axaml` 设计令牌、`Icons.axaml`、图标）、`Resources/`（双语 resx）、`ValueConverters/`、`DataTemplates/`（`ViewLocator.cs`）、`MarkupExtensions/`、`ExportedAssets/`（内嵌资源，勿改回旁置文件）。
 
-启动入口：[Program.cs](FireAxe.GUI/Program.cs) → [App.axaml.cs](FireAxe.GUI/App.axaml.cs)（DI 装配 + 单实例锁）。
+启动入口：`FireAxe.GUI/Program.cs` → `App.axaml.cs`（DI 装配 + 单实例锁）。设置在 `FireAxe.GUI/AppSettings.cs`。
 
 ### 2.2 领域模型（改逻辑必读）
 
-所有数据模型在 `FireAxe.Core`，根类型 [AddonRoot.cs](FireAxe.Core/AddonRoot.cs)（核心中的核心，1442 行）。
-
-类层次：
+根类型 `FireAxe.Core/AddonRoot.cs`。类层次：
 
 ```
-AddonNode  (抽象基类，见 AddonNode.cs)
- ├─ AddonGroup          → 组，即目录，可嵌套（对应文件夹）
+AddonNode  (抽象基类，AddonNode.cs)
+ ├─ AddonGroup          → 组，即目录，可嵌套（对应磁盘文件夹）
  ├─ VpkAddon            → 抽象，带 .vpk 文件的模组
  │    ├─ LocalVpkAddon      → 本地 VPK 文件
  │    └─ WorkshopVpkAddon   → 创意工坊模组（按 PublishedFileId 下载）
- └─ RefAddonNode        → 引用模组（指向另一个模组，用于快速切换游玩方案）
+ └─ RefAddonNode        → 引用模组（指向另一个模组）
 ```
 
 关键点：
-- 每个 `AddonNode` 都有：`IsEnabled`（启用）、`Priority`（自身优先级）、`Tags`（标签）、`DependentAddonIds`（依赖）、`Problems`（问题列表）、`Id`（GUID）。
-- **层级即文件系统**：组名 = 磁盘目录名；`AddonNode.FullFilePath` 用 `Group` 链拼出真实路径。改名/移动节点会同步重命名/移动磁盘文件。
-- **全局优先级** `PriorityInHierarchy` = 自身优先级 + 所有祖先组优先级之和。冲突时游戏加载更高优先级的同名文件。
-- **容器逻辑**统一在 [AddonNodeContainerService.cs](FireAxe.Core/AddonNodeContainerService.cs)：子节点唯一命名、按名/路径查找、移动通知。
 
-### 2.3 数据持久化（`.addonroot`）
+- 每个 `AddonNode` 有 `IsEnabled`、`Priority`（自身优先级）、`Tags`、`DependentAddonIds`、`Problems`、`Id`（GUID）。`Id` 有公开 setter 且会重新注册——重建节点可接管旧 GUID，依赖/引用因此存活（#48 工坊转本地即靠此）。
+- **层级即文件系统**：组名 = 磁盘目录名；`FullFilePath` 由组链拼出。改名/移动节点同步改磁盘。启动时树以 `.addonroot` 存档为准，纯磁盘手术不会转换节点类型。
+- **全局优先级** `PriorityInHierarchy` = 自身 + 全部祖先组优先级之和；冲突时游戏加载更高优先级同名文件。
+- 容器逻辑统一在 `AddonNodeContainerService.cs`（唯一命名、按名/路径查找、移动通知）。注意 `AddonGroup` 无公开 `Nodes` 属性（那是 `IAddonNodeContainer` 显式实现），公开子集合是基类 `AddonNode.Children`；`AddonRoot.Nodes` 是公开的。
+- 删除语义三档：普通「删除」= 节点+文件进回收站（Delete 键绑此）；「永久删除」绕过回收站、单独确认；`DestroyAsync()` 只移除节点不删文件，`DestroyWithFileAsync()` 连文件回收，`DestroyPermanentlyAsync()` 永久删。
 
-每个节点类有对应 `*Save` 纯数据类，通过 `TypeNameHandling.Auto` 做多态 JSON 序列化：
+### 2.3 磁盘布局与持久化
 
-| 运行时类型 | Save 类 |
-|---|---|
-| `AddonNode` | [AddonNodeSave.cs](FireAxe.Core/AddonNodeSave.cs) |
-| `AddonGroup` | [AddonGroupSave.cs](FireAxe.Core/AddonGroupSave.cs)（含 `Children`、`EnableStrategy`） |
-| `VpkAddon` | [VpkAddonSave.cs](FireAxe.Core/VpkAddonSave.cs) |
-| `WorkshopVpkAddon` | [WorkshopVpkAddonSave.cs](FireAxe.Core/WorkshopVpkAddonSave.cs) |
-| `RefAddonNode` | [RefAddonNodeSave.cs](FireAxe.Core/RefAddonNodeSave.cs) |
-
-序列化入口在 [AddonRoot.cs](FireAxe.Core/AddonRoot.cs)：`CreateSave()` / `LoadSave()` / `Serialize()` / `Deserialize()`。
-
-仓库目录里生成：`.addonroot`（主数据）、`.addonrootversion`、`.addonrootdir/caches|backups`。
-
-> **新增字段时务必做向后兼容**，参考 `WorkshopVpkAddonSave.AutoUpdateStrategy` 这种在 `set` 里做迁移的写法。
+- **工坊模组**在磁盘上是目录 `<Name>.workshop/`，内含 `.workshop` 元文件（`PublishedFileId`、`TimeUpdated`、`CurrentFile`）、当前 VPK 及可能的冗余旧 VPK/下载临时文件。
+- **本地模组**是裸文件 `<Name>.vpk`；同名关联预览图可放在旁边。
+- **仓库目录**（用户选的模组库目录）里生成：`.addonroot`（主存档）、`.addonrootversion`、`.addonrootdir/caches|backups`。
+- 存档：每节点类对应 `*Save` 纯数据类，Newtonsoft `TypeNameHandling.Auto` 多态 JSON；入口 `AddonRoot.CreateSave()/LoadSave()/Serialize()/Deserialize()`。**新增字段必须向后兼容**（旧存档缺字段要能读，参考既有 `*Save` 里的迁移写法；#52 的忽略版本字段即 nullable 新字段的范例）。
+- **应用数据**：`Documents/FireAxe/`；设置 `Documents/FireAxe/Settings.json`；日志 `Documents/FireAxe/Logs/Log.txt`（Serilog 按日滚动、保留 7 份）。日志不记 key、不记带 key 的 URL。
+- 设置中的秘密（Steam API key、代理密码）以 `dpapi:` 前缀密文存 `Settings.json`，见 §5.3。
 
 ### 2.4 核心工作流
 
-1. **打开/建立仓库**：`File → Open Directory` 后 `MainWindowViewModel` 创建 `AddonRoot` 绑定用户目录。
-2. **导入模组**：
-   - 本地 VPK：放进目录后 `File → Import`，生成 `LocalVpkAddon`。
-   - 创意工坊：右键 `New → Workshop Addon`，填 item id 或链接，`WorkshopVpkAddon` 自动下载。
-3. **下载**：[DownloadService.cs](FireAxe.Core/DownloadService.cs) 封装 `Downloader` 库，支持断点续传、并发限制、进度/速度上报。
-4. **组织与启用**：创建 `AddonGroup` 嵌套分组；`AddonGroup.EnableStrategy` 支持 `None/Single/SingleRandom/All`。
-5. **Push（最核心操作）**：[AddonRoot.Push()](FireAxe.Core/AddonRoot.cs)（约 754 行起）流程：
-   1. 校验游戏路径（[GamePathUtils.cs](FireAxe.Core/GamePathUtils.cs) 可自动从注册表/SteamLibrary 找）。
-   2. 删除 `left4dead2/addons` 里旧的 `fireaxe_link_*.vpk` 符号链接。
-   3. 读现有 `addonlist.txt`（ValveKeyValue 解析），保留非 FireAxe 管理的条目。
-   4. 遍历所有「层级内启用」的 VPK，用 `File.CreateSymbolicLink` 建符号链接指向真实 VPK。
-   5. 按全局优先级降序重写 `addonlist.txt`。
-   - ⚠️ 这就是为什么 README 强调需要 **NTFS**（能建符号链接）。
-6. **检查系统（Check）**：
-   - `AddonRoot.Check()` 对每个节点跑 `OnCheck`/`OnPostCheck`，产出各种 `AddonProblem`。
-   - VPK 冲突检测 [AddonConflictUtils.cs](FireAxe.Core/AddonConflictUtils.cs)：读取所有启用 VPK 条目，按「全局优先级分组」，找出同优先级内同名文件冲突。条目读取结果有缓存（按完整路径+修改时间+大小），未变化的 VPK 不重复读。
-   - ⚠️ **检查只读**（2026-12-03 起，见 4.3）：Check 本身**不下载任何文件**。工坊物品缺文件标记 `AddonDownloadRequiredProblem`（需要下载）、仅有新版本标记 `AddonUpdateAvailableProblem`（存在更新）、详情获取不到标记 `AddonDetailsUnavailableProblem`（无法获取详情）；下载一律由用户点「立即下载更新」手动触发（或开启默认关闭的设置「检查时自动下载」）。预览图只在本地缓存缺失时才拉取。
+1. **打开仓库**：`MainWindowViewModel` 创建 `AddonRoot` 绑定用户目录；首帧先出、初始 Check 延后（性能三步，§4）。
+2. **导入**：本地 VPK 放进目录后 Import 生成 `LocalVpkAddon`；工坊填 item id/链接生成 `WorkshopVpkAddon` 并下载；拖拽 `.vpk`/压缩包到主窗口浏览器区亦可（压缩包每包建同名目录、剥单层顶层文件夹、条目路径消毒防穿越）。从 Bandizip 等软件直接拖出的虚拟文件不支持（Hadwin 已接受以拖压缩包覆盖，勿再提原生 OLE 方案）。
+3. **下载**：`DownloadService.cs` 封装 Downloader，并行分块、断点续传、并发信号量 5、进度/速度上报。
+4. **组织与启用**：`AddonGroup.EnableStrategy` 支持 `None/Single/SingleRandom/All`。
+5. **Push（最核心）**：`AddonRoot.Push()` 校验游戏路径（`GamePathUtils.cs` 可从注册表/SteamLibrary 找）→ 删 `left4dead2/addons` 旧 `fireaxe_link_*.vpk` 符号链接 → 读 `addonlist.txt`（ValveKeyValue）保留非 FireAxe 条目 → 为层级内启用的 VPK 建符号链接 → 按全局优先级降序重写 `addonlist.txt`。需要 NTFS。Push 已移出 UI 线程；成功弹窗显示链接文件数与总大小（设置可关成功提示，失败照弹）。
+6. **检查（Check）只读**：`AddonRoot.Check()` 对每节点跑 `OnCheck`/`OnPostCheck` 产出 `AddonProblem`。**Check 本身不下载任何文件**：缺文件标「需要下载」、仅有新版本标「存在更新」、详情拿不到标「无法获取详情」；下载由用户手动触发（或默认关闭的「检查时自动下载」设置）。预览图只在本地缓存缺失时拉取。VPK 冲突检测 `AddonConflictUtils.cs` 按全局优先级分组找同名文件冲突，条目清单有缓存（路径+修改时间+大小）。架构 Part B 已把 Check/Import/冲突/工坊检查拆成 scan/apply 两段（`WorkshopCheckScanner.cs`、`ImportScanner.cs` 等），改检查逻辑先看对应 Scanner 与其测试。
 
 ---
 
-## 3. 构建环境与踩坑记录
+## 3. 构建、测试、发布与 CI
 
-### 3.1 环境现状
+### 3.1 本地构建
 
-- **.NET SDK**：已安装 10.0.102（最初本机只有运行时无 SDK）
-- **已确认可构建**：`dotnet build FireAxe.sln` 0 错误（仅 1 个依赖漏洞警告）
+```bash
+dotnet build FireAxe.sln                 # 全解决方案
+dotnet build FireAxe.GUI/FireAxe.GUI.csproj -c Release   # 只 GUI，更快
+dotnet run --project FireAxe.GUI
+```
 
-### 3.2 踩坑记录（按时间顺序）
+- 需要 .NET 10 SDK。Windows 上构建前确认无 `FireAxe.exe` 残留进程锁文件（`MSB3026/MSB3021`）；后台启动测试后回收进程。
+- Linux 上也能编译 GUI Release（查编译/XAML 错误），但 Windows 视觉/运行/DPAPI 真路径只能真机验。Linux 交叉发布时图标是 Git LFS 指针，需 `-p:ApplicationIcon=` 覆盖（约 17 KB 体积偏差）。
+- 已知无害警告：`CA1416`（DPAPI Windows-only 调用，应用本就 Windows-only 且有异常守卫）、`RXUIBIND002`。`NU1903`（Tmds.DBus.Protocol）是 Linux 传递依赖问题，Avalonia 升级后状态未复核，勿凭旧结论断言。
 
-1. **无 .NET SDK**：最初 `dotnet --list-sdks` 为空，只有 .NET 8 运行时。项目目标 `net10.0`，需装 .NET 10 SDK。用户用 `.exe` 安装器装了 10.0.102。
+### 3.2 测试
 
-2. **winget 损坏**：`winget` 退出码 `0x8a150001`（内部错误），无法用 winget 安装。
+```bash
+dotnet test FireAxe.Core.Tests --configuration Release
+```
 
-3. **Schannel 证书损坏**：PowerShell/curl/winget 的 HTTPS 全部失败（`SEC_E_NO_CREDENTIALS 0x8009030E`），但 **Node.js 自带 OpenSSL 证书栈可正常联网**。下载 .NET 相关文件时用 Node 绕过。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵、scan/apply、存档往返、Push、#52 planner 等。
+- **已知环境问题**：在 AI 的 Linux VM 上 testhost 反复挂起，本地常跑不出 xUnit 结果。跑不出来就明说，靠 CI（pre-release 工作流含 Test 步骤）与 Hadwin 本地构建验证，**禁止声称本地测试通过而实际没跑**。
+- 写测试时对着代码现状写；改不可见重构要加回归测试。
 
-4. **Git LFS 图标劫持（关键）**：`.gitattributes` 把 `*.ico *.png *.asset` 等配置为 `filter=lfs`。本地工作区（非完整 git 仓库，无 `.git`）里这些文件只是 LFS **指针文本**（约 130 字节），真实二进制没被拉下来。导致编译报 `CS7065: 图标流不是预期格式`。
-   - 受影响文件共 8 个（`AppLogo.ico`、`avalonia-logo.ico`、`HalfLife2.asset`、`..._ReadMe.asset`、`MainWindow.png` 等）。
-   - **修复**：用 Node 从 `https://media.githubusercontent.com/media/HadwinOFE/FireAxe/main/<路径>` 拉取真实内容，并逐一用 sha256 校验。
+### 3.3 发布与 exe 瘦身现状（`6b3a8b1`）
 
-5. **残留进程锁文件**：`dotnet build` 报 `MSB3026/MSB3021 文件被 FireAxe 进程锁定`。原因是崩溃窗口或后台启动的 `FireAxe.exe` 还活着，锁住 `bin\Debug\net10.0\FireAxe.exe`。**编译前必须先确保无 FireAxe.exe 残留进程**。
+发布命令（CI 同款）：
 
-以下为 **2026-12-03 晚间**（预发布 pre.1–pre.13 迭代期）新增的坑，前车之鉴：
+```bash
+dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
+  -p:PublishReadyToRun=true -p:PublishSingleFile=true -o publish/win-x64
+```
 
-6. **`.gitignore` 的 `*.manifest` 吞文件**：VS 默认 `.gitignore` 含 `*.manifest`，`FireAxe.GUI/app.manifest` 因此从未进仓库，CI 报 `CS1926` 而本地构建一切正常（pre.1 失败）。**规律：文件本地存在、CI 说不存在，先查 ignore 规则。**
+只改了 `FireAxe.GUI.csproj` 的条件属性（日常 Debug/Release 构建不受影响）：
 
-7. **`IncludeSymbolsInSingleFile` 在现代 .NET 不可用**：该属性在 .NET 5+ 报 `NETSDK1142`（pre.3 失败）。单文件发布排除符号的正确做法：`IncludeNativeLibrariesForSelfExtract` + 条件化的 `DebugType=none`/`DebugSymbols=false`。**规律：加 MSBuild 属性前，先核对目标框架版本是否支持，不要凭旧知识。**
+- 单文件时：`IncludeNativeLibrariesForSelfExtract=true`、`PublishReadyToRunComposite=false`；另有 Target 在打包前剥离 `.pdb`（新版 Skia/HarfBuzz 原生包带 PDB，`DebugType=none` 挡不住、单文件又不收符号，不剥会散落在 exe 旁）。
+- 单文件 + 自包含时：`PublishTrimmed=true`、`TrimMode=partial`、`TrimmerSingleWarn=false`、`SatelliteResourceLanguages=en;zh-Hans`。`BuiltInComInteropSupport` 保持 true（保无障碍/剪贴板/拖拽）。
+- 实测（本地交叉发布口径）：exe **184.75 → 90.41 MB（−51%）**，zip **74.06 → 38.31 MB（−48%）**。Hadwin 真机冒烟已报正常（2026-12-10，日志无裁剪相关崩溃）。
+- **trim 警告（IL2026/IL2057/IL2072 等）是预期内的**：Newtonsoft 反射序列化、反射绑定、ViewLocator 等在 partial 模式下所在程序集未被裁，风险低；但这正是发布版要真机冒烟（冷启动、绑定更新、主题/语言、设置保存、对话框、剪贴板、DPAPI、下载、拖拽、Push）的原因。无 IL2104。
+- 未采用：单文件压缩（只减落盘、zip 几乎不变，还付启动解压代价）；NativeAOT（Newtonsoft 硬阻断，需先迁 System.Text.Json 源生成）；框架依赖版（要用户装 .NET 10）。冷启动因关 composite 理论上多几十到一两百毫秒现编译，未真机量化，裁剪减负可能抵消。
 
-8. **`Directory.Build.props` 只能有一个 PropertyGroup**：预发布工作流用 PowerShell 以 `$props.Project.PropertyGroup.Version` 读版本号；一旦出现第二个 `PropertyGroup`，该表达式返回数组并拼出带空格的标签 `v0.7.3 -pre.5`，GitHub 以 422 拒绝建 Release（pre.5 失败）。条件化设置写在元素自身的属性上，不要新开 PropertyGroup。**规律：重构任何配置文件前，先查清所有解析它的消费者。**
+### 3.4 CI / pre-release 工作流
 
-9. **`ReadOnlyObservableCollection<T>.CollectionChanged` 是 protected**：直接订阅报 `CS0112`（pre.9 失败）。须通过接口订阅：`((INotifyCollectionChanged)collection).CollectionChanged += handler`。
+`.github/workflows/pre-release.yml`（唯一工作流）：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → PowerShell 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → `dotnet test FireAxe.Core.Tests -c Release` → 上述 publish → zip → 建 prerelease。
 
-10. **GitHub App 无 Workflows 权限**：经 API（连接器）创建/修改 `.github/workflows/` 下任何文件都会 403（删除却可以）。工作流文件的创建与修改只能由用户在 GitHub 网页端粘贴完成，AI 只能提供可直接粘贴的完整内容。
-
-11. **Steam 两个工坊详情接口的字段方言不同（代价最大的一课）**：旧接口 `ISteamRemoteStorage/GetPublishedFileDetails` 返回 `consumer_app_id`；带 Key 的 `IPublishedFileService/GetDetails` 返回的是 `consumer_appid`（少一个下划线），且下载地址可能放在 `url` 而不是 `file_url`。解析器只认旧拼写时，GetDetails 的**全部**结果被误判无效（pre.12 回归：无法获取详情的物品从 11 个暴涨到约 250 个）。**规律：解析任何外部 API 前，必须拿真实响应样本逐字段核对，禁止假设两个接口字段一致；解析器要兼容两种拼写。**
-
-12. **旧的无 Key 接口会系统性误报**：它对固定的 11 个工坊物品**每次**都返回 result 9（not found），与网络无关。这类物品拿不到 `file_url`/`time_updated`，检查与下载会静默无反应。**规律：「接口说不存在」不是事实，必须有第二信源（带 Key 接口或页面存在性）交叉验证。** 这正是后来加 Steam API Key 支持的原因。
-
-13. **「检查」曾经带破坏性副作用**：旧 Check 在元数据缺失/版本不一致时会**静默下载整个 VPK**，且每次检查重拉全部预览图，实测把用户下行带宽跑满。已按第 6 条所述改为只读检查。**规律：读操作禁止带副作用，下载等写操作必须显式触发。**
-
-14. **异步任务守卫会吞掉后续请求的标志位**：`CheckDownloadAsync` 的「任务在跑就复用」守卫把强制下载请求交给了一个已完成但未清理的旧任务，`forceDownload` 被静默丢弃，表现为「点立即下载毫无反应」。**规律：复用缓存任务前必须先判断 `IsCompleted`，已完成的任务视同不存在。**
-
-15. **WeakReference 缓存不能当数据源**：工坊详情曾走 WeakReference 缓存，会话内不刷新，导致检查结果不可复现。缓存只能加速，不能作为事实来源；检查路径必须取新鲜数据，失败才回退缓存。
-
-16. **Avalonia 11.3 的 `IStorageItem` 没有 `TryGetLocalPath()`**：拖放/存储文件取本地路径要用 `file.Path.LocalPath`，非本地结果交给下游 `File.Exists` 过滤（pre.16 失败，`CS1061`）。另注意 `DragEventArgs.Data` / `DataFormats.Files` 在 11.3 仍可用但已标过时（`CS0618`），后继是 DataTransfer API。
-
-17. **库的实时文档可能写着尚未发布的 API**：SharpCompress 仓库 master 分支的 USAGE.md 写的是 `ArchiveFactory.OpenArchive`，但已发布的 1.0.0 包里只有经典的 `ArchiveFactory.Open`（pre.18 失败，`CS0117`）。**规律：新依赖的 API 以发布包本身为准——nuspec 里带有构建提交 SHA，按该 SHA 读到的源码才是事实，仓库当前文档只能作参考。**
-
-### 3.3 本地调试数据
-
-程序默认会打开某个本地目录（日志显示 `D:\Games\L4Dmods\...`），该目录里有用户实际的模组数据。
+- **经 API/连接器不能创建或修改 `.github/workflows/` 下文件**（403，见 §5.7）；只能给 Hadwin 可粘贴内容走网页 UI，或经他授权用他的 Chrome 操作。删除工作流文件 API 却能成功——删前务必警告。
+- 没有 Actions 状态/日志的连接器工具；查运行结果走 Hadwin 的已登录 Chrome。云端浏览器未登录 GitHub 时私有仓库页面是 404，不要据此断言仓库不存在。
 
 ---
 
-## 4. 已完成改动清单
+## 4. 近期已落地工作（2026-12-05 → 12-10）
 
-以下改动均已编译通过（0 错误）并运行冒烟验证（进程存活、无 XAML 崩溃）。
+更早的（pre.6–pre.20：列表虚拟化、单文件发布、检查只读化、Steam API Key + DPAPI + 测试门、拖拽/压缩包导入等）见 git 历史与旧版要点已并入 §2/§5，此处不重复。
 
-### 4.1 环境修复
+### 4.1 功能与修复
 
-- 修复 8 个 Git LFS 指针文件为真实二进制（见 3.2.4）。
+- **#48 工坊转本地**：作者删帖但本地 VPK 还能用的模组，可原地转 `LocalVpkAddon`（同组重建节点、接管旧 GUID、移 VPK、复制预览图为同名关联图、回收 `.workshop` 目录、存档保留 `FormerPublishedFileId` 并在属性面板显示「原项目ID」可复制行）。入口：属性面板按钮、右键「更多」批量转换、问题提示。**不要**把预览图塞进 VPK 做 `addonimage.jpg`（Hadwin 明确拒绝）。
+- **#39 来源徽章 + 分组计数**：工坊模组显示官方 Steam 图标（本地无徽章、引用跟随目标），瓷砖内右下 16px、网格在右侧状态区；分组计数为递归 `(启用/总数)`。两个设置开关：徽章默认开、计数默认关。
+- **#4 集合链接**：集合链接曾被误下为假 VPK。定案 A+B：拒绝并打问题标记 + 单项入口自动路由集合流程。判定只认权威信号：`file_type==2`，或 file_url 在 `images.steamusercontent.com` 且文件名非 `.vpk`（含空）。**`num_children` 不能用**（也计普通模组依赖）。集合检测测试样本用 `549542901`，不要用 Hadwin 自己的集合。
+- **#46+#44 Push 反馈**：成功弹窗显示文件数+总大小，设置「显示推送成功提示」默认开。
+- **#52 工坊更新汇总 + 已忽略管理**：仅目录打开首检/手动检查全部后弹窗（前 10 + 总数，[全部更新][稍后][忽略此版本]，Esc/关闭=稍后、默认焦点稍后）；忽略按 `TimeUpdated` 版本持久化、标记保留、新版本再提示；工具菜单「已忽略的工坊更新」非模态管理窗（多选取消忽略/立即更新/定位/开工坊页）。可读性改版 `31a90a9` 已落地，视觉检查待确认（§6）。
+- **框选**：空白拖拽框选（4px 阈值、Ctrl/Shift 并集、Esc 恢复、单选模式禁用、触摸/笔忽略）；瓷砖虚拟化视图按均匀格几何可选未实现项+边缘自动滚动，网格只选滚入视口的行（已接受的限制）。
+- **选区轮廓**：hover/选中背景圆角 15（与卡片 12 同心）、相邻感知逐角圆角、凹角补片层、资源管理器/属性面板外框圆角 16、选区残留修复（刷新/搜索后与可见节点取交集）。
+- **永久删除**与分组预览文件夹徽章；启用状态图标颜色（绿/橙/灰语义色）。
+- **addoninfo 容错解析**：警告日志带 VPK 路径并区分恢复/彻底失败。
 
-### 4.2 UI 现代化改造（分阶段）
+### 4.2 性能、架构、外观
 
-**阶段 A：设计令牌体系** — 重写 [CommonResources.axaml](FireAxe.GUI/Assets/CommonResources.axaml)
-- 建立 Light/Dark 双主题语义色令牌：`color_text` / `color_text_secondary` / `color_surface` / `color_surface_2` / `color_surface_3` / `color_border` / `color_accent` / `color_success|warning|danger`（及 `_subtle` 变体）。
-- 新增圆角令牌（`radius_sm/md/lg`）、阴影令牌（`boxshadow_sm/regular/lg`）、间距令牌。
-- 保留旧 `brush_*` key 做别名，兼容未迁移的现有绑定。
+- **老机器性能三步**：八阶段 `[Perf]` 启动计时日志 → 延后初始 Check（首帧先出）→ addoninfo 缓存、图片后台解码、缩略图磁盘缓存。Hadwin 实测变快。**性能模式开关已取消，勿再提**（几乎无可关特效）。
+- **架构**：Part A 建 `FireAxe.Core.Tests`（期间修了 `AddonRoot.DisposeAsync` 只释放首个顶层节点的 bug）；Part B B0–B3 把 CheckFiles/Import/冲突/工坊检查拆 scan/apply。
+- **外观**：字阶、颜色令牌清理、Ursa 引入（二次窗口/对话框统一，旧对话框包已删；删除确认 Yes 红/No 蓝仅限模组/永久删除）、设置窗 Ursa Form、瓷砖解码降宽 + 自研虚拟化面板（设置里有旧 WrapPanel 回退开关）。窗口保持普通窗口；Toast/Form 只在有用处试点。
+- **Avalonia 12 升级**（2026-12-09）：Avalonia 12.1.6 + Semi 12.1.0.2 + Ursa 2.3.2 + ReactiveUI.Avalonia 12.1.9。拖放改 DataTransfer、Watermark→PlaceholderText、ReactiveUI 28 适配（`RxVoid`、`MultipleDisposable` 等，见 `GlobalUsings.cs`）。Fluent2 是 Semi 替代品而非叠加，Hadwin 未选，勿擅自换主题。
 
-**阶段 B：主窗口布局现代化** — 重写 [MainWindow.axaml](FireAxe.GUI/Views/MainWindow.axaml)
-- 顶部传统 `Menu` 下拉菜单 → 现代工具栏（品牌 logo + 文件/工具/操作/帮助四个下拉按钮 + 右侧突出 Push 主按钮）。
-- 底部整合为现代状态栏（检查按钮、问题计数、上次推送时间，语义色）。
+### 4.3 动画与闪烁（2026-12-10）
 
-**阶段 C：视觉重塑**
-- [App.axaml](FireAxe.GUI/App.axaml)：新增 `Border.Card`、`Border.Panel`、`Button.Primary`、`Button.Ghost` 样式，`Border.Level1` 改用令牌。
-- [AddonNodeExplorerView.axaml](FireAxe.GUI/Views/AddonNodeExplorerView.axaml)：容器边框令牌化，节点卡片加圆角/阴影/hover+selected 动效。
-- [AddonNodeView.axaml](FireAxe.GUI/Views/AddonNodeView.axaml)：标题图卡升级为 Card，问题面板用语义色淡底。
-- [AddonTagView.axaml](FireAxe.GUI/Views/AddonTagView.axaml)：标签改为现代 chip（浅底+细边框+圆角）。
-- [AddonNodeEnableButton.axaml.cs](FireAxe.GUI/Views/AddonNodeEnableButton.axaml.cs)：启用状态颜色从硬编码 `Colors.Lime/Orange/Gray` 改为令牌语义色。
-- [AddonRefView.axaml](FireAxe.GUI/Views/AddonRefView.axaml)：跳转按钮加圆角 + hover 反馈。
+- 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
+- 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
+- 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
 
-**阶段 D：hover 圆角修复（最近一次）**
-- 根因：Semi 主题按钮模板里 hover 背景画在内层 `ContentPresenter`，而 `CornerRadius` 之前只设在外层 `Button`，导致 hover 灰块直角。
-- 修复：给 `Button.Primary`、`Button.Ghost`、`Button.HeaderButton`、`Button.JumpButton` 的内层 presenter 补上与外层一致的 `CornerRadius`。
+### 4.4 秘密存储（2026-12-10，`5385a4f` + `92220c7`）
 
-### 4.3 2026-12-03 晚间改动（Fireaxe-Next 阶段，pre.6–pre.13 实测通过）
-
-- **列表虚拟化**（`878b09f`）：`AddonNodeExplorerView` 去掉外层 ScrollViewer，网格视图改 `VirtualizingStackPanel`；瓦片视图未虚拟化（Avalonia 无虚拟化 WrapPanel，待决策）。
-- **单文件发布**（`4ccf3e7`）：`ExportedAssets` 改为内嵌程序集资源（顺带根治遗留问题 1 的 `HalfLife2.asset` 缺失），`publish.py` 与预发布工作流均产出单个 exe。
-- **VPK 冲突条目缓存**（`7ef6f7d`）：按路径+修改时间+大小缓存条目清单，未变化不重读。
-- **Push 移出 UI 线程**（`6a89f48`）：`Task.Run` 包裹；Check/Import 因写 UI 绑定集合未做同样处理，留待 Core 层扫描/应用拆分重构。
-- **检查只读化三刀**：预览图仅缓存缺失时拉取（`747dab8`）；Check 只标记不下载 + 默认关闭的「检查时自动下载」设置 + 手动下载命令（Core `88fb72f`、GUI `c09df60`）；自动重下指数退避 30s→2m→10m→30m（`6cbaaa7`）。
-- **问题标记拆分**：缺文件=「需要下载」、仅有新版本=「存在更新」、详情拿不到=「无法获取详情」三个独立 Problem 类型（`51016b8`、`6619eb6` 等）；「立即下载更新」按钮仅在物品带标记时显示（`de37be4`）。
-- **日志目录迁移**（`5df06eb`）：Serilog 输出从程序当前目录改为 `文档/FireAxe/Logs`。
-- **Steam API Key 支持**（Core `700584f`、GUI `08e8c31`）：设置中填入 Key 后优先走 `IPublishedFileService/GetDetails`，失败回退旧接口；解析器兼容两种字段方言（`5d8cfda`，见 3.2 第 11 条）。Key 的 DPAPI 加密与测试门已于 2026-12-04 完成，见 4.4。
-
-### 4.4 2026-12-04 改动（pre.14–pre.20 实测通过）
-
-- **Steam API Key 的 DPAPI 加密**（`dcd0b89`）：GUI 层 `AppSettings` 用 `ProtectedData`（CurrentUser 范围）加密后以 `dpapi:` 前缀存入 `Settings.json`；旧明文首次加载自动迁移，解密失败降级为无 Key，不崩溃；Core 不动。
-- **密钥测试门**（Core `8dc7ba4`、测试物品 `f529c51`、GUI `8285aac`）：起因是用户误改一位 Key 后，坏 Key 收到 Steam 的 HTML 拒绝页，逐物品回退又拖垮了旧接口。现 Key 须先在设置窗口点「测试密钥」通过（探针物品 `2121557118`）；`AppSettings` 保存已验证 Key 的 SHA-256 哈希，改动 Key 即失效；检查只通过 `EffectiveSteamApiKey` 拿到已验证的 Key。GetDetails 改为先查 HTTP 状态码再解析，被拒的 Key 按哈希在进程内熔断。
-- **拖拽导入（上游 #36）**（`ccefe5f`，修复 `2851530`）：把 .vpk 文件拖到主窗口的浏览器区即复制进当前组并走导入流程；仅主窗口启用（`IsFileDropImportEnabled` 样式属性），选取器窗口不启用；同名文件跳过不覆盖。
-- **拖入压缩包解压导入**（`64b3337`，API 修复 `4831222`，细节完善 `1edde43`）：.zip/.rar/.7z 经 SharpCompress 1.0.0（GUI 层引用）解压出 .vpk 后导入。保留包内目录层级（`Import` 本就按目录树建组，Core 零改动）；全部条目同属一个顶层文件夹时自动剥一层；条目路径先消毒防穿越；先解压为临时名、成功后改正式名。每个包在当前组下建以包名命名的目录（已存在则合并，一个文件都没落地则自动删除空目录）；解压进度经浏览器视图模型的 `DropImportStatusText` 显示在主窗口状态栏，结束自动清空。从 Bandizip 等压缩软件里直接拖出的文件是虚拟文件（`FileGroupDescriptor`/`FileContents`），Avalonia 无现成接口，仍不支持；用户已选择以「拖压缩包」覆盖该场景。
+定案与实现见 §5.3。掩码格式 Hadwin 纠正过：**不用字面省略号**，首尾各 2 字符 + 星号填满真实长度（32 位 key 显示 28 个星号），输入框已加宽。
 
 ---
 
-## 5. 关键文件定位地图
+## 5. 关键坑（根因 + 正确做法）
+
+### 5.1 构建配置
+
+- **MSBuild 属性先核对目标框架支持**：`IncludeSymbolsInSingleFile` 在 .NET 5+ 不支持（NETSDK1142），凭旧记忆添加直接打挂 publish。单文件防 PDB：`IncludeNativeLibrariesForSelfExtract` + 条件 `DebugType=none`/`DebugSymbols=false` + csproj 里的 PDB 剥离 Target。
+- **`Directory.Build.props` 只能有恰好一个 PropertyGroup**：工作流 PowerShell `$props.Project.PropertyGroup.Version` 读版本，第二个组使其变数组、产出带尾随空格的非法 tag。条件设置写在该唯一组内元素自身上。**改任何配置文件结构前，先查所有解析它的消费者。**
+- **`.gitignore` 的 `*.manifest`**（VS 模板）曾把 `FireAxe.GUI/app.manifest` 挡在仓库外：本地过、CI 报 CS1926。文件本地有、CI 说缺失，先查忽略规则。
+- **`ReadOnlyObservableCollection<T>.CollectionChanged` 是 protected**，直接订阅 CS0112；经 `((INotifyCollectionChanged)collection).CollectionChanged` 订阅，Rx FromEventPattern 的 add/remove 里同样 cast。
+- **Git LFS 指针**：`*.ico/*.png/*.asset` 等是 LFS；非完整克隆里它们只是约 130 字节指针文本，会报图标格式错误（CS7065）。本地构建报此类错先查是不是指针文件。
+- **残留进程锁 exe**：见 §3.1。
+
+### 5.2 Steam API
+
+- **双言字段**：旧 `ISteamRemoteStorage/GetPublishedFileDetails` 返回 `consumer_app_id`；带 key 的 `IPublishedFileService/GetDetails` 返回 `consumer_appid`（少一划线），下载 URL 可能在 `url` 而非 `file_url`。解析器必须两种都认——只认旧名曾使约 250 项全判 invalid（pre.12 回归，直接催生 §7 的调查规矩）。Core 测试含方言矩阵，改解析先跑它。
+- **「接口说不存在」不是事实**：旧接口对固定一批物品恒返回 result 9。须第二信源交叉验证（带 key 接口或工坊页面存在性）；拿不到详情要打「无法获取详情」标记，不许静默无反应。
+- **坏 key 熔断**：Steam Web API key 是 32 位十六进制；坏 key 收到 HTML 拒绝页。key 须先在设置里「测试密钥」通过（探针物品 `2121557118`），检查只用 `EffectiveSteamApiKey`；被拒 key 按哈希进程内熔断。改这条链路前先理解测试门，勿绕过。
+- **读操作禁止副作用**：Check 曾静默下载整包 VPK、每检重拉预览图跑满带宽。下载必须显式触发；WeakReference 缓存不能当数据源，检查取新鲜数据、失败才回退缓存；复用缓存任务前先判 `IsCompleted`，否则强制下载标志会被吞。
+- 集合判定与测试样本见 §4.1 #4。
+
+### 5.3 DPAPI / 秘密
+
+- 定案：Steam API key 继续 **DPAPI CurrentUser**（`dpapi:` 前缀密文存 `Settings.json`），不加口令/Hello——key 低-中敏感（不能登录/交易，泄露主要是配额与归责，可撤销重发）。DPAPI 防翻文件、分享/同步泄露、其他非管理员用户、离线拆盘；**防不了同用户恶意程序与管理员**，同边界方案（Credential Manager 等）收益为零。app entropy 收益边际，勿加。
+- 实现红线（都曾是真 bug）：①解密失败**保留密文原文** + 提示重输，绝不静默清零再自动保存覆盖（同步场景会永久丢 key）；只有用户显式替换/清除才丢弃密文。②设置 UI 不得明文展示 key：掩码背景不可选中/复制，点击才从零输入，Esc 取消，空草稿保留原 key，有「清除密钥」按钮；测试先提交草稿，保证测的与记哈希的是同一把。③代理密码同等 DPAPI 加密、旧明文自动迁移、解密失败同样保密文。
+- 任何密码/key/ID 不进聊天、不进文件、不进日志。
+
+### 5.4 BrushTransition 闪烁（动画相关必读）
+
+两个叠加根因，改任何 hover/选中/按钮背景过渡前先想清楚：
+
+1. Semi 填充画刷把不透明度放在 `Brush.Opacity` 上（颜色不透明）；`BrushTransition` 把颜色 alpha 与画刷 Opacity 分别插值，有效 alpha 中途过冲数倍 → hover 闪一下再落回。
+2. `Transparent` 本身是**白色**（alpha 0 的白）；从它过渡到深色面，中途合成出亮斑（暗色主题最明显）。
+
+修法（已全界面落地）：用「alpha 写进颜色、Opacity=1」的等效令牌（如 `color_item_hover`/`color_item_pressed`、覆盖 Semi `ButtonDefault*Background` 键）；静息态用同 RGB、alpha=0 的令牌（如 `color_surface_3_transparent`），使过渡只插值单一 alpha 通道、单调变化。新增带过渡的表面时审计静息背景，勿只修被报的那一处。另：按钮前景色过渡会把「命令未解析的禁用灰→蓝」动画出来（面板蓝字灰→蓝即此），前景不要加过渡。
+
+### 5.5 Avalonia / Semi / Ursa
+
+- **颜色令牌只许 `DynamicResource`**：`StaticResource` 引主题色在切换主题时不刷新；`FindResource` 查不到主题字典里的令牌（启用图标无色即此，改 XAML DynamicResource 修）。
+- **`Application.Styles` 加载早于 `Application.Resources`**：Styles 里不能 `StaticResource` 引 CommonResources 令牌（会 not found 甚至启动崩，pre37 教训）；Styles 层圆角/阴影用字面量，颜色用 DynamicResource。
+- **Semi 按钮 hover 背景画在内层 `ContentPresenter`**：只给外层 Button 设 CornerRadius 会出现 hover 直角块，presenter 要补同圆角。检查 hover/选中/按下各状态的形状语言是否一致，不只看静息态——Hadwin 对这类不一致极敏感（方角 hover、选区接缝、凹角尖角都是他逐个抓出来的）。
+- **Ursa `CustomDialogWindow` 标题叠在内容上**：内容从 y=0 起、窗口 Padding 未绑内容区、DialogOptions 无标题高选项；项目 `CreateDialogContent` 必须自己预留标题高（Margin `(24,56,24,24)`，一处修全部四对话框）。MessageBox 路径无此问题。Ursa 显式 `FormItem` 不会从内层控件复制 Label，标签要写在 FormItem 本身上。
+- 阴影过渡类名是 `BoxShadowsTransition`（不是 BoxShadowTransition），写错级联出「No precompiled XAML」；`Button` 没有 `BoxShadow` 属性；控件级 Styles 里嵌套 selector `^` 需完整类型选择器。
+- Avalonia 11.3 的 `IStorageItem` 无 `TryGetLocalPath()`（用 `file.Path.LocalPath`）；12 已有 DataTransfer 拖放 API，改拖放按 12 写并核对已发布包。
+- 属性面板淡入走渲染线程合成（`Motion.cs`），因为 UI 线程逐帧改 Opacity 会被面板重建吃帧；改动画先读 `Motion.cs` 与开关语义（总开关/子开关/取消恢复全不透明）。
+
+### 5.6 依赖 API 核实
+
+**新依赖/新版本 API 必须对已发布包核实，不能信仓库活文档**（SharpCompress master 文档写 `ArchiveFactory.OpenArchive`，已发布 1.0.0 只有 `Open`，pre.18 CS0117）。包的 nuspec 带构建 commit SHA，该 tag 源码才是真相。Ursa 同理（1.15.1 无 SettingsCard 之类，勿凭印象用不存在的控件）。
+
+### 5.7 GitHub 连接器（如经 Muse 连接器操作）
+
+- App 权限固定：metadata 读 + code/issues/PRs 读写，**无 Workflows 权限且用户加不了**；API 改 `.github/workflows/` 返回 403，删除却可以（§3.4）。
+- 外层 `{"ok":true}` 只是传输状态，内层结果可能 `isError:true`（在 `result.content[0].text`）；声称写入成功前解析内层并回读比对。
+- `search_code` 在本仓库不可靠（多次返回 0/不完整），查代码逐文件直读；枚举受影响文件不要靠它（曾因此误删资源）。
+- 推送需用户逐次批准，批准可能超时——超时后先核实是否已落地再重推，勿盲目重复。
+
+---
+
+## 6. 待验证 / 未决 / 已放弃
+
+### 6.1 待 Hadwin 真机复测（截至 2026-12-10）
+
+- `ecde97f`：面板重选淡入是否平滑无跳步、方向键连选无残影、中途关子开关立刻全不透明；工坊更新弹窗三按钮圆角一致、「稍后」白字清晰（含 hover/按下）、删除确认 No 不再方角、主窗口 Push 按钮不变。
+- 动画批 1/2、弹窗动画、总开关、hover 闪烁三连修的整体观感；秘密存储修复（掩码不可选、Esc 保留、清除持久化、代理密码 `dpapi:` 迁移、模拟解密失败保密文）——Windows DPAPI 真路径 AI 侧验不了。
+- #52 可读性改版视觉检查（弹窗 1/10/>10 条与长名、Later 焦点/Esc、Input 对话框、管理窗省略号/徽章/滚动条、深浅色与选中态、中英按钮列）。
+- exe 瘦身已冒烟正常；冷启动量化未做。
+- 新 Core 测试待真实 CI 跑（本地 testhost 挂，§3.2）；Avalonia 12 升级时有 52/65 文件因 GitHub 限流未回读（推送返回了 SHA、真机运行正常，但回读记录不完整）。
+
+### 6.2 未决（等 Hadwin 拍板，勿擅自推进）
+
+- **hd2 交互借鉴**：借鉴 hd2-mod-cli 的交互细节（语义色纪律、分段视图切换、键入搜索、筛选计数、多选批量面板、拖拽反馈等）研究过、**未批准**。其小体积来自 .NET Framework/WPF 复用系统运行时，Fireaxe-Next 拿不到，勿提 WPF 重写。
+- exe 进一步瘦身（NativeAOT 等）未批准；语言重写（Rust 等）评估结论为不值得，勿重提。
+
+### 6.3 已放弃，**不要再提**
+
+- 上游 **#18 目录侦测**（刷新按钮/F5/FileSystemWatcher，2026-12-10 Hadwin 彻底放弃）。
+- 上游 **#49**（明确不用理会）。
+- **国内加速下载 / IP 优选**（2026-12-09 放弃：工坊文件走 Akamai 无大陆调度，有效方案需自建桥服务器，无免费有效选项）。
+- **性能模式开关**（2026-12-05 取消）。
+- **VPK 缩略图注入**、Bandizip 虚拟文件拖出、Fluent2 换主题（均已决策，见 §4）。
+
+### 6.4 已知环境噪声（非故障，勿当新回归）
+
+- Hadwin 本机有已知损坏的 `NekoShaders & L4N` VPK，日志「Given file is not a VPK」是它；删本地文件后下次检查会标需要下载。
+- 日志里 Steam 接口 socket 权限错误、工坊图片 SSL 失败（疑与本机 Schannel 证书损坏同源）、GitHub 版本检查 403 限流——均为环境/限流噪声。2026-12-10 日志除此干净（约 903 节点、首帧约 74 ms 量级）。
+
+---
+
+## 7. 与 Hadwin 协作的规矩
+
+这些是 Hadwin 定版的铁律，优先级高于模型自己的偏好：
+
+1. **调查 → 汇报 → 提案 → 才改代码**（2026-12-04 定版）：改仓库前先报调查结果，再给拟定方案，之后才动 GitHub。禁止「调查完顺手就提交」。待办项逐个研究，方案先经他确认再编码该项。
+2. **说不推就不推**：他喊停推时，本地改好+构建、报具体实现，等他明确说推再推。
+3. **写后回读验证**：推送后回读文件逐字节比对、查内层结果（§5.7）；推送前本地跑 GUI Release 构建查编译/XAML 错误。Windows 视觉/运行测试归 Hadwin（他给错误/截图）。
+4. **小步 + 精确测试清单**：小步可独立验证；每次交付主动附该构建的确切短测试清单，不让他反问测什么；未验证的部分明说（包括测试没跑成、回读没做完）。
+5. **不臆造、不糊弄**：做完再汇报，未做/未核实不声称完成，不知道就说不知道；交付成品不交演示。他的纠正与已定决定是铁律，不重提、不再议（§6.3）。承认错误立刻改，并沉淀为新规矩。
+6. **先讲收益再动手**：不可见重构/可选步骤，他会问「到底买到什么」——直说直接收益、间接收益、成本、跳过选项，让他决定，不推销。
+7. **中文沟通**：回复用简体中文，直接简洁，只报结论与证据；UI 文案双语 resx 同步。专有名词可保留原文。
+8. **秘密与权限**：密码/key/ID 不进聊天与文件；他的账号、设备、钱、家庭决定他说了算；主动预警账号/数据/期限风险并说明利害。
+9. **查状态形状**：改 UI 时核对 hover/选中/按下/静息各状态与所有共用该处理控件，不只修被报的那一处；改代码前新鲜抓取当前文件并枚举全部受影响用法，不靠旧副本与不可靠搜索。
+
+---
+
+## 8. 关键文件定位地图
 
 | 想改什么 | 先看 |
 |---|---|
-| 模组/组/引用的数据结构、优先级、标签、依赖逻辑 | `FireAxe.Core/AddonNode.cs`、`AddonGroup.cs`、`RefAddonNode.cs`、`VpkAddon.cs` |
-| Push 行为、符号链接、addonlist 生成 | `FireAxe.Core/AddonRoot.cs` 的 `Push()` |
-| 下载、创意工坊/合集获取 | `DownloadService.cs`、`WorkshopVpkAddon.cs`、`PublishedFileUtils.cs`、`WorkshopCollectionUtils.cs` |
-| VPK 解析（读 addoninfo、预览图） | `VpkUtils.cs`（基于 ValvePak） |
-| 保存格式/字段 | 各 `*Save.cs` + `AddonRoot.cs` 的 `Serialize/Deserialize` |
-| 主窗口菜单/命令编排 | `FireAxe.GUI/ViewModels/MainWindowViewModel.cs` |
-| 设置项 | `FireAxe.GUI/AppSettings.cs`（存于文档目录 `FireAxe/Settings.json`） |
-| 界面文本/本地化 | `FireAxe.GUI/Resources/Texts.resx` + `Texts.zh-Hans.resx` |
-| 设计令牌/主题色 | `FireAxe.GUI/Assets/CommonResources.axaml` |
-| 全局样式（卡片/按钮/面板） | `FireAxe.GUI/App.axaml` |
-| 界面布局 | `FireAxe.GUI/Views/*.axaml` |
-| 问题检测规则 | `FireAxe.Core/*Problem.cs` + `AddonConflictUtils.cs` |
+| 模组/组/引用数据结构、优先级、标签、依赖 | `FireAxe.Core/AddonNode.cs`、`AddonGroup.cs`、`RefAddonNode.cs`、`VpkAddon.cs` |
+| Push、符号链接、addonlist | `FireAxe.Core/AddonRoot.cs` 的 `Push()` |
+| 下载、工坊/合集获取、详情解析 | `DownloadService.cs`、`WorkshopVpkAddon.cs`、`PublishedFileUtils.cs`、`PublishedFileDetails.cs` |
+| 检查/导入/冲突扫描 | `WorkshopCheckScanner.cs`、`ImportScanner.cs`、`AddonConflictUtils.cs` + 对应 Tests |
+| VPK 解析（addoninfo、预览图） | `VpkUtils.cs`（ValvePak） |
+| 保存格式/字段 | 各 `*Save.cs` + `AddonRoot.cs` 的 Serialize/Deserialize |
+| #52 弹窗/忽略管理 | `WorkshopUpdatePromptPlanner.cs`、`IgnoredWorkshopUpdatesViewModel.cs` 及对应 Views |
+| 主窗口命令编排 / 浏览器 | `ViewModels/MainWindowViewModel.cs`、`AddonNodeExplorerViewModel.cs` + `Views/AddonNodeExplorerView.axaml(.cs)` |
+| 设置与秘密 | `FireAxe.GUI/AppSettings.cs`、`ViewModels/AppSettingsViewModel.cs` |
+| 动画 | `Views/Motion.cs`、`Views/DialogAnimation.cs` |
+| 对话框（全部入口） | `Views/CommonMessageBoxes.cs` |
+| 设计令牌/主题色/全局样式 | `Assets/CommonResources.axaml`、`App.axaml` |
+| 界面文本 | `Resources/Texts.resx` + `Texts.zh-Hans.resx` |
+| 问题检测规则 | `FireAxe.Core/*Problem.cs` |
+| 版本号/发布属性 | `Directory.Build.props`（§5.1）、`FireAxe.GUI/FireAxe.GUI.csproj`（§3.3） |
 
 ---
 
-## 6. 已知遗留问题
-
-以下均为**既有业务问题**，非本次 UI 改造引入，尚未处理：
-
-1. ~~**`HalfLife2.asset` 运行时缺失**~~ **已解决（2026-12-03，`4ccf3e7`）**：`ExportedAssets` 已改为内嵌程序集资源，不再依赖输出目录旁的文件。
-
-2. **Steam 创意工坊图片下载 SSL 失败**：日志大量 `The SSL connection could not be established`。大概率与系统 Schannel 证书损坏（见 3.2.3）同源。
-
-3. **GitHub 版本检查 403 限流**：程序启动时更新检查被 GitHub API 限流，属正常现象。
-
-4. **依赖漏洞警告**：`Tmds.DBus.Protocol 0.21.2` 有高危漏洞（`NU1903`，GHSA-xrw6-gwf8-vvr9）。是 Avalonia 的 Linux DBus 传递依赖，Windows 构建不受影响。可通过锁版本或升级 Avalonia 消除。
-
----
-
-## 7. 给后续 AI 智能体的注意事项
-
-### 7.1 Avalonia 陷阱（务必牢记）
-
-1. **`Application.Styles` 加载早于 `Application.Resources`**：在 `Application.Styles` 里不能用 `{StaticResource ...}` 引用定义在 `CommonResources.axaml`（属于 `Application.Resources`）的令牌，会报 `Static resource 'xxx' not found`。
-   - 正确做法：`Application.Styles` 层用**字面量**（圆角/阴影），只有颜色用 `{DynamicResource ...}`（运行时解析，能正确命中主题字典）。
-   - 教训：早期在 `App.axaml` 的 Styles 里写 `{StaticResource radius_md}` 导致运行崩溃。
-
-2. **阴影过渡类名是 `BoxShadowsTransition`，不是 `BoxShadowTransition`**：写错会导致整个程序集 XAML 预编译失败，运行时报 `No precompiled XAML found for FireAxe.App`（级联失败）。
-
-3. **`Button` 没有 `BoxShadow` 属性**：只有 `Border`/`Decorator` 有。给 Button 设 `BoxShadow` 会编译报错。
-
-4. **hover 背景直角问题**：Semi 按钮模板 hover 背景在内层 `ContentPresenter`，要圆角必须给 presenter 也设 `CornerRadius`（见阶段 D 修复）。
-
-5. **嵌套 selector `^` 需父选择器**：控件级 `Button.Styles` 里不能直接写 `^:pointerover`，要写完整类型选择器（如 `Button.ClassName:pointerover`）。
-
-### 7.2 构建前检查
-
-- 编译前先确认无 `FireAxe.exe` 残留进程（`tasklist | grep FireAxe`），否则 exe 被锁导致 `MSB3026`。
-- 若用 `dotnet run` 或后台启动测试，结束后务必回收进程。
-
-### 7.3 协作纪律（用户 2026-12-04 定版，优先级最高）
-
-- **改代码前先汇报**：先报告调查结果，再给出拟定方案，用户确认后才动手改仓库。禁止「调查完顺手就提交」。
-- **写后必回读**：经连接器写入后必须回读验证，并检查内层结果——连接器外层 `ok:true` 不代表内层操作成功（内层可能带 `isError:true`）。
-- **`search_code` 在本仓库不可靠**（多次返回 0 条/不完整），查代码以逐文件 `get_file_contents` 直读为准。
-- 待办事项的权威清单在用户的待办空间（FireAxe-Next更新待办方案专用），本文档不重复维护待办，只记录事实与教训。
-
-### 7.4 联网纪律
-
-- 本机 Schannel 证书损坏，PowerShell/curl 的 HTTPS 不可用；**Node.js 可用**。需要下载文件时优先用 Node 的 `https` 模块。
-
----
-
-## 8. 常用命令
+## 9. 常用命令
 
 ```bash
-# 构建整个解决方案
+# 构建
 dotnet build FireAxe.sln
+dotnet build FireAxe.GUI/FireAxe.GUI.csproj -c Release
 
-# 只构建 GUI（更快）
-dotnet build FireAxe.GUI/FireAxe.GUI.csproj
+# 测试（CI 同款；本地 testhost 挂时明说，见 §3.2）
+dotnet test FireAxe.Core.Tests --configuration Release
 
-# 运行程序
+# 运行
 dotnet run --project FireAxe.GUI
-# 或直接运行编译产物
-./FireAxe.GUI/bin/Debug/net10.0/FireAxe.exe
 
-# 检查 .NET SDK
+# 发布单文件（CI 同款）
+dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
+  -p:PublishReadyToRun=true -p:PublishSingleFile=true -o publish/win-x64
+
+# 环境检查
 dotnet --list-sdks
-
-# 检查残留进程
-tasklist | grep FireAxe
+tasklist | grep FireAxe    # Windows：查残留进程锁 exe
 ```
-
----
-
-## 附：关于 Rust 重写的评估结论（摘要）
-
-用户曾询问用 Rust 重写的可能性，结论：**技术可行但性价比低**。
-
-- GUI 是最大成本：Rust 无等价成熟的 Avalonia 替代，egui/Slint/iced/gtk-rs 均不理想，Tauri+Web 最现实但等于重写整个 UI。
-- 核心逻辑（`FireAxe.Core`）好迁，但 VPK/KeyValues 两个 Valve 专有格式在 Rust 侧无同等质量的库，需自维护。
-- 性能收益几乎为零（瓶颈在 IO/网络）。
-- 若真要重写：先重写 Core + CLI 验证，GUI 用 Tauri，VPK/KeyValues 封装为独立 crate。
-- 目的若是「更好用/更好看」，留在 C# 继续打磨性价比更高。
