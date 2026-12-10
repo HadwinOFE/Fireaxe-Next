@@ -161,6 +161,7 @@
 
     <Style Selector="Button /template/ ContentPresenter">
       <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
     </Style>
 
     <Style Selector="Button.ok /template/ ContentPresenter#PART_ContentPresenter">

@@ -143,6 +143,30 @@
   <sys:Double x:Key="size_addon_tile_small">75</sys:Double>
   <sys:Double x:Key="size_addon_tile_large">150</sys:Double>
 
+  <!-- Motion tokens (animation batch 1). Durations: fast 100ms for
+       buttons, color 120ms for selection/enable color changes, normal
+       150ms (existing tile border), slow 200ms ceiling. The Transitions
+       resources below are swapped for empty ones at runtime when the
+       "界面动画" setting is off (see DialogAnimation.ApplySetting). -->
+  <sys:TimeSpan x:Key="duration_fast">0:0:0.1</sys:TimeSpan>
+  <sys:TimeSpan x:Key="duration_color">0:0:0.12</sys:TimeSpan>
+  <sys:TimeSpan x:Key="duration_normal">0:0:0.15</sys:TimeSpan>
+  <sys:TimeSpan x:Key="duration_slow">0:0:0.2</sys:TimeSpan>
+
+  <Transitions x:Key="motion_background_120">
+    <BrushTransition Property="{x:Static TemplatedControl.BackgroundProperty}" Duration="0:0:0.12"/>
+  </Transitions>
+  <Transitions x:Key="motion_borderbrush_150">
+    <BrushTransition Property="{x:Static Border.BorderBrushProperty}" Duration="0:0:0.15"/>
+  </Transitions>
+  <Transitions x:Key="motion_fill_120">
+    <BrushTransition Property="{x:Static Shape.FillProperty}" Duration="0:0:0.12"/>
+  </Transitions>
+  <Transitions x:Key="motion_button_100">
+    <BrushTransition Property="{x:Static TemplatedControl.BackgroundProperty}" Duration="0:0:0.1"/>
+    <BrushTransition Property="{x:Static TemplatedControl.ForegroundProperty}" Duration="0:0:0.1"/>
+  </Transitions>
+
   <!-- Misc converters -->
   <conv:ReadableBytesConverter x:Key="converter_readable_bytes"/>
 </ResourceDictionary>

@@ -3567,6 +3567,15 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Interface Animation.
+        /// </summary>
+        public static string UiAnimation {
+            get {
+                return ResourceManager.GetString("UiAnimation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Tile View Virtualization.
         /// </summary>
         public static string TileVirtualization {

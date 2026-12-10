@@ -301,6 +301,16 @@
                 </Style>
                 <Setter Property="Padding" Value="3"/>
                 <Setter Property="CornerRadius" Value="15"/>
+                <Style Selector="^ /template/ ContentPresenter">
+                  <Setter Property="Transitions" Value="{DynamicResource motion_background_120}"/>
+                </Style>
+              </Style>
+
+              <!-- While box-selecting, selection flips at pointer rate and
+                   the concave-corner patches fill instantly: no trailing
+                   background transition. -->
+              <Style Selector="Panel.box-selecting ListBoxItem /template/ ContentPresenter">
+                <Setter Property="Transitions" Value="{x:Null}"/>
               </Style>
 
               <Style Selector="Border.NodeBorder">
@@ -309,11 +319,7 @@
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource color_border_subtle}"/>
                 <Setter Property="CornerRadius" Value="{StaticResource radius_lg}"/>
-                <Setter Property="Transitions">
-                  <Transitions>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
-                  </Transitions>
-                </Setter>
+                <Setter Property="Transitions" Value="{DynamicResource motion_borderbrush_150}"/>
               </Style>
               <Style Selector="Border.NodeBorder:pointerover">
                 <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>

@@ -11,6 +11,9 @@
   </Design.DataContext>
 
   <UserControl.Styles>
+    <Style Selector="Path">
+      <Setter Property="Transitions" Value="{DynamicResource motion_fill_120}"/>
+    </Style>
     <Style Selector="Path.state-enabled">
       <Setter Property="Fill" Value="{DynamicResource color_success}"/>
     </Style>

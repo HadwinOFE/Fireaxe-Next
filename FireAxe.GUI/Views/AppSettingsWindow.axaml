@@ -96,6 +96,13 @@
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsPushSuccessMessageVisible}"/>
+
+          <!--ui animation-->
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.UiAnimation}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsUiAnimationEnabled}"/>
         </u:FormGroup>
 
         <!--game information-->

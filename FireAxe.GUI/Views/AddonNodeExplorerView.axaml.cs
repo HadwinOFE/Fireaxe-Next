@@ -390,6 +390,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 return;
             }
             _boxActive = true;
+            currentNodesContainerControl.Classes.Set("box-selecting", true);
             Focus();
             _boxAutoScrollTimer.Start();
         }
@@ -489,6 +490,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         _boxContainerBounds.Clear();
         _boxAutoScrollTimer.Stop();
         boxSelectionRectangle.IsVisible = false;
+        currentNodesContainerControl.Classes.Set("box-selecting", false);
 
         if (restoreSnapshot && listBox is not null)
         {

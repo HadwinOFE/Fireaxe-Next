@@ -62,6 +62,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isGroupCountVisible = false;
     private bool _isPushSuccessMessageVisible = true;
     private bool _isTileVirtualizationEnabled = true;
+    private bool _isUiAnimationEnabled = true;
     private string _steamApiKey = "";
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
@@ -456,6 +457,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isTileVirtualizationEnabled, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsUiAnimationEnabled
+    {
+        get => _isUiAnimationEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isUiAnimationEnabled, value))
             {
                 RequestSave = true;
             }

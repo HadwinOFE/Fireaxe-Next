@@ -717,6 +717,9 @@
   <data name="ShowPushSuccessMessage" xml:space="preserve">
     <value>显示推送成功提示</value>
   </data>
+  <data name="UiAnimation" xml:space="preserve">
+    <value>界面动画</value>
+  </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>瓷砖视图虚拟化</value>
   </data>

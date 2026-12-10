@@ -120,10 +120,21 @@ public partial class App : Application
                     }){ IsBackground = true }.Start();
                 };
 
+                AppSettings appSettings;
                 using (PerformanceLog.Measure("settings"))
                 {
-                    services.GetRequiredService<AppSettings>();
+                    appSettings = services.GetRequiredService<AppSettings>();
                 }
+
+                DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
+                DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+                appSettings.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(AppSettings.IsUiAnimationEnabled))
+                    {
+                        DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+                    }
+                };
 
                 var mainWindowViewModel = services.GetRequiredService<MainWindowViewModel>();
                 var mainWindow = services.GetRequiredService<IAppWindowManager>().CreateMainWindow(mainWindowViewModel);
