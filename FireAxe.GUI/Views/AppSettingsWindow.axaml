@@ -150,9 +150,10 @@
               DockPanel.Dock="Left"
               Command="{Binding Settings.LoadCustomVpkAddonConflictIgnoringFilesCommand}"
               Content="{x:Static r:Texts.Refresh}"/>
-            <TextBlock
+            <v:BusyIndicator
               DockPanel.Dock="Left"
               Text="{x:Static r:Texts.RefreshingHint}"
+              v:Motion.FadeOnShow="True"
               IsVisible="{Binding Settings.IsLoadingCustomVpkAddonConflictIgnoringFiles, FallbackValue=False}"
               VerticalAlignment="Center"
               Margin="10, 0, 10, 0"/>

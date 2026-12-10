@@ -128,11 +128,13 @@ public partial class App : Application
 
                 DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
                 DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+                Motion.Register(() => appSettings.IsUiAnimationEnabled);
                 appSettings.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(AppSettings.IsUiAnimationEnabled))
                     {
                         DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+                        Motion.NotifySettingChanged(appSettings.IsUiAnimationEnabled);
                     }
                 };
 

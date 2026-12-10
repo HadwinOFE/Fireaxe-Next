@@ -130,8 +130,9 @@
     </StackPanel>
 
     <!--checking hint-->
-    <TextBlock
+    <v:BusyIndicator
       Text="{x:Static r:Texts.Checking}"
+      v:Motion.FadeOnShow="True"
       IsVisible="{Binding Addon.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
       Margin="0, 5, 0, 5"
       HorizontalAlignment="Center"

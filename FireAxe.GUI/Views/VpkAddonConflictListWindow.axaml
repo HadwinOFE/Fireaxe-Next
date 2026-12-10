@@ -22,8 +22,9 @@
       <StackPanel
         DockPanel.Dock="Right"
         Orientation="Horizontal">
-        <TextBlock
+        <v:BusyIndicator
           Text="{x:Static r:Texts.RefreshingHint}"
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding IsRefreshing, FallbackValue=False}"
           Margin="0, 0, 5, 0"
           VerticalAlignment="Center"/>
@@ -51,6 +52,7 @@
         </Panel.Styles>
         <!--conflicting addons-->
         <Panel
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding #conflictingAddonsTab.IsSelected}">
           <ItemsControl
             ItemsSource="{Binding VpkConflictingDetailsViewModels}">
@@ -78,6 +80,7 @@
         </Panel>
         <!--conflicting files-->
         <Panel
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding #conflictingFilesTab.IsSelected}">
           <ItemsControl
             ItemsSource="{Binding ConflictingFileWithAddonsViewModels}">

@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:v="using:FireAxe.Views"
+             mc:Ignorable="d" d:DesignWidth="200" d:DesignHeight="30"
+             x:Class="FireAxe.Views.BusyIndicator">
+  <UserControl.Styles>
+    <!-- Breathing dot: opacity 0.35 <-> 1 over 0.9s, alternate. The
+         stepped easing quantizes progress to 12 steps so this only
+         redraws ~13 times/s instead of every frame. The animation
+         lives on the "motion-on" class, which code-behind only applies
+         while the indicator is visible and interface animation is on,
+         so a hidden indicator costs nothing. -->
+    <Style Selector="Ellipse.busy-dot.motion-on">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9"
+                   IterationCount="INFINITE"
+                   PlaybackDirection="Alternate">
+          <Animation.Easing>
+            <v:SteppedEasing Steps="12"/>
+          </Animation.Easing>
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.35"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Ellipse Name="dot"
+             Classes="busy-dot"
+             Width="8" Height="8"
+             Fill="{DynamicResource color_accent}"
+             VerticalAlignment="Center"
+             Margin="0,0,6,0"/>
+    <TextBlock Name="textBlock"
+               VerticalAlignment="Center"/>
+  </StackPanel>
+</UserControl>

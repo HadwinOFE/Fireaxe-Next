@@ -80,10 +80,12 @@
         <Panel>
           <Button
             Command="{Binding ToggleOrderDirection}"
+            v:Motion.FadeOnShow="True"
             Content="{x:Static r:Texts.Ascending}"
             IsVisible="{Binding IsAscendingOrder, FallbackValue=false}"/>
           <Button
             Command="{Binding ToggleOrderDirection}"
+            v:Motion.FadeOnShow="True"
             Content="{x:Static r:Texts.Descending}"
             IsVisible="{Binding !IsAscendingOrder, FallbackValue=false}"/>
         </Panel>
@@ -115,11 +117,13 @@
           MaxWidth="300"/>
         <PathIcon
           Data="{StaticResource icon_search}"
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding !IsSearchTextClearable}"
           VerticalAlignment="Center"
           Margin="5"/>
         <Button
           Command="{Binding ClearSearchText}"
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding IsSearchTextClearable, FallbackValue=false}"
           Background="Transparent"
           VerticalAlignment="Center"
@@ -135,11 +139,13 @@
         </Button>
         <TextBlock
           Text="{x:Static r:Texts.FilterEnabledMessage}"
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding IsFilterEnabled, FallbackValue=False}"
           VerticalAlignment="Center"
           Margin="5"/>
-        <TextBlock
+        <v:BusyIndicator
           IsVisible="{Binding IsSearching, FallbackValue=false}"
+          v:Motion.FadeOnShow="True"
           Text="{x:Static r:Texts.SearchingMessage}"
           VerticalAlignment="Center"
           Margin="5"/>
@@ -156,6 +162,7 @@
         <!--moving nodes-->
         <DockPanel
           DockPanel.Dock="Top"
+          v:Motion.FadeOnShow="True"
           IsVisible="{Binding MovingNodeViewModels.Count, Converter={x:Static conv:CollectionConverters.IsNotEmpty}}">
           <TextBlock
             DockPanel.Dock="Left"
@@ -211,6 +218,7 @@
         <Panel
           DockPanel.Dock="Left"
           Name="searchOptionsControl"
+          v:Motion.FadeOnShow="True"
           IsVisible="False">
           <ScrollViewer
             Width="250"
@@ -338,6 +346,8 @@
             <!--tile view-->
             <ListBox
               Name="tileListBox"
+              v:Motion.FadeOnShow="True"
+              v:Motion.FadeDuration="120"
               IsVisible="{Binding IsTileView, FallbackValue=False}"
               ItemsSource="{Binding CurrentNodes}"
               SelectedItems="{Binding SelectedNodes}"
@@ -361,6 +371,8 @@
             <!--grid view-->
             <ListBox
               Name="gridListBox"
+              v:Motion.FadeOnShow="True"
+              v:Motion.FadeDuration="120"
               IsVisible="{Binding IsGridView, FallbackValue=False}"
               ItemsSource="{Binding CurrentNodes}"
               SelectedItems="{Binding SelectedNodes}"
@@ -396,6 +408,8 @@
                 itself does not shift with the content.-->
             <Canvas
               Name="selectionConcavePatchCanvas"
+              v:Motion.FadeTrigger="{Binding IsTileView}"
+              v:Motion.FadeDuration="120"
               IsHitTestVisible="False"
               ClipToBounds="True"
               ZIndex="9">
@@ -493,6 +507,7 @@
           <StackPanel
             Orientation="Vertical"
             Margin="5, 100, 5, 5"
+            v:Motion.FadeOnShow="True"
             IsVisible="{Binding IsMultipleSelection, FallbackValue=False}">
             <TextBlock
               Text="{Binding SelectedNodes.Count, StringFormat={x:Static r:Texts.MultipleItemsSelected}}"
@@ -507,6 +522,8 @@
 
           <Panel
             IsVisible="{Binding IsSingleSelection, FallbackValue=False}"
+            v:Motion.FadeOnShow="True"
+            v:Motion.FadeTrigger="{Binding SelectedNode}"
             Margin="10">
             <v:AddonNodeView
               Name="addonNodeView"

@@ -212,6 +212,7 @@
             Margin="0,0,8,0"/>
           <StackPanel
             Orientation="Horizontal"
+            v:Motion.FadeOnShow="True"
             IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
             <PathIcon
               Data="{StaticResource icon_checkmark}"
@@ -224,13 +225,15 @@
               Foreground="{DynamicResource color_success}"
               VerticalAlignment="Center"/>
           </StackPanel>
-          <TextBlock
+          <v:BusyIndicator
             Text="{x:Static r:Texts.Checking}"
+            v:Motion.FadeOnShow="True"
             IsVisible="{Binding AddonRoot.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
             Foreground="{DynamicResource color_text_secondary}"
             Margin="8,0,0,0"
             VerticalAlignment="Center"/>
           <TextBlock
+            v:Motion.FadeOnShow="True"
             Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
             IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
             Foreground="{DynamicResource color_text_secondary}"
@@ -238,6 +241,7 @@
             VerticalAlignment="Center"/>
           <Button
             Classes="Ghost"
+            v:Motion.FadeOnShow="True"
             Command="{Binding OpenProblemListWindowCommand}"
             IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}"
             Margin="8,0,0,0">
@@ -258,6 +262,7 @@
 
         <TextBlock
           DockPanel.Dock="Right"
+          v:Motion.FadeOnShow="True"
           Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
           IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
           Foreground="{DynamicResource color_text_secondary}"
@@ -306,8 +311,9 @@
           VerticalAlignment="Center"/>
       </StackPanel>
 
-      <TextBlock
+      <v:BusyIndicator
         Text="{x:Static r:Texts.OpeningDirectory}"
+        v:Motion.FadeOnShow="True"
         IsVisible="{Binding IsOpeningDirectory, FallbackValue=False}"
         FontSize="{DynamicResource font_hero}"
         Foreground="{DynamicResource color_text_secondary}"

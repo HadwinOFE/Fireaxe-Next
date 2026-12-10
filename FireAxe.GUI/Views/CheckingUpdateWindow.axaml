@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
+        xmlns:v="using:FireAxe.Views"
         mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="200"
         x:Class="FireAxe.Views.CheckingUpdateWindow"
         Title="{x:Static r:Texts.Update}"
@@ -10,7 +11,7 @@
         WindowStartupLocation="CenterScreen">
   <Panel
     Margin="20">
-    <TextBlock
+    <v:BusyIndicator
       Text="{x:Static r:Texts.CheckingForUpdatesMessage}"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"/>
