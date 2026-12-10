@@ -16,6 +16,11 @@
 - improve: tolerant addoninfo parsing that logs the VPK path and distinguishes recovered from failed parses
 - improve: single-file Windows release slimmed from about 185 MB to about 90 MB (partial trimming, no composite ReadyToRun)
 - add: FireAxe.Core.Tests test project, and check/import/conflict/workshop-check logic split into scan/apply stages
+- fix: jumping/locating an addon clears search, tag filter and flatten synchronously and scrolls the target into view
+- fix: explorer hotkeys (Delete, Ctrl+X, Ctrl+V, F2) no longer trigger while editing or selecting text
+- fix: regex search respects Ignore Case, and DownloadService size probes honor the configured web proxy
+- fix: pass the verified Steam API key in New Workshop Collection and Workshop VPK Finder, and preserve maximized window state across minimize
+- fix: convert-to-local now returns to the root TaskScheduler before mutating the node tree, and proxy password uses masked draft entry
 # v0.7.3
 - change: UI Appearance (use Semi Theme) (thanks @TiO2EvoLve)
 - add: new operation: Delete Addons with Missing Files

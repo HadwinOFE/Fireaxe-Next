@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-10（对应 `main` HEAD `ebe24c7`（功能状态至 `ecde97f`），见 §1.3；本文档自身的提交在其后）
+> - 最近更新：2026-12-10（功能状态至 `032f9dcb6722c81ed21b5403e97f14935c2e8a86`，并包含 `9075767` 新增 CI 工作流；本文档自身的提交在其后）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -58,13 +58,14 @@
 
 ### 1.3 当前 HEAD 与最近提交
 
-`main` HEAD（2026-12-10 核实）：`ebe24c7`「Delete LICENSE.txt」（删重复许可证文件）；其下功能 HEAD 为 `ecde97f0ea5607ee1f72a32554b52439a4fe2b98`
-「Smooth property panel fade, unify dialog button radius and text」。
+`main` 在本文档提交前的功能基线为 `032f9dcb6722c81ed21b5403e97f14935c2e8a86`「Fix convert-to-local threading, jump race, proxy/key gaps and UI leaks」（此前 `9075767` 新增了 push/PR CI 工作流并清理死资源与旧发布脚本）。
 
 最近提交（新→旧，细节见 §4）：
 
 | SHA | 内容 |
 |---|---|
+| `032f9dc` | 修复 9 项问题（工坊转本地回切调度器、定位同步清状态并滚动、热键与输入焦点隔离、代理密码掩码草稿、HEAD 探测走代理、合集/查找器补传 Steam API Key、正则忽略大小写、最小化保最大化、泄漏与透明图标按钮闪烁）+ 4 项 Core 回归测试 |
+| `9075767` | 新增 `.github/workflows/ci.yml`（push/PR 自动构建与测试）；此前清理死资源/旧 `publish*.py` 脚本、`.gitignore` 放行 `app.manifest`、更新 READMEs/CHANGELOG |
 | `ecde97f` | 属性面板淡入改渲染线程合成；弹窗按钮圆角统一 8、中间按钮白字 |
 | `6b3a8b1` | exe 瘦身：partial 裁剪 + 关 composite R2R（184.75→90.41 MB） |
 | `907529b` | 全界面 hover 闪烁修复；属性面板动画子开关 |
@@ -157,8 +158,8 @@ dotnet run --project FireAxe.GUI
 dotnet test FireAxe.Core.Tests --configuration Release
 ```
 
-- Core.Tests（xUnit）覆盖 Steam 方言矩阵、scan/apply、存档往返、Push、#52 planner 等。
-- **已知环境问题**：在 AI 的 Linux VM 上 testhost 反复挂起，本地常跑不出 xUnit 结果。跑不出来就明说，靠 CI（pre-release 工作流含 Test 步骤）与 Hadwin 本地构建验证，**禁止声称本地测试通过而实际没跑**。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵、scan/apply、存档往返、Push、#52 planner 与 Bug 回归测试（截至 `032f9dc` 共 108 项）。
+- **环境说明**：在 Windows 本机 `.NET 10 SDK`（如 `10.0.102`）下可直接跑通（2026-12-10 实测 108 项全部通过）；但在云端/Linux VM 上 testhost 偶发挂起，若跑不出来需明说并靠 CI（`ci.yml` 与 `pre-release.yml` 均含 Test 步骤）验证，**禁止声称本地测试通过而实际没跑**。
 - 写测试时对着代码现状写；改不可见重构要加回归测试。
 
 ### 3.3 发布与 exe 瘦身现状（`6b3a8b1`）
@@ -180,7 +181,10 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ### 3.4 CI / pre-release 工作流
 
-`.github/workflows/pre-release.yml`（唯一工作流）：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → PowerShell 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → `dotnet test FireAxe.Core.Tests -c Release` → 上述 publish → zip → 建 prerelease。
+仓库当前有 **2 个工作流**（`pre-release.yml` 已不再是唯一工作流）：
+
+- `.github/workflows/ci.yml`（`9075767` 新增）：`push` 到 `main` 与 `pull_request` 自动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → `dotnet build FireAxe.GUI --configuration Release` → `dotnet test FireAxe.Core.Tests --configuration Release`（首跑结果待在 GitHub Actions 确认）。
+- `.github/workflows/pre-release.yml`：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → PowerShell 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → `dotnet test FireAxe.Core.Tests -c Release` → 上述 publish → zip → 建 prerelease。
 
 - **经 API/连接器不能创建或修改 `.github/workflows/` 下文件**（403，见 §5.7）；只能给 Hadwin 可粘贴内容走网页 UI，或经他授权用他的 Chrome 操作。删除工作流文件 API 却能成功——删前务必警告。
 - 没有 Actions 状态/日志的连接器工具；查运行结果走 Hadwin 的已登录 Chrome。云端浏览器未登录 GitHub 时私有仓库页面是 404，不要据此断言仓库不存在。
