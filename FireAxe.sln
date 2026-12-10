@@ -15,11 +15,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SolutionItems", "SolutionIt
 		.gitignore = .gitignore
 		CHANGELOG.md = CHANGELOG.md
 		Directory.Build.props = Directory.Build.props
-		publish.py = publish.py
 		README.md = README.md
 		README.zh-Hans.md = README.zh-Hans.md
-		run_publish.py = run_publish.py
-		run_publish_linux.py = run_publish_linux.py
 	EndProjectSection
 EndProject
 Global

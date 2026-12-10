@@ -466,14 +466,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Set the Name Automatically.
-        /// </summary>
-        public static string AutoSetName {
-            get {
-                return ResourceManager.GetString("AutoSetName", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Auto Update Strategy.
@@ -502,14 +494,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Cancel Refreshing.
-        /// </summary>
-        public static string CancelRefreshing {
-            get {
-                return ResourceManager.GetString("CancelRefreshing", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to NOTE: Changing the ID might resolve the reference problem but can also lead to reference loss problems. Please ensure you understand its mechanism before making change..
@@ -1466,14 +1450,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Sort by File Creation Time.
-        /// </summary>
-        public static string Enum_AddonNodeSortMethod_FileCreationTime {
-            get {
-                return ResourceManager.GetString("Enum_AddonNodeSortMethod_FileCreationTime", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Sort by File Size.
@@ -1709,14 +1685,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to The file download is uncompleted!.
-        /// </summary>
-        public static string FileDownloadUncompleted {
-            get {
-                return ResourceManager.GetString("FileDownloadUncompleted", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to The file must be in the current directory..
@@ -1862,14 +1830,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Flat VPK List.
-        /// </summary>
-        public static string FlatVpkList {
-            get {
-                return ResourceManager.GetString("FlatVpkList", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Force to use workshop item&apos;s title..
@@ -1907,14 +1867,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Failed to get the published file details..
-        /// </summary>
-        public static string GetPublishedFileDetailsProblemExplain {
-            get {
-                return ResourceManager.GetString("GetPublishedFileDetailsProblemExplain", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Getting Name....
@@ -2105,14 +2057,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Imported successfully..
-        /// </summary>
-        public static string ImportSuccessMessage {
-            get {
-                return ResourceManager.GetString("ImportSuccessMessage", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Import existing files to addon items..
@@ -2123,14 +2067,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Only enabled addons are included.
-        /// </summary>
-        public static string IncludeEnabledAddonsOnly {
-            get {
-                return ResourceManager.GetString("IncludeEnabledAddonsOnly", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Include linked collections.
@@ -2141,32 +2077,8 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Include Name.
-        /// </summary>
-        public static string IncludeName {
-            get {
-                return ResourceManager.GetString("IncludeName", resourceCulture);
-            }
-        }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Include VPK Description.
-        /// </summary>
-        public static string IncludeVpkDescription {
-            get {
-                return ResourceManager.GetString("IncludeVpkDescription", resourceCulture);
-            }
-        }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Include Workshop Description.
-        /// </summary>
-        public static string IncludeWorkshopDescription {
-            get {
-                return ResourceManager.GetString("IncludeWorkshopDescription", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to The input cannot be empty..
@@ -2501,14 +2413,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to No available name.
-        /// </summary>
-        public static string NoAvailableName {
-            get {
-                return ResourceManager.GetString("NoAvailableName", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to There are no items to be selected randomly..
@@ -2726,23 +2630,7 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Parent Group: .
-        /// </summary>
-        public static string ParentGroupColon {
-            get {
-                return ResourceManager.GetString("ParentGroupColon", resourceCulture);
-            }
-        }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Path: .
-        /// </summary>
-        public static string PathColon {
-            get {
-                return ResourceManager.GetString("PathColon", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Pause.
@@ -3014,23 +2902,7 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Retry All.
-        /// </summary>
-        public static string RetryAll {
-            get {
-                return ResourceManager.GetString("RetryAll", resourceCulture);
-            }
-        }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Save.
-        /// </summary>
-        public static string Save {
-            get {
-                return ResourceManager.GetString("Save", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Save .addonroot File.
@@ -3320,14 +3192,6 @@ namespace FireAxe.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to This list is sorted by priority.
-        /// </summary>
-        public static string ThisListSortByPriorityMessage {
-            get {
-                return ResourceManager.GetString("ThisListSortByPriorityMessage", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Title:.

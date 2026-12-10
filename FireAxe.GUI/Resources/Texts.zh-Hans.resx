@@ -168,9 +168,6 @@
   <data name="AutoDownloadOnCheck" xml:space="preserve">
     <value>检查时自动下载</value>
   </data>
-  <data name="AutoSetName" xml:space="preserve">
-    <value>自动设置名称</value>
-  </data>
   <data name="AutoUpdateStrategy" xml:space="preserve">
     <value>自动更新策略</value>
   </data>
@@ -339,9 +336,6 @@
   <data name="Enum_AddonNodeSortMethod_EnableState" xml:space="preserve">
     <value>按启用状态排序</value>
   </data>
-  <data name="Enum_AddonNodeSortMethod_FileCreationTime" xml:space="preserve">
-    <value>按文件创建时间排序</value>
-  </data>
   <data name="Enum_AddonNodeSortMethod_FileSize" xml:space="preserve">
     <value>按文件大小排序</value>
   </data>
@@ -384,9 +378,6 @@
   <data name="File" xml:space="preserve">
     <value>文件</value>
   </data>
-  <data name="FileDownloadUncompleted" xml:space="preserve">
-    <value>文件未下载完成！</value>
-  </data>
   <data name="FileSizeColon" xml:space="preserve">
     <value>文件大小：</value>
   </data>
@@ -399,14 +390,8 @@
   <data name="Flatten" xml:space="preserve">
     <value>展平</value>
   </data>
-  <data name="FlatVpkList" xml:space="preserve">
-    <value>扁平VPK列表</value>
-  </data>
   <data name="GamePath" xml:space="preserve">
     <value>游戏路径</value>
-  </data>
-  <data name="GetPublishedFileDetailsProblemExplain" xml:space="preserve">
-    <value>获取发布文件详情失败。</value>
   </data>
   <data name="GoToDownload" xml:space="preserve">
     <value>去下载</value>
@@ -435,26 +420,11 @@
   <data name="ImportErrorMessage" xml:space="preserve">
     <value>导入失败。</value>
   </data>
-  <data name="ImportSuccessMessage" xml:space="preserve">
-    <value>导入成功。</value>
-  </data>
   <data name="ImportTip" xml:space="preserve">
     <value>导入现有的文件为模组项。</value>
   </data>
-  <data name="IncludeEnabledAddonsOnly" xml:space="preserve">
-    <value>仅包含已启用的模组</value>
-  </data>
   <data name="IncludeLinkedCollections" xml:space="preserve">
     <value>包括链接的合集</value>
-  </data>
-  <data name="IncludeName" xml:space="preserve">
-    <value>包括名称</value>
-  </data>
-  <data name="IncludeVpkDescription" xml:space="preserve">
-    <value>包括VPK描述</value>
-  </data>
-  <data name="IncludeWorkshopDescription" xml:space="preserve">
-    <value>包括创意工坊描述</value>
   </data>
   <data name="InputCannotBeEmptyMessage" xml:space="preserve">
     <value>输入不能为空。</value>
@@ -534,9 +504,6 @@
   <data name="No" xml:space="preserve">
     <value>否</value>
   </data>
-  <data name="NoAvailableName" xml:space="preserve">
-    <value>无可用名称</value>
-  </data>
   <data name="None" xml:space="preserve">
     <value>无</value>
   </data>
@@ -606,9 +573,6 @@
   <data name="Resume" xml:space="preserve">
     <value>恢复</value>
   </data>
-  <data name="Save" xml:space="preserve">
-    <value>保存</value>
-  </data>
   <data name="Search" xml:space="preserve">
     <value>搜索</value>
   </data>
@@ -665,9 +629,6 @@
   </data>
   <data name="TagsOf" xml:space="preserve">
     <value>“{0}”的标签</value>
-  </data>
-  <data name="ThisListSortByPriorityMessage" xml:space="preserve">
-    <value>此列表按优先级排序</value>
   </data>
   <data name="TitleColon" xml:space="preserve">
     <value>标题：</value>
@@ -765,9 +726,6 @@
   <data name="MissingAddon" xml:space="preserve">
     <value>丢失的模组</value>
   </data>
-  <data name="CancelRefreshing" xml:space="preserve">
-    <value>取消刷新</value>
-  </data>
   <data name="VpkConflictList" xml:space="preserve">
     <value>VPK冲突列表</value>
   </data>
@@ -841,12 +799,6 @@
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage" xml:space="preserve">
     <value>已删除总大小为{1}的{0}个多余的VPK文件。</value>
-  </data>
-  <data name="PathColon" xml:space="preserve">
-    <value>路径：</value>
-  </data>
-  <data name="ParentGroupColon" xml:space="preserve">
-    <value>上级组：</value>
   </data>
   <data name="WorkshopVpkFinder" xml:space="preserve">
     <value>创意工坊VPK查找器</value>
@@ -979,9 +931,6 @@
   </data>
   <data name="ApplyAll" xml:space="preserve">
     <value>应用全部</value>
-  </data>
-  <data name="RetryAll" xml:space="preserve">
-    <value>重试全部</value>
   </data>
   <data name="ForceUseWorkshopTitle" xml:space="preserve">
     <value>强制使用创意工坊标题</value>

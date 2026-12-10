@@ -36,15 +36,10 @@
 
   <ItemGroup>
     <AvaloniaResource Remove="Assets\CommonResources.axaml" />
-    <AvaloniaResource Remove="Assets\Texts.resx" />
   </ItemGroup>
 
   <ItemGroup>
     <AvaloniaXaml Remove="Assets\Icons.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Remove="Assets\Texts.zh-CN.resx" />
   </ItemGroup>
 
   <ItemGroup>
@@ -93,10 +88,6 @@
 
   <ItemGroup>
     <UpToDateCheckInput Remove="Views\AddonNodeTileView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Assets\Texts.resx" />
   </ItemGroup>
 
   <ItemGroup>
