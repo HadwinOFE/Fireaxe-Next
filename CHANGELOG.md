@@ -1,3 +1,21 @@
+# Unreleased
+- upgrade: GUI stack to Avalonia 12.1.6, Semi.Avalonia 12.1.0.2, Irihi.Ursa 2.3.2 (with Ursa.Themes.Semi) and ReactiveUI.Avalonia 12.1.9 on .NET 10
+- add: workshop update summary after opening a directory or checking all (update all / later / ignore this version), plus an ignored-updates manager in the Tools menu (issue #52)
+- add: convert a workshop addon to a local addon in place, keeping its group, identity and preview image, with the former workshop ID shown in the details panel (issue #48)
+- add: Steam source badges on workshop addons and optional recursive group counts (enabled/total), each with its own settings toggle (issue #39)
+- fix: workshop collection links are recognized and routed to the collection flow instead of being downloaded as fake VPKs (issue #4)
+- add: drag-and-drop import of .vpk files and archives (zip/rar/7z)
+- add: box selection in the addon explorer (Ctrl/Shift extends the selection, Esc restores it), with a neighbour-aware selection outline
+- add: UI animation throughout (selection, hover, dialogs, panels and view switches) with a master switch and a separate property-panel switch
+- improve: read-only workshop checks that only mark items as download required / update available / details unavailable, with downloads started manually; optional Steam API key for items the public endpoint misreports
+- improve: the Steam API key and proxy password are stored DPAPI-encrypted (Windows, current user) with masked entry; a decryption failure preserves the stored ciphertext instead of silently clearing it
+- improve: faster startup and large-library handling (deferred initial check, addoninfo and thumbnail caching, background image decoding, virtualized list and tile views)
+- improve: Push now reports the number of linked files and their total size on success
+- add: permanent delete as a separate, separately confirmed operation next to the recycle-bin delete
+- improve: secondary windows and dialogs unified on the Semi/Ursa theme, with semantic enable-state icon colours
+- improve: tolerant addoninfo parsing that logs the VPK path and distinguishes recovered from failed parses
+- improve: single-file Windows release slimmed from about 185 MB to about 90 MB (partial trimming, no composite ReadyToRun)
+- add: FireAxe.Core.Tests test project, and check/import/conflict/workshop-check logic split into scan/apply stages
 # v0.7.3
 - change: UI Appearance (use Semi Theme) (thanks @TiO2EvoLve)
 - add: new operation: Delete Addons with Missing Files

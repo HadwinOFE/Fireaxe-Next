@@ -12,7 +12,7 @@
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-F0762B?labelColor=101725" alt="Apache-2.0 License"></a>
     <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10">
-    <img src="https://img.shields.io/badge/Avalonia-11.3-8CA7FF?labelColor=101725" alt="Avalonia 11.3">
+    <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
     <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?include_prereleases=true&label=Release&color=68E0CB&labelColor=101725" alt="Latest release"></a>
   </p>
 </div>
@@ -23,17 +23,17 @@
 
 ## A modern continuation of FireAxe
 
-FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managing Left 4 Dead 2 addons, continued from [FireAxe](https://github.com/ktxiaok/FireAxe) by ktxiaok. It keeps the original's group-based workflow and adds a modernized UI, a virtualized addon list that stays smooth with large libraries, single-file releases, and a workshop check that only reports updates instead of silently downloading files in the background.
+FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managing Left 4 Dead 2 addons, continued from [FireAxe](https://github.com/ktxiaok/FireAxe) by ktxiaok. It keeps the original's group-based workflow and adds a modernized UI (Avalonia 12.1.6 with Semi, Ursa 2.3.2 and ReactiveUI), a virtualized addon list that stays smooth with large libraries, drag-and-drop import, box selection, single-file releases of about 90 MB, and a workshop check that only reports updates instead of silently downloading files in the background.
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <h3>01 · Groups, tags and schemes</h3>
-      <p>Organize addons in nested groups that map to real folders. Tag, prioritize and declare dependencies per addon, and use reference addons to switch between whole play schemes in one click.</p>
+      <p>Organize addons in nested groups that map to real folders. Tag, prioritize and declare dependencies per addon, and use reference addons to switch between whole play schemes in one click. Workshop addons carry a Steam source badge, groups can show recursive enabled/total counts, and you can box-select addons with Ctrl/Shift to extend the selection.</p>
     </td>
     <td width="50%" valign="top">
       <h3>02 · Workshop downloads and honest checks</h3>
-      <p>Download workshop items and collections with parallel chunks and resume. Checks are read-only: items are marked "download required", "update available" or "details unavailable", and downloads start only when you say so. An optional Steam API key makes checks reliable for items the public endpoint misreports.</p>
+      <p>Download workshop items and collections with parallel chunks and resume; collection links are routed to the collection flow instead of being downloaded as fake VPKs. Checks are read-only: items are marked "download required", "update available" or "details unavailable", and downloads start only when you say so. After opening a directory or checking all, a summary lists available workshop updates — update all, decide later, or ignore that version and manage ignored updates later from the Tools menu. An optional Steam API key makes checks reliable for items the public endpoint misreports, and the key (like the proxy password) is stored DPAPI-encrypted.</p>
     </td>
   </tr>
   <tr>
@@ -43,7 +43,7 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
     </td>
     <td width="50%" valign="top">
       <h3>04 · One-click Push</h3>
-      <p>Push links the enabled addons into the game with NTFS symbolic links and rewrites <code>addonlist.txt</code> by global priority. No copying gigabytes around, and un-pushing is just as clean.</p>
+      <p>Push links the enabled addons into the game with NTFS symbolic links and rewrites <code>addonlist.txt</code> by global priority, then reports how many files were linked and their total size. No copying gigabytes around, and un-pushing is just as clean.</p>
     </td>
   </tr>
 </table>
@@ -51,19 +51,24 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 ## Features
 
 - Hierarchical group management for addons (groups are real directories)
-- Workshop item and collection downloads (parallel chunks, resumable)
+- Workshop item and collection downloads (parallel chunks, resumable); collection links are recognized and routed to the collection flow instead of being downloaded as fake VPKs
 - Read-only update checks with clear per-item status, plus manual "download update now"
-- Optional Steam API key support for reliable workshop details
+- Workshop update summary after opening a directory or checking all: update all, decide later, or ignore that version, with an ignored-updates manager in the Tools menu
+- Optional Steam API key support for reliable workshop details; the key and the proxy password are stored DPAPI-encrypted (Windows, current user) and entered through a masked field
+- Convert a workshop addon to a local addon in place (for items removed from the Workshop whose VPK you still have), keeping its group, identity and preview image, with the former workshop ID shown in the details panel
+- Steam source badges on workshop addons and optional recursive group counts (enabled/total)
 - Addon enablement state, tag, priority and dependency management
 - VPK conflict check system with entry caching
 - Addon problem check system (missing files, updates, unavailable details, and more)
 - Import and export of addon sets (`.addonroot` files)
+- Drag-and-drop import of `.vpk` files and archives (zip/rar/7z)
 - Local VPK file management and VPK information display
 - Workshop item information display
-- Search and filters
+- Search and filters, plus box selection (Ctrl/Shift extends the selection, Esc restores it)
 - Reference addons to quickly switch between different play schemes
-- Virtualized lists for large addon libraries
-- Single-file Windows release, no installer
+- Virtualized lists and tile view for large addon libraries
+- UI animation throughout, with a master switch (and a separate property-panel switch) to turn it off
+- Single-file Windows release of about 90 MB, no installer
 
 ## Screenshots
 
@@ -89,12 +94,12 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 1. **Download** the latest release and run the single `FireAxe.exe`. It asks for administrator rights, which it needs to create symbolic links when pushing.
 2. **Prepare a storage directory** for your addons. (NOTE: This directory is NOT `left4dead2/addons` or `left4dead2/addons/workshop`!)
 3. **Open the directory** in FireAxe with "File → Open Directory".
-4. **Set the game path** under "File → Settings". In the same place you can optionally enter a Steam API key to make workshop checks more reliable.
+4. **Set the game path** under "File → Settings". In the same place you can optionally enter a Steam API key to make workshop checks more reliable; it is stored DPAPI-encrypted, not in plain text.
 5. **Add addons**:
-   - Local VPK files: put them into the directory, then use "File → Import".
-   - Workshop items: right-click and choose "New → Workshop Addon", then enter the item id or link. FireAxe downloads what you need.
+   - Local VPK files: put them into the directory, then use "File → Import" — or drag `.vpk` files (or zip/rar/7z archives containing them) onto the main window.
+   - Workshop items: right-click and choose "New → Workshop Addon", then enter the item id or link (item and collection links both work). FireAxe downloads what you need.
 6. **Organize** addons into groups, enable the ones you want, and click **Push** to apply them to the game.
-7. **Check** with the check button to refresh statuses. If an item shows an available update, use its "Download update now" button — checking alone never downloads anything.
+7. **Check** with the check button to refresh statuses. If updates are available, a summary lets you update all, decide later, or ignore that version (ignored updates can be reviewed from the Tools menu); per item, use its "Download update now" button — checking alone never downloads anything.
 
 <details>
 <summary><strong>Build from source</strong></summary>
@@ -104,8 +109,9 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 - Install the .NET 10 SDK.
 - Run `dotnet build FireAxe.sln`.
 - Run `dotnet run --project FireAxe.GUI`.
+- Run `dotnet test FireAxe.Core.Tests -c Release` for the Core test suite.
 
-The GUI project targets Avalonia 11 and Semi.Avalonia. Windows builds use NTFS symbolic links at runtime when pushing addons.
+The GUI is built on Avalonia 12.1.6, Semi.Avalonia 12.1.0.2, Irihi.Ursa 2.3.2 (with Ursa.Themes.Semi) and ReactiveUI.Avalonia 12.1.9. Windows builds use NTFS symbolic links at runtime when pushing addons, and DPAPI for storing the Steam API key and proxy password.
 
 </details>
 
