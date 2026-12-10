@@ -6,6 +6,8 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Styling;
 
 namespace FireAxe.Views;
@@ -21,9 +23,17 @@ namespace FireAxe.Views;
 ///   "motion-on" class (which carries the infinite breathing animation)
 ///   while it is visible and the setting is on.
 /// - FadeOnShow / FadeTrigger attached properties run a finite opacity
-///   fade via <see cref="Animation.RunAsync"/>; with the setting off the
-///   control is simply left at full opacity, and turning the setting off
-///   mid-fade cancels the run and restores opacity.
+///   fade; with the setting off the control is simply left at full
+///   opacity, and turning the setting off mid-fade cancels the run and
+///   restores opacity. Small controls fade on the UI thread via
+///   <see cref="Animation.RunAsync"/>, but property-panel fades run as
+///   composition animations on the render thread: the panel is a tall,
+///   text- and image-heavy subtree whose content is rebuilt on every
+///   reselection, so a UI-thread opacity animation loses its first
+///   frames to that rebuild/layout and repaints the subtree per tick,
+///   which reads as stutter. A composition opacity animation only
+///   blends the already-rendered layer and keeps its frame cadence
+///   while the UI thread is busy.
 /// </summary>
 public static class Motion
 {
@@ -36,7 +46,14 @@ public static class Motion
     private static Func<bool> _isEnabled = () => true;
     private static Func<bool> _isPropertyPanelEnabled = () => true;
     private static readonly List<WeakReference<IMotionAware>> MotionAwareControls = new();
-    private static readonly Dictionary<Control, CancellationTokenSource> ActiveFades = new();
+    /// <summary>One in-flight fade; Visual is set for composition fades.</summary>
+    private sealed class ActiveFade
+    {
+        public required CancellationTokenSource Cts { get; init; }
+        public CompositionVisual? Visual { get; init; }
+    }
+
+    private static readonly Dictionary<Control, ActiveFade> ActiveFades = new();
 
     public static bool IsEnabled => _isEnabled();
 
@@ -59,13 +76,11 @@ public static class Motion
         {
             return;
         }
-        foreach (var (control, cts) in ActiveFades.ToArray())
+        foreach (var control in ActiveFades.Keys.ToArray())
         {
             if (GetIsPropertyPanelFade(control))
             {
-                cts.Cancel();
-                control.Opacity = 1;
-                ActiveFades.Remove(control);
+                CancelFade(control);
             }
         }
     }
@@ -91,12 +106,10 @@ public static class Motion
 
         if (!enabled)
         {
-            foreach (var (control, cts) in ActiveFades)
+            foreach (var control in ActiveFades.Keys.ToArray())
             {
-                cts.Cancel();
-                control.Opacity = 1;
+                CancelFade(control);
             }
-            ActiveFades.Clear();
         }
     }
 
@@ -176,24 +189,59 @@ public static class Motion
         }
     }
 
+    /// <summary>
+    /// Stops the control's in-flight fade (if any) and restores full
+    /// opacity. Composition fades also need StopAnimation: their
+    /// animated value lives on the render thread, so resetting
+    /// Control.Opacity alone would leave the layer at whatever opacity
+    /// the animation had reached.
+    /// </summary>
+    private static void CancelFade(Control control)
+    {
+        if (!ActiveFades.TryGetValue(control, out var fade))
+        {
+            return;
+        }
+        ActiveFades.Remove(control);
+        fade.Cts.Cancel();
+        if (fade.Visual is { } visual)
+        {
+            try
+            {
+                visual.StopAnimation("Opacity");
+                visual.Opacity = 1f;
+            }
+            catch (Exception)
+            {
+                // Visual already detached/disposed; nothing to restore.
+            }
+        }
+        control.Opacity = 1;
+    }
+
     private static void FadeIn(Control control)
     {
         // Cancel any fade already running on this control so rapid
         // re-triggers (e.g. keyboard reselection) restart cleanly.
-        if (ActiveFades.TryGetValue(control, out var previous))
-        {
-            previous.Cancel();
-            ActiveFades.Remove(control);
-        }
+        CancelFade(control);
 
-        if (!(GetIsPropertyPanelFade(control) ? IsPropertyPanelEnabled : IsEnabled))
+        var isPropertyPanelFade = GetIsPropertyPanelFade(control);
+        if (!(isPropertyPanelFade ? IsPropertyPanelEnabled : IsEnabled))
         {
             control.Opacity = 1;
             return;
         }
 
+        // Property panel: render-thread composition fade (see class
+        // remarks). Falls back to the UI-thread fade below when the
+        // control has no composition visual yet (not attached).
+        if (isPropertyPanelFade && TryStartCompositionFade(control))
+        {
+            return;
+        }
+
         var cts = new CancellationTokenSource();
-        ActiveFades[control] = cts;
+        ActiveFades[control] = new ActiveFade { Cts = cts };
         // Set synchronously so new content's first frame is invisible;
         // RunAsync only applies its first keyframe on the next clock tick.
         control.Opacity = 0;
@@ -221,6 +269,86 @@ public static class Motion
         _ = RunFadeAsync(control, animation, cts);
     }
 
+    /// <summary>
+    /// Starts the fade as a composition (render-thread) opacity
+    /// animation. The control's base opacity stays 1 and the animation
+    /// overrides it from 0, so the first rendered frame of the new
+    /// content is already transparent without a synchronous
+    /// Opacity = 0, and completion (or StopAnimation, via
+    /// SetToFinalValue) lands back on full opacity. Returns false when
+    /// no composition visual is available, leaving the caller to run
+    /// the UI-thread fade instead.
+    /// </summary>
+    private static bool TryStartCompositionFade(Control control)
+    {
+        CompositionVisual? visual;
+        try
+        {
+            visual = ElementComposition.GetElementVisual(control);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        if (visual is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var duration = TimeSpan.FromMilliseconds(GetFadeDuration(control));
+            var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+            animation.Duration = duration;
+            animation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+            animation.InsertKeyFrame(0f, 0f);
+            animation.InsertKeyFrame(1f, 1f, new SineEaseOut());
+
+            // Register before starting so a failure mid-start cannot
+            // leave a running composition animation that the UI-thread
+            // fallback would then fight over the same opacity.
+            var cts = new CancellationTokenSource();
+            ActiveFades[control] = new ActiveFade { Cts = cts, Visual = visual };
+            control.Opacity = 1;
+            visual.StartAnimation("Opacity", animation);
+            _ = CleanupCompositionFadeAsync(control, cts, duration);
+            return true;
+        }
+        catch (Exception)
+        {
+            // A fade must never take the app down; UI-thread fallback.
+            CancelFade(control);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Composition animations have no completion callback, so drop the
+    /// bookkeeping entry once the duration has elapsed. Opacity needs
+    /// no restore here: the base value stayed 1 and the animation's
+    /// final keyframe is 1.
+    /// </summary>
+    private static async System.Threading.Tasks.Task CleanupCompositionFadeAsync(
+        Control control, CancellationTokenSource cts, TimeSpan duration)
+    {
+        try
+        {
+            await System.Threading.Tasks.Task.Delay(duration, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded or cancelled; CancelFade already cleaned up.
+        }
+        finally
+        {
+            if (ActiveFades.TryGetValue(control, out var current) && current.Cts == cts)
+            {
+                ActiveFades.Remove(control);
+            }
+            cts.Dispose();
+        }
+    }
+
     private static async System.Threading.Tasks.Task RunFadeAsync(
         Control control, Animation animation, CancellationTokenSource cts)
     {
@@ -241,7 +369,7 @@ public static class Motion
         }
         finally
         {
-            if (ActiveFades.TryGetValue(control, out var current) && current == cts)
+            if (ActiveFades.TryGetValue(control, out var current) && current.Cts == cts)
             {
                 ActiveFades.Remove(control);
                 // FillMode.None reverts to the base value (0, set above);

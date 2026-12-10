@@ -381,6 +381,11 @@ public static class CommonMessageBoxes
             Content = text,
             MinWidth = 80,
             MinHeight = 32,
+            // Same radius for every dialog button: plain buttons would
+            // otherwise keep the Semi default (3) next to the Primary
+            // default button's 8. Set on the Button because the template
+            // presenter binds its CornerRadius to this value.
+            CornerRadius = new Avalonia.CornerRadius(8),
             IsDefault = isDefault,
         };
         if (isDefault)

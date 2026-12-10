@@ -41,6 +41,24 @@
     <Style Selector="u|MessageBoxWindow.delete-confirm /template/ Button#PART_NoButton">
       <Setter Property="(iri:ClassHelper.Classes)" Value="Primary"/>
     </Style>
+    <!-- MessageBox footer buttons share the custom-dialog radius (8):
+         the Ursa theme leaves Yes/OK Primary at 8 (via Button.Primary
+         below) but No Danger square (0) and Cancel Tertiary at the Semi
+         default 3. CornerRadius must be set on the Button itself: the
+         template ContentPresenter binds to it, and a style setter on the
+         presenter cannot override that template binding. -->
+    <Style Selector="u|MessageBoxWindow /template/ Button#PART_YesButton">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="u|MessageBoxWindow /template/ Button#PART_NoButton">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="u|MessageBoxWindow /template/ Button#PART_OKButton">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="u|MessageBoxWindow /template/ Button#PART_CancelButton">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
 
     <!-- Empty-list hint, formerly copied into the problem/conflict windows. -->
     <Style Selector="TextBlock.EmptyHint">
@@ -207,8 +225,19 @@
       <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
       <Setter Property="CornerRadius" Value="8"/>
     </Style>
-    <Style Selector="Button.Primary /template/ ContentPresenter">
+    <!-- Foreground must be set on the presenter, not just the Button:
+         Semi's Button.Primary style sets the presenter foreground to
+         ButtonDefaultPrimaryForeground (blue text for a light fill),
+         which overrides the white Button foreground above and left
+         blue-on-accent text in custom dialogs. The #PART_ name matches
+         Semi's selector specificity so this later style wins. -->
+    <Style Selector="Button.Primary /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <!-- Keep Semi's disabled foreground instead of the white above. -->
+    <Style Selector="Button.Primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource ButtonDefaultDisabledForeground}"/>
     </Style>
     <Style Selector="Button.Primary:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_accent_hover}"/>
