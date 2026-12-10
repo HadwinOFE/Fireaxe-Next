@@ -28,9 +28,9 @@
       Margin="5">
       <Grid.Styles>
         <Style Selector="Button">
-          <Setter Property="Background" Value="Transparent"/>
+          <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
           <Style Selector="^:disabled ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
           </Style>
         </Style>
 
@@ -125,14 +125,14 @@
           Command="{Binding ClearSearchText}"
           v:Motion.FadeOnShow="True"
           IsVisible="{Binding IsSearchTextClearable, FallbackValue=false}"
-          Background="Transparent"
+          Background="{DynamicResource color_item_transparent}"
           VerticalAlignment="Center"
           Margin="5">
           <PathIcon Data="{StaticResource icon_dismiss}"/>
         </Button>
         <Button
           Name="searchOptionsButton"
-          Background="Transparent"
+          Background="{DynamicResource color_item_transparent}"
           VerticalAlignment="Center"
           Margin="5">
           <PathIcon Data="{StaticResource icon_more}"/>
@@ -192,13 +192,13 @@
                       <v:AddonRefView/>
                       <Button
                         Command="{Binding MoveHereCommand}"
-                        Background="Transparent"
+                        Background="{DynamicResource color_item_transparent}"
                         Margin="2.5, 0, 0, 0">
                         <PathIcon Data="{StaticResource icon_checkmark}"/>
                       </Button>
                       <Button
                         Command="{Binding Remove}"
-                        Background="Transparent">
+                        Background="{DynamicResource color_item_transparent}">
                         <PathIcon Data="{StaticResource icon_dismiss}"/>
                       </Button>
                     </StackPanel>

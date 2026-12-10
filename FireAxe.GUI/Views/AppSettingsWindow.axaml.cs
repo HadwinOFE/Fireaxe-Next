@@ -47,6 +47,25 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         }
     }
 
+    private void WebProxyPasswordTextBox_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.CommitWebProxyCredentialPasswordInput();
+    }
+
+    private void WebProxyPasswordTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ViewModel?.CommitWebProxyCredentialPasswordInput();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            ViewModel?.CancelWebProxyCredentialPasswordInput();
+            e.Handled = true;
+        }
+    }
+
     private void ConnectViewModel(AppSettingsViewModel viewModel, CompositeDisposable disposables)
     {
         viewModel.ChooseGamePathDirectoryInteraction.RegisterHandler(async context =>

@@ -63,7 +63,11 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
         {
             try
             {
-                var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(PublishedFileId, _finder._httpClient, _cancellationTokenSource.Token);
+                var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+                    PublishedFileId,
+                    _finder._httpClient,
+                    _finder._mainWindowViewModel.AppSettings.EffectiveSteamApiKey,
+                    _cancellationTokenSource.Token);
                 if (result.IsSucceeded)
                 {
                     Title = result.Content.Title;

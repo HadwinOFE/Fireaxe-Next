@@ -144,7 +144,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
             try
             {
                 var itemIdsTask = WorkshopCollectionUtils.GetWorkshopCollectionContentAsync(collectionId, _includeLinkedCollections, httpClient, _createCts.Token);
-                var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _createCts.Token);
+                var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _addonRoot.SteamApiKey, _createCts.Token);
                 itemIds = await itemIdsTask;
                 var getCollectionDetailsResult = await collectionDetailsTask;
                 if (getCollectionDetailsResult.IsSucceeded)

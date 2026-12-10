@@ -584,10 +584,23 @@ public class WorkshopVpkAddon : VpkAddon
             }
 
             // Destroying this node frees its Id, so the local node created
-            // from the save below takes over the same Id.
+            // from the save below takes over the same Id. DestroyAsync may
+            // wait on background tasks and resume on a thread-pool thread,
+            // so hop back to root.TaskScheduler before mutating the tree.
             await DestroyAsync().ConfigureAwait(false);
 
-            var localAddon = (LocalVpkAddon)AddonNode.LoadSave(localSave, root, group);
+            var localAddon = await Task.Factory.StartNew(
+                () =>
+                {
+                    root.ThrowIfInvalid();
+                    group?.ThrowIfInvalid();
+                    var created = (LocalVpkAddon)AddonNode.LoadSave(localSave, root, group);
+                    root.RequestSave = true;
+                    return created;
+                },
+                CancellationToken.None,
+                TaskCreationOptions.DenyChildAttach,
+                root.TaskScheduler).ConfigureAwait(false);
 
             // The workshop folder (meta info and any redundant old VPK
             // files) is no longer needed; the current VPK was moved out
@@ -604,7 +617,6 @@ public class WorkshopVpkAddon : VpkAddon
                 Log.Error(ex, "Exception occurred during moving the workshop folder to recycle bin: {DirectoryPath}", dirPath);
             }
 
-            root.RequestSave = true;
             Log.Information("Converted workshop addon {PublishedFileId} to a local addon: {FilePath}", workshopSave.PublishedFileId, targetFilePath);
             return new(ConvertToLocalStatus.Succeeded, localAddon);
         }

@@ -89,7 +89,7 @@ public sealed class DownloadService : IDownloadService
                         }
                     }
 
-                    var fileSize = await GetContentLengthAsync(url).ConfigureAwait(false);
+                    var fileSize = await _service.GetContentLengthAsync(url).ConfigureAwait(false);
                     if (fileSize > 0)
                     {
                         _config.ChunkCount = CalculateThreadCount(fileSize);
@@ -449,24 +449,6 @@ public sealed class DownloadService : IDownloadService
             }
         }
 
-        private static async Task<long> GetContentLengthAsync(string url)
-        {
-            try
-            {
-                using var client = new System.Net.Http.HttpClient
-                {
-                    Timeout = TimeSpan.FromSeconds(10)
-                };
-                using var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head, url);
-                using var response = await client.SendAsync(request).ConfigureAwait(false);
-                return response.Content.Headers.ContentLength ?? 0;
-            }
-            catch
-            {
-                return 0;
-            }
-        }
-
         private int CalculateThreadCount(long fileSize)
         {
             if (fileSize <= 0)
@@ -519,10 +501,55 @@ public sealed class DownloadService : IDownloadService
     private readonly HashSet<DownloadItem> _activeDownloadItems = new();
 
     private readonly SemaphoreSlim _availableDownloads = new(5);
+    private readonly Func<DownloadServiceSettings, HttpMessageHandler>? _headHandlerFactory;
 
     public DownloadService(DownloadServiceSettings settings)
+        : this(settings, null)
+    {
+    }
+
+    internal DownloadService(DownloadServiceSettings settings, Func<DownloadServiceSettings, HttpMessageHandler>? headHandlerFactory)
     {
         Settings = settings;
+        _headHandlerFactory = headHandlerFactory;
+    }
+
+    internal async Task<long> GetContentLengthAsync(string url)
+    {
+        DownloadServiceSettings settings;
+        lock (_settingsLock)
+        {
+            settings = _settings;
+        }
+
+        try
+        {
+            HttpMessageHandler handler = _headHandlerFactory is not null
+                ? _headHandlerFactory(settings)
+                : CreateHeadHttpHandler(settings);
+            using var client = new HttpClient(handler, disposeHandler: true)
+            {
+                Timeout = TimeSpan.FromSeconds(10)
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Head, url);
+            using var response = await client.SendAsync(request).ConfigureAwait(false);
+            return response.Content.Headers.ContentLength ?? 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static SocketsHttpHandler CreateHeadHttpHandler(DownloadServiceSettings settings)
+    {
+        var handler = new SocketsHttpHandler();
+        if (settings.Proxy is { } proxy)
+        {
+            handler.UseProxy = true;
+            handler.Proxy = proxy;
+        }
+        return handler;
     }
 
     public DownloadServiceSettings Settings

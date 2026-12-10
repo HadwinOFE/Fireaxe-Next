@@ -278,12 +278,23 @@
             Display="{Binding Settings.WebProxyCredentialUserName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
             HorizontalAlignment="Left"/>
 
-          <!--web proxy credential password-->
-          <v:EditableTextBlock
+          <!--web proxy credential password: never populated into the box-->
+          <StackPanel
             u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}"
-            Value="{Binding Settings.WebProxyCredentialPassword}"
-            Display="{x:Static r:Texts.Hidden}"
-            HorizontalAlignment="Left"/>
+            Orientation="Horizontal"
+            Spacing="8">
+            <TextBox
+              PasswordChar="●"
+              Text="{Binding WebProxyCredentialPasswordInput}"
+              PlaceholderText="{Binding WebProxyCredentialPasswordPlaceholder}"
+              Width="200"
+              LostFocus="WebProxyPasswordTextBox_LostFocus"
+              KeyDown="WebProxyPasswordTextBox_KeyDown"/>
+            <Button
+              Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}"
+              Command="{Binding ClearWebProxyCredentialPasswordCommand}"
+              IsVisible="{Binding HasStoredWebProxyCredentialPassword}"/>
+          </StackPanel>
           <TextBlock
             u:FormItem.NoLabel="True"
             Text="{x:Static r:Texts.WebProxyCredentialPasswordDecryptFailed}"

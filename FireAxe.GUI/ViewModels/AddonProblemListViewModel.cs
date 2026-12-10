@@ -150,7 +150,8 @@ public sealed class AddonProblemListViewModel : ViewModelBase, IActivatableViewM
             }).DisposeWith(disposables);
 
             addonRoot.ProblemProduced += NotifyProblemProduced;
-            Disposable.Create(() => addonRoot.ProblemProduced -= NotifyProblemProduced);
+            Disposable.Create(() => addonRoot.ProblemProduced -= NotifyProblemProduced)
+                .DisposeWith(disposables);
 
             foreach (var addon in addonRoot.GetDescendants())
             {

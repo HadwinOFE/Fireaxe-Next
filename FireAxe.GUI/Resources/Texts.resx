@@ -1252,6 +1252,9 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="Hidden" xml:space="preserve">
     <value>[Hidden]</value>
   </data>
+  <data name="ClearWebProxyCredentialPassword" xml:space="preserve">
+    <value>Clear Password</value>
+  </data>
   <data name="InvalidVpkFileProblemExplain" xml:space="preserve">
     <value>The VPK file is invalid.</value>
   </data>

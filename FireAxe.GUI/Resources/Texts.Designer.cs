@@ -3687,6 +3687,15 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("IgnoredVersionTimeFormat", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Clear Password.
+        /// </summary>
+        public static string ClearWebProxyCredentialPassword {
+            get {
+                return ResourceManager.GetString("ClearWebProxyCredentialPassword", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Newer version available (not ignored).

@@ -49,7 +49,7 @@ public static class AddonNodeSearchUtils
             }
             else if (options.IsRegex)
             {
-                stringMatcher = new RegexStringMatcher(searchText);
+                stringMatcher = new RegexStringMatcher(searchText, options.IgnoreCase);
             }
             else
             {
@@ -242,11 +242,12 @@ public static class AddonNodeSearchUtils
     {
         private Regex? _regex = null;
         
-        public RegexStringMatcher(string pattern)
+        public RegexStringMatcher(string pattern, bool ignoreCase)
         {
             try
             {
-                _regex = new(pattern);
+                var options = ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
+                _regex = new(pattern, options);
             }
             catch (Exception ex)
             {

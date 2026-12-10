@@ -103,6 +103,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _isTileVirtualizationEnabled;
 
     private string _searchText = "";
+    private string _lastAppliedSearchText = "";
     private readonly ObservableAsPropertyHelper<bool> _isSearchTextClearable;
     private CancellationTokenSource? _searchCts = null;
     private object? _currentSearchId = null;
@@ -339,7 +340,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             .Throttle(SearchThrottleTime, new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
             .Subscribe(_ => 
             {
-                if (IsValid)
+                if (IsValid && _searchText != _lastAppliedSearchText)
                 {
                     RefreshCurrentNodes();
                 }
@@ -515,6 +516,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         get => _filterTags;
         private set
         {
+            if (AreTagSetsEqual(_filterTags, value))
+            {
+                return;
+            }
             _filterTags = value;
             this.RaisePropertyChanged();
         }
@@ -961,6 +966,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<string, Unit> ShowConvertToLocalSummaryInteraction { get; } = new();
 
 
+    public event Action<AddonNode>? ScrollToNodeRequested = null;
+
     public ViewModelActivator Activator { get; } = new();
 
     public void SelectNode(AddonNode node)
@@ -1018,6 +1025,39 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         CurrentGroup = node.Group;
         SelectNode(node);
+    }
+
+    public void JumpToNode(AddonNode node)
+    {
+        this.ThrowIfInvalid();
+        ArgumentNullException.ThrowIfNull(node);
+        if (!node.IsValid || node.Root != AddonRoot)
+        {
+            return;
+        }
+
+        // Clear search, tag filters and flatten synchronously so the list
+        // refresh lands before selection, avoiding the 0.5s throttle race.
+        var prevOptions = SearchOptions;
+        var prevGroup = _currentGroup;
+
+        SearchText = "";
+        IsFilterEnabled = false;
+        IsSearchFlatten = false;
+        UpdateFilterTags();
+        UpdateSearchOptions();
+
+        if (prevGroup != node.Group)
+        {
+            CurrentGroup = node.Group;
+        }
+        else if (ReferenceEquals(prevOptions, SearchOptions) && _lastAppliedSearchText.Length > 0)
+        {
+            RefreshCurrentNodes();
+        }
+
+        SelectNode(node);
+        ScrollToNodeRequested?.Invoke(node);
     }
 
     public void AddMovingNode(AddonNode node)
@@ -1143,6 +1183,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         _currentNodesSubscription = disposables;
 
         var rawNodes = Search(CurrentGroup?.Children ?? AddonRoot.Nodes, out var isSearching);
+        _lastAppliedSearchText = _searchText;
         var nodesObservableChangeSet = rawNodes.ToObservableChangeSet();
         var sortMethod = SortMethod;
         if (sortMethod is not AddonNodeSortMethod.None)
@@ -1266,7 +1307,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private void UpdateSearchOptions()
     {
-        SearchOptions = new AddonNodeSearchOptions()
+        var next = new AddonNodeSearchOptions()
         {
             IgnoreCase = SearchIgnoreCase,
             IsFlatten = IsSearchFlatten,
@@ -1274,6 +1315,28 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             Tags = FilterTags,
             TagFilterMode = TagFilterMode
         };
+        if (_searchOptions.IgnoreCase == next.IgnoreCase
+            && _searchOptions.IsFlatten == next.IsFlatten
+            && _searchOptions.IsRegex == next.IsRegex
+            && _searchOptions.TagFilterMode == next.TagFilterMode
+            && AreTagSetsEqual(_searchOptions.Tags, next.Tags))
+        {
+            return;
+        }
+        SearchOptions = next;
+    }
+
+    private static bool AreTagSetsEqual(ISet<string>? left, ISet<string>? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+        if (left is null || right is null)
+        {
+            return false;
+        }
+        return left.SetEquals(right);
     }
 
     private void UpdateExistingTags()

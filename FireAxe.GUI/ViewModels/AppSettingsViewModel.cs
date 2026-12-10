@@ -28,6 +28,10 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     // text (SteamApiKeyPlaceholder), which cannot be selected or copied.
     private string _steamApiKeyInput = "";
 
+    // Same fresh-entry draft contract for the web proxy password: never
+    // populate the stored plaintext into the edit box.
+    private string _webProxyCredentialPasswordInput = "";
+
     public AppSettingsViewModel(AppSettings settings, MainWindowViewModel mainWindowViewModel)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -46,11 +50,16 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 .DisposeWith(disposables);
 
             _settings.WhenAnyValue(x => x.MaxRetainedBackupFileCount)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(MaxRetainedBackupFileCount)));
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(MaxRetainedBackupFileCount)))
+                .DisposeWith(disposables);
             _settings.WhenAnyValue(x => x.FileBackupIntervalMinutes)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(FileBackupIntervalMinutes)));
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(FileBackupIntervalMinutes)))
+                .DisposeWith(disposables);
             _settings.WhenAnyValue(x => x.SteamApiKey, x => x.HasUndecryptableSteamApiKey)
                 .Subscribe(_ => RefreshSteamApiKeyPresentation())
+                .DisposeWith(disposables);
+            _settings.WhenAnyValue(x => x.WebProxyCredentialPassword, x => x.HasUndecryptableWebProxyCredentialPassword)
+                .Subscribe(_ => RefreshWebProxyCredentialPasswordPresentation())
                 .DisposeWith(disposables);
         });
 
@@ -119,6 +128,12 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
             _settings.SteamApiKey = "";
             RefreshSteamApiKeyPresentation();
         });
+        ClearWebProxyCredentialPasswordCommand = ReactiveCommand.Create(() =>
+        {
+            WebProxyCredentialPasswordInput = "";
+            _settings.WebProxyCredentialPassword = "";
+            RefreshWebProxyCredentialPasswordPresentation();
+        });
         TestSteamApiKeyCommand = ReactiveCommand.CreateFromTask(async (CancellationToken cancellationToken) =>
         {
             // A typed-but-not-yet-committed key is what the user means to test.
@@ -145,6 +160,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
             };
         });
         RefreshSteamApiKeyPresentation();
+        RefreshWebProxyCredentialPasswordPresentation();
     }
 
     public ViewModelActivator Activator { get; } = new();
@@ -194,6 +210,45 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     public ReactiveCommand<RxVoid, RxVoid> TestSteamApiKeyCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> ClearSteamApiKeyCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> ClearWebProxyCredentialPasswordCommand { get; }
+
+    public string WebProxyCredentialPasswordInput
+    {
+        get => _webProxyCredentialPasswordInput;
+        set => this.RaiseAndSetIfChanged(ref _webProxyCredentialPasswordInput, value ?? "");
+    }
+
+    public bool HasStoredWebProxyCredentialPassword
+        => _settings.WebProxyCredentialPassword.Length > 0 || _settings.HasUndecryptableWebProxyCredentialPassword;
+
+    public string WebProxyCredentialPasswordPlaceholder
+        => HasStoredWebProxyCredentialPassword ? Texts.Hidden : "";
+
+    // Commits a freshly typed proxy password without trimming (passwords may
+    // legally contain leading/trailing spaces). An empty draft preserves the
+    // stored password and any preserved undecryptable ciphertext.
+    public void CommitWebProxyCredentialPasswordInput()
+    {
+        string input = _webProxyCredentialPasswordInput;
+        WebProxyCredentialPasswordInput = "";
+        if (input.Length > 0)
+        {
+            _settings.WebProxyCredentialPassword = input;
+        }
+        RefreshWebProxyCredentialPasswordPresentation();
+    }
+
+    public void CancelWebProxyCredentialPasswordInput()
+    {
+        WebProxyCredentialPasswordInput = "";
+    }
+
+    private void RefreshWebProxyCredentialPasswordPresentation()
+    {
+        this.RaisePropertyChanged(nameof(WebProxyCredentialPasswordPlaceholder));
+        this.RaisePropertyChanged(nameof(HasStoredWebProxyCredentialPassword));
+    }
 
     public string SteamApiKeyInput
     {

@@ -340,11 +340,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                     return;
                 }
 
-                // Clear search/filter first: GotoNode alone would lose the
-                // selection when the target is filtered out of the list.
-                explorerViewModel.ClearSearchText();
-                explorerViewModel.IsFilterEnabled = false;
-                explorerViewModel.GotoNode(msg.Target);
+                // Clear search/filter/flatten synchronously and scroll target into view.
+                explorerViewModel.JumpToNode(msg.Target);
                 _windowManager.MainWindow?.Activate();
             })
             .DisposeWith(_disposables);

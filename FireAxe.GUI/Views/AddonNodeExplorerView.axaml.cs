@@ -318,6 +318,18 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+
+        void OnScrollToNodeRequested(AddonNode node)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                var targetListBox = viewModel.IsGridView ? gridListBox : tileListBox;
+                targetListBox.ScrollIntoView(node);
+            }, DispatcherPriority.Loaded);
+        }
+        viewModel.ScrollToNodeRequested += OnScrollToNodeRequested;
+        Disposable.Create(() => viewModel.ScrollToNodeRequested -= OnScrollToNodeRequested)
+            .DisposeWith(disposables);
     }
 
     private void OnBoxPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -992,8 +1004,25 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     {
         base.OnKeyDown(e);
 
+        if (e.Handled)
+        {
+            return;
+        }
+
         if (ViewModel is { } viewModel)
         {
+            if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.F)
+            {
+                e.Handled = true;
+                searchTextBox.Focus();
+                return;
+            }
+
+            if (IsTextInputSource(e.Source))
+            {
+                return;
+            }
+
             if (e.KeyModifiers == KeyModifiers.Control)
             {
                 if (e.Key == Key.X)
@@ -1006,13 +1035,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                     e.Handled = true;
                     await viewModel.MoveHereCommand.Execute();
                 }
-                else if (e.Key == Key.F)
-                {
-                    e.Handled = true;
-                    searchTextBox.Focus();
-                }
             }
-            else
+            else if (e.KeyModifiers == KeyModifiers.None)
             {
                 if (e.Key == Key.Delete)
                 {
@@ -1023,10 +1047,27 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 {
                     if (addonNodeView.IsEffectivelyVisible)
                     {
+                        e.Handled = true;
                         addonNodeView.NameEditingControl.StartEditing();
                     }
                 }
             }
         }
+    }
+
+    private static bool IsTextInputSource(object? source)
+    {
+        if (source is not Visual visual)
+        {
+            return false;
+        }
+        foreach (var ancestor in visual.GetSelfAndVisualAncestors())
+        {
+            if (ancestor is TextBox or SelectableTextBlock or EditableTextBlock { IsEditing: true })
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

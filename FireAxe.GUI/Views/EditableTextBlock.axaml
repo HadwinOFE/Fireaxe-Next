@@ -32,7 +32,7 @@
               Grid.Column="1"
               Margin="3"
               Width="{Binding $self.Height}"
-              Background="Transparent">
+              Background="{DynamicResource color_item_transparent}">
               <PathIcon Data="{StaticResource icon_edit}"/>
             </Button>
           </Grid>
