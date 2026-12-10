@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-10（功能状态至 `032f9dcb6722c81ed21b5403e97f14935c2e8a86`，并包含 `9075767` 新增 CI 工作流；本文档自身的提交在其后）
+> - 最近更新：2026-12-11（功能状态至 `a783c6a880655f46c49a03bd309e681af6401c36`，并包含 `9075767` 新增 CI 工作流；本文档自身的提交在其后）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -58,12 +58,13 @@
 
 ### 1.3 当前 HEAD 与最近提交
 
-`main` 在本文档提交前的功能基线为 `032f9dcb6722c81ed21b5403e97f14935c2e8a86`「Fix convert-to-local threading, jump race, proxy/key gaps and UI leaks」（此前 `9075767` 新增了 push/PR CI 工作流并清理死资源与旧发布脚本）。
+`main` 在本文档提交前的功能基线为 `a783c6a880655f46c49a03bd309e681af6401c36`「Polish UI corner hierarchy, grouped actions, drop overlay and panel motion」。
 
 最近提交（新→旧，细节见 §4）：
 
 | SHA | 内容 |
 |---|---|
+| `a783c6a` | UI 与动画全量打磨：全站 16/10-12/8 三级圆角统一与菜单对称内缩、属性与工坊分段大圆角动作组、面板 220ms 合成微上浮落定（含连按防抖）、预览图固定槽位防跳动与无假「?」统一显影、浏览框专属无闪烁双程过渡拖放遮罩、内嵌防跳动搜索框、全部残留 Transparent 底色清零及二级窗口 ListFrame/虚拟化修复 |
 | `032f9dc` | 修复 9 项问题（工坊转本地回切调度器、定位同步清状态并滚动、热键与输入焦点隔离、代理密码掩码草稿、HEAD 探测走代理、合集/查找器补传 Steam API Key、正则忽略大小写、最小化保最大化、泄漏与透明图标按钮闪烁）+ 4 项 Core 回归测试 |
 | `9075767` | 新增 `.github/workflows/ci.yml`（push/PR 自动构建与测试）；此前清理死资源/旧 `publish*.py` 脚本、`.gitignore` 放行 `app.manifest`、更新 READMEs/CHANGELOG |
 | `ecde97f` | 属性面板淡入改渲染线程合成；弹窗按钮圆角统一 8、中间按钮白字 |
@@ -219,6 +220,7 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
 - 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
 - 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
+- 全面打磨（2026-12-11，`a783c6a`）：属性面板升级为渲染线程 `220ms` `+7px` 微上浮落定合成动效（`SlideOffsetY` + 零边距宿主 + 同帧 `IsVisible` 脉冲与 `<90ms` 连按防抖）；属性面板预览图增加 `IsImageLoading` 固定槽位加载显影；浏览区拖放遮罩改同帧代次守卫消抖并支持 `150ms` 双程淡入淡出（受总开关联动 `motion_opacity_150`）；`DialogAnimation` 总开关同时覆盖 `SemiPopupAnimations` 弹出菜单动画；全仓清理残留 `Transparent` 按钮底色并统一全站 16/10-12/8 三级圆角、对称菜单间距与分段大圆角动作组。
 
 ### 4.4 秘密存储（2026-12-10，`5385a4f` + `92220c7`）
 
@@ -269,6 +271,8 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 阴影过渡类名是 `BoxShadowsTransition`（不是 BoxShadowTransition），写错级联出「No precompiled XAML」；`Button` 没有 `BoxShadow` 属性；控件级 Styles 里嵌套 selector `^` 需完整类型选择器。
 - Avalonia 11.3 的 `IStorageItem` 无 `TryGetLocalPath()`（用 `file.Path.LocalPath`）；12 已有 DataTransfer 拖放 API，改拖放按 12 写并核对已发布包。
 - 属性面板淡入走渲染线程合成（`Motion.cs`），因为 UI 线程逐帧改 Opacity 会被面板重建吃帧；改动画先读 `Motion.cs` 与开关语义（总开关/子开关/取消恢复全不透明）。
+- **Semi 圆角与菜单内缩**：Semi 的 `ComboBox`/`TextBox`/`Expander` 圆角绑定在 `ComboBoxSelectorCornerRadius`、`TextBoxDefaultCornerRadius`、`ExpanderCornerRadius` 等资源键上，且 `MenuFlyoutPadding` 默认 `0, 4`（左右贴边、上下留空），统一圆角与菜单四边等距内缩需在 `App.axaml` 的 `Styles` 与 `Resources` 双层覆盖。
+- **合成位移与冒泡 `DragLeave`**：`CompositionVisual.Offset` 包含控件自身 `Margin` 布局偏移，做 `Offset` 合成微位移的宿主控件必须零 `Margin`（边距放外层容器）；`DragDrop.DragLeave` 会从卡片内每个子控件冒泡，拖放遮罩须用同帧代次守卫消抖并走常驻 `Opacity` 过渡以防闪烁。
 
 ### 5.6 依赖 API 核实
 

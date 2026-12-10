@@ -21,6 +21,9 @@
 - fix: regex search respects Ignore Case, and DownloadService size probes honor the configured web proxy
 - fix: pass the verified Steam API key in New Workshop Collection and Workshop VPK Finder, and preserve maximized window state across minimize
 - fix: convert-to-local now returns to the root TaskScheduler before mutating the node tree, and proxy password uses masked draft entry
+- improve: unified 16/10-12/8 corner-radius hierarchy across panels, cards, expanders, combo boxes, text boxes and buttons, with symmetric menu popup padding and segmented action cards in the property panel
+- improve: smoother property-panel transitions (render-thread micro-slide settle with rapid-keystroke debounce, fixed-height preview slot without false "?" flash, and an empty-selection hint) and embedded non-jumping search bar controls
+- improve: container-scoped file-drop highlight overlay with smooth fade-in/out and zero tile flicker, subtle 50%-opacity tile badges, secondary list-window ListFrame virtualization fixes, and master animation toggle coverage for popup menus
 # v0.7.3
 - change: UI Appearance (use Semi Theme) (thanks @TiO2EvoLve)
 - add: new operation: Delete Addons with Missing Files
