@@ -199,18 +199,34 @@
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
 
-          <!--steam api key-->
-          <v:EditableTextBlock
+          <!--steam api key: the stored key is only ever shown masked as
+              placeholder text; typing starts a fresh entry and an empty
+              entry preserves the stored key-->
+          <TextBox
             u:FormItem.Label="{x:Static r:Texts.SteamApiKey}"
-            Value="{Binding Settings.SteamApiKey}"
-            Display="{Binding Settings.SteamApiKey, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            HorizontalAlignment="Left"/>
+            Text="{Binding SteamApiKeyInput}"
+            PlaceholderText="{Binding SteamApiKeyPlaceholder}"
+            Width="260"
+            HorizontalAlignment="Left"
+            LostFocus="SteamApiKeyTextBox_LostFocus"
+            KeyDown="SteamApiKeyTextBox_KeyDown"/>
+          <TextBlock
+            u:FormItem.NoLabel="True"
+            Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
           <StackPanel Orientation="Horizontal" Spacing="8" u:FormItem.NoLabel="True">
             <Button
               Content="{x:Static r:Texts.TestSteamApiKey}"
               Command="{Binding TestSteamApiKeyCommand}"/>
+            <Button
+              Content="{x:Static r:Texts.ClearSteamApiKey}"
+              Command="{Binding ClearSteamApiKeyCommand}"
+              IsVisible="{Binding HasStoredSteamApiKey}"/>
             <TextBlock
               Text="{Binding SteamApiKeyStatusText}"
+              TextWrapping="Wrap"
+              MaxWidth="320"
               VerticalAlignment="Center"/>
           </StackPanel>
           <WrapPanel u:FormItem.NoLabel="True">
@@ -261,6 +277,11 @@
             Value="{Binding Settings.WebProxyCredentialPassword}"
             Display="{x:Static r:Texts.Hidden}"
             HorizontalAlignment="Left"/>
+          <TextBlock
+            u:FormItem.NoLabel="True"
+            Text="{x:Static r:Texts.WebProxyCredentialPasswordDecryptFailed}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding Settings.HasUndecryptableWebProxyCredentialPassword}"/>
         </u:FormGroup>
 
         <!--file backup-->

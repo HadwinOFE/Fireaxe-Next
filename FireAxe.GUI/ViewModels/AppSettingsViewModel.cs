@@ -23,6 +23,11 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
     private string _steamApiKeyStatusText = "";
 
+    // Fresh-entry draft for the Steam API key field. The stored key itself is
+    // never put into the text box; it is only shown masked as placeholder
+    // text (SteamApiKeyPlaceholder), which cannot be selected or copied.
+    private string _steamApiKeyInput = "";
+
     public AppSettingsViewModel(AppSettings settings, MainWindowViewModel mainWindowViewModel)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -44,8 +49,8 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(MaxRetainedBackupFileCount)));
             _settings.WhenAnyValue(x => x.FileBackupIntervalMinutes)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(FileBackupIntervalMinutes)));
-            _settings.WhenAnyValue(x => x.SteamApiKey)
-                .Subscribe(_ => RefreshSteamApiKeyStatusText())
+            _settings.WhenAnyValue(x => x.SteamApiKey, x => x.HasUndecryptableSteamApiKey)
+                .Subscribe(_ => RefreshSteamApiKeyPresentation())
                 .DisposeWith(disposables);
         });
 
@@ -108,13 +113,27 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 Utils.ShowInFileExplorer(path, openDir: true);
             }
         }, this.WhenAnyValue(x => x.AddonRootNotNull));
+        ClearSteamApiKeyCommand = ReactiveCommand.Create(() =>
+        {
+            SteamApiKeyInput = "";
+            _settings.SteamApiKey = "";
+            RefreshSteamApiKeyPresentation();
+        });
         TestSteamApiKeyCommand = ReactiveCommand.CreateFromTask(async (CancellationToken cancellationToken) =>
         {
+            // A typed-but-not-yet-committed key is what the user means to test.
+            CommitSteamApiKeyInput();
+            string keyToTest = _settings.SteamApiKey;
+            if (keyToTest.Length == 0)
+            {
+                RefreshSteamApiKeyPresentation();
+                return;
+            }
             SteamApiKeyStatusText = Texts.SteamApiKeyStatusTesting;
-            var result = await PublishedFileUtils.TestSteamApiKeyAsync(_settings.SteamApiKey, _mainWindowViewModel.HttpClient, cancellationToken);
+            var result = await PublishedFileUtils.TestSteamApiKeyAsync(keyToTest, _mainWindowViewModel.HttpClient, cancellationToken);
             if (result == SteamApiKeyTestResult.Valid)
             {
-                _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(_settings.SteamApiKey);
+                _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(keyToTest);
             }
             SteamApiKeyStatusText = result switch
             {
@@ -125,7 +144,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
                 _ => Texts.SteamApiKeyTestInconclusive,
             };
         });
-        RefreshSteamApiKeyStatusText();
+        RefreshSteamApiKeyPresentation();
     }
 
     public ViewModelActivator Activator { get; } = new();
@@ -173,6 +192,52 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     public ReactiveCommand<RxVoid, RxVoid> OpenBackupDirectoryCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> TestSteamApiKeyCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> ClearSteamApiKeyCommand { get; }
+
+    public string SteamApiKeyInput
+    {
+        get => _steamApiKeyInput;
+        set => this.RaiseAndSetIfChanged(ref _steamApiKeyInput, value ?? "");
+    }
+
+    // Masked placeholder for the stored key, e.g. AB****...****CD. This is
+    // placeholder/background text only, never the text box's actual text.
+    public string SteamApiKeyPlaceholder => MaskSteamApiKey(_settings.SteamApiKey);
+
+    public bool HasStoredSteamApiKey
+        => _settings.SteamApiKey.Length > 0 || _settings.HasUndecryptableSteamApiKey;
+
+    // Commits a freshly typed key. An empty draft preserves the stored key
+    // (and any preserved undecryptable ciphertext); clearing is explicit via
+    // ClearSteamApiKeyCommand.
+    public void CommitSteamApiKeyInput()
+    {
+        string input = _steamApiKeyInput.Trim();
+        SteamApiKeyInput = "";
+        if (input.Length > 0)
+        {
+            _settings.SteamApiKey = input;
+        }
+        RefreshSteamApiKeyPresentation();
+    }
+
+    public void CancelSteamApiKeyInput()
+    {
+        SteamApiKeyInput = "";
+    }
+
+    private static string MaskSteamApiKey(string key)
+        => key.Length == 0 ? ""
+           : key.Length >= 8 ? $"{key[..2]}****...****{key[^2..]}"
+           : "****...****";
+
+    private void RefreshSteamApiKeyPresentation()
+    {
+        this.RaisePropertyChanged(nameof(SteamApiKeyPlaceholder));
+        this.RaisePropertyChanged(nameof(HasStoredSteamApiKey));
+        RefreshSteamApiKeyStatusText();
+    }
 
     public string SteamApiKeyStatusText
     {

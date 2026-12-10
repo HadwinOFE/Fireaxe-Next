@@ -1130,6 +1130,12 @@
   <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
     <value>测试无法完成：测试物品暂不可用，请稍后再试。</value>
   </data>
+  <data name="ClearSteamApiKey" xml:space="preserve">
+    <value>清除密钥</value>
+  </data>
+  <data name="SteamApiKeyDecryptFailed" xml:space="preserve">
+    <value>已保存的密钥无法在此机器或用户账户上解密。原存储值已保留不变；请重新输入密钥以替换，或将其清除。</value>
+  </data>
   <data name="DropImportNoVpkFilesMessage" xml:space="preserve">
     <value>拖入的 {0} 个文件中没有 VPK 文件，未导入任何内容。</value>
   </data>
@@ -1287,6 +1293,9 @@
   </data>
   <data name="WebProxyCredentialPassword" xml:space="preserve">
     <value>Web代理认证密码</value>
+  </data>
+  <data name="WebProxyCredentialPasswordDecryptFailed" xml:space="preserve">
+    <value>已保存的 Web 代理密码无法在此机器或用户账户上解密。原存储值已保留不变；请重新输入密码以替换，或将其清除。</value>
   </data>
   <data name="Hidden" xml:space="preserve">
     <value>[已隐藏]</value>

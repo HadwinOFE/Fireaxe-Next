@@ -64,6 +64,12 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isTileVirtualizationEnabled = true;
     private bool _isUiAnimationEnabled = true;
     private string _steamApiKey = "";
+    // Serialized (DPAPI) secret that could not be decrypted on this machine/user.
+    // Kept verbatim so autosave never overwrites it with empty; cleared only when
+    // the user explicitly replaces or clears the secret.
+    private string? _undecryptableSteamApiKeySerialized = null;
+    private string _webProxyCredentialPassword = "";
+    private string? _undecryptableWebProxyCredentialPasswordSerialized = null;
     private Uri? _webProxyUri = null;
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
@@ -482,12 +488,27 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             value = (value ?? "").Trim();
-            if (NotifyAndSetIfChanged(ref _steamApiKey, value))
+            // Explicitly setting (replacing or clearing) the key is the only
+            // thing that drops a preserved undecryptable ciphertext.
+            bool hadUndecryptable = _undecryptableSteamApiKeySerialized is not null;
+            _undecryptableSteamApiKeySerialized = null;
+            bool changed = NotifyAndSetIfChanged(ref _steamApiKey, value);
+            if (hadUndecryptable)
+            {
+                NotifyChanged(nameof(HasUndecryptableSteamApiKey));
+            }
+            if (changed || hadUndecryptable)
             {
                 RequestSave = true;
             }
         }
     }
+
+    // True when Settings.json holds a Steam API key ciphertext that DPAPI
+    // could not decrypt here (e.g. synced from another machine/user). The
+    // effective key is empty until the user re-enters or clears it, and the
+    // original ciphertext is preserved on save in the meantime.
+    public bool HasUndecryptableSteamApiKey => _undecryptableSteamApiKeySerialized is not null;
 
     private string _steamApiKeyVerifiedKeyHash = "";
 
@@ -520,62 +541,76 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     public static string ComputeSteamApiKeyHash(string key)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
-    // The key is kept in plain text in memory only. In Settings.json it is stored
-    // DPAPI-protected (current user scope) behind a "dpapi:" prefix; a value without
-    // the prefix is legacy plain text and is re-saved protected on the next save.
+    // Secrets are kept in plain text in memory only. In Settings.json they are
+    // stored DPAPI-protected (current user scope) behind a "dpapi:" prefix; a
+    // value without the prefix is legacy plain text and is re-saved protected
+    // on the next save. A ciphertext that cannot be decrypted here is kept
+    // verbatim (see _undecryptableSteamApiKeySerialized) instead of being
+    // overwritten with empty by autosave.
     [JsonProperty("SteamApiKey")]
     private string SteamApiKeySerialized
     {
-        get => ProtectSteamApiKey(_steamApiKey);
-        set => _steamApiKey = UnprotectSteamApiKey(value);
+        get => SerializeSecret(_steamApiKey, _undecryptableSteamApiKeySerialized, "Steam API key");
+        set => (_steamApiKey, _undecryptableSteamApiKeySerialized) =
+            UnprotectSecret(value, "Steam API key", trimPlainText: true);
     }
 
-    private const string SteamApiKeyProtectedPrefix = "dpapi:";
+    private const string ProtectedSecretPrefix = "dpapi:";
 
-    private static string ProtectSteamApiKey(string key)
+    private static string SerializeSecret(string plainText, string? undecryptableSerialized, string description)
     {
-        if (key.Length == 0)
+        if (plainText.Length == 0)
         {
-            return "";
+            return undecryptableSerialized ?? "";
         }
+        // If protecting fails, keep any preserved ciphertext rather than
+        // writing empty over it.
+        return ProtectSecret(plainText, description) ?? undecryptableSerialized ?? "";
+    }
 
+    private static string? ProtectSecret(string plainText, string description)
+    {
         try
         {
             byte[] protectedBytes = ProtectedData.Protect(
-                Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser);
-            return SteamApiKeyProtectedPrefix + Convert.ToBase64String(protectedBytes);
+                Encoding.UTF8.GetBytes(plainText), null, DataProtectionScope.CurrentUser);
+            return ProtectedSecretPrefix + Convert.ToBase64String(protectedBytes);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to protect the Steam API key; it will not be saved.");
-            return "";
+            Log.Error(ex, "Failed to protect the {Description}; it will not be saved.", description);
+            return null;
         }
     }
 
-    private static string UnprotectSteamApiKey(string? value)
+    private static (string PlainText, string? UndecryptableSerialized) UnprotectSecret(
+        string? value, string description, bool trimPlainText)
     {
         if (string.IsNullOrEmpty(value))
         {
-            return "";
+            return ("", null);
         }
 
-        if (!value.StartsWith(SteamApiKeyProtectedPrefix, StringComparison.Ordinal))
+        if (!value.StartsWith(ProtectedSecretPrefix, StringComparison.Ordinal))
         {
             // Legacy plain text value; the next save stores it protected.
-            return value.Trim();
+            return (trimPlainText ? value.Trim() : value, null);
         }
 
         try
         {
             byte[] plainBytes = ProtectedData.Unprotect(
-                Convert.FromBase64String(value[SteamApiKeyProtectedPrefix.Length..]),
+                Convert.FromBase64String(value[ProtectedSecretPrefix.Length..]),
                 null, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(plainBytes).Trim();
+            string plainText = Encoding.UTF8.GetString(plainBytes);
+            return (trimPlainText ? plainText.Trim() : plainText, null);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to unprotect the Steam API key; treating it as not set.");
-            return "";
+            // Preserve the original ciphertext: it may still decrypt on the
+            // machine/user it came from, and autosave must not destroy it.
+            Log.Error(ex, "Failed to unprotect the {Description}; keeping the stored value unchanged and treating it as not set.", description);
+            return ("", value);
         }
     }
 
@@ -628,19 +663,38 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     } = "";
 
     [AllowNull]
-    [JsonProperty]
     public string WebProxyCredentialPassword
     {
-        get;
+        get => _webProxyCredentialPassword;
         set
         {
             value ??= "";
-            if (NotifyAndSetIfChanged(ref field, value))
+            bool hadUndecryptable = _undecryptableWebProxyCredentialPasswordSerialized is not null;
+            _undecryptableWebProxyCredentialPasswordSerialized = null;
+            bool changed = NotifyAndSetIfChanged(ref _webProxyCredentialPassword, value);
+            if (hadUndecryptable)
+            {
+                NotifyChanged(nameof(HasUndecryptableWebProxyCredentialPassword));
+            }
+            if (changed || hadUndecryptable)
             {
                 RequestSave = true;
             }
         }
-    } = "";
+    }
+
+    // Same preservation contract as HasUndecryptableSteamApiKey, for the
+    // web proxy password.
+    public bool HasUndecryptableWebProxyCredentialPassword
+        => _undecryptableWebProxyCredentialPasswordSerialized is not null;
+
+    [JsonProperty("WebProxyCredentialPassword")]
+    private string WebProxyCredentialPasswordSerialized
+    {
+        get => SerializeSecret(_webProxyCredentialPassword, _undecryptableWebProxyCredentialPasswordSerialized, "web proxy password");
+        set => (_webProxyCredentialPassword, _undecryptableWebProxyCredentialPasswordSerialized) =
+            UnprotectSecret(value, "web proxy password", trimPlainText: false);
+    }
 
     [JsonProperty]
     public bool IsFileBackupEnabled

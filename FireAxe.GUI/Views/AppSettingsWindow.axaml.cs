@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
@@ -24,6 +26,25 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         });
 
         this.RegisterViewModelConnection(ConnectViewModel);
+    }
+
+    private void SteamApiKeyTextBox_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.CommitSteamApiKeyInput();
+    }
+
+    private void SteamApiKeyTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ViewModel?.CommitSteamApiKeyInput();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            ViewModel?.CancelSteamApiKeyInput();
+            e.Handled = true;
+        }
     }
 
     private void ConnectViewModel(AppSettingsViewModel viewModel, CompositeDisposable disposables)

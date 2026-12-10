@@ -1130,6 +1130,12 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="SteamApiKeyTestInconclusive" xml:space="preserve">
     <value>The test could not be completed: the test item is unavailable right now. Please try again later.</value>
   </data>
+  <data name="ClearSteamApiKey" xml:space="preserve">
+    <value>Clear API Key</value>
+  </data>
+  <data name="SteamApiKeyDecryptFailed" xml:space="preserve">
+    <value>The saved API key could not be decrypted on this machine or user account. The stored value has been kept unchanged; enter the key again to replace it, or clear it.</value>
+  </data>
   <data name="DropImportNoVpkFilesMessage" xml:space="preserve">
     <value>None of the {0} dropped file(s) is a VPK file; nothing was imported.</value>
   </data>
@@ -1287,6 +1293,9 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="WebProxyCredentialPassword" xml:space="preserve">
     <value>Web Proxy Credential Password</value>
+  </data>
+  <data name="WebProxyCredentialPasswordDecryptFailed" xml:space="preserve">
+    <value>The saved web proxy password could not be decrypted on this machine or user account. The stored value has been kept unchanged; enter the password again to replace it, or clear it.</value>
   </data>
   <data name="Hidden" xml:space="preserve">
     <value>[Hidden]</value>

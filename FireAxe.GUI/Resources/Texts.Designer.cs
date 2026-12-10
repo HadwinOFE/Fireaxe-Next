@@ -1197,6 +1197,24 @@ namespace FireAxe.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Clear API Key.
+        /// </summary>
+        public static string ClearSteamApiKey {
+            get {
+                return ResourceManager.GetString("ClearSteamApiKey", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The saved API key could not be decrypted on this machine or user account. The stored value has been kept unchanged; enter the key again to replace it, or clear it.
+        /// </summary>
+        public static string SteamApiKeyDecryptFailed {
+            get {
+                return ResourceManager.GetString("SteamApiKeyDecryptFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to These archives could not be read and were skipped: {0}.
         /// </summary>
         public static string DropImportArchiveFailedMessage {
@@ -3497,6 +3515,15 @@ namespace FireAxe.Resources {
         public static string WebProxyCredentialPassword {
             get {
                 return ResourceManager.GetString("WebProxyCredentialPassword", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The saved web proxy password could not be decrypted on this machine or user account. The stored value has been kept unchanged; enter the password again to replace it, or clear it.
+        /// </summary>
+        public static string WebProxyCredentialPasswordDecryptFailed {
+            get {
+                return ResourceManager.GetString("WebProxyCredentialPasswordDecryptFailed", resourceCulture);
             }
         }
         
