@@ -131,6 +131,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public bool RequestSave { get; set; } = true;
 
+    // Set while loading a save when data had to be corrected/dropped, so the
+    // original file is backed up before the next save rewrites it.
+    internal bool HasLossyLoadAdjustments { get; set; } = false;
+
     public ReadOnlyObservableCollection<AddonNode> Nodes => _containerService.Nodes;
 
     public int ProblemCount
@@ -1131,7 +1135,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         // Finally create the backup.
         content ??= Serialize(CreateSave());
         var backupPath = Path.Join(dir, BuildBackupFileName(currentDateTime));
-        File.WriteAllText(backupPath, content);
+        FileSystemUtils.AtomicWriteAllText(backupPath, content);
         return true;
     }
 
@@ -1318,7 +1322,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             Directory.CreateDirectory(CacheDirectoryPath);
             string path = Path.Join(CacheDirectoryPath, "addoninfo-cache.json");
-            File.WriteAllText(path, JsonConvert.SerializeObject(_addonInfoCache));
+            FileSystemUtils.AtomicWriteAllText(path, JsonConvert.SerializeObject(_addonInfoCache));
             _addonInfoCacheDirty = false;
         }
         catch (Exception ex)
@@ -1365,6 +1369,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         this.ThrowIfInvalid();
 
+        HasLossyLoadAdjustments = false;
         var save = LoadFileFromDirectory(DirectoryPath);
         if (save == null)
         {
@@ -1374,6 +1379,39 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             LoadSave(save);
         }
+        if (HasLossyLoadAdjustments)
+        {
+            CreatePreOverwriteBackupIfPresent("lossy_load");
+            RequestSave = true;
+        }
+        else
+        {
+            RequestSave = false;
+        }
+    }
+
+    public string? CreatePreOverwriteBackupIfPresent(string reasonTag)
+    {
+        ArgumentNullException.ThrowIfNull(reasonTag);
+
+        if (!IsDirectoryPathSet)
+        {
+            return null;
+        }
+        string savePath = Path.Join(DirectoryPath, SaveFileName);
+        if (!File.Exists(savePath))
+        {
+            return null;
+        }
+        var result = FileSystemUtils.TryQuarantineFile(
+            savePath,
+            Path.Join(BackupDirectoryPath, $"{reasonTag}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.addonroot"),
+            $"{reasonTag}_*.addonroot");
+        if (result is not null)
+        {
+            Log.Information("Backed up the existing save before it may be rewritten ({Reason}): {BackupPath}", reasonTag, result);
+        }
+        return result;
     }
 
     public void Save()
@@ -1391,11 +1429,22 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         string path = Path.Join(dirPath, SaveFileName);
         string content = Serialize(save); 
-        File.WriteAllText(path, content);
+        FileSystemUtils.AtomicWriteAllText(path, content);
 
         string versionPath = Path.Join(dirPath, VersionFileName);
         string version = typeof(AddonRoot).Assembly.GetName().Version!.ToString(3);
-        File.WriteAllText(versionPath, version);
+        bool versionUnchanged = false;
+        try
+        {
+            versionUnchanged = File.Exists(versionPath) && File.ReadAllText(versionPath).Trim() == version;
+        }
+        catch (IOException)
+        {
+        }
+        if (!versionUnchanged)
+        {
+            FileSystemUtils.AtomicWriteAllText(versionPath, version);
+        }
     }
 
     public static AddonRootSave? LoadFileFromDirectory(string dirPath)
@@ -1415,7 +1464,19 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
         using (PerformanceLog.Measure("root-parse"))
         {
-            return Deserialize(content);
+            try
+            {
+                return Deserialize(content);
+            }
+            catch (AddonRootDeserializationException)
+            {
+                string backupDir = Path.Join(dirPath, AddonRootDirectoryName, BackupDirectoryName);
+                FileSystemUtils.TryQuarantineFile(
+                    path,
+                    Path.Join(backupDir, $"broken_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.addonroot"),
+                    "broken_*.addonroot");
+                throw;
+            }
         }
     }
 

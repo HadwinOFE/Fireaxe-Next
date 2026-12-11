@@ -223,7 +223,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 {
                     Nodes = [.. explorerViewModel.SelectedNodes.Select(node => node.CreateSave())]
                 };
-                await Task.Run(() => File.WriteAllText(filePath, AddonRoot.Serialize(save)));
+                await Task.Run(() => FileSystemUtils.AtomicWriteAllText(filePath, AddonRoot.Serialize(save)));
 
                 await ShowSaveAddonRootFileSuccessInteraction.Handle(filePath);
             }
@@ -386,7 +386,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
             if (_addonRoot != null)
             {
-                _addonRoot.Save();
+                try
+                {
+                    _addonRoot.Save();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Exception occurred during saving the previous AddonRoot.");
+                }
 
                 DisposeAddonRoot();
             }
@@ -600,7 +607,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         if (lastOpenDir != null)
         {
             _appSettings.LastOpenDirectory = null;
-            _appSettings.Save();
+            _appSettings.TrySave();
             if (Directory.Exists(lastOpenDir))
             {
                 await OpenDirectoryAsync(lastOpenDir);
@@ -628,6 +635,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 }
 
                 string versionFilePath = Path.Join(dirPath, AddonRoot.VersionFileName);
+                bool openedHigherVersion = false;
                 if (File.Exists(versionFilePath))
                 {
                     if (Version.TryParse(File.ReadAllText(versionFilePath), out var version))
@@ -638,6 +646,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                             {
                                 return;
                             }
+                            openedHigherVersion = true;
                         }
                     }
                 }
@@ -645,6 +654,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 var addonRoot = new AddonRoot();
                 addonRoot.DirectoryPath = dirPath;
                 AddonRoot = addonRoot;
+                if (openedHigherVersion)
+                {
+                    // The current format may drop fields a newer version wrote: keep the original first.
+                    addonRoot.CreatePreOverwriteBackupIfPresent("higher_version");
+                    addonRoot.RequestSave = true;
+                }
 
                 _appSettings.LastOpenDirectory = dirPath;
             }, DispatcherPriority.Default);
@@ -671,7 +686,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     {
         if (_addonRoot != null)
         {
-            _addonRoot.Save();
+            try
+            {
+                _addonRoot.Save();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during saving the AddonRoot.");
+            }
         }
     }
 
@@ -891,12 +913,16 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         var activity = new object();
         _checkUpdateActivity = activity;
         _checkUpdateCts = new();
-        string? latestVersion = null;
+        AppUpdateCheckResult? checkResult = null;
+        bool cancelled = false;
         try
         {
-            latestVersion = await AppGlobal.GetLatestVersionAsync(_httpClient, _checkUpdateCts.Token);
+            checkResult = await AppGlobal.CheckUpdateAsync(_httpClient, _appSettings.IsCheckPrereleaseUpdateEnabled, _checkUpdateCts.Token);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+        }
         if (activity == _checkUpdateActivity)
         {
             _isCheckingUpdate = false;
@@ -906,41 +932,43 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
 
         CloseCheckingUpdateWindow?.Invoke();
-        if (silenced)
+        if (cancelled || checkResult is null)
         {
-            if (latestVersion == null)
-            {
-                return;
-            }
-            if (latestVersion == _appSettings.SuppressedUpdateRequestVersion)
-            {
-                return;
-            }
-            if (latestVersion == AppGlobal.VersionString)
-            {
-                return;
-            }
+            return;
         }
 
-        if (latestVersion == null)
+        switch (checkResult.Status)
         {
-            await ShowCheckUpdateFailedInteraction.Handle(Unit.Default);
-        }
-        else if (latestVersion == AppGlobal.VersionString)
-        {
-            await ShowCurrentVersionLatestInteraction.Handle(Unit.Default);
-        }
-        else
-        {
-            var reply = await ShowUpdateRequestInteraction.Handle(latestVersion);
-            if (reply == UpdateRequestReply.GoToDownload)
-            {
-                Utils.OpenWebsite(AppGlobal.GithubReleasesUrl);
-            }
-            else if (reply == UpdateRequestReply.Ignore)
-            {
-                _appSettings.SuppressedUpdateRequestVersion = latestVersion;
-            }
+            case AppUpdateCheckStatus.Failed:
+                if (!silenced)
+                {
+                    await ShowCheckUpdateFailedInteraction.Handle(Unit.Default);
+                }
+                break;
+            case AppUpdateCheckStatus.UpToDate:
+                if (!silenced)
+                {
+                    await ShowCurrentVersionLatestInteraction.Handle(Unit.Default);
+                }
+                break;
+            case AppUpdateCheckStatus.UpdateAvailable:
+                {
+                    string latestTag = checkResult.LatestTagName!;
+                    if (silenced && AppUpdateChecker.IsVersionSuppressed(latestTag, _appSettings.SuppressedUpdateRequestVersion))
+                    {
+                        break;
+                    }
+                    var reply = await ShowUpdateRequestInteraction.Handle(latestTag);
+                    if (reply == UpdateRequestReply.GoToDownload)
+                    {
+                        Utils.OpenWebsite(checkResult.ReleaseHtmlUrl ?? AppGlobal.GithubReleasesUrl);
+                    }
+                    else if (reply == UpdateRequestReply.Ignore)
+                    {
+                        _appSettings.SuppressedUpdateRequestVersion = latestTag;
+                    }
+                    break;
+                }
         }
     }
 

@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-11（功能状态至 `a783c6a880655f46c49a03bd309e681af6401c36`，并包含 `9075767` 新增 CI 工作流；本文档自身的提交在其后）
+> - 最近更新：2026-12-11（含批次 1 落地：本仓库更新检查、原子写入与路径穿越防护）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -28,7 +28,7 @@
 
 - **项目名**：Fireaxe-Next（程序集/窗口名仍为 FireAxe）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
-- **本仓库**：`HadwinOFE/Fireaxe-Next`（私有），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓。
+- **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方主打 Windows x64，保留跨平台兼容代码作为实验性/社区自编译支持；目标正式版 `0.8.0` 待核心可靠性与性能批次收口后发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
 - **当前版本**：`0.7.3`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
@@ -192,7 +192,7 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ---
 
-## 4. 近期已落地工作（2026-12-05 → 12-10）
+## 4. 近期已落地工作（2026-12-05 → 12-11）
 
 更早的（pre.6–pre.20：列表虚拟化、单文件发布、检查只读化、Steam API Key + DPAPI + 测试门、拖拽/压缩包导入等）见 git 历史与旧版要点已并入 §2/§5，此处不重复。
 
@@ -220,6 +220,7 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
 - 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
 - 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
+- **批次 1（2026-12-11）**：更新检查、Releases 与仓库链接切换至 `HadwinOFE/Fireaxe-Next`（SemVer 2.0 解析比较，设置新增「检查预发布版更新」开关默认关，About 窗保留 `ktxiaok/FireAxe` 双语上游署名）；新增 `FileSystemUtils.AtomicWriteAllText` 覆盖 `.addonroot`/`.addonrootversion`/`addoninfo-cache.json`/`Settings.json`/工坊 meta/备份/导出，配合损坏隔离备份与有损/高版本覆盖前强制备份、持久化相对路径穿越拦截（`CustomImagePath`、`WorkshopVpkMetaInfo.CurrentFile`）、`ConfirmDanger` 默认焦点改 `No`、检查只读说明与英文路径拼写修正（附 27 项单测）。
 - 全面打磨（2026-12-11，`a783c6a`）：属性面板升级为渲染线程 `220ms` `+7px` 微上浮落定合成动效（`SlideOffsetY` + 零边距宿主 + 同帧 `IsVisible` 脉冲与 `<90ms` 连按防抖）；属性面板预览图增加 `IsImageLoading` 固定槽位加载显影；浏览区拖放遮罩改同帧代次守卫消抖并支持 `150ms` 双程淡入淡出（受总开关联动 `motion_opacity_150`）；`DialogAnimation` 总开关同时覆盖 `SemiPopupAnimations` 弹出菜单动画；全仓清理残留 `Transparent` 按钮底色并统一全站 16/10-12/8 三级圆角、对称菜单间距与分段大圆角动作组。
 
 ### 4.4 秘密存储（2026-12-10，`5385a4f` + `92220c7`）

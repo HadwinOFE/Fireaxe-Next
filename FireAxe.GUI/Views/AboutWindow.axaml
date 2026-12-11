@@ -34,7 +34,7 @@
           Height="64"
           Margin="0, 0, 8, 0"/>
         <SelectableTextBlock
-          Text="FireAxe"
+          Text="FireAxe Next"
           FontSize="{DynamicResource font_title}"
           FontWeight="Bold"/>
       </StackPanel>
@@ -70,16 +70,16 @@
       Orientation="Horizontal"
       Margin="0, 5, 0, 5">
       <SelectableTextBlock
-        Text="{x:Static r:Texts.AuthorColon}"/>
+        Text="{x:Static r:Texts.MaintainerColon}"/>
       <SelectableTextBlock
-        Text="KtOrangeeK(ktxiaok)  ktxiaok@foxmail.com"/>
+        Text="HadwinOFE"/>
     </StackPanel>
 
     <StackPanel
       Orientation="Horizontal"
       Margin="0, 5, 0, 5">
       <SelectableTextBlock
-        Text="Github Repo Link: "/>
+        Text="{x:Static r:Texts.GitHubRepoColon}"/>
       <HyperlinkButton
         Name="repoHyperlink"
         Content="{x:Static local:AppGlobal.GithubRepoLink}"
@@ -91,7 +91,19 @@
       Orientation="Horizontal"
       Margin="0, 5, 0, 5">
       <SelectableTextBlock
-        Text="License: "/>
+        Text="{x:Static r:Texts.BasedOnUpstreamColon}"/>
+      <HyperlinkButton
+        Name="upstreamRepoHyperlink"
+        Content="ktxiaok/FireAxe (KtOrangeeK)"
+        Padding="0"
+        VerticalAlignment="Center"/>
+    </StackPanel>
+
+    <StackPanel
+      Orientation="Horizontal"
+      Margin="0, 5, 0, 5">
+      <SelectableTextBlock
+        Text="{x:Static r:Texts.LicenseColon}"/>
       <SelectableTextBlock
         Text="{x:Static local:AppGlobal.License}"/>
     </StackPanel>

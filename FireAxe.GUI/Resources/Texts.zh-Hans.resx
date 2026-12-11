@@ -691,7 +691,7 @@
     <value>创意工坊项目自动更新</value>
   </data>
   <data name="WorkshopVpkFileNotLoadProblemExplain" xml:space="preserve">
-    <value>创意工坊VPK文件没有装载。此问题将在下载成功完成时消失。如果下载没有开始，你可以点击检查按钮来尝试开始下载。</value>
+    <value>创意工坊 VPK 文件尚未就绪。下载成功完成后此问题会自动消失；若尚未开始下载，请在该物品的详情面板中点击“立即下载更新”手动开始下载。</value>
   </data>
   <data name="Yes" xml:space="preserve">
     <value>是</value>
@@ -1038,10 +1038,10 @@
     <value>存在更新</value>
   </data>
   <data name="AddonUpdateAvailableProblemExplain" xml:space="preserve">
-    <value>该工坊物品有新版本可用。检查时自动下载已关闭，本次未下载；可在详情面板点“立即下载更新”获取。</value>
+    <value>该工坊物品有新版本可用，本次检查未自动下载。可在详情面板点击“立即下载更新”获取更新。</value>
   </data>
   <data name="AddonDownloadRequiredProblemExplain" xml:space="preserve">
-    <value>该工坊物品的文件缺失或有新版本可用。检查时自动下载已关闭，本次未下载任何文件；可在该物品的详情面板中手动下载，或在设置中开启“检查时自动下载”。</value>
+    <value>该工坊物品的本地文件缺失，本次检查未自动下载。可在该物品的详情面板点击“立即下载更新”手动下载，或在设置中开启自动下载。</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
     <value>下载失败 ({0})。文件路径：{1}。URL：{2}。</value>
@@ -1353,5 +1353,20 @@
   </data>
   <data name="NoAddonSelectedHint" xml:space="preserve">
     <value>选择一个项目以查看属性</value>
+  </data>
+  <data name="CheckPrereleaseUpdates" xml:space="preserve">
+    <value>检查预发布版（Pre-release）更新</value>
+  </data>
+  <data name="MaintainerColon" xml:space="preserve">
+    <value>维护者：</value>
+  </data>
+  <data name="GitHubRepoColon" xml:space="preserve">
+    <value>GitHub 仓库：</value>
+  </data>
+  <data name="BasedOnUpstreamColon" xml:space="preserve">
+    <value>基于上游项目：</value>
+  </data>
+  <data name="LicenseColon" xml:space="preserve">
+    <value>许可证：</value>
   </data>
 </root>

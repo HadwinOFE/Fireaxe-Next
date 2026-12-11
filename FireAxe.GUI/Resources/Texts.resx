@@ -691,7 +691,7 @@
     <value>Workshop Item Auto Update</value>
   </data>
   <data name="WorkshopVpkFileNotLoadProblemExplain" xml:space="preserve">
-    <value>The workshop vpk file is not loaded. This problem will disappear once the download is completed successfully. If the download didn't start, you can press Check button to try to start the download.</value>
+    <value>The workshop VPK file is not ready yet. This problem will disappear once the download completes. If the download has not started, click "Download update now" in the item's details panel to start it.</value>
   </data>
   <data name="Yes" xml:space="preserve">
     <value>Yes</value>
@@ -1038,10 +1038,10 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>Update available</value>
   </data>
   <data name="AddonUpdateAvailableProblemExplain" xml:space="preserve">
-    <value>An update is available for this workshop item. Auto download on check is off, so nothing was downloaded. Use "Download update now" in the item's details to get it.</value>
+    <value>An update is available for this workshop item and was not downloaded during the check. Click "Download update now" in the item's details panel to get it.</value>
   </data>
   <data name="AddonDownloadRequiredProblemExplain" xml:space="preserve">
-    <value>The workshop item's file is missing or an update is available. Auto download on check is off, so nothing was downloaded. Download it manually from the item's details, or enable "Auto download on check" in Settings.</value>
+    <value>The workshop item's local file is missing and was not downloaded during the check. Click "Download update now" in the item's details panel to download it, or enable automatic download in Settings.</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
     <value>Download Failed ({0}). File Path: {1}. URL: {2}.</value>
@@ -1166,7 +1166,7 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>Last pushed at {0}</value>
   </data>
   <data name="OpenDirectoryNote" xml:space="preserve">
-    <value>Open the directory where addons are stored. Do not open "left4dead2/addons" or "left4dead2/addon/workshop"!</value>
+    <value>Open the directory where addons are stored. Do not open "left4dead2/addons" or "left4dead2/addons/workshop"!</value>
   </data>
   <data name="OpeningDirectory" xml:space="preserve">
     <value>Opening Directory...</value>
@@ -1353,5 +1353,20 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="NoAddonSelectedHint" xml:space="preserve">
     <value>Select an item to view its properties</value>
+  </data>
+  <data name="CheckPrereleaseUpdates" xml:space="preserve">
+    <value>Check for Pre-release Updates</value>
+  </data>
+  <data name="MaintainerColon" xml:space="preserve">
+    <value>Maintainer: </value>
+  </data>
+  <data name="GitHubRepoColon" xml:space="preserve">
+    <value>GitHub Repository: </value>
+  </data>
+  <data name="BasedOnUpstreamColon" xml:space="preserve">
+    <value>Based on: </value>
+  </data>
+  <data name="LicenseColon" xml:space="preserve">
+    <value>License: </value>
   </data>
 </root>

@@ -3,6 +3,7 @@ using FireAxe.ViewModels;
 using FireAxe.Resources;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
 using ReactiveUI;
 using Serilog;
 using System;
@@ -56,6 +57,12 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string? _suppressedUpdateRequestVersion = null;
     private bool _isAutoDetectWorkshopItemLinkInClipboard = true;
     private bool _isAutoRedownload = false;
+    private bool _isCheckPrereleaseUpdateEnabled = false;
+
+    // Unknown fields (e.g. written by a newer version) are round-tripped
+    // instead of being dropped on the next save.
+    [JsonExtensionData]
+    private IDictionary<string, JToken>? AdditionalData { get; set; }
 
     private bool _isAutoDownloadOnCheck = false;
     private bool _isSourceBadgeVisible = true;
@@ -124,6 +131,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     {
         get => _isLoadingCustomVpkAddonConflictIgnoringFiles;
         private set => NotifyAndSetIfChanged(ref _isLoadingCustomVpkAddonConflictIgnoringFiles, value);
+    }
+
+    [JsonProperty]
+    public bool IsCheckPrereleaseUpdateEnabled
+    {
+        get => _isCheckPrereleaseUpdateEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isCheckPrereleaseUpdateEnabled, value))
+            {
+                RequestSave = true;
+            }
+        }
     }
 
     [JsonProperty]
@@ -920,28 +940,94 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     public void LoadFile()
     {
+        if (!File.Exists(_settingsFilePath))
+        {
+            return;
+        }
+
+        string rawText;
         try
         {
-            if (File.Exists(_settingsFilePath))
-            {
-                JsonConvert.PopulateObject(File.ReadAllText(_settingsFilePath), this, s_jsonSettings);
-            }
+            rawText = File.ReadAllText(_settingsFilePath);
         }
         catch (Exception ex)
         {
+            // Unreadable (locked/permissions): never let autosave overwrite it with defaults.
+            Log.Error(ex, "Exception occurred during reading the settings file; autosave is suppressed until a setting changes.");
+            RequestSave = false;
+            return;
+        }
+
+        bool failed = false;
+        bool needsSecretMigration = false;
+        try
+        {
+            var jobj = JObject.Parse(rawText);
+            needsSecretMigration = IsLegacyPlainSecret(jobj["SteamApiKey"]) || IsLegacyPlainSecret(jobj["WebProxyCredentialPassword"]);
+
+            var populateSettings = new JsonSerializerSettings
+            {
+                Formatting = s_jsonSettings.Formatting,
+                Converters = s_jsonSettings.Converters,
+                Error = (_, args) =>
+                {
+                    failed = true;
+                    Log.Error(args.ErrorContext.Error, "Error populating AppSettings member {Member}", args.ErrorContext.Member);
+                    args.ErrorContext.Handled = true;
+                }
+            };
+            JsonConvert.PopulateObject(rawText, this, populateSettings);
+        }
+        catch (Exception ex)
+        {
+            failed = true;
             Log.Error(ex, "Exception occurred during AppSettings.LoadFile.");
         }
+
+        if (failed)
+        {
+            // Keep the original (it may hold salvageable ciphertext/unknown fields) before the
+            // first autosave rewrites it.
+            var backup = FileSystemUtils.TryQuarantineFile(
+                _settingsFilePath,
+                _settingsFilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"),
+                SettingsFileName + ".broken-*");
+            Log.Warning("The settings file was damaged or partly invalid; a copy was kept at {BackupPath}.", backup);
+            RequestSave = true;
+        }
+        else
+        {
+            RequestSave = needsSecretMigration;
+        }
+    }
+
+    private static bool IsLegacyPlainSecret(JToken? token)
+    {
+        return token is JValue { Type: JTokenType.String } value
+            && value.Value is string text
+            && text.Length > 0
+            && !text.StartsWith(ProtectedSecretPrefix, StringComparison.Ordinal);
     }
 
     public void Save()
     {
+        // Throws on failure so SaveManager keeps RequestSave set and retries.
+        FileSystemUtils.AtomicWriteAllText(_settingsFilePath, JsonConvert.SerializeObject(this, s_jsonSettings));
+    }
+
+    public bool TrySave()
+    {
         try
         {
-            File.WriteAllText(_settingsFilePath, JsonConvert.SerializeObject(this, s_jsonSettings));
+            Save();
+            RequestSave = false;
+            return true;
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Exception occurred during AppSettings.Save.");
+            Log.Error(ex, "Exception occurred during AppSettings.TrySave.");
+            RequestSave = true;
+            return false;
         }
     }
 

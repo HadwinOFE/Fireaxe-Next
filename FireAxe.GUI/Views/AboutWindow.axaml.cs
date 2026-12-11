@@ -10,5 +10,6 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         repoHyperlink.NavigateUri = new System.Uri(AppGlobal.GithubRepoLink);
+        upstreamRepoHyperlink.NavigateUri = new System.Uri(AppGlobal.UpstreamGithubRepoLink);
     }
 }

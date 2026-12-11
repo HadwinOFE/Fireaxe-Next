@@ -328,6 +328,8 @@ internal static class WorkshopCheckScanner
             }
 
             bool currentFileExists = metaInfo?.CurrentFile is { } currentFile
+                && WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFile)
+                && FileSystemUtils.IsPathUnderDirectory(Path.Join(dirPath, currentFile), dirPath)
                 && File.Exists(Path.Join(dirPath, currentFile));
             decision = Decide(
                 metaInfo,
@@ -386,7 +388,7 @@ internal static class WorkshopCheckScanner
                             TimeUpdated = pfd.TimeUpdated,
                             CurrentFile = downloadFileName
                         };
-                        File.WriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
+                        FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
                         DeleteDownloadTempFiles(true);
                         downloadProblemAction = WorkshopDownloadProblemAction.Clear;
                     }

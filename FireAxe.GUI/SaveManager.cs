@@ -16,6 +16,8 @@ public sealed class SaveManager : IDisposable
     
     private readonly List<ISaveable> _saveables = new();
 
+    private readonly Dictionary<Type, long> _lastSaveErrorLogTicks = new();
+
     private readonly DispatcherTimer _autoSaveTimer;
 
     public SaveManager(App app)
@@ -64,10 +66,18 @@ public sealed class SaveManager : IDisposable
                 {
                     saveable.Save();
                     saveable.RequestSave = false;
+                    _lastSaveErrorLogTicks.Remove(saveable.GetType());
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "Exception occurred during ISaveable.Save. (ClassName: {ClassName})", saveable.GetType().FullName);
+                    // RequestSave stays set so the next cycle retries; log at most once a minute.
+                    long now = Environment.TickCount64;
+                    var type = saveable.GetType();
+                    if (!_lastSaveErrorLogTicks.TryGetValue(type, out long last) || now - last >= 60_000)
+                    {
+                        _lastSaveErrorLogTicks[type] = now;
+                        Log.Error(ex, "Exception occurred during ISaveable.Save. (ClassName: {ClassName})", type.FullName);
+                    }
                 }
             }
         }

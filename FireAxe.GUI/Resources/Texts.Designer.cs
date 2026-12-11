@@ -3759,5 +3759,50 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("NoAddonSelectedHint", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Check for Pre-release Updates.
+        /// </summary>
+        public static string CheckPrereleaseUpdates {
+            get {
+                return ResourceManager.GetString("CheckPrereleaseUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Maintainer: .
+        /// </summary>
+        public static string MaintainerColon {
+            get {
+                return ResourceManager.GetString("MaintainerColon", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Repository: .
+        /// </summary>
+        public static string GitHubRepoColon {
+            get {
+                return ResourceManager.GetString("GitHubRepoColon", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Based on: .
+        /// </summary>
+        public static string BasedOnUpstreamColon {
+            get {
+                return ResourceManager.GetString("BasedOnUpstreamColon", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to License: .
+        /// </summary>
+        public static string LicenseColon {
+            get {
+                return ResourceManager.GetString("LicenseColon", resourceCulture);
+            }
+        }
     }
 }

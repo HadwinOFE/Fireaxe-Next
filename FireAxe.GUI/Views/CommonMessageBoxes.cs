@@ -148,17 +148,21 @@ public static class CommonMessageBoxes
         return result == MessageBoxResult.Yes;
     }
 
-    // Delete confirmations only: same dialog, but the "delete-confirm" style
-    // class swaps the Yes/No button colors (Yes red, No blue) via App.axaml.
-    public static async Task<bool> ConfirmDanger(Window ownerWindow, string message, string? title = null)
+    // Delete confirmations only: Enter / Esc / closing the window all mean
+    // "No" (default button), Yes is the red button that must be chosen
+    // explicitly.
+    public static Task<bool> ConfirmDanger(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(message);
         title ??= Texts.Confirm;
 
-        var result = await MessageBox.ShowAsync(ownerWindow, message, title,
-            MessageBoxIcon.None, MessageBoxButton.YesNo, styleClass: "delete-confirm");
-        return result == MessageBoxResult.Yes;
+        var context = new CustomDialogContext<bool>();
+        var yesButton = CreateDialogButton(Texts.Yes, context, true, isDefault: false);
+        yesButton.Classes.Add("Danger");
+        var noButton = CreateDialogButton(Texts.No, context, false, isDefault: true);
+        var content = CreateDialogContent(message, null, [yesButton, noButton], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
     // Ursa 1.15.1 MessageBox has no custom button texts (only

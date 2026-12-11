@@ -115,6 +115,15 @@
             IsChecked="{Binding Settings.IsPropertyPanelAnimationEnabled}"/>
         </u:FormGroup>
 
+        <!--update-->
+        <u:FormGroup Header="{x:Static r:Texts.Update}">
+          <ToggleSwitch
+            u:FormItem.Label="{x:Static r:Texts.CheckPrereleaseUpdates}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsCheckPrereleaseUpdateEnabled}"/>
+        </u:FormGroup>
+
         <!--game information-->
         <u:FormGroup Header="{x:Static r:Texts.GameInformation}">
           <!--game path-->

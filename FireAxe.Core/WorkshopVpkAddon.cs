@@ -53,11 +53,17 @@ public class WorkshopVpkAddon : VpkAddon
             this.ThrowIfInvalid();
 
             var currentFile = CurrentVpkFileName;
-            if (currentFile is null)
+            if (currentFile is null || !WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFile))
             {
                 return null;
             }
-            return Path.Join(FullFilePath, currentFile);
+            var dirFullPath = FullFilePath;
+            var vpkPath = Path.Join(dirFullPath, currentFile);
+            if (!FileSystemUtils.IsPathUnderDirectory(vpkPath, dirFullPath))
+            {
+                return null;
+            }
+            return vpkPath;
         }
     }
 
@@ -513,7 +519,9 @@ public class WorkshopVpkAddon : VpkAddon
             if (currentFileName is not null)
             {
                 sourceFilePath = Path.Join(dirPath, currentFileName);
-                if (!File.Exists(sourceFilePath))
+                if (!WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFileName)
+                    || !FileSystemUtils.IsPathUnderDirectory(sourceFilePath, dirPath)
+                    || !File.Exists(sourceFilePath))
                 {
                     return new(ConvertToLocalStatus.VpkFileMissing);
                 }

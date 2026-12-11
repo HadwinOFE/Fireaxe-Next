@@ -405,14 +405,16 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             if (value is not null)
             {
                 FileSystemUtils.ThrowIfPathInvalid(value);
-                if (value.StartsWith("..") || Path.IsPathRooted(value))
-                {
-                    throw new FileOutOfAddonRootException(value);
-                }
+                FileSystemUtils.EnsureValidRelativeSubPath(value);
                 value = FileSystemUtils.NormalizePath(value);
             }
 
             this.ThrowIfInvalid();
+
+            if (value is not null && Root.IsDirectoryPathSet)
+            {
+                FileSystemUtils.EnsurePathUnderDirectory(GetFullFilePath(value), Root.DirectoryPath);
+            }
 
             if (value == _customImagePath)
             {
@@ -439,7 +441,13 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             }
             try
             {
-                return GetFullFilePath(path);
+                var fullPath = GetFullFilePath(path);
+                if (Root.IsDirectoryPathSet && !FileSystemUtils.IsPathUnderDirectory(fullPath, Root.DirectoryPath))
+                {
+                    Log.Warning("Blocked out-of-root custom image path: {CustomImagePath}", path);
+                    return null;
+                }
+                return fullPath;
             }
             catch (Exception ex)
             {
@@ -1468,6 +1476,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             if (Root.ContainsNodeId(save.Id))
             {
                 Log.Warning("Existing ID({Id}) found and ignored during loading AddonNodeSave.", save.Id);
+                Root.HasLossyLoadAdjustments = true;
             }
             else
             {
@@ -1481,6 +1490,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         if (name != save.Name)
         {
             Log.Warning($"Addon name corrected at {nameof(AddonNode)}.{nameof(OnLoadSave)}: from \"{{OldName}}\" to \"{{NewName}}\"", save.Name, name);
+            Root.HasLossyLoadAdjustments = true;
         }
         try
         {
@@ -1522,6 +1532,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         void LogValueException(Exception ex, string propertyName, object? value)
         {
             Log.Error(ex, $"Exception occurred during setting {propertyName} at {nameof(AddonNode)}.{nameof(OnLoadSave)}. Invalid value: {{InvalidValue}}", value);
+            Root.HasLossyLoadAdjustments = true;
         }
     }
 

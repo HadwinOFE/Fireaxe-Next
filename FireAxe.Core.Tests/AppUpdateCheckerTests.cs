@@ -1,0 +1,117 @@
+using System.Net;
+using Xunit;
+
+namespace FireAxe.Core.Tests;
+
+public class AppUpdateCheckerTests
+{
+    private static AppVersion V(string s)
+    {
+        Assert.True(AppVersion.TryParse(s, out var v), s);
+        return v;
+    }
+
+    [Fact]
+    public void AppVersion_TryParse_And_Compare()
+    {
+        Assert.Equal(V("0.7.3"), V("v0.7.3"));
+        Assert.Equal(V("0.7.3"), V("V0.7.3"));
+        Assert.Equal(V("0.7.3"), V("0.7.3.0"));
+        Assert.Equal(V("0.7.3"), V("0.7.3+abc123"));
+        Assert.True(V("0.8.0") > V("0.8.0-pre.25"));
+        Assert.True(V("0.8.0-pre.20") > V("0.8.0-pre.9"));
+        Assert.True(V("v0.7.2") < V("0.7.3"));
+        Assert.True(V("0.8.0-pre.1") > V("0.7.3"));
+        Assert.True(V("0.8.0-alpha") < V("0.8.0-alpha.1"));
+        Assert.True(V("0.8.0-1") < V("0.8.0-alpha"));
+
+        Assert.False(AppVersion.TryParse("", out _));
+        Assert.False(AppVersion.TryParse(null, out _));
+        Assert.False(AppVersion.TryParse("garbage", out _));
+        Assert.False(AppVersion.TryParse("1", out _));
+        Assert.False(AppVersion.TryParse("1.2.3.4", out _));
+        Assert.False(AppVersion.TryParse("1.2.x", out _));
+        Assert.False(AppVersion.TryParse("1.2.3-", out _));
+    }
+
+    [Theory]
+    [InlineData("{\"tag_name\":\"v0.7.3\",\"html_url\":\"https://github.com/x/y/releases/tag/v0.7.3\"}", AppUpdateCheckStatus.UpToDate)]
+    [InlineData("{\"tag_name\":\"v0.7.2\"}", AppUpdateCheckStatus.UpToDate)]
+    [InlineData("{\"tag_name\":\"v0.8.0\",\"prerelease\":true}", AppUpdateCheckStatus.UpToDate)]
+    [InlineData("{\"tag_name\":\"v0.8.0\",\"draft\":true}", AppUpdateCheckStatus.UpToDate)]
+    [InlineData("{\"tag_name\":\"v0.8.0\"}", AppUpdateCheckStatus.UpdateAvailable)]
+    [InlineData("{\"tag_name\":\"nonsense\"}", AppUpdateCheckStatus.Failed)]
+    [InlineData("not json", AppUpdateCheckStatus.Failed)]
+    public void SelectFromLatestReleaseJson_Cases(string json, AppUpdateCheckStatus expected)
+    {
+        var result = AppUpdateChecker.SelectFromLatestReleaseJson(json, V("0.7.3"));
+        Assert.Equal(expected, result.Status);
+    }
+
+    [Fact]
+    public void SelectFromLatestReleaseJson_FiltersForeignUrl()
+    {
+        var good = AppUpdateChecker.SelectFromLatestReleaseJson(
+            "{\"tag_name\":\"v0.8.0\",\"html_url\":\"https://github.com/HadwinOFE/Fireaxe-Next/releases/tag/v0.8.0\"}", V("0.7.3"));
+        Assert.Equal("https://github.com/HadwinOFE/Fireaxe-Next/releases/tag/v0.8.0", good.ReleaseHtmlUrl);
+
+        var bad = AppUpdateChecker.SelectFromLatestReleaseJson(
+            "{\"tag_name\":\"v0.8.0\",\"html_url\":\"https://evil.example.com/x\"}", V("0.7.3"));
+        Assert.Equal(AppUpdateCheckStatus.UpdateAvailable, bad.Status);
+        Assert.Null(bad.ReleaseHtmlUrl);
+    }
+
+    private const string ListJson = """
+        [
+          {"tag_name":"v0.8.0-pre.3","prerelease":true},
+          {"tag_name":"v0.8.0-pre.10","prerelease":true},
+          {"tag_name":"v0.9.0","draft":true},
+          {"tag_name":"v0.7.3"}
+        ]
+        """;
+
+    [Fact]
+    public void SelectFromReleasesListJson_Cases()
+    {
+        var stableOnly = AppUpdateChecker.SelectFromReleasesListJson(ListJson, V("0.7.3"), includePrerelease: false);
+        Assert.Equal(AppUpdateCheckStatus.UpToDate, stableOnly.Status);
+
+        var withPre = AppUpdateChecker.SelectFromReleasesListJson(ListJson, V("0.7.3"), includePrerelease: true);
+        Assert.Equal(AppUpdateCheckStatus.UpdateAvailable, withPre.Status);
+        Assert.Equal("v0.8.0-pre.10", withPre.LatestTagName);
+
+        var alreadyNewest = AppUpdateChecker.SelectFromReleasesListJson(ListJson, V("0.8.0"), includePrerelease: true);
+        Assert.Equal(AppUpdateCheckStatus.UpToDate, alreadyNewest.Status);
+    }
+
+    private sealed class StatusHandler(HttpStatusCode code, string body = "") : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body) });
+    }
+
+    [Fact]
+    public async Task CheckAsync_Http404_TreatedAsUpToDate_And_500_AsFailed()
+    {
+        using var notFound = new HttpClient(new StatusHandler(HttpStatusCode.NotFound));
+        var r404 = await AppUpdateChecker.CheckAsync(notFound, "https://api.github.com/repos/x/y", V("0.7.3"), false, CancellationToken.None);
+        Assert.Equal(AppUpdateCheckStatus.UpToDate, r404.Status);
+
+        using var error = new HttpClient(new StatusHandler(HttpStatusCode.InternalServerError));
+        var r500 = await AppUpdateChecker.CheckAsync(error, "https://api.github.com/repos/x/y", V("0.7.3"), false, CancellationToken.None);
+        Assert.Equal(AppUpdateCheckStatus.Failed, r500.Status);
+
+        using var ok = new HttpClient(new StatusHandler(HttpStatusCode.OK, "{\"tag_name\":\"v0.8.0\"}"));
+        var rOk = await AppUpdateChecker.CheckAsync(ok, "https://api.github.com/repos/x/y", V("0.7.3"), false, CancellationToken.None);
+        Assert.Equal(AppUpdateCheckStatus.UpdateAvailable, rOk.Status);
+    }
+
+    [Fact]
+    public void IsVersionSuppressed_NormalizesPrefix()
+    {
+        Assert.True(AppUpdateChecker.IsVersionSuppressed("v0.8.0", "0.8.0"));
+        Assert.True(AppUpdateChecker.IsVersionSuppressed("0.8.0", "v0.8.0"));
+        Assert.False(AppUpdateChecker.IsVersionSuppressed("v0.8.1", "0.8.0"));
+        Assert.False(AppUpdateChecker.IsVersionSuppressed("v0.8.1", null));
+    }
+}

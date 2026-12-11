@@ -12,11 +12,13 @@ namespace FireAxe;
 
 public static class AppGlobal
 {
-    public const string GitHubApiUrl = "https://api.github.com/repos/ktxiaok/FireAxe";
+    public const string GitHubApiUrl = "https://api.github.com/repos/HadwinOFE/Fireaxe-Next";
 
-    public const string GithubReleasesUrl = "https://github.com/ktxiaok/FireAxe/releases";
+    public const string GithubReleasesUrl = "https://github.com/HadwinOFE/Fireaxe-Next/releases";
 
-    public const string GithubRepoLink = "https://github.com/ktxiaok/FireAxe";
+    public const string GithubRepoLink = "https://github.com/HadwinOFE/Fireaxe-Next";
+
+    public const string UpstreamGithubRepoLink = "https://github.com/ktxiaok/FireAxe";
 
     public const string License = "Apache-2.0 license";
 
@@ -41,24 +43,20 @@ public static class AppGlobal
         return assembly.GetManifestResourceStream(name)!;
     }
 
-    public static async Task<string?> GetLatestVersionAsync(HttpClient httpClient, CancellationToken cancellationToken)
+    public static AppVersion CurrentAppVersion
     {
-        var url = GitHubApiUrl + "/releases/latest";
-        try
+        get
         {
-            using var response = await httpClient.GetAsync(url, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
-            var jobj = JObject.Parse(responseJson);
-            if (jobj.TryGetValue("tag_name", out var tagNameToken))
+            var info = typeof(AppGlobal).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (AppVersion.TryParse(info, out var parsed))
             {
-                return (string?)tagNameToken;
+                return parsed;
             }
+            var v = Version;
+            return new AppVersion(v.Major, v.Minor, Math.Max(0, v.Build));
         }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during AppGlobal.GetLatestVersionAsync");
-        }
-        return null;
     }
+
+    public static Task<AppUpdateCheckResult> CheckUpdateAsync(HttpClient httpClient, bool includePrerelease, CancellationToken cancellationToken)
+        => AppUpdateChecker.CheckAsync(httpClient, GitHubApiUrl, CurrentAppVersion, includePrerelease, cancellationToken);
 }

@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Frozen;
 using System.Runtime.InteropServices;
+using System.Text;
+using Serilog;
 
 namespace FireAxe;
 
@@ -238,6 +240,166 @@ public static class FileSystemUtils
     }
 
     public static string GetFullAndNormalizedPath(string path) => NormalizePath(Path.GetFullPath(path));
+
+    private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary>
+    /// Writes the text atomically: temp file in the same directory, flush to disk, then replace the target.
+    /// A crash mid-write leaves the previous file intact.
+    /// </summary>
+    public static void AtomicWriteAllText(string path, string content)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(content);
+
+        string fullPath = Path.GetFullPath(path);
+        string dirPath = Path.GetDirectoryName(fullPath) ?? throw new IOException($"Failed to determine parent directory for \"{fullPath}\".");
+        Directory.CreateDirectory(dirPath);
+        string tempPath = Path.Join(dirPath, $"{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        try
+        {
+            using (var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using (var writer = new StreamWriter(fs, utf8NoBom, 4096, leaveOpen: true))
+                {
+                    writer.Write(content);
+                    writer.Flush();
+                }
+                fs.Flush(flushToDisk: true);
+            }
+            MoveWithRetry(tempPath, fullPath);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+                // best-effort temp cleanup
+            }
+            throw;
+        }
+    }
+
+    private static void MoveWithRetry(string tempPath, string fullPath)
+    {
+        int[] delaysMs = [15, 40];
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, fullPath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && attempt < delaysMs.Length)
+            {
+                Thread.Sleep(delaysMs[attempt]);
+            }
+        }
+    }
+
+    public static bool IsValidRelativeSubPath(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || !IsValidPath(relativePath))
+        {
+            return false;
+        }
+        if (Path.IsPathRooted(relativePath) || relativePath.Contains(':') || relativePath[0] == '/' || relativePath[0] == '\\')
+        {
+            return false;
+        }
+        int depth = 0;
+        foreach (var segment in relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == ".")
+            {
+                continue;
+            }
+            if (segment == "..")
+            {
+                depth--;
+                if (depth < 0)
+                {
+                    return false;
+                }
+                continue;
+            }
+            depth++;
+        }
+        return depth > 0;
+    }
+
+    public static void EnsureValidRelativeSubPath(string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(relativePath);
+
+        if (!IsValidRelativeSubPath(relativePath))
+        {
+            throw new FileOutOfAddonRootException(relativePath);
+        }
+    }
+
+    public static bool IsPathUnderDirectory(string candidatePath, string baseDirectoryPath)
+    {
+        ArgumentNullException.ThrowIfNull(candidatePath);
+        ArgumentNullException.ThrowIfNull(baseDirectoryPath);
+
+        if (!IsValidPath(candidatePath) || !IsValidPath(baseDirectoryPath))
+        {
+            return false;
+        }
+        string fullBase = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectoryPath)) + Path.DirectorySeparatorChar;
+        string fullCandidate = Path.GetFullPath(candidatePath);
+        return fullCandidate.StartsWith(fullBase, PathComparison) && fullCandidate.Length > fullBase.Length;
+    }
+
+    public static void EnsurePathUnderDirectory(string candidatePath, string baseDirectoryPath)
+    {
+        if (!IsPathUnderDirectory(candidatePath, baseDirectoryPath))
+        {
+            throw new FileOutOfAddonRootException(candidatePath);
+        }
+    }
+
+    /// <summary>
+    /// Copies the source file to desiredTargetFilePath unless a file matching dedupSearchPattern in the
+    /// same directory already has identical bytes (then that file is returned). Never throws.
+    /// </summary>
+    public static string? TryQuarantineFile(string sourceFilePath, string desiredTargetFilePath, string dedupSearchPattern)
+    {
+        try
+        {
+            if (!File.Exists(sourceFilePath))
+            {
+                return null;
+            }
+            string targetDir = Path.GetDirectoryName(Path.GetFullPath(desiredTargetFilePath))!;
+            Directory.CreateDirectory(targetDir);
+            var sourceBytes = File.ReadAllBytes(sourceFilePath);
+            foreach (var existing in Directory.EnumerateFiles(targetDir, dedupSearchPattern))
+            {
+                var info = new FileInfo(existing);
+                if (info.Length == sourceBytes.Length && File.ReadAllBytes(existing).AsSpan().SequenceEqual(sourceBytes))
+                {
+                    return existing;
+                }
+            }
+            string dest = GetUniquePath(desiredTargetFilePath);
+            File.Copy(sourceFilePath, dest, overwrite: false);
+            return dest;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during quarantining the file: {FilePath}", sourceFilePath);
+            return null;
+        }
+    }
 
     public static bool IsDirectoryEmpty(string dirPath)
     {
