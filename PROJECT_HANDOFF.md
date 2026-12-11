@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-11（批次 5 渐进架构与工程化收口落地，准备 `v0.8.0` 正式发版）
+> - 最近更新：2026-12-11（完成批次 1–5 全部 31 项改进、CI 高并发测试加固、全仓品牌/新图标/产物名 `FireAxeNext.exe` 升级，正式发布 `v0.8.0`）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -13,7 +13,7 @@
 1. [项目概述与当前状态](#1-项目概述与当前状态)
 2. [架构与工作原理](#2-架构与工作原理)
 3. [构建、测试、发布与 CI](#3-构建测试发布与-ci)
-4. [近期已落地工作（2026-12-05 → 12-10）](#4-近期已落地工作2026-12-05--12-10)
+4. [近期已落地工作（2026-12-05 → 12-11）](#4-近期已落地工作2026-12-05--12-11)
 5. [关键坑（根因 + 正确做法）](#5-关键坑根因--正确做法)
 6. [待验证 / 未决 / 已放弃](#6-待验证--未决--已放弃)
 7. [与 Hadwin 协作的规矩](#7-与-hadwin-协作的规矩)
@@ -28,7 +28,7 @@
 
 - **项目名**：FireAxe Next（仓库 HadwinOFE/Fireaxe-Next；Release 发行压缩包内可执行文件名为 `FireAxeNext.exe`，开发编译输出名保持 `FireAxe.exe`，数据目录保留 `Documents/FireAxe/` 以平滑升级）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
-- **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方主打 Windows x64，保留跨平台兼容代码作为实验性/社区自编译支持；目标正式版 `0.8.0` 待核心可靠性与性能批次收口后发布。
+- **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方正式构建与测试主打 Windows x64（单文件自包含 `FireAxeNext.exe`），保留跨平台兼容代码作为实验性/社区自编译支持；`v0.8.0` 正式版已发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
 - **当前版本**：`0.8.0`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
@@ -43,7 +43,7 @@
 - 导入/导出（`.addonroot` 存档格式）；拖拽导入 `.vpk` 与压缩包（zip/rar/7z 解压导入）。
 - **Push**：把启用模组以 NTFS 符号链接推入游戏 `left4dead2/addons` 并重写 `addonlist.txt`（核心操作，见 §2.4）。
 
-### 1.2 技术栈（2026-12-10 核实自 csproj）
+### 1.2 技术栈（2026-12-11 核实自 `Directory.Packages.props` 与 csproj）
 
 | 层 | 内容 |
 |---|---|
@@ -53,18 +53,22 @@
 | Core | Downloader 4.0.3（并行分块下载/断点续传）、Newtonsoft.Json 13.0.4、Serilog 4.3.0、SharpCompress 1.0.0（压缩包导入）、ValveKeyValue 0.20.0.417、ValvePak 4.0.0.142 |
 | Tests | xUnit 2.9.3、Microsoft.NET.Test.Sdk 18.12.0 |
 | 包版本治理 | 根目录 `Directory.Packages.props` 集中包版本管理（CPM） |
-| 发布形态 | win-x64 自包含单文件 exe（ReadyToRun、partial 裁剪，见 §3.3） |
+| 发布形态 | win-x64 自包含单文件 `FireAxeNext.exe`（ReadyToRun、partial 裁剪，压缩包名 `FireAxe-Next-<版本>-win-x64.zip`，见 §3.3） |
 
 注意：Avalonia 12 / Ursa 2 是 2026-12-09 刚升的。任何「Avalonia 11.3 时代」的 API 结论（包括本文档旧版）引用前先核对当前版本；新依赖 API 一律对**已发布包**核实（§5.6）。
 
 ### 1.3 当前 HEAD 与最近提交
 
-`main` 已完成批次 1–4 推送，并完成批次 5 本地落地（待真机验收后提交与发版）。
+`main` 已完成 31 项改进报告（批次 1–5）、CI 高并发测试隔离加固、全仓 `FireAxe Next` 品牌与新图标升级，并在 `c889d6f` 正式打标发布 `v0.8.0`。
 
 最近提交（新→旧，细节见 §4）：
 
 | SHA | 内容 |
 |---|---|
+| `c889d6f`（`tag: v0.8.0`） | CI / pre-release / release 工作流将单文件发布产物重命名为 `FireAxeNext.exe` 并同步双语文档与单测 |
+| `59abae0` | 全仓对外品牌统一为 `FireAxe Next`（主窗口标题与顶栏、双语 resx、程序集 `Product`/`AssemblyTitle`、HTTP `User-Agent`、日志与崩溃报告器、Release 标题与 `FireAxe-Next-*.zip` 包名）并替换 7 帧透明圆角 Fluent 新图标 `AppLogo.ico` |
+| `9ffacb0` | 根治 CI 高并发测试偶发失败：`WorkshopDetailsBatcher.DeferFlush()` 引用计数作用域确定性合批 + `VpkArchiveCache.AccessObserved` 按测试目录隔离计数（16 线程 × 30 轮零失败） |
+| `2487d14` | 批次 5：启用 `Directory.Packages.props`（CPM），压缩包解压下沉至 Core `ArchiveVpkExtractor`（防 Zip Bomb 配额与路径/ADS 消毒），DPAPI 状态机抽离至 Core `ProtectedSecretStore` + 20 项单测 |
 | `c24eb20` | 批次 4：发布与新用户引导、无障碍与快捷键、日志与排障入口、浅色主题 WCAG AA 对比度、CI 发布干跑与 `release.yml`、升至 `0.8.0` |
 | `333a03f` | 批次 3：性能与大库体感优化（工坊检查分块攒批、共享 VPK 缓存、后台防抖保存、图片与下载并发收口） |
 | `4ef2593` | 批次 2：可靠性加固（反序列化白名单、Push 坏文件防护与逐项报错、工坊转本地回滚、代理重启横幅） |
@@ -95,9 +99,9 @@
 
 | 项目 | 作用 | 备注 |
 |---|---|---|
-| `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺约 83 个文件、无子目录 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs` |
-| `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 31 文件 + 子目录（下） |
-| `FireAxe.Core.Tests/` | xUnit 测试，平铺约 11 文件 | Core 对它 `InternalsVisibleTo` |
+| `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺约 88 个文件、无子目录 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs`；含 `ArchiveVpkExtractor.cs`、`ProtectedSecretStore.cs`、`VpkArchiveCache.cs`、`WorkshopDetailsBatcher.cs` |
+| `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 25 文件 + 子目录（下） |
+| `FireAxe.Core.Tests/` | xUnit 测试，平铺 17 个 `.cs` 文件（共 188 项测试） | Core 对它 `InternalsVisibleTo` |
 
 GUI 子目录：`ViewModels/`（约 46 文件，`AddonNodeExplorerViewModel.cs`、`MainWindowViewModel.cs` 最大）、`Views/`（约 99 文件，含 `Motion.cs` 动画、`VirtualizingTilePanel.cs` 瓷砖虚拟化、`CommonMessageBoxes.cs` 全部对话框入口、`DialogAnimation.cs`）、`Assets/`（`CommonResources.axaml` 设计令牌、`Icons.axaml`、图标）、`Resources/`（双语 resx）、`ValueConverters/`、`DataTemplates/`（`ViewLocator.cs`）、`MarkupExtensions/`、`ExportedAssets/`（内嵌资源，勿改回旁置文件）。
 
@@ -130,14 +134,14 @@ AddonNode  (抽象基类，AddonNode.cs)
 - **本地模组**是裸文件 `<Name>.vpk`；同名关联预览图可放在旁边。
 - **仓库目录**（用户选的模组库目录）里生成：`.addonroot`（主存档）、`.addonrootversion`、`.addonrootdir/caches|backups`。
 - 存档：每节点类对应 `*Save` 纯数据类，Newtonsoft `TypeNameHandling.Auto` 多态 JSON；入口 `AddonRoot.CreateSave()/LoadSave()/Serialize()/Deserialize()`。**新增字段必须向后兼容**（旧存档缺字段要能读，参考既有 `*Save` 里的迁移写法；#52 的忽略版本字段即 nullable 新字段的范例）。
-- **应用数据**：`Documents/FireAxe/`；设置 `Documents/FireAxe/Settings.json`；日志 `Documents/FireAxe/Logs/Log.txt`（Serilog 按日滚动、保留 7 份）。日志不记 key、不记带 key 的 URL。
+- **应用数据**：`Documents/FireAxe/`（品牌升级后特意保留原目录名以确保老用户平滑继承设置与日志）；设置 `Documents/FireAxe/Settings.json`；日志 `Documents/FireAxe/Logs/Log.txt`（Serilog 按日滚动、单文件 10 MB 上限、保留 7 份）。日志不记 key、不记带 key 的 URL。
 - 设置中的秘密（Steam API key、代理密码）以 `dpapi:` 前缀密文存 `Settings.json`，见 §5.3。
 
 ### 2.4 核心工作流
 
 1. **打开仓库**：`MainWindowViewModel` 创建 `AddonRoot` 绑定用户目录；首帧先出、初始 Check 延后（性能三步，§4）。
 2. **导入**：本地 VPK 放进目录后 Import 生成 `LocalVpkAddon`；工坊填 item id/链接生成 `WorkshopVpkAddon` 并下载；拖拽 `.vpk`/压缩包到主窗口浏览器区亦可（压缩包每包建同名目录、剥单层顶层文件夹、条目路径消毒防穿越）。从 Bandizip 等软件直接拖出的虚拟文件不支持（Hadwin 已接受以拖压缩包覆盖，勿再提原生 OLE 方案）。
-3. **下载**：`DownloadService.cs` 封装 Downloader，并行分块、断点续传、并发信号量 5、进度/速度上报。
+3. **下载**：`DownloadService.cs` 封装 Downloader，并行分块、断点续传、默认 `4` 并发下载 × `4` 分块预算、延后并复用 HEAD、进度/速度上报与终态不可逆取消收口。
 4. **组织与启用**：`AddonGroup.EnableStrategy` 支持 `None/Single/SingleRandom/All`。
 5. **Push（最核心）**：`AddonRoot.Push()` 校验游戏路径（`GamePathUtils.cs` 可从注册表/SteamLibrary 找）→ 删 `left4dead2/addons` 旧 `fireaxe_link_*.vpk` 符号链接 → 读 `addonlist.txt`（ValveKeyValue）保留非 FireAxe 条目 → 为层级内启用的 VPK 建符号链接 → 按全局优先级降序重写 `addonlist.txt`。需要 NTFS。Push 已移出 UI 线程；成功弹窗显示链接文件数与总大小（设置可关成功提示，失败照弹）。
 6. **检查（Check）只读**：`AddonRoot.Check()` 对每节点跑 `OnCheck`/`OnPostCheck` 产出 `AddonProblem`。**Check 本身不下载任何文件**：缺文件标「需要下载」、仅有新版本标「存在更新」、详情拿不到标「无法获取详情」；下载由用户手动触发（或默认关闭的「检查时自动下载」设置）。预览图只在本地缓存缺失时拉取。VPK 冲突检测 `AddonConflictUtils.cs` 按全局优先级分组找同名文件冲突，条目清单有缓存（路径+修改时间+大小）。架构 Part B 已把 Check/Import/冲突/工坊检查拆成 scan/apply 两段（`WorkshopCheckScanner.cs`、`ImportScanner.cs` 等），改检查逻辑先看对应 Scanner 与其测试。
@@ -164,8 +168,8 @@ dotnet run --project FireAxe.GUI
 dotnet test FireAxe.Core.Tests --configuration Release
 ```
 
-- Core.Tests（xUnit）覆盖 Steam 方言矩阵、scan/apply、存档往返、Push、#52 planner 与 Bug 回归测试（截至 `032f9dc` 共 108 项）。
-- **环境说明**：在 Windows 本机 `.NET 10 SDK`（如 `10.0.102`）下可直接跑通（2026-12-10 实测 108 项全部通过）；但在云端/Linux VM 上 testhost 偶发挂起，若跑不出来需明说并靠 CI（`ci.yml` 与 `pre-release.yml` 均含 Test 步骤）验证，**禁止声称本地测试通过而实际没跑**。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）及 Bug 回归测试（截至 `v0.8.0` 共 **188 项**）。
+- **环境说明**：在 Windows 本机 `.NET 10 SDK` 与 GitHub Actions `windows-latest` 下均可直接全量跑通（`188/188` 通过，且通过 16 线程 × 30 轮高并发压测）；若在受限云端/Linux VM 上遇 testhost 挂起，需明说并靠 CI 验证，**禁止声称本地测试通过而实际没跑**。
 - 写测试时对着代码现状写；改不可见重构要加回归测试。
 
 ### 3.3 发布与 exe 瘦身现状（`6b3a8b1`）
@@ -187,11 +191,11 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ### 3.4 CI / pre-release / release 工作流
 
-仓库当前有 **3 个工作流**：
+仓库当前有 **3 个工作流**（单文件 `dotnet publish` 产出 `FireAxe.exe` 后均在打包前重命名为 `FireAxeNext.exe`，压缩包统一命名为 `FireAxe-Next-<版本>-win-x64.zip`）：
 
-- `.github/workflows/ci.yml`：`push` 到 `main` 与 `pull_request` 自动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → `dotnet build FireAxe.sln --configuration Release` → `dotnet test FireAxe.Core.Tests --configuration Release` → `win-x64` 单文件裁剪发布干跑与无 `.pdb` 泄漏校验。
-- `.github/workflows/pre-release.yml`：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → 测试 → `win-x64` 单文件发布（校验无 `.pdb`）→ zip + `.sha256` 校验文件 → 建 prerelease。
-- `.github/workflows/release.yml`：推送 `v[0-9]+.[0-9]+.[0-9]+` 正式标签触发，校验标签与 `Directory.Build.props` 一致 → 测试 → `win-x64` 单文件发布（校验无 `.pdb`）→ zip + `.sha256` 校验文件 → 创建正式 GitHub Release。
+- `.github/workflows/ci.yml`：`push` 到 `main` 与 `pull_request` 自动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → `dotnet build FireAxe.sln --configuration Release` → `dotnet test FireAxe.Core.Tests --configuration Release` → `win-x64` 单文件裁剪发布干跑、重命名为 `FireAxeNext.exe` 与无 `.pdb` 泄漏校验。
+- `.github/workflows/pre-release.yml`：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → 测试 → `win-x64` 单文件发布并重命名为 `FireAxeNext.exe`（校验无 `.pdb`）→ `FireAxe-Next-<版本>-win-x64.zip` + `.sha256` 校验文件 → 创建标题为 `FireAxe Next v<版本>-pre.<n> (test build)` 的 prerelease。
+- `.github/workflows/release.yml`：推送 `v[0-9]+.[0-9]+.[0-9]+` 正式标签触发，校验标签与 `Directory.Build.props` 一致 → 测试 → `win-x64` 单文件发布并重命名为 `FireAxeNext.exe`（校验无 `.pdb`）→ `FireAxe-Next-<版本>-win-x64.zip` + `.sha256` 校验文件 → 创建标题为 `FireAxe Next v<版本>` 的正式 GitHub Release。
 
 - **经 API/连接器不能创建或修改 `.github/workflows/` 下文件**（403，见 §5.7）；只能给 Hadwin 可粘贴内容走网页 UI，或经他授权用他的 Chrome 操作。删除工作流文件 API 却能成功——删前务必警告。
 - 没有 Actions 状态/日志的连接器工具；查运行结果走 Hadwin 的已登录 Chrome。云端浏览器未登录 GitHub 时私有仓库页面是 404，不要据此断言仓库不存在。
@@ -226,7 +230,9 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
 - 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
 - 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
-- **批次 5（2026-12-11，待提交验收）**：`ArchiveVpkExtractor` 下沉至 `FireAxe.Core`（含 `10,000` 条目/`4 GiB` 单文件/`16 GiB` 总量防 Zip Bomb 配额与更严格的 `..`/盘符/ADS 路径穿越拦截），`ProtectedSecretStore` 抽离 DPAPI 状态机与保留密文逻辑至 `FireAxe.Core`，启用根目录 `Directory.Packages.props` 集中包版本管理（CPM），补充 `Batch5ArchitectureTests` 自动化测试。
+- **品牌全面升级与新图标发版（2026-12-11，`59abae0` + `c889d6f`，`v0.8.0`）**：全仓对外品牌、主窗口标题与顶栏、双语 resx、程序集 `Product`/`AssemblyTitle`、HTTP `User-Agent`（`FireAxe-Next/<版本>`）、日志与崩溃报告器统一升级为 `FireAxe Next`（保留开发工程 `AssemblyName=FireAxe` 与配置目录 `Documents/FireAxe` 无缝兼容）；替换 7 帧（16–256px）透明圆角 Fluent 立体玻璃风图标 `AppLogo.ico`（LFS 托管）；三个工作流在单文件发布后统一重命名为 `FireAxeNext.exe`，Release 标题与发行包统一为 `FireAxe Next v<版本>` 与 `FireAxe-Next-<版本>-win-x64.zip`。
+- **CI 并发测试稳定性加固（2026-12-11，`9ffacb0`）**：`WorkshopDetailsBatcher` 新增 `DeferFlush()` 引用计数作用域（在 `AddonRoot.Check()` 中包裹整轮子节点检查，消除 Windows `15.625ms` 时钟滴答抢占拆批）并将兜底窗口调至 `25ms`；`VpkArchiveCache` 新增锁外无开销内部事件 `AccessObserved` 供并行测试按临时目录前缀隔离计数。
+- **批次 5（2026-12-11，`2487d14`）**：`ArchiveVpkExtractor` 下沉至 `FireAxe.Core`（含 `10,000` 条目/`4 GiB` 单文件/`16 GiB` 总量防 Zip Bomb 配额与更严格的 `..`/盘符/ADS 路径穿越拦截），`ProtectedSecretStore` 抽离 DPAPI 状态机与保留密文逻辑至 `FireAxe.Core`，启用根目录 `Directory.Packages.props` 集中包版本管理（CPM），补充 `Batch5ArchitectureTests` 20 项自动化测试。
 - **批次 4（2026-12-11，`c24eb20`）**：`WebUriUtils` HTTP/HTTPS 协议白名单与 `CultureLocalizationUtils` 非中英系统语言规范回退；Serilog 单文件 `10 MB` 滚动上限；主菜单/设置/关于「打开日志目录」入口与常见权限/占用/网络异常人话双语解释；浅色主题 `color_success`/`color_warning`/`color_danger` 提升至 WCAG AA；主窗口欢迎引导页、空分组引导卡、搜索无匹配一键清除、游戏路径缺失/无效横幅与 Push 弹窗一键打开设置；纯图标按钮 `ToolTip.Tip`/`AutomationProperties.Name` 与 `Ctrl+O`、`Ctrl+,`、`Enter`、`Alt+Left`、`Shift+Delete` 快捷键；CI 单文件发布干跑、`.sha256` 校验文件与 `release.yml`；版本升至 `0.8.0` 与双语 README/CHANGELOG 收口。
 - **批次 3（2026-12-11，`333a03f`）**：Steam 详情 50 项批量请求 + `WorkshopDetailsBatcher` 同帧攒批 + 压缩/连接池/429 区分不熔断 Key/流式 64 KB 页面探测；`VpkArchiveCache` 跨检查与冲突扫描共享及单值升级冲突扫描；`ISaveable.CaptureAsyncSaveAction` 后台串行防抖自动保存与未变跳过 + 陈旧 `addoninfo` 清理；删除 `_rawImage`、图片 32 MB 限流与缩略图 1h LRU 节流；`DownloadService` 默认 `4×4` 预算、延后并复用 HEAD、`AtomicWriteAllText` 进度与终态不可逆取消收口（全解决方案 Release 构建与 Core 单测全量 150/150 通过）。
 - **批次 2（2026-12-11，`4ef2593`）**：`.addonroot` 严格 `ISerializationBinder` 类型白名单；Push 前先解析 `addonlist.txt`（损坏即隔离并中止防丢手工条目）+ 逐项捕获失败明细 + 原子写；工坊转本地失败逆序回滚；`DestroyWithFileAsync` 删盘失败如实上抛；下载 VPK 校验 `file_size` 与目录头通过后再更新 `.workshop` meta；`async void` `finally` 状态复位与先写新备份再淘汰旧备份；Web 代理修改显示警告横幅与安全释放 `AppMutex` 后一键重启（Core 单测全量 141/141 通过）。
@@ -284,10 +290,16 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 属性面板淡入走渲染线程合成（`Motion.cs`），因为 UI 线程逐帧改 Opacity 会被面板重建吃帧；改动画先读 `Motion.cs` 与开关语义（总开关/子开关/取消恢复全不透明）。
 - **Semi 圆角与菜单内缩**：Semi 的 `ComboBox`/`TextBox`/`Expander` 圆角绑定在 `ComboBoxSelectorCornerRadius`、`TextBoxDefaultCornerRadius`、`ExpanderCornerRadius` 等资源键上，且 `MenuFlyoutPadding` 默认 `0, 4`（左右贴边、上下留空），统一圆角与菜单四边等距内缩需在 `App.axaml` 的 `Styles` 与 `Resources` 双层覆盖。
 - **合成位移与冒泡 `DragLeave`**：`CompositionVisual.Offset` 包含控件自身 `Margin` 布局偏移，做 `Offset` 合成微位移的宿主控件必须零 `Margin`（边距放外层容器）；`DragDrop.DragLeave` 会从卡片内每个子控件冒泡，拖放遮罩须用同帧代次守卫消抖并走常驻 `Opacity` 过渡以防闪烁。
+- **开启 `x:DataType` 时慎用 `<MultiBinding>`**：在开启编译绑定的视图中，`<MultiBinding>` 内部的 `<Binding Path="..."/>` 会退化为反射绑定（触发 `IL2026` 裁剪警告，且跨命名空间绑定可能解析失败导致控件恒显/恒隐，批次 4 空分组引导卡曾踩此坑）；复合可见性或拼接状态一律收敛到 ViewModel 的单个布尔/字符串属性上用编译绑定。
 
 ### 5.6 依赖 API 核实
 
 **新依赖/新版本 API 必须对已发布包核实，不能信仓库活文档**（SharpCompress master 文档写 `ArchiveFactory.OpenArchive`，已发布 1.0.0 只有 `Open`，pre.18 CS0117）。包的 nuspec 带构建 commit SHA，该 tag 源码才是真相。Ursa 同理（1.15.1 无 SettingsCard 之类，勿凭印象用不存在的控件）。
+
+### 5.8 并行单元测试与 Windows 时钟粒度
+
+- **进程级静态缓存指标必须按测试作用域隔离**：xUnit 默认跨测试类并行执行，直接断言进程级全局计数器（如 `VpkArchiveCache.CacheMissCount`）会在 CI 多核机器上被其他并发测试污染；应通过按测试独占临时目录前缀过滤的事件（如 `VpkArchiveCache.AccessObserved`）采集。
+- **不要在测试里依赖 `<20ms` 定时器窗口做确定性合批**：Windows 默认系统时钟滴答为 `15.625ms`，线程调度偶发抢占即可跨过 `15ms` 攒批窗口导致单批被拆成两批；确定性批处理边界用显式作用域（如 `WorkshopDetailsBatcher.DeferFlush()`），定时器仅作无外层作用域时的兜底。
 
 ### 5.7 GitHub 连接器（如经 Muse 连接器操作）
 
@@ -300,13 +312,11 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ## 6. 待验证 / 未决 / 已放弃
 
-### 6.1 待 Hadwin 真机复测（截至 2026-12-10）
+### 6.1 当前发布后跟进事项（截至 2026-12-11 `v0.8.0`）
 
-- `ecde97f`：面板重选淡入是否平滑无跳步、方向键连选无残影、中途关子开关立刻全不透明；工坊更新弹窗三按钮圆角一致、「稍后」白字清晰（含 hover/按下）、删除确认 No 不再方角、主窗口 Push 按钮不变。
-- 动画批 1/2、弹窗动画、总开关、hover 闪烁三连修的整体观感；秘密存储修复（掩码不可选、Esc 保留、清除持久化、代理密码 `dpapi:` 迁移、模拟解密失败保密文）——Windows DPAPI 真路径 AI 侧验不了。
-- #52 可读性改版视觉检查（弹窗 1/10/>10 条与长名、Later 焦点/Esc、Input 对话框、管理窗省略号/徽章/滚动条、深浅色与选中态、中英按钮列）。
-- exe 瘦身已冒烟正常；冷启动量化未做。
-- 新 Core 测试待真实 CI 跑（本地 testhost 挂，§3.2）；Avalonia 12 升级时有 52/65 文件因 GitHub 限流未回读（推送返回了 SHA、真机运行正常，但回读记录不完整）。
+- **批次 1–5 与 UI/动画全量打磨均已由 Hadwin 真机验收通过**，全套 188 项 Core 单测在本地与高并发压测下全部通过，`v0.8.0` 已在 `c889d6f` 正式打标发布。
+- **README 截图待后续择机换新**：`Images/MainWindow.png` 等截图仍为早期版本界面（双语 `README` 已加 `[!NOTE]` 说明 `v0.8.0` 新界面特性），后续若 Hadwin 需要更新展示图时再由真机截图替换。
+- **冷启动耗时未单独量化**：单文件 `FireAxeNext.exe`（约 89–90 MB）真机运行流畅正常，未做毫秒级冷启动对比基准。
 
 ### 6.2 未决（等 Hadwin 拍板，勿擅自推进）
 
@@ -350,19 +360,19 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 |---|---|
 | 模组/组/引用数据结构、优先级、标签、依赖 | `FireAxe.Core/AddonNode.cs`、`AddonGroup.cs`、`RefAddonNode.cs`、`VpkAddon.cs` |
 | Push、符号链接、addonlist | `FireAxe.Core/AddonRoot.cs` 的 `Push()` |
-| 下载、工坊/合集获取、详情解析 | `DownloadService.cs`、`WorkshopVpkAddon.cs`、`PublishedFileUtils.cs`、`PublishedFileDetails.cs` |
-| 检查/导入/冲突扫描 | `WorkshopCheckScanner.cs`、`ImportScanner.cs`、`AddonConflictUtils.cs` + 对应 Tests |
-| VPK 解析（addoninfo、预览图） | `VpkUtils.cs`（ValvePak） |
+| 下载、工坊/合集获取、详情解析与攒批 | `DownloadService.cs`、`WorkshopVpkAddon.cs`、`PublishedFileUtils.cs`、`PublishedFileDetails.cs`、`WorkshopDetailsBatcher.cs` |
+| 检查/导入/冲突扫描与压缩包解压 | `WorkshopCheckScanner.cs`、`ImportScanner.cs`、`AddonConflictUtils.cs`、`ArchiveVpkExtractor.cs` + 对应 Tests |
+| VPK 解析与共享目录缓存 | `VpkUtils.cs`（ValvePak）、`VpkArchiveCache.cs` |
 | 保存格式/字段 | 各 `*Save.cs` + `AddonRoot.cs` 的 Serialize/Deserialize |
 | #52 弹窗/忽略管理 | `WorkshopUpdatePromptPlanner.cs`、`IgnoredWorkshopUpdatesViewModel.cs` 及对应 Views |
 | 主窗口命令编排 / 浏览器 | `ViewModels/MainWindowViewModel.cs`、`AddonNodeExplorerViewModel.cs` + `Views/AddonNodeExplorerView.axaml(.cs)` |
-| 设置与秘密 | `FireAxe.GUI/AppSettings.cs`、`ViewModels/AppSettingsViewModel.cs` |
+| 设置与秘密 | `FireAxe.Core/ProtectedSecretStore.cs`、`FireAxe.GUI/AppSettings.cs`、`ViewModels/AppSettingsViewModel.cs` |
 | 动画 | `Views/Motion.cs`、`Views/DialogAnimation.cs` |
 | 对话框（全部入口） | `Views/CommonMessageBoxes.cs` |
 | 设计令牌/主题色/全局样式 | `Assets/CommonResources.axaml`、`App.axaml` |
 | 界面文本 | `Resources/Texts.resx` + `Texts.zh-Hans.resx` |
 | 问题检测规则 | `FireAxe.Core/*Problem.cs` |
-| 版本号/发布属性 | `Directory.Build.props`（§5.1）、`FireAxe.GUI/FireAxe.GUI.csproj`（§3.3） |
+| 版本号/包管理/发布工作流 | `Directory.Build.props`（§5.1）、`Directory.Packages.props`、`FireAxe.GUI/FireAxe.GUI.csproj`（§3.3）、`.github/workflows/*.yml`（§3.4） |
 
 ---
 
