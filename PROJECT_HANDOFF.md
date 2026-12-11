@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-11（批次 4 发布与新用户引导落地，版本号升至 `0.8.0`）
+> - 最近更新：2026-12-11（批次 5 渐进架构与工程化收口落地，准备 `v0.8.0` 正式发版）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -49,21 +49,25 @@
 |---|---|
 | 语言/框架 | C# / .NET 10（`net10.0`），Nullable 开启 |
 | GUI | Avalonia **12.1.6**（+ Desktop / Fonts.Inter 同版）、Semi.Avalonia **12.1.0.2**、Irihi.Ursa + Ursa.Themes.Semi **2.3.2**、ReactiveUI.Avalonia **12.1.9**（ReactiveUI 28）、System.Reactive 7.0.0、DynamicData 9.5.0 |
-| GUI 其他 | Microsoft.Extensions.DependencyInjection 10.0.0、System.Security.Cryptography.ProtectedData 10.0.0（DPAPI）、SharpCompress 1.0.0（压缩包导入）、Serilog Sinks Console/File |
-| Core | Downloader 4.0.3（并行分块下载/断点续传）、Newtonsoft.Json 13.0.4、Serilog 4.3.0、ValveKeyValue 0.20.0.417、ValvePak 4.0.0.142 |
+| GUI 其他 | Microsoft.Extensions.DependencyInjection 10.0.0、System.Security.Cryptography.ProtectedData 10.0.0（DPAPI）、Serilog Sinks Console/File |
+| Core | Downloader 4.0.3（并行分块下载/断点续传）、Newtonsoft.Json 13.0.4、Serilog 4.3.0、SharpCompress 1.0.0（压缩包导入）、ValveKeyValue 0.20.0.417、ValvePak 4.0.0.142 |
 | Tests | xUnit 2.9.3、Microsoft.NET.Test.Sdk 18.12.0 |
+| 包版本治理 | 根目录 `Directory.Packages.props` 集中包版本管理（CPM） |
 | 发布形态 | win-x64 自包含单文件 exe（ReadyToRun、partial 裁剪，见 §3.3） |
 
 注意：Avalonia 12 / Ursa 2 是 2026-12-09 刚升的。任何「Avalonia 11.3 时代」的 API 结论（包括本文档旧版）引用前先核对当前版本；新依赖 API 一律对**已发布包**核实（§5.6）。
 
 ### 1.3 当前 HEAD 与最近提交
 
-`main` 在本次交接前已推进至批次 1（`d2f60af`）与批次 2（见最新提交）。
+`main` 已完成批次 1–4 推送，并完成批次 5 本地落地（待真机验收后提交与发版）。
 
 最近提交（新→旧，细节见 §4）：
 
 | SHA | 内容 |
 |---|---|
+| `c24eb20` | 批次 4：发布与新用户引导、无障碍与快捷键、日志与排障入口、浅色主题 WCAG AA 对比度、CI 发布干跑与 `release.yml`、升至 `0.8.0` |
+| `333a03f` | 批次 3：性能与大库体感优化（工坊检查分块攒批、共享 VPK 缓存、后台防抖保存、图片与下载并发收口） |
+| `4ef2593` | 批次 2：可靠性加固（反序列化白名单、Push 坏文件防护与逐项报错、工坊转本地回滚、代理重启横幅） |
 | `d2f60af` | 批次 1：更新检查/仓库链接切回本仓 + SemVer + Pre-release 开关、About 上游双语署名、原子写与损坏/有损备份隔离、路径穿越拦截、`ConfirmDanger` 默认 `No`、只读说明与英文路径拼写修正 |
 | `a783c6a` | UI 与动画全量打磨：全站 16/10-12/8 三级圆角统一与菜单对称内缩、属性与工坊分段大圆角动作组、面板 220ms 合成微上浮落定（含连按防抖）、预览图固定槽位防跳动与无假「?」统一显影、浏览框专属无闪烁双程过渡拖放遮罩、内嵌防跳动搜索框、全部残留 Transparent 底色清零及二级窗口 ListFrame/虚拟化修复 |
 | `032f9dc` | 修复 9 项问题（工坊转本地回切调度器、定位同步清状态并滚动、热键与输入焦点隔离、代理密码掩码草稿、HEAD 探测走代理、合集/查找器补传 Steam API Key、正则忽略大小写、最小化保最大化、泄漏与透明图标按钮闪烁）+ 4 项 Core 回归测试 |
@@ -222,7 +226,8 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
 - 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
 - 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
-- **批次 4（2026-12-11）**：`WebUriUtils` HTTP/HTTPS 协议白名单与 `CultureLocalizationUtils` 非中英系统语言规范回退；Serilog 单文件 `10 MB` 滚动上限；主菜单/设置/关于「打开日志目录」入口与常见权限/占用/网络异常人话双语解释；浅色主题 `color_success`/`color_warning`/`color_danger` 提升至 WCAG AA；主窗口欢迎引导页、空分组引导卡、搜索无匹配一键清除、游戏路径缺失/无效横幅与 Push 弹窗一键打开设置；纯图标按钮 `ToolTip.Tip`/`AutomationProperties.Name` 与 `Ctrl+O`、`Ctrl+,`、`Enter`、`Alt+Left`、`Shift+Delete` 快捷键；CI 单文件发布干跑、`.sha256` 校验文件与 `release.yml`；版本升至 `0.8.0` 与双语 README/CHANGELOG 收口。
+- **批次 5（2026-12-11，待提交验收）**：`ArchiveVpkExtractor` 下沉至 `FireAxe.Core`（含 `10,000` 条目/`4 GiB` 单文件/`16 GiB` 总量防 Zip Bomb 配额与更严格的 `..`/盘符/ADS 路径穿越拦截），`ProtectedSecretStore` 抽离 DPAPI 状态机与保留密文逻辑至 `FireAxe.Core`，启用根目录 `Directory.Packages.props` 集中包版本管理（CPM），补充 `Batch5ArchitectureTests` 自动化测试。
+- **批次 4（2026-12-11，`c24eb20`）**：`WebUriUtils` HTTP/HTTPS 协议白名单与 `CultureLocalizationUtils` 非中英系统语言规范回退；Serilog 单文件 `10 MB` 滚动上限；主菜单/设置/关于「打开日志目录」入口与常见权限/占用/网络异常人话双语解释；浅色主题 `color_success`/`color_warning`/`color_danger` 提升至 WCAG AA；主窗口欢迎引导页、空分组引导卡、搜索无匹配一键清除、游戏路径缺失/无效横幅与 Push 弹窗一键打开设置；纯图标按钮 `ToolTip.Tip`/`AutomationProperties.Name` 与 `Ctrl+O`、`Ctrl+,`、`Enter`、`Alt+Left`、`Shift+Delete` 快捷键；CI 单文件发布干跑、`.sha256` 校验文件与 `release.yml`；版本升至 `0.8.0` 与双语 README/CHANGELOG 收口。
 - **批次 3（2026-12-11，`333a03f`）**：Steam 详情 50 项批量请求 + `WorkshopDetailsBatcher` 同帧攒批 + 压缩/连接池/429 区分不熔断 Key/流式 64 KB 页面探测；`VpkArchiveCache` 跨检查与冲突扫描共享及单值升级冲突扫描；`ISaveable.CaptureAsyncSaveAction` 后台串行防抖自动保存与未变跳过 + 陈旧 `addoninfo` 清理；删除 `_rawImage`、图片 32 MB 限流与缩略图 1h LRU 节流；`DownloadService` 默认 `4×4` 预算、延后并复用 HEAD、`AtomicWriteAllText` 进度与终态不可逆取消收口（全解决方案 Release 构建与 Core 单测全量 150/150 通过）。
 - **批次 2（2026-12-11，`4ef2593`）**：`.addonroot` 严格 `ISerializationBinder` 类型白名单；Push 前先解析 `addonlist.txt`（损坏即隔离并中止防丢手工条目）+ 逐项捕获失败明细 + 原子写；工坊转本地失败逆序回滚；`DestroyWithFileAsync` 删盘失败如实上抛；下载 VPK 校验 `file_size` 与目录头通过后再更新 `.workshop` meta；`async void` `finally` 状态复位与先写新备份再淘汰旧备份；Web 代理修改显示警告横幅与安全释放 `AppMutex` 后一键重启（Core 单测全量 141/141 通过）。
 - **批次 1（2026-12-11，`d2f60af`）**：更新检查、Releases 与仓库链接切换至 `HadwinOFE/Fireaxe-Next`（SemVer 2.0 解析比较，设置新增「检查预发布版更新」开关默认关，About 窗保留 `ktxiaok/FireAxe` 双语上游署名）；新增 `FileSystemUtils.AtomicWriteAllText` 覆盖 `.addonroot`/`.addonrootversion`/`addoninfo-cache.json`/`Settings.json`/工坊 meta/备份/导出，配合损坏隔离备份与有损/高版本覆盖前强制备份、持久化相对路径穿越拦截（`CustomImagePath`、`WorkshopVpkMetaInfo.CurrentFile`）、`ConfirmDanger` 默认焦点改 `No`、检查只读说明与英文路径拼写修正（附 27 项单测）。

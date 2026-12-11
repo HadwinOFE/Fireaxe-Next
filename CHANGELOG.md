@@ -1,4 +1,5 @@
 # v0.8.0
+- improve: move archive VPK extraction and secret protection state into FireAxe.Core with zip-bomb extraction quotas, stricter archive path traversal guards, unit tests, and NuGet Central Package Management
 - add: welcome onboarding card when no directory is open, empty-group quick-action card with drag-and-drop hints, and a one-click clear button when search/tag filters return no matches
 - add: dismissible warning banner when the game path is missing or invalid, plus a direct "Open Settings" action from the invalid-game-path Push prompt
 - add: "Open Log Directory" entry in Help, Settings, and About (with log path in crash reports), 10 MB per-file Serilog size rolling, and clearer bilingual explanations for symlink privilege, file-in-use, access-denied, and network/proxy errors
