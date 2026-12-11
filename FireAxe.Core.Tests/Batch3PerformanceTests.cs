@@ -418,27 +418,59 @@ public sealed class Batch3PerformanceTests
             WriteVpk(a.VpkFilePath!, ("scripts/shared.txt", [1, 2, 3]), ("scripts/only_a.txt", [1]));
             WriteVpk(b.VpkFilePath!, ("scripts/shared.txt", [4, 5, 6]), ("scripts/only_b.txt", [2]));
 
-            long missesBefore = VpkArchiveCache.CacheMissCount;
-            long hitsBefore = VpkArchiveCache.CacheHitCount;
-
-            await Task.WhenAll(a.CheckVpkValidity(), b.CheckVpkValidity());
-            Assert.Equal(missesBefore + 2, VpkArchiveCache.CacheMissCount);
-
-            // Conflict scan reuses the same parsed archive entries without re-reading disk.
-            var conflictResult = await root.CheckVpkAddonConflictsAsync();
-            Assert.True(conflictResult.HasConflict);
-            Assert.Equal(missesBefore + 2, VpkArchiveCache.CacheMissCount);
-            Assert.True(VpkArchiveCache.CacheHitCount >= hitsBefore + 2);
-
-            // Modifying b.vpk invalidates its entry via length/mtime change.
-            WriteVpk(b.VpkFilePath!, ("scripts/unique_b.txt", new byte[128]));
-            for (int i = 0; i < 100 && root.CheckVpkAddonConflictsTask is not null; i++)
+            string scopedPrefix = Path.GetFullPath(temp.Path)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            StringComparison pathComparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            long scopedHits = 0;
+            long scopedMisses = 0;
+            void OnAccessObserved(string fullPath, bool isHit)
             {
-                await Task.Delay(10);
+                if (!fullPath.StartsWith(scopedPrefix, pathComparison))
+                {
+                    return;
+                }
+                if (isHit)
+                {
+                    Interlocked.Increment(ref scopedHits);
+                }
+                else
+                {
+                    Interlocked.Increment(ref scopedMisses);
+                }
             }
-            var secondConflict = await root.CheckVpkAddonConflictsAsync();
-            Assert.False(secondConflict.HasConflict);
-            Assert.Equal(missesBefore + 3, VpkArchiveCache.CacheMissCount);
+
+            VpkArchiveCache.AccessObserved += OnAccessObserved;
+            try
+            {
+                await Task.WhenAll(a.CheckVpkValidity(), b.CheckVpkValidity());
+                Assert.Equal(2, Volatile.Read(ref scopedMisses));
+                Assert.Equal(0, Volatile.Read(ref scopedHits));
+
+                // Conflict scan reuses the same parsed archive entries without re-reading disk.
+                var conflictResult = await root.CheckVpkAddonConflictsAsync();
+                Assert.True(conflictResult.HasConflict);
+                Assert.Equal(2, Volatile.Read(ref scopedMisses));
+                Assert.Equal(2, Volatile.Read(ref scopedHits));
+
+                // Modifying b.vpk invalidates its entry via length/mtime change.
+                WriteVpk(b.VpkFilePath!, ("scripts/unique_b.txt", new byte[128]));
+                File.SetLastWriteTimeUtc(b.VpkFilePath!, DateTime.UtcNow.AddSeconds(2));
+                for (int i = 0; i < 100 && root.CheckVpkAddonConflictsTask is not null; i++)
+                {
+                    await Task.Delay(10);
+                }
+                var secondConflict = await root.CheckVpkAddonConflictsAsync();
+                Assert.False(secondConflict.HasConflict);
+                Assert.Equal(3, Volatile.Read(ref scopedMisses));
+                Assert.Equal(3, Volatile.Read(ref scopedHits));
+            }
+            finally
+            {
+                VpkArchiveCache.AccessObserved -= OnAccessObserved;
+            }
         }
 
         await root.DisposeAsync();

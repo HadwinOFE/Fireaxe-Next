@@ -12,7 +12,7 @@ namespace FireAxe;
 /// </summary>
 internal sealed class WorkshopDetailsBatcher : IDisposable
 {
-    private static readonly TimeSpan CoalesceWindow = TimeSpan.FromMilliseconds(15);
+    private static readonly TimeSpan CoalesceWindow = TimeSpan.FromMilliseconds(25);
 
     private readonly AddonRoot _root;
     private readonly object _lock = new();
@@ -20,12 +20,78 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
 
     private Dictionary<ulong, TaskCompletionSource<GetPublishedFileDetailsResult>> _pending = new();
     private CancellationTokenSource? _flushDelayCts;
+    private int _deferFlushCount;
     private bool _disposed;
 
     public WorkshopDetailsBatcher(AddonRoot root)
     {
         ArgumentNullException.ThrowIfNull(root);
         _root = root;
+    }
+
+    public IDisposable DeferFlush()
+    {
+        lock (_lock)
+        {
+            if (_disposed)
+            {
+                return NoopDisposable.Instance;
+            }
+            _deferFlushCount++;
+            if (_flushDelayCts is not null)
+            {
+                _flushDelayCts.Cancel();
+                _flushDelayCts.Dispose();
+                _flushDelayCts = null;
+            }
+        }
+        return new DeferFlushScope(this);
+    }
+
+    private void EndDeferFlush()
+    {
+        Dictionary<ulong, TaskCompletionSource<GetPublishedFileDetailsResult>>? batchToFlush = null;
+        lock (_lock)
+        {
+            if (_deferFlushCount > 0)
+            {
+                _deferFlushCount--;
+            }
+            if (!_disposed && _deferFlushCount == 0 && _pending.Count > 0)
+            {
+                if (_flushDelayCts is not null)
+                {
+                    _flushDelayCts.Cancel();
+                    _flushDelayCts.Dispose();
+                    _flushDelayCts = null;
+                }
+                batchToFlush = _pending;
+                _pending = new Dictionary<ulong, TaskCompletionSource<GetPublishedFileDetailsResult>>();
+            }
+        }
+
+        if (batchToFlush is not null)
+        {
+            _ = DispatchBatchAsync(batchToFlush);
+        }
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public static readonly NoopDisposable Instance = new();
+        public void Dispose() { }
+    }
+
+    private sealed class DeferFlushScope(WorkshopDetailsBatcher batcher) : IDisposable
+    {
+        private int _disposed;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                batcher.EndDeferFlush();
+            }
+        }
     }
 
     public Task<GetPublishedFileDetailsResult> FetchAsync(ulong publishedFileId, CancellationToken cancellationToken)
@@ -62,7 +128,7 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
                     _flushDelayCts = null;
                 }
             }
-            else if (_flushDelayCts is null)
+            else if (_deferFlushCount == 0 && _flushDelayCts is null)
             {
                 _flushDelayCts = new CancellationTokenSource();
                 delayToken = _flushDelayCts.Token;
@@ -95,7 +161,7 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
         Dictionary<ulong, TaskCompletionSource<GetPublishedFileDetailsResult>>? batch = null;
         lock (_lock)
         {
-            if (_disposed || delayToken.IsCancellationRequested || _pending.Count == 0)
+            if (_disposed || delayToken.IsCancellationRequested || _deferFlushCount > 0 || _pending.Count == 0)
             {
                 return;
             }

@@ -472,7 +472,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         var tasks = new List<Task>();
 
-        this.CheckDescendants();
+        using (_workshopDetailsBatcher.DeferFlush())
+        {
+            this.CheckDescendants();
+        }
         foreach (var node in this.GetDescendants())
         {
             if (node.CheckTask is { } task)

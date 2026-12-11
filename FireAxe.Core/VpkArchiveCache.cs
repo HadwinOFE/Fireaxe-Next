@@ -40,6 +40,12 @@ internal static class VpkArchiveCache
     internal static long CacheHitCount => Volatile.Read(ref s_cacheHitCount);
     internal static long CacheMissCount => Volatile.Read(ref s_cacheMissCount);
 
+    /// <summary>
+    /// Optional observer invoked outside the cache lock with (normalizedFullPath, isCacheHit).
+    /// Null in production (zero allocation); used by parallel unit tests to scope hit/miss counts to their own temp directory.
+    /// </summary>
+    internal static event Action<string, bool>? AccessObserved;
+
     internal static int CachedArchiveCount
     {
         get
@@ -79,6 +85,7 @@ internal static class VpkArchiveCache
             return false;
         }
 
+        bool hit = false;
         lock (s_cacheLock)
         {
             if (s_entries.TryGetValue(key, out var cached)
@@ -88,8 +95,13 @@ internal static class VpkArchiveCache
                 Interlocked.Exchange(ref cached.LastAccessTicks, Environment.TickCount64);
                 Interlocked.Increment(ref s_cacheHitCount);
                 files = cached.Files;
-                return true;
+                hit = true;
             }
+        }
+        if (hit)
+        {
+            AccessObserved?.Invoke(key, true);
+            return true;
         }
         return false;
     }
@@ -122,6 +134,7 @@ internal static class VpkArchiveCache
             return (false, false, null);
         }
 
+        string[]? hitFiles = null;
         lock (s_cacheLock)
         {
             if (s_entries.TryGetValue(key, out var cached)
@@ -130,11 +143,17 @@ internal static class VpkArchiveCache
             {
                 Interlocked.Exchange(ref cached.LastAccessTicks, Environment.TickCount64);
                 Interlocked.Increment(ref s_cacheHitCount);
-                return (true, true, cached.Files);
+                hitFiles = cached.Files;
             }
+        }
+        if (hitFiles is not null)
+        {
+            AccessObserved?.Invoke(key, true);
+            return (true, true, hitFiles);
         }
 
         Interlocked.Increment(ref s_cacheMissCount);
+        AccessObserved?.Invoke(key, false);
 
         string[]? files = null;
         try
