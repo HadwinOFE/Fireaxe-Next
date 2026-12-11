@@ -1,4 +1,6 @@
 # Unreleased
+- improve: coalesce Steam workshop detail checks into batches of up to 50 items with HTTP compression, connection pooling, transient 429/5xx backoff (without rejecting valid API keys), and 64 KB streaming page existence checks
+- improve: share a bounded VPK directory cache across validity checks and conflict scans, reduce conflict scan memory allocations, move periodic autosaves to serialized background IO (skipping unchanged saves), bound image reads/thumbnail LRU touches, and tighten DownloadService concurrency and cancellation guards
 - fix: restrict .addonroot deserialization with a strict type allowlist binder, guard Push against corrupted addonlist.txt with atomic writes and per-item failure reporting, roll back failed workshop-to-local conversions, and surface file-deletion errors
 - improve: validate downloaded workshop VPK integrity (file size and VPK directory header) before updating metadata, harden async/backup error handling, and add a prominent restart banner and button when web proxy settings change
 - fix: point app update checks and repository links to HadwinOFE/Fireaxe-Next with SemVer comparison, optional pre-release update toggle, and bilingual upstream attribution in About

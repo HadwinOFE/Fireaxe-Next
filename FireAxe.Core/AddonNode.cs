@@ -1370,7 +1370,16 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         var addonTaskCreator = this.GetValidTaskCreator();
         return Task.Run(async () =>
         {
-            var result = ScanFiles(snapshot);
+            FileCheckResult result;
+            await VpkArchiveCache.IoGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                result = ScanFiles(snapshot);
+            }
+            finally
+            {
+                VpkArchiveCache.IoGate.Release();
+            }
             await addonTaskCreator.StartNew(self => self.ApplyFileCheck(snapshot, result))
                 .ConfigureAwait(false);
         });

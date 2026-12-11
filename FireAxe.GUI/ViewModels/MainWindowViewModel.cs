@@ -704,18 +704,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public void Save()
     {
-        if (_addonRoot != null)
-        {
-            try
-            {
-                _addonRoot.Save();
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during saving the AddonRoot.");
-            }
-        }
+        _addonRoot?.Save();
     }
+
+    public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
+        => ((ISaveable?)_addonRoot)?.CaptureAsyncSaveAction();
 
     private async Task ImportAsync()
     {

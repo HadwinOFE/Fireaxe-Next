@@ -65,40 +65,23 @@ public static class AddonConflictUtils
         "scripts/vscripts/mapspawn_addon.nut", "scripts/vscripts/response_testbed_addon.nut", "scripts/vscripts/scriptedmode_addon.nut", "scripts/vscripts/director_base_addon.nut"
     ]);
 
-    private static readonly ConcurrentDictionary<string, (DateTime LastWriteTimeUtc, long Length, string[] Files)> s_vpkFileListCache = new();
-
     private static string[]? GetVpkFileList(string vpkPath)
     {
-        var fileInfo = new FileInfo(vpkPath);
-        var lastWriteTimeUtc = fileInfo.LastWriteTimeUtc;
-        var length = fileInfo.Length;
-        if (s_vpkFileListCache.TryGetValue(vpkPath, out var cached)
-            && cached.LastWriteTimeUtc == lastWriteTimeUtc
-            && cached.Length == length)
+        if (VpkArchiveCache.TryGetCachedFiles(vpkPath, out var cachedFiles))
         {
-            return cached.Files;
+            return cachedFiles;
         }
 
-        using var pak = new Package();
+        VpkArchiveCache.IoGate.Wait();
         try
         {
-            pak.Read(vpkPath);
+            var (_, _, files) = VpkArchiveCache.InspectOrRead(vpkPath);
+            return files;
         }
-        catch (Exception ex)
+        finally
         {
-            Log.Error(ex, "Exception occurred during reading the VPK file: {VpkPath}", vpkPath);
+            VpkArchiveCache.IoGate.Release();
         }
-        if (pak.Entries is null)
-        {
-            return null;
-        }
-
-        var files = pak.Entries.Values
-            .SelectMany(entries => entries)
-            .Select(entry => entry.GetFullPath())
-            .ToArray();
-        s_vpkFileListCache[vpkPath] = (lastWriteTimeUtc, length, files);
-        return files;
     }
 
     /// <summary>
@@ -191,7 +174,10 @@ public static class AddonConflictUtils
         return Task.Run(
             () =>
             {
-                var priorityGroups = new Dictionary<int, (Dictionary<string, HashSet<VpkAddon>> FileToAddons, Dictionary<VpkAddon, HashSet<string>> AddonToFiles)>();
+                var priorityGroups = new Dictionary<int, (
+                    Dictionary<string, VpkAddon> FirstAddonByFile,
+                    Dictionary<string, HashSet<VpkAddon>> ConflictAddonsByFile,
+                    Dictionary<VpkAddon, HashSet<string>> AddonToFiles)>();
 
                 foreach (var vpkItem in vpkItems)
                 {
@@ -213,10 +199,13 @@ public static class AddonConflictUtils
                     var priority = vpkItem.Priority;
                     if (!priorityGroups.TryGetValue(priority, out var priorityGroup))
                     {
-                        priorityGroup = (new(), new());
+                        priorityGroup = (
+                            new Dictionary<string, VpkAddon>(StringComparer.Ordinal),
+                            new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal),
+                            new Dictionary<VpkAddon, HashSet<string>>());
                         priorityGroups[priority] = priorityGroup;
                     }
-                    var (fileToAddons, addonToFiles) = priorityGroup;
+                    var (firstAddonByFile, conflictAddonsByFile, addonToFiles) = priorityGroup;
 
                     foreach (var file in vpkFiles)
                     {
@@ -226,41 +215,51 @@ public static class AddonConflictUtils
                         {
                             continue;
                         }
-                        if (!fileToAddons.TryGetValue(file, out var addons))
+
+                        if (conflictAddonsByFile.TryGetValue(file, out var conflictSet))
                         {
-                            addons = new();
-                            fileToAddons[file] = addons;
-                        }
-                        addons.Add(addon);
-                        if (addons.Count > 1)
-                        {
-                            foreach (var addon2 in addons)
+                            if (conflictSet.Add(addon))
                             {
-                                if (!addonToFiles.TryGetValue(addon2, out var files))
-                                {
-                                    files = new();
-                                    addonToFiles[addon2] = files;
-                                }
-                                files.Add(file);
+                                AddAddonFile(addonToFiles, addon, file);
                             }
+                        }
+                        else if (firstAddonByFile.TryGetValue(file, out var firstAddon))
+                        {
+                            if (firstAddon != addon)
+                            {
+                                conflictSet = [firstAddon, addon];
+                                conflictAddonsByFile[file] = conflictSet;
+                                AddAddonFile(addonToFiles, firstAddon, file);
+                                AddAddonFile(addonToFiles, addon, file);
+                            }
+                        }
+                        else
+                        {
+                            firstAddonByFile[file] = addon;
                         }
                     }
                 }
 
-                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>();
+                static void AddAddonFile(Dictionary<VpkAddon, HashSet<string>> addonToFiles, VpkAddon targetAddon, string file)
+                {
+                    if (!addonToFiles.TryGetValue(targetAddon, out var files))
+                    {
+                        files = new HashSet<string>(StringComparer.Ordinal);
+                        addonToFiles[targetAddon] = files;
+                    }
+                    files.Add(file);
+                }
+
+                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal);
                 var resultAddonToFiles = new Dictionary<VpkAddon, HashSet<string>>();
 
-                foreach (var (fileToAddons, addonToFiles) in priorityGroups.Values)
+                foreach (var (_, conflictAddonsByFile, addonToFiles) in priorityGroups.Values)
                 {
-                    foreach (var (file, addons) in fileToAddons)
+                    foreach (var (file, addons) in conflictAddonsByFile)
                     {
-                        if (addons.Count <= 1)
-                        {
-                            continue;
-                        }
                         if (!resultFileToAddons.TryGetValue(file, out var resultAddons))
                         {
-                            resultAddons = new();
+                            resultAddons = new HashSet<VpkAddon>();
                             resultFileToAddons[file] = resultAddons;
                         }
                         resultAddons.UnionWith(addons);
@@ -269,7 +268,7 @@ public static class AddonConflictUtils
                     {
                         if (!resultAddonToFiles.TryGetValue(addon, out var resultFiles))
                         {
-                            resultFiles = new();
+                            resultFiles = new HashSet<string>(StringComparer.Ordinal);
                             resultAddonToFiles[addon] = resultFiles;
                         }
                         resultFiles.UnionWith(files);

@@ -44,6 +44,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private readonly App _app;
 
     private readonly string _settingsFilePath;
+    private readonly object _saveIoLock = new();
+    private string? _lastSavedContent = null;
 
     private AddonNodeSortMethod _addonNodeSortMethod = AddonNodeSortMethod.None;
     private bool _isAddonNodeAscendingOrder = true;
@@ -1023,6 +1025,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         else
         {
+            _lastSavedContent = needsSecretMigration ? null : rawText;
             RequestSave = needsSecretMigration;
         }
     }
@@ -1038,7 +1041,34 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     public void Save()
     {
         // Throws on failure so SaveManager keeps RequestSave set and retries.
-        FileSystemUtils.AtomicWriteAllText(_settingsFilePath, JsonConvert.SerializeObject(this, s_jsonSettings));
+        string json = JsonConvert.SerializeObject(this, s_jsonSettings);
+        WriteSettingsJsonCore(json, skipIfUnchanged: false);
+    }
+
+    public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
+    {
+        if (_disposed)
+        {
+            return null;
+        }
+        string json = JsonConvert.SerializeObject(this, s_jsonSettings);
+        return cancellationToken => Task.Run(() => WriteSettingsJsonCore(json, skipIfUnchanged: true), cancellationToken);
+    }
+
+    private void WriteSettingsJsonCore(string json, bool skipIfUnchanged)
+    {
+        lock (_saveIoLock)
+        {
+            if (skipIfUnchanged
+                && _lastSavedContent is not null
+                && string.Equals(json, _lastSavedContent, StringComparison.Ordinal)
+                && File.Exists(_settingsFilePath))
+            {
+                return;
+            }
+            FileSystemUtils.AtomicWriteAllText(_settingsFilePath, json);
+            _lastSavedContent = json;
+        }
     }
 
     public bool TrySave()

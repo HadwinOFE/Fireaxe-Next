@@ -3,12 +3,13 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Serilog;
 using System;
+using System.Net;
 
 namespace FireAxe;
 
 public sealed class DownloadService : IDownloadService
 {
-    private const int SaveDownloadProgressIntervalMs = 1000;
+    private const int SaveDownloadProgressIntervalMs = 3000;
 
     private static readonly JsonSerializerSettings s_downloadInfoJsonSettings = new()
     {
@@ -42,10 +43,14 @@ public sealed class DownloadService : IDownloadService
         private bool _downloadCountBorrowed = false;
 
         private readonly object _downloadLock = new();
+        private readonly CancellationTokenSource _cancelCts = new();
+        private readonly Task _startupTask;
+
+        private int _isSavingProgress = 0;
 
         private bool _completed = false;
 
-        private readonly TaskCompletionSource _waitTaskCompletionSource = new();
+        private readonly TaskCompletionSource _waitTaskCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         internal DownloadItem(string url, string filePath, DownloadService service, Downloader.DownloadConfiguration downloaderConfig)
         {
@@ -54,13 +59,44 @@ public sealed class DownloadService : IDownloadService
             _url = url;
             _filePath = filePath;
 
-            Task.Run(async () =>
+            _startupTask = Task.Run(async () =>
             {
                 bool downloadCreated = false;
+                DownloadPackage? downloadPackage = null;
 
                 try
                 {
-                    DownloadPackage? downloadPackage = null;
+                    lock (_downloadLock)
+                    {
+                        if (_disposed || (_status != DownloadStatus.Preparing && _status != DownloadStatus.PreparingAndPaused))
+                        {
+                            return;
+                        }
+                    }
+
+                    // Acquire the download slot first so queued items do not burst HEAD probes.
+                    await _service._availableDownloads.WaitAsync(_cancelCts.Token).ConfigureAwait(false);
+                    bool keepSlot = false;
+                    lock (_downloadLock)
+                    {
+                        if (!_disposed && (_status == DownloadStatus.Preparing || _status == DownloadStatus.PreparingAndPaused))
+                        {
+                            _downloadCountBorrowed = true;
+                            keepSlot = true;
+                        }
+                    }
+                    if (!keepSlot)
+                    {
+                        try
+                        {
+                            _service._availableDownloads.Release();
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                        }
+                        return;
+                    }
+
                     string downloadInfoFilePath = filePath + IDownloadService.DownloadInfoFileExtension;
                     string downloadingFilePath = filePath + IDownloadService.DownloadingFileExtension;
                     if (File.Exists(downloadInfoFilePath))
@@ -77,7 +113,7 @@ public sealed class DownloadService : IDownloadService
                         }
                         catch (Exception ex)
                         {
-                            Log.Error(ex, $"Exception occurred during reading the {IDownloadService.DownloadInfoFileExtension} file: {FilePath}", downloadInfoFilePath);
+                            Log.Error(ex, $"Exception occurred during reading the {IDownloadService.DownloadInfoFileExtension} file: {{FilePath}}", downloadInfoFilePath);
                         }
                         if (downloadPackage != null)
                         {
@@ -89,33 +125,15 @@ public sealed class DownloadService : IDownloadService
                         }
                     }
 
-                    var fileSize = await _service.GetContentLengthAsync(url).ConfigureAwait(false);
+                    var fileSize = await _service.GetContentLengthAsync(url, _cancelCts.Token).ConfigureAwait(false);
                     if (fileSize > 0)
                     {
                         _config.ChunkCount = CalculateThreadCount(fileSize);
                     }
 
-                    while (true)
-                    {
-                        lock (_downloadLock)
-                        {
-                            if (_status != DownloadStatus.Preparing && _status != DownloadStatus.PreparingAndPaused)
-                            {
-                                break;
-                            }
-                        }
-
-                        var availableDownloads = _service._availableDownloads;
-                        if (await availableDownloads.WaitAsync(100).ConfigureAwait(false))
-                        {
-                            _downloadCountBorrowed = true;
-                            break;
-                        }
-                    }
-
                     lock (_downloadLock)
                     {
-                        if (_status == DownloadStatus.Preparing || _status == DownloadStatus.PreparingAndPaused)
+                        if (!_disposed && (_status == DownloadStatus.Preparing || _status == DownloadStatus.PreparingAndPaused))
                         {
                             _download = new(_config);
                             _download.DownloadStarted += OnDownloadStarted;
@@ -134,21 +152,39 @@ public sealed class DownloadService : IDownloadService
                         else
                         {
                             downloadPackage?.Dispose();
+                            downloadPackage = null;
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    downloadPackage?.Dispose();
+                    lock (_downloadLock)
+                    {
+                        if (!_status.IsCompleted())
+                        {
+                            _status = DownloadStatus.Cancelled;
                         }
                     }
                 }
                 catch (Exception ex)
                 {
+                    downloadPackage?.Dispose();
                     lock (_downloadLock)
                     {
-                        _exception = ex;
-                        _status = DownloadStatus.Failed;
+                        if (!_disposed && !_status.IsCompleted())
+                        {
+                            _exception = ex;
+                            _status = DownloadStatus.Failed;
+                        }
                     }
                 }
-
-                if (!downloadCreated)
+                finally
                 {
-                    OnCompleted();
+                    if (!downloadCreated)
+                    {
+                        OnCompleted();
+                    }
                 }
             });
         }
@@ -257,6 +293,14 @@ public sealed class DownloadService : IDownloadService
                     _status = DownloadStatus.Cancelled;
                 }
 
+                try
+                {
+                    _cancelCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+
                 download = _download;
             }
             download?.CancelAsync();
@@ -266,17 +310,34 @@ public sealed class DownloadService : IDownloadService
         {
             lock (_downloadLock)
             {
-                if (_status.IsCompleted())
+                while (!_completed && !_status.IsCompleted())
                 {
-                    return;
+                    Monitor.Wait(_downloadLock);
                 }
-                Monitor.Wait(_downloadLock);
             }
         }
 
         public Task WaitAsync()
         {
             return _waitTaskCompletionSource.Task;
+        }
+
+        internal async Task WaitStartupAndCompletionAsync()
+        {
+            try
+            {
+                await _startupTask.ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+            try
+            {
+                await _waitTaskCompletionSource.Task.ConfigureAwait(false);
+            }
+            catch
+            {
+            }
         }
 
         public void Dispose()
@@ -296,9 +357,18 @@ public sealed class DownloadService : IDownloadService
                     _status = DownloadStatus.Cancelled;
                 }
 
+                try
+                {
+                    _cancelCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+
                 download = _download;
                 _download = null;
             }
+            download?.CancelAsync();
             OnCompleted();
             if (download is not null)
             {
@@ -308,19 +378,33 @@ public sealed class DownloadService : IDownloadService
 
         private void OnDownloadFileCompleted(object? sender, System.ComponentModel.AsyncCompletedEventArgs e)
         {
+            lock (_downloadLock)
+            {
+                if (_disposed || _completed || _status == DownloadStatus.Cancelled)
+                {
+                    goto CompleteAndReturn;
+                }
+            }
+
             if (e.Cancelled)
             {
                 lock (_downloadLock)
                 {
-                    _status = DownloadStatus.Cancelled;
+                    if (!_status.IsCompleted())
+                    {
+                        _status = DownloadStatus.Cancelled;
+                    }
                 }
             }
             else if (e.Error != null)
             {
                 lock (_downloadLock)
                 {
-                    _exception = e.Error;
-                    _status = DownloadStatus.Failed;
+                    if (!_disposed && !_status.IsCompleted())
+                    {
+                        _exception = e.Error;
+                        _status = DownloadStatus.Failed;
+                    }
                 }
             }
             else
@@ -343,23 +427,30 @@ public sealed class DownloadService : IDownloadService
                     }
                     lock (_downloadLock)
                     {
-                        _status = DownloadStatus.Succeeded;
+                        if (!_disposed && !_completed && !_status.IsCompleted())
+                        {
+                            _status = DownloadStatus.Succeeded;
+                        }
                     }
                 }
                 catch (Exception ex)
                 {
                     lock (_downloadLock)
                     {
-                        _exception = ex;
-                        _status = DownloadStatus.Failed;
+                        if (!_disposed && !_status.IsCompleted())
+                        {
+                            _exception = ex;
+                            _status = DownloadStatus.Failed;
+                        }
                     }
                 }
             }
 
+        CompleteAndReturn:
             OnCompleted();
         }
 
-        private void OnDownloadProgressChanged(object? sender, DownloadProgressChangedEventArgs e)
+        private void OnDownloadProgressChanged(object? sender, Downloader.DownloadProgressChangedEventArgs e)
         {
             DownloadedBytes = e.ReceivedBytesSize;
             BytesPerSecondSpeed = e.BytesPerSecondSpeed;
@@ -368,6 +459,10 @@ public sealed class DownloadService : IDownloadService
             long lastSaveTimeMs;
             lock (_downloadLock)
             {
+                if (_disposed || _completed || _status.IsCompleted())
+                {
+                    return;
+                }
                 download = _download;
                 if (download is null)
                 {
@@ -376,29 +471,45 @@ public sealed class DownloadService : IDownloadService
                 lastSaveTimeMs = _lastSaveTimeMs;
             }
 
-            bool needSave = false;
             long currentTime = Environment.TickCount64;
-            if (currentTime - lastSaveTimeMs > SaveDownloadProgressIntervalMs)
+            if (currentTime - lastSaveTimeMs <= SaveDownloadProgressIntervalMs)
             {
-                needSave = true;
-                lock (_downloadLock)
-                {
-                    _lastSaveTimeMs = currentTime;
-                }
+                return;
             }
-            
-            if (needSave)
+            if (Interlocked.CompareExchange(ref _isSavingProgress, 1, 0) != 0)
             {
-                string savePath = _filePath + IDownloadService.DownloadInfoFileExtension;
+                return;
+            }
+
+            lock (_downloadLock)
+            {
+                _lastSaveTimeMs = currentTime;
+            }
+
+            _ = Task.Run(() =>
+            {
                 try
                 {
-                    File.WriteAllText(savePath, JsonConvert.SerializeObject(download.Package, s_downloadInfoJsonSettings));
+                    lock (_downloadLock)
+                    {
+                        if (_disposed || _completed || _status.IsCompleted())
+                        {
+                            return;
+                        }
+                    }
+                    string savePath = _filePath + IDownloadService.DownloadInfoFileExtension;
+                    string json = JsonConvert.SerializeObject(download.Package, s_downloadInfoJsonSettings);
+                    FileSystemUtils.AtomicWriteAllText(savePath, json);
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, $"Exception occurred during writing {IDownloadService.DownloadInfoFileExtension} file: {FilePath}", savePath);
+                    Log.Error(ex, $"Exception occurred during writing {IDownloadService.DownloadInfoFileExtension} file: {{FilePath}}", _filePath + IDownloadService.DownloadInfoFileExtension);
                 }
-            }
+                finally
+                {
+                    Volatile.Write(ref _isSavingProgress, 0);
+                }
+            });
         }
 
         private void OnDownloadStarted(object? sender, DownloadStartedEventArgs e)
@@ -406,14 +517,23 @@ public sealed class DownloadService : IDownloadService
             TotalBytes = e.TotalBytesToReceive;
 
             Downloader.DownloadService? downloadToPause = null;
+            Downloader.DownloadService? downloadToCancel = null;
             lock (_downloadLock)
             {
-                if (_status is DownloadStatus.PreparingAndPaused)
+                if (_disposed || _completed || _status.IsCompleted())
                 {
-                    downloadToPause = _download;
+                    downloadToCancel = _download;
                 }
-                _status = DownloadStatus.Running;
+                else
+                {
+                    if (_status is DownloadStatus.PreparingAndPaused)
+                    {
+                        downloadToPause = _download;
+                    }
+                    _status = DownloadStatus.Running;
+                }
             }
+            downloadToCancel?.CancelAsync();
             downloadToPause?.Pause();
         }
 
@@ -425,23 +545,36 @@ public sealed class DownloadService : IDownloadService
                 {
                     return;
                 }
+                _completed = true;
 
                 if (_downloadCountBorrowed)
                 {
-                    _service._availableDownloads.Release();
+                    try
+                    {
+                        _service._availableDownloads.Release();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
                     _downloadCountBorrowed = false;
                 }
 
                 Monitor.PulseAll(_downloadLock);
+            }
 
-                _waitTaskCompletionSource.SetResult();
+            lock (_service._downloadItemsLock)
+            {
+                _service._activeDownloadItems.Remove(this);
+            }
 
-                lock (_service._downloadItemsLock)
-                {
-                    _service._activeDownloadItems.Remove(this);
-                }
+            _waitTaskCompletionSource.TrySetResult();
 
-                _completed = true;
+            try
+            {
+                _cancelCts.Dispose();
+            }
+            catch
+            {
             }
         }
 
@@ -496,8 +629,10 @@ public sealed class DownloadService : IDownloadService
     private readonly object _downloadItemsLock = new();
     private readonly HashSet<DownloadItem> _activeDownloadItems = new();
 
-    private readonly SemaphoreSlim _availableDownloads = new(5);
+    private readonly SemaphoreSlim _availableDownloads;
     private readonly Func<DownloadServiceSettings, HttpMessageHandler>? _headHandlerFactory;
+    private HttpClient? _headHttpClient;
+    private DownloadServiceSettings? _headClientSettings;
 
     public DownloadService(DownloadServiceSettings settings)
         : this(settings, null)
@@ -506,30 +641,55 @@ public sealed class DownloadService : IDownloadService
 
     internal DownloadService(DownloadServiceSettings settings, Func<DownloadServiceSettings, HttpMessageHandler>? headHandlerFactory)
     {
-        Settings = settings;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+        _availableDownloads = new SemaphoreSlim(Math.Clamp(settings.MaxConcurrentDownloads, 1, 16));
         _headHandlerFactory = headHandlerFactory;
     }
 
-    internal async Task<long> GetContentLengthAsync(string url)
+    private HttpClient? GetOrCreateHeadHttpClient()
     {
-        DownloadServiceSettings settings;
         lock (_settingsLock)
         {
-            settings = _settings;
+            if (_disposed)
+            {
+                return null;
+            }
+            if (_headHttpClient is not null && ReferenceEquals(_headClientSettings, _settings))
+            {
+                return _headHttpClient;
+            }
+
+            var handler = _headHandlerFactory is not null
+                ? _headHandlerFactory(_settings)
+                : CreateHeadHttpHandler(_settings);
+            var client = new HttpClient(handler, disposeHandler: true)
+            {
+                Timeout = TimeSpan.FromSeconds(10),
+            };
+            _headHttpClient = client;
+            _headClientSettings = _settings;
+            return client;
+        }
+    }
+
+    internal async Task<long> GetContentLengthAsync(string url, CancellationToken cancellationToken = default)
+    {
+        var client = GetOrCreateHeadHttpClient();
+        if (client is null)
+        {
+            return 0;
         }
 
         try
         {
-            HttpMessageHandler handler = _headHandlerFactory is not null
-                ? _headHandlerFactory(settings)
-                : CreateHeadHttpHandler(settings);
-            using var client = new HttpClient(handler, disposeHandler: true)
-            {
-                Timeout = TimeSpan.FromSeconds(10)
-            };
             using var request = new HttpRequestMessage(HttpMethod.Head, url);
-            using var response = await client.SendAsync(request).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             return response.Content.Headers.ContentLength ?? 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
@@ -539,7 +699,11 @@ public sealed class DownloadService : IDownloadService
 
     private static SocketsHttpHandler CreateHeadHttpHandler(DownloadServiceSettings settings)
     {
-        var handler = new SocketsHttpHandler();
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        };
         if (settings.Proxy is { } proxy)
         {
             handler.UseProxy = true;
@@ -624,10 +788,20 @@ public sealed class DownloadService : IDownloadService
             for (int i = 0, len = downloadItems.Length; i < len; i++)
             {
                 var downloadItem = downloadItems[i];
-                downloadItemDisposeTasks[i] = Task.Run(downloadItem.Dispose);
+                downloadItemDisposeTasks[i] = Task.Run(async () =>
+                {
+                    downloadItem.Dispose();
+                    await downloadItem.WaitStartupAndCompletionAsync().ConfigureAwait(false);
+                });
             }
             await Task.WhenAll(downloadItemDisposeTasks).ConfigureAwait(false);
 
+            lock (_settingsLock)
+            {
+                _headHttpClient?.Dispose();
+                _headHttpClient = null;
+                _headClientSettings = null;
+            }
             _availableDownloads.Dispose();
         }
     }

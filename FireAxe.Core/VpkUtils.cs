@@ -89,6 +89,11 @@ internal static class VpkUtils
             var imageEntry = pak.FindEntry("addonimage.jpg");
             if (imageEntry != null)
             {
+                if (imageEntry.TotalLength > PublishedFileUtils.MaxImageDownloadBytes)
+                {
+                    Log.Warning("Skipped reading oversized embedded addonimage.jpg ({Size} bytes > {MaxBytes} bytes).", imageEntry.TotalLength, PublishedFileUtils.MaxImageDownloadBytes);
+                    return null;
+                }
                 pak.ReadEntry(imageEntry, out image);
             }
         }

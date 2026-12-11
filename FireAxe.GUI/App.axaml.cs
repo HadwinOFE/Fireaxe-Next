@@ -9,6 +9,7 @@ using Serilog;
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
@@ -65,13 +66,21 @@ public partial class App : Application
                     .AddSingleton<HttpClient>(services =>
                     {
                         var appSettings = services.GetRequiredService<AppSettings>();
-                        var socketsHttpHandler = new SocketsHttpHandler();
+                        var socketsHttpHandler = new SocketsHttpHandler
+                        {
+                            AutomaticDecompression = DecompressionMethods.All,
+                            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+                            MaxConnectionsPerServer = 16,
+                        };
                         if (appSettings.GetWebProxy() is { } webProxy)
                         {
                             socketsHttpHandler.UseProxy = true;
                             socketsHttpHandler.Proxy = webProxy;
                         }
-                        var httpClient = new HttpClient(socketsHttpHandler);
+                        var httpClient = new HttpClient(socketsHttpHandler)
+                        {
+                            Timeout = TimeSpan.FromSeconds(30),
+                        };
                         httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(".NET", null));
                         return httpClient;
                     })

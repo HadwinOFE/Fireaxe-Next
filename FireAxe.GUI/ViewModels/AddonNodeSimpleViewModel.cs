@@ -23,7 +23,6 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private CompositeDisposable? _addonDisposables = null;
 
     private Bitmap? _image = null;
-    private byte[]? _rawImage = null;
     private bool _isImageLoading = false;
 
     private ObservableAsPropertyHelper<AddonNodeEnableState>? _enableState = null;
@@ -34,6 +33,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private ObservableAsPropertyHelper<bool>? _showGroupBadge = null;
 
     private static readonly SemaphoreSlim s_imageLoadGate = new(4);
+    private static readonly SemaphoreSlim s_thumbLoadGate = new(8);
 
     private object? _currentRefreshId = null;
     private CancellationTokenSource? _refreshCts = null;
@@ -384,7 +384,6 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             {
                 IsImageLoading = false;
                 Image = null;
-                _rawImage = null;
                 return;
             }
 
@@ -394,28 +393,40 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             {
                 IsImageLoading = false;
                 Image = null;
-                _rawImage = null;
                 return;
             }
 
             IsImageLoading = true;
             Image = null;
-            _rawImage = null;
 
             byte[]? imageData = null;
             bool gateEntered = false;
 
             try
             {
-                // Fast path: a cached thumbnail needs neither the gate
+                // Fast path: a cached thumbnail needs neither the decode gate
                 // nor opening the VPK / reading the original image.
                 string? thumbKey = ThumbnailCache.ComputeKey(
                     addon, addon.ActualImageFilePath, ImageDecodingWidth);
                 if (thumbKey is not null)
                 {
-                    var cached = await Task.Run(
-                        () => ThumbnailCache.TryLoad(_addonRoot, thumbKey),
-                        cancellationToken);
+                    Bitmap? cached = null;
+                    await s_thumbLoadGate.WaitAsync(cancellationToken);
+                    try
+                    {
+                        if (refreshId != CurrentRefreshId)
+                        {
+                            return;
+                        }
+                        cached = await Task.Run(
+                            () => ThumbnailCache.TryLoad(_addonRoot, thumbKey),
+                            cancellationToken);
+                    }
+                    finally
+                    {
+                        s_thumbLoadGate.Release();
+                    }
+
                     if (cached is not null)
                     {
                         if (refreshId != CurrentRefreshId)
@@ -440,12 +451,20 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                 {
                     try
                     {
-                        if (File.Exists(customImagePath))
+                        var customImageInfo = new FileInfo(customImagePath);
+                        if (customImageInfo.Exists)
                         {
-                            imageData = await File.ReadAllBytesAsync(customImagePath, cancellationToken);
-                            if (refreshId != CurrentRefreshId)
+                            if (customImageInfo.Length > PublishedFileUtils.MaxImageDownloadBytes)
                             {
-                                return;
+                                Log.Warning("Skipped reading oversized custom image ({Size} bytes): {FilePath}", customImageInfo.Length, customImagePath);
+                            }
+                            else
+                            {
+                                imageData = await File.ReadAllBytesAsync(customImagePath, cancellationToken);
+                                if (refreshId != CurrentRefreshId)
+                                {
+                                    return;
+                                }
                             }
                         }
                     }
@@ -466,7 +485,6 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                     {
                         return;
                     }
-                    _rawImage = imageData;
                 }
 
                 if (imageData != null)
@@ -477,19 +495,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                     try
                     {
                         bitmap = await Task.Run(
-                            () =>
-                            {
-                                var decoded = Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth);
-                                // Recompute: a workshop original may only
-                                // exist after the fetch above.
-                                string? storeKey = ThumbnailCache.ComputeKey(
-                                    addon, addon.ActualImageFilePath, decodingWidth);
-                                if (storeKey is not null)
-                                {
-                                    ThumbnailCache.Store(_addonRoot, storeKey, decoded);
-                                }
-                                return decoded;
-                            },
+                            () => Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth),
                             cancellationToken);
                     }
                     catch (OperationCanceledException)
@@ -501,8 +507,28 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
                     {
                         Log.Error(ex, "Exception occurred during Bitmap.DecodeToWidth at AddonNodeSimpleViewModel.OnRefresh.");
                     }
+
+                    // Release the decode gate before encoding/writing the PNG thumbnail
+                    // so queued cards do not wait behind disk persistence.
+                    s_imageLoadGate.Release();
+                    gateEntered = false;
+
                     if (bitmap != null)
                     {
+                        if (refreshId != CurrentRefreshId)
+                        {
+                            bitmap.Dispose();
+                            return;
+                        }
+
+                        // Recompute: a workshop original may only exist after the fetch above.
+                        string? storeKey = ThumbnailCache.ComputeKey(
+                            addon, addon.ActualImageFilePath, decodingWidth);
+                        if (storeKey is not null)
+                        {
+                            await Task.Run(() => ThumbnailCache.Store(_addonRoot, storeKey, bitmap), cancellationToken);
+                        }
+
                         if (refreshId != CurrentRefreshId)
                         {
                             bitmap.Dispose();

@@ -1048,9 +1048,17 @@ public class WorkshopVpkAddon : VpkAddon
         string imageCacheFilePath = GetImageCacheFilePath();
         try
         {
-            if (File.Exists(imageCacheFilePath))
+            var imageCacheInfo = new FileInfo(imageCacheFilePath);
+            if (imageCacheInfo.Exists)
             {
-                image = await File.ReadAllBytesAsync(imageCacheFilePath, cancellationToken).ConfigureAwait(false);
+                if (imageCacheInfo.Length > PublishedFileUtils.MaxImageDownloadBytes)
+                {
+                    Log.Warning("Skipped reading oversized cached workshop image ({Size} bytes): {FilePath}", imageCacheInfo.Length, imageCacheFilePath);
+                }
+                else
+                {
+                    image = await File.ReadAllBytesAsync(imageCacheFilePath, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -1070,18 +1078,7 @@ public class WorkshopVpkAddon : VpkAddon
         if (publishedFileDetails != null)
         {
             string imageUrl = publishedFileDetails.PreviewUrl;
-            try
-            {
-                image = await httpClient.GetByteArrayAsync(imageUrl, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
-            }
+            image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
             if (image != null)
             {
                 try
@@ -1164,7 +1161,7 @@ public class WorkshopVpkAddon : VpkAddon
         {
             return Task.FromResult(new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed));
         }
-        return PublishedFileUtils.GetPublishedFileDetailsAsync(_publishedFileId.Value, Root.HttpClient, Root.SteamApiKey, cancellationToken);
+        return Root.FetchWorkshopDetailsAsync(_publishedFileId.Value, cancellationToken);
     }
 
     private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)

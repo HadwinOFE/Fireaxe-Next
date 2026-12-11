@@ -62,15 +62,24 @@ internal static class ThumbnailCache
         try
         {
             string? path = GetThumbPath(root, key);
-            if (path is null || !File.Exists(path))
+            if (path is null)
             {
                 return null;
             }
-            using var stream = File.OpenRead(path);
+            var fileInfo = new FileInfo(path);
+            if (!fileInfo.Exists)
+            {
+                return null;
+            }
+            using var stream = fileInfo.OpenRead();
             var bitmap = new Bitmap(stream);
             try
             {
-                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                var utcNow = DateTime.UtcNow;
+                if (utcNow - fileInfo.LastWriteTimeUtc > TimeSpan.FromHours(1))
+                {
+                    File.SetLastWriteTimeUtc(path, utcNow);
+                }
             }
             catch
             {

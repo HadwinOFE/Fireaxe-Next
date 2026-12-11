@@ -122,12 +122,16 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private HttpClient? _httpClient = null;
 
     private readonly AddonNodeContainerService _containerService;
+    private readonly WorkshopDetailsBatcher _workshopDetailsBatcher;
+    private readonly object _saveIoLock = new();
+    private string? _lastSavedContent = null;
 
     private int _blockAutoCheck = 0;
     
     public AddonRoot()
     {
         _containerService = new(this);
+        _workshopDetailsBatcher = new(this);
         _customTagsReadOnly = new(_customTags);
 
         ((INotifyCollectionChanged)Nodes).CollectionChanged += OnCollectionChanged;
@@ -186,6 +190,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             _httpClient = value;
         }
     }
+
+    internal int WrittenSaveCount { get; private set; }
 
     public bool RequestSave { get; set; } = true;
 
@@ -443,6 +449,12 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         this.ThrowIfInvalid();
 
         return _containerService.GetUniqueChildName(name, ignoreFileSystem);
+    }
+
+    internal Task<GetPublishedFileDetailsResult> FetchWorkshopDetailsAsync(ulong publishedFileId, CancellationToken cancellationToken)
+    {
+        this.ThrowIfInvalid();
+        return _workshopDetailsBatcher.FetchAsync(publishedFileId, cancellationToken);
     }
 
     public void Check()
@@ -1414,12 +1426,33 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     private void FlushAddonInfoCache()
     {
-        if (!_addonInfoCacheDirty || !IsDirectoryPathSet)
+        if (!IsDirectoryPathSet)
         {
             return;
         }
         try
         {
+            string rootDirPath = DirectoryPath;
+            foreach (string key in _addonInfoCache.Keys.ToArray())
+            {
+                bool stale;
+                try
+                {
+                    stale = !FileSystemUtils.IsPathUnderDirectory(key, rootDirPath) || !File.Exists(key);
+                }
+                catch
+                {
+                    stale = true;
+                }
+                if (stale && _addonInfoCache.TryRemove(key, out _))
+                {
+                    _addonInfoCacheDirty = true;
+                }
+            }
+            if (!_addonInfoCacheDirty)
+            {
+                return;
+            }
             Directory.CreateDirectory(CacheDirectoryPath);
             string path = Path.Join(CacheDirectoryPath, "addoninfo-cache.json");
             FileSystemUtils.AtomicWriteAllText(path, JsonConvert.SerializeObject(_addonInfoCache));
@@ -1470,7 +1503,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         this.ThrowIfInvalid();
 
         HasLossyLoadAdjustments = false;
-        var save = LoadFileFromDirectory(DirectoryPath);
+        var save = LoadFileFromDirectory(DirectoryPath, out string? rawContent);
         if (save == null)
         {
             return;
@@ -1482,10 +1515,12 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         if (HasLossyLoadAdjustments)
         {
             CreatePreOverwriteBackupIfPresent("lossy_load");
+            _lastSavedContent = null;
             RequestSave = true;
         }
         else
         {
+            _lastSavedContent = rawContent;
             RequestSave = false;
         }
     }
@@ -1518,8 +1553,43 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         this.ThrowIfInvalid();
 
-        SaveFileToDirectory(DirectoryPath, CreateSave());
-        FlushAddonInfoCache();
+        SaveSnapshotCore(DirectoryPath, CreateSave(), skipIfUnchanged: false);
+    }
+
+    public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
+    {
+        if (!IsValid || !IsDirectoryPathSet)
+        {
+            return null;
+        }
+
+        string dirPath = DirectoryPath;
+        var save = CreateSave();
+        return cancellationToken => Task.Run(() => SaveSnapshotCore(dirPath, save, skipIfUnchanged: true), cancellationToken);
+    }
+
+    private void SaveSnapshotCore(string dirPath, AddonRootSave save, bool skipIfUnchanged)
+    {
+        lock (_saveIoLock)
+        {
+            string content = Serialize(save);
+            string savePath = Path.Join(dirPath, SaveFileName);
+            if (!(skipIfUnchanged
+                && _lastSavedContent is not null
+                && string.Equals(content, _lastSavedContent, StringComparison.Ordinal)
+                && File.Exists(savePath)))
+            {
+                WriteSaveContentToDirectory(dirPath, content);
+                _lastSavedContent = content;
+                WrittenSaveCount++;
+            }
+            else
+            {
+                EnsureVersionFileUpdated(dirPath);
+            }
+
+            FlushAddonInfoCache();
+        }
     }
 
     public static void SaveFileToDirectory(string dirPath, AddonRootSave save)
@@ -1527,10 +1597,18 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         ArgumentNullException.ThrowIfNull(dirPath);
         ArgumentNullException.ThrowIfNull(save);
 
-        string path = Path.Join(dirPath, SaveFileName);
-        string content = Serialize(save); 
-        FileSystemUtils.AtomicWriteAllText(path, content);
+        WriteSaveContentToDirectory(dirPath, Serialize(save));
+    }
 
+    private static void WriteSaveContentToDirectory(string dirPath, string content)
+    {
+        string path = Path.Join(dirPath, SaveFileName);
+        FileSystemUtils.AtomicWriteAllText(path, content);
+        EnsureVersionFileUpdated(dirPath);
+    }
+
+    private static void EnsureVersionFileUpdated(string dirPath)
+    {
         string versionPath = Path.Join(dirPath, VersionFileName);
         string version = typeof(AddonRoot).Assembly.GetName().Version!.ToString(3);
         bool versionUnchanged = false;
@@ -1548,9 +1626,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     }
 
     public static AddonRootSave? LoadFileFromDirectory(string dirPath)
+        => LoadFileFromDirectory(dirPath, out _);
+
+    internal static AddonRootSave? LoadFileFromDirectory(string dirPath, out string? rawContent)
     {
         ArgumentNullException.ThrowIfNull(dirPath);
 
+        rawContent = null;
         string path = Path.Join(dirPath, SaveFileName);
         if (!File.Exists(path))
         {
@@ -1562,6 +1644,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             content = File.ReadAllText(path);
         }
+        rawContent = content;
         using (PerformanceLog.Measure("root-parse"))
         {
             try
@@ -1655,6 +1738,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 tasks.Add(node.DestroyAsync());
             }
 
+            _workshopDetailsBatcher.Dispose();
             FlushAddonInfoCache();
 
             _disposed = true;

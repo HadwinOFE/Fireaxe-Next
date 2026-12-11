@@ -174,27 +174,18 @@ public abstract class VpkAddon : AddonNode
             return Task.Run(async () =>
             {
                 InvalidVpkFileProblem? problem = null;
-                bool exist = false;
+                await VpkArchiveCache.IoGate.WaitAsync().ConfigureAwait(false);
                 try
                 {
-                    exist = File.Exists(vpkPath);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during checking the existence of the file: {FilePath}", vpkPath);
-                }
-                if (exist)
-                {
-                    try
+                    var (exist, isValid, _) = VpkArchiveCache.InspectOrRead(vpkPath);
+                    if (exist && !isValid)
                     {
-                        using var pak = new Package();
-                        pak.Read(vpkPath);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during reading the VPK file: {VpkPath}", vpkPath);
                         problem = new(this);
                     }
+                }
+                finally
+                {
+                    VpkArchiveCache.IoGate.Release();
                 }
                 await addonTaskCreator.StartNew(self => self.SetProblem(problem)).ConfigureAwait(false);
             });
@@ -248,7 +239,9 @@ public abstract class VpkAddon : AddonNode
         base.OnClearCaches();
 
         _addonInfo.SetTarget(null);
-        Root.ClearAddonInfoCacheEntry(VpkFilePath);
+        var vpkPath = VpkFilePath;
+        Root.ClearAddonInfoCacheEntry(vpkPath);
+        VpkArchiveCache.Remove(vpkPath);
     }
 
     protected override void OnCreateSave(AddonNodeSave save0)

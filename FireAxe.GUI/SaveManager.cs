@@ -2,6 +2,8 @@
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -11,6 +13,8 @@ public sealed class SaveManager : IDisposable
 
     private bool _disposed = false;
     private bool _active = false;
+    private bool _isAutoSaving = false;
+    private Task? _currentBackgroundIoTask = null;
 
     private readonly App _app;
     
@@ -27,7 +31,7 @@ public sealed class SaveManager : IDisposable
 
         _autoSaveTimer = new(DefaultAutoSaveInterval, DispatcherPriority.Normal, (sender, e) =>
         {
-            SaveAll();
+            TriggerAutoSave();
         });
         _app.ShutdownRequested += OnAppShutdownRequested;
     }
@@ -56,8 +60,75 @@ public sealed class SaveManager : IDisposable
         _saveables.Add(saveable);
     }
 
+    private void TriggerAutoSave()
+    {
+        if (_disposed || _isAutoSaving)
+        {
+            return;
+        }
+        _ = RunAutoSaveAsync();
+    }
+
+    private async Task RunAutoSaveAsync()
+    {
+        _isAutoSaving = true;
+        try
+        {
+            foreach (var saveable in _saveables.ToArray())
+            {
+                if (_disposed || !saveable.RequestSave)
+                {
+                    continue;
+                }
+
+                // Clear RequestSave before capturing the snapshot so edits made
+                // while background disk IO runs trigger another save cycle.
+                saveable.RequestSave = false;
+                try
+                {
+                    var asyncSave = saveable.CaptureAsyncSaveAction();
+                    if (asyncSave is not null)
+                    {
+                        var ioTask = asyncSave(CancellationToken.None);
+                        _currentBackgroundIoTask = ioTask;
+                        await ioTask;
+                    }
+                    else
+                    {
+                        saveable.Save();
+                    }
+                    _lastSaveErrorLogTicks.Remove(saveable.GetType());
+                }
+                catch (Exception ex)
+                {
+                    saveable.RequestSave = true;
+                    LogSaveErrorThrottled(saveable.GetType(), ex);
+                }
+                finally
+                {
+                    _currentBackgroundIoTask = null;
+                }
+            }
+        }
+        finally
+        {
+            _isAutoSaving = false;
+        }
+    }
+
     public void SaveAll(bool forceSave = false)
     {
+        if (_currentBackgroundIoTask is { IsCompleted: false } pendingIo)
+        {
+            try
+            {
+                pendingIo.GetAwaiter().GetResult();
+            }
+            catch
+            {
+            }
+        }
+
         foreach (var saveable in _saveables)
         {
             if (forceSave || saveable.RequestSave)
@@ -70,16 +141,20 @@ public sealed class SaveManager : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    // RequestSave stays set so the next cycle retries; log at most once a minute.
-                    long now = Environment.TickCount64;
-                    var type = saveable.GetType();
-                    if (!_lastSaveErrorLogTicks.TryGetValue(type, out long last) || now - last >= 60_000)
-                    {
-                        _lastSaveErrorLogTicks[type] = now;
-                        Log.Error(ex, "Exception occurred during ISaveable.Save. (ClassName: {ClassName})", type.FullName);
-                    }
+                    LogSaveErrorThrottled(saveable.GetType(), ex);
                 }
             }
+        }
+    }
+
+    private void LogSaveErrorThrottled(Type saveableType, Exception ex)
+    {
+        // RequestSave stays set so the next cycle retries; log at most once a minute.
+        long now = Environment.TickCount64;
+        if (!_lastSaveErrorLogTicks.TryGetValue(saveableType, out long last) || now - last >= 60_000)
+        {
+            _lastSaveErrorLogTicks[saveableType] = now;
+            Log.Error(ex, "Exception occurred during ISaveable.Save. (ClassName: {ClassName})", saveableType.FullName);
         }
     }
 

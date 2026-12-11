@@ -286,7 +286,7 @@ internal static class WorkshopCheckScanner
                     // file is missing. Refetching it on every check wastes
                     // bandwidth for large libraries (DoGetImageAsync is
                     // cache-first as well).
-                    image = await httpClient.GetByteArrayAsync(imageUrl, cancellationToken).ConfigureAwait(false);
+                    image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
