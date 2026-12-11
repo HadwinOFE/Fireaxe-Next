@@ -101,8 +101,10 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
                 Log.Error(ex, "Exception occurred during deleting the file: {Path}", path);
                 DeletionException = ex;
             }
-
-            IsDeleting = false;
+            finally
+            {
+                IsDeleting = false;
+            }
 
             if (success)
             {

@@ -87,6 +87,50 @@ public class PublishedFileDetails
         internal set => _isCollection = value;
     }
 
+    [JsonProperty("file_size")]
+    [JsonConverter(typeof(FlexibleNullableUInt64Converter))]
+    public ulong? FileSize { get; init; } = null;
+
     [JsonProperty("tags")]
     public IReadOnlyList<TagObject?>? Tags { get; init; } = null;
+
+    private sealed class FlexibleNullableUInt64Converter : JsonConverter<ulong?>
+    {
+        public override ulong? ReadJson(JsonReader reader, Type objectType, ulong? existingValue, bool hasExistingValue, JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null)
+            {
+                return null;
+            }
+            if (reader.TokenType == JsonToken.Integer && reader.Value is not null)
+            {
+                try
+                {
+                    long v = Convert.ToInt64(reader.Value);
+                    return v >= 0 ? (ulong)v : null;
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+            if (reader.TokenType == JsonToken.String && reader.Value is string s)
+            {
+                return ulong.TryParse(s.Trim(), out ulong parsed) ? parsed : null;
+            }
+            return null;
+        }
+
+        public override void WriteJson(JsonWriter writer, ulong? value, JsonSerializer serializer)
+        {
+            if (value.HasValue)
+            {
+                writer.WriteValue(value.Value);
+            }
+            else
+            {
+                writer.WriteNull();
+            }
+        }
+    }
 }

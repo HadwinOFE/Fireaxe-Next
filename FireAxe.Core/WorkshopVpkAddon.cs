@@ -495,6 +495,12 @@ public class WorkshopVpkAddon : VpkAddon
             return new(ConvertToLocalStatus.Failed);
         }
 
+        string? movedFromPath = null;
+        string? movedToPath = null;
+        string? copiedImagePath = null;
+        bool workshopNodeDestroyed = false;
+        WorkshopVpkAddonSave? snapshotWorkshopSave = null;
+
         try
         {
             // Resolve the VPK file currently in use. The meta info file is
@@ -555,6 +561,7 @@ public class WorkshopVpkAddon : VpkAddon
             // creation time, dependencies, custom image, conflict ignores)
             // carries over verbatim.
             var workshopSave = (WorkshopVpkAddonSave)CreateSave();
+            snapshotWorkshopSave = workshopSave;
             var localSave = new LocalVpkAddonSave
             {
                 Id = workshopSave.Id,
@@ -570,6 +577,8 @@ public class WorkshopVpkAddon : VpkAddon
             };
 
             File.Move(sourceFilePath, targetFilePath);
+            movedFromPath = sourceFilePath;
+            movedToPath = targetFilePath;
 
             // Preserve the cached workshop preview image as the local
             // addon's linked image, when there is one and the addon does
@@ -582,7 +591,9 @@ public class WorkshopVpkAddon : VpkAddon
                     string? extension = DetectLinkedImageExtension(imageCacheFilePath);
                     if (extension is not null)
                     {
-                        File.Copy(imageCacheFilePath, Path.Join(parentPath, name + extension));
+                        string targetImagePath = Path.Join(parentPath, name + extension);
+                        File.Copy(imageCacheFilePath, targetImagePath);
+                        copiedImagePath = targetImagePath;
                     }
                 }
             }
@@ -596,6 +607,7 @@ public class WorkshopVpkAddon : VpkAddon
             // wait on background tasks and resume on a thread-pool thread,
             // so hop back to root.TaskScheduler before mutating the tree.
             await DestroyAsync().ConfigureAwait(false);
+            workshopNodeDestroyed = true;
 
             var localAddon = await Task.Factory.StartNew(
                 () =>
@@ -631,6 +643,60 @@ public class WorkshopVpkAddon : VpkAddon
         catch (Exception ex)
         {
             Log.Error(ex, "Exception occurred during converting the workshop addon to a local addon: {DirectoryPath}", dirPath);
+
+            if (copiedImagePath is not null)
+            {
+                try
+                {
+                    if (File.Exists(copiedImagePath))
+                    {
+                        File.Delete(copiedImagePath);
+                    }
+                }
+                catch (Exception rbEx)
+                {
+                    Log.Error(rbEx, "Rollback failed while deleting copied preview image: {FilePath}", copiedImagePath);
+                }
+            }
+
+            if (movedFromPath is not null && movedToPath is not null)
+            {
+                try
+                {
+                    if (File.Exists(movedToPath) && !File.Exists(movedFromPath))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(movedFromPath)!);
+                        File.Move(movedToPath, movedFromPath);
+                    }
+                }
+                catch (Exception rbEx)
+                {
+                    Log.Error(rbEx, "Rollback failed while moving VPK back to workshop folder: {FilePath}", movedFromPath);
+                }
+            }
+
+            if (workshopNodeDestroyed && snapshotWorkshopSave is not null && root.IsValid && (group is null || group.IsValid))
+            {
+                try
+                {
+                    await Task.Factory.StartNew(
+                        () =>
+                        {
+                            if (root.IsValid && (group is null || group.IsValid))
+                            {
+                                AddonNode.LoadSave(snapshotWorkshopSave, root, group);
+                            }
+                        },
+                        CancellationToken.None,
+                        TaskCreationOptions.DenyChildAttach,
+                        root.TaskScheduler).ConfigureAwait(false);
+                }
+                catch (Exception rbEx)
+                {
+                    Log.Error(rbEx, "Rollback failed while restoring workshop node: {DirectoryPath}", dirPath);
+                }
+            }
+
             return new(ConvertToLocalStatus.Failed, null, ex);
         }
     }

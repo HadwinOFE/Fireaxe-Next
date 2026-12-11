@@ -1,6 +1,8 @@
 using Newtonsoft.Json;
 using Serilog;
+using SteamDatabase.ValvePak;
 using System;
+using System.IO;
 
 namespace FireAxe;
 
@@ -382,15 +384,38 @@ internal static class WorkshopCheckScanner
                     Log.Information("Download for published file {PublishedFileId} finished with status {Status}: {FileName}", snapshot.PublishedFileId, status, downloadFileName);
                     if (status == DownloadStatus.Succeeded)
                     {
-                        metaInfo = new WorkshopVpkMetaInfo()
+                        var validationError = ValidateDownloadedVpkFile(downloadFilePath, pfd.FileSize);
+                        if (validationError is null)
                         {
-                            PublishedFileId = snapshot.PublishedFileId,
-                            TimeUpdated = pfd.TimeUpdated,
-                            CurrentFile = downloadFileName
-                        };
-                        FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
-                        DeleteDownloadTempFiles(true);
-                        downloadProblemAction = WorkshopDownloadProblemAction.Clear;
+                            metaInfo = new WorkshopVpkMetaInfo()
+                            {
+                                PublishedFileId = snapshot.PublishedFileId,
+                                TimeUpdated = pfd.TimeUpdated,
+                                CurrentFile = downloadFileName
+                            };
+                            FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
+                            DeleteDownloadTempFiles(true);
+                            downloadProblemAction = WorkshopDownloadProblemAction.Clear;
+                        }
+                        else
+                        {
+                            Log.Warning(validationError, "Downloaded file for published file {PublishedFileId} failed integrity check: {FilePath}", snapshot.PublishedFileId, downloadFilePath);
+                            try
+                            {
+                                if (File.Exists(downloadFilePath))
+                                {
+                                    File.Delete(downloadFilePath);
+                                }
+                            }
+                            catch (Exception delEx)
+                            {
+                                Log.Warning(delEx, "Exception occurred during deleting invalid downloaded file: {FilePath}", downloadFilePath);
+                            }
+                            downloadProblemAction = WorkshopDownloadProblemAction.Failed;
+                            failedDownloadUrl = url;
+                            failedDownloadFilePath = downloadFilePath;
+                            failedDownloadException = validationError;
+                        }
                     }
                     else if (status == DownloadStatus.Failed)
                     {
@@ -422,5 +447,36 @@ internal static class WorkshopCheckScanner
             failedDownloadUrl,
             failedDownloadFilePath,
             failedDownloadException);
+    }
+
+    internal static Exception? ValidateDownloadedVpkFile(string filePath, ulong? expectedFileSize)
+    {
+        if (!File.Exists(filePath))
+        {
+            return new FileNotFoundException("Downloaded VPK file is missing.", filePath);
+        }
+        long actualSize = new FileInfo(filePath).Length;
+        if (actualSize <= 0)
+        {
+            return new InvalidDataException("Downloaded VPK file is empty.");
+        }
+        if (expectedFileSize is > 0 && (ulong)actualSize != expectedFileSize.Value)
+        {
+            return new InvalidDataException($"Downloaded VPK size mismatch (expected {expectedFileSize.Value} bytes, actual {actualSize} bytes).");
+        }
+        try
+        {
+            using var pak = new Package();
+            pak.Read(filePath);
+            if (pak.Entries is null)
+            {
+                return new InvalidDataException("Downloaded VPK directory has no entries table.");
+            }
+        }
+        catch (Exception ex)
+        {
+            return new InvalidDataException("Downloaded file is not a valid VPK archive.", ex);
+        }
+        return null;
     }
 }

@@ -3804,5 +3804,41 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("LicenseColon", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Proxy settings have changed. Restart the application to apply them..
+        /// </summary>
+        public static string WebProxyChangedRestartMessage {
+            get {
+                return ResourceManager.GetString("WebProxyChangedRestartMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Restart Now.
+        /// </summary>
+        public static string RestartNow {
+            get {
+                return ResourceManager.GetString("RestartNow", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed to parse "{0}" (backed up to "{1}"). Push was aborted to avoid losing manually configured addon entries..
+        /// </summary>
+        public static string AddonListCorruptedMessage {
+            get {
+                return ResourceManager.GetString("AddonListCorruptedMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Push completed with errors.
+        /// </summary>
+        public static string PushPartialFailureMessage {
+            get {
+                return ResourceManager.GetString("PushPartialFailureMessage", resourceCulture);
+            }
+        }
     }
 }

@@ -48,5 +48,7 @@ public static class ExceptionExplanations
         manager.Register<AddonNodeInvalidMoveException>((exception, arg) => Texts.AddonNodeInvalidMoveMessage);
         manager.Register<AddonNodeMoveDeniedException>((exception, arg) => Texts.AddonMoveDeniedMessage.FormatNoThrow(exception.AddonNode.NodePath));
         manager.Register<FileOutOfAddonRootException>((exception, arg) => Texts.FileMustBeInCurrentDirectory);
+        manager.Register<AddonListCorruptedException>((exception, arg) =>
+            Texts.AddonListCorruptedMessage.FormatNoThrow(exception.AddonListPath, exception.BackupPath ?? exception.AddonListPath));
     }
 }

@@ -79,6 +79,10 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string _webProxyCredentialPassword = "";
     private string? _undecryptableWebProxyCredentialPasswordSerialized = null;
     private Uri? _webProxyUri = null;
+    private string _initialWebProxyAddress = "";
+    private string _initialWebProxyCredentialUserName = "";
+    private string _initialWebProxyCredentialPassword = "";
+    private string? _initialUndecryptableWebProxyPassword = null;
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
     private int _fileBackupIntervalMinutes = 30;
@@ -104,8 +108,25 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         LoadCustomVpkAddonConflictIgnoringFilesCommand = ReactiveCommand.CreateFromTask(LoadCustomVpkAddonConflictIgnoringFilesAsync);
 
         LoadFile();
+        CaptureInitialWebProxySnapshot();
         LoadCustomVpkAddonConflictIgnoringFilesCommand.Execute().Subscribe();
     }
+
+    internal App HostApp => _app;
+
+    private void CaptureInitialWebProxySnapshot()
+    {
+        _initialWebProxyAddress = WebProxyAddress;
+        _initialWebProxyCredentialUserName = WebProxyCredentialUserName;
+        _initialWebProxyCredentialPassword = _webProxyCredentialPassword;
+        _initialUndecryptableWebProxyPassword = _undecryptableWebProxyCredentialPasswordSerialized;
+    }
+
+    public bool IsWebProxyRestartRequired =>
+        WebProxyAddress != _initialWebProxyAddress
+        || WebProxyCredentialUserName != _initialWebProxyCredentialUserName
+        || _webProxyCredentialPassword != _initialWebProxyCredentialPassword
+        || _undecryptableWebProxyCredentialPasswordSerialized != _initialUndecryptableWebProxyPassword;
 
     public bool RequestSave { get; set; } = true;
 
@@ -312,6 +333,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         {
             if (NotifyAndSetIfChanged(ref field, value))
             {
+                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }
@@ -537,6 +559,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             }
             if (changed || hadUndecryptable)
             {
+                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }
@@ -680,6 +703,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
             _webProxyUri = uri;
             NotifyChanged();
+            NotifyChanged(nameof(IsWebProxyRestartRequired));
 
             RequestSave = true;
         }
@@ -695,6 +719,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             value ??= "";
             if (NotifyAndSetIfChanged(ref field, value))
             {
+                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }
@@ -716,6 +741,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             }
             if (changed || hadUndecryptable)
             {
+                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }

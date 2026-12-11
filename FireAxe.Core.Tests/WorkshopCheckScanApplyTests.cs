@@ -135,7 +135,9 @@ public class WorkshopCheckScannerTests
             Status = status;
             if (status == DownloadStatus.Succeeded)
             {
-                File.WriteAllBytes(filePath, [1, 2, 3]);
+                using var pak = new SteamDatabase.ValvePak.Package();
+                pak.AddFile("addoninfo.txt", [1, 2, 3]);
+                pak.Write(filePath);
             }
         }
 

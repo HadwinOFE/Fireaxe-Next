@@ -329,11 +329,7 @@ public sealed class DownloadService : IDownloadService
                 string downloadInfoPath = _filePath + IDownloadService.DownloadInfoFileExtension;
                 try
                 {
-                    if (File.Exists(_filePath))
-                    {
-                        File.Delete(_filePath);
-                    }
-                    File.Move(downloadingPath, _filePath);
+                    File.Move(downloadingPath, _filePath, overwrite: true);
                     try
                     {
                         if (File.Exists(downloadInfoPath))

@@ -61,6 +61,9 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
             _settings.WhenAnyValue(x => x.WebProxyCredentialPassword, x => x.HasUndecryptableWebProxyCredentialPassword)
                 .Subscribe(_ => RefreshWebProxyCredentialPasswordPresentation())
                 .DisposeWith(disposables);
+            _settings.WhenAnyValue(x => x.IsWebProxyRestartRequired)
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(IsWebProxyRestartNoticeVisible)))
+                .DisposeWith(disposables);
         });
 
         ShowSettingsFileCommand = ReactiveCommand.Create(() => Utils.ShowInFileExplorer(_settings.SettingsFilePath));
@@ -133,6 +136,12 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
             WebProxyCredentialPasswordInput = "";
             _settings.WebProxyCredentialPassword = "";
             RefreshWebProxyCredentialPasswordPresentation();
+        });
+        RestartApplicationCommand = ReactiveCommand.Create(() =>
+        {
+            CommitSteamApiKeyInput();
+            CommitWebProxyCredentialPasswordInput();
+            _settings.HostApp.Restart();
         });
         TestSteamApiKeyCommand = ReactiveCommand.CreateFromTask(async (CancellationToken cancellationToken) =>
         {
@@ -213,10 +222,23 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
     public ReactiveCommand<RxVoid, RxVoid> ClearWebProxyCredentialPasswordCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> RestartApplicationCommand { get; }
+
+    public bool IsWebProxyRestartNoticeVisible =>
+        _settings.IsWebProxyRestartRequired || _webProxyCredentialPasswordInput.Length > 0;
+
     public string WebProxyCredentialPasswordInput
     {
         get => _webProxyCredentialPasswordInput;
-        set => this.RaiseAndSetIfChanged(ref _webProxyCredentialPasswordInput, value ?? "");
+        set
+        {
+            var normalized = value ?? "";
+            if (_webProxyCredentialPasswordInput != normalized)
+            {
+                this.RaiseAndSetIfChanged(ref _webProxyCredentialPasswordInput, normalized);
+                this.RaisePropertyChanged(nameof(IsWebProxyRestartNoticeVisible));
+            }
+        }
     }
 
     public bool HasStoredWebProxyCredentialPassword

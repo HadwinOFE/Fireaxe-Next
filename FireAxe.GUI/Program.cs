@@ -2,13 +2,20 @@
 using ReactiveUI.Avalonia;
 using Serilog;
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace FireAxe;
 
 internal sealed class Program
 {
+    private static volatile bool s_restartRequested = false;
+    private static int s_exited = 0;
+
+    internal static void RequestRestart() => s_restartRequested = true;
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
@@ -49,8 +56,83 @@ internal sealed class Program
 
     internal static void OnExit()
     {
+        if (Interlocked.Exchange(ref s_exited, 1) != 0)
+        {
+            return;
+        }
         Log.CloseAndFlush();
         AppMutex.Release();
+        if (s_restartRequested)
+        {
+            StartNewInstance();
+        }
+    }
+
+    private static void StartNewInstance()
+    {
+        string? processPath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(processPath))
+        {
+            return;
+        }
+        string[] cmdArgs = Environment.GetCommandLineArgs();
+        try
+        {
+            bool isDotnetHost = string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase);
+            if (isDotnetHost)
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = processPath,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = false,
+                };
+                foreach (var arg in cmdArgs.Skip(1))
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+                Process.Start(psi);
+            }
+            else if (OperatingSystem.IsWindows())
+            {
+                // UseShellExecute keeps UAC manifest (requireAdministrator) working cleanly.
+                var psi = new ProcessStartInfo
+                {
+                    FileName = processPath,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = true,
+                    Arguments = cmdArgs.Length > 1 ? string.Join(" ", cmdArgs.Skip(1).Select(QuoteCmdArg)) : "",
+                };
+                Process.Start(psi);
+            }
+            else
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = processPath,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = false,
+                };
+                foreach (var arg in cmdArgs.Skip(1))
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+                Process.Start(psi);
+            }
+        }
+        catch
+        {
+            // Best-effort relaunch after mutex and logger shutdown.
+        }
+    }
+
+    private static string QuoteCmdArg(string arg)
+    {
+        if (arg.Length == 0 || arg.IndexOfAny([' ', '\t', '"']) >= 0)
+        {
+            return "\"" + arg.Replace("\"", "\\\"") + "\"";
+        }
+        return arg;
     }
 
     private static void SetupLogger()

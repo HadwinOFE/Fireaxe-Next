@@ -318,6 +318,32 @@
             FontSize="{DynamicResource font_caption}"
             TextWrapping="Wrap"
             IsVisible="{Binding Settings.HasUndecryptableWebProxyCredentialPassword}"/>
+
+          <Border
+            u:FormItem.NoLabel="True"
+            v:Motion.FadeOnShow="True"
+            IsVisible="{Binding IsWebProxyRestartNoticeVisible}"
+            Background="{DynamicResource color_warning_subtle}"
+            BorderBrush="{DynamicResource color_warning}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="12, 8"
+            Margin="0, 6, 0, 0">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock
+                Grid.Column="0"
+                Text="{x:Static r:Texts.WebProxyChangedRestartMessage}"
+                TextWrapping="Wrap"
+                VerticalAlignment="Center"/>
+              <Button
+                Grid.Column="1"
+                Classes="Primary"
+                Content="{x:Static r:Texts.RestartNow}"
+                Command="{Binding RestartApplicationCommand}"
+                Margin="12, 0, 0, 0"
+                VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
         </u:FormGroup>
 
         <!--file backup-->

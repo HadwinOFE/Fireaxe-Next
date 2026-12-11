@@ -144,7 +144,30 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         viewModel.ShowPushSuccessInteraction.RegisterHandler(async (context) =>
         {
             var result = context.Input;
-            await CommonMessageBoxes.ShowInfo(this, Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)), Texts.Success);
+            if (!result.HasFailures)
+            {
+                await CommonMessageBoxes.ShowInfo(this, Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)), Texts.Success);
+            }
+            else
+            {
+                var lines = new System.Collections.Generic.List<string>();
+                int limit = Math.Min(10, result.FailedItems.Count);
+                for (int i = 0; i < limit; i++)
+                {
+                    var item = result.FailedItems[i];
+                    lines.Add($"• {item.AddonName}: {item.ErrorMessage}");
+                }
+                if (result.FailedItems.Count > limit)
+                {
+                    lines.Add($"… ({result.FailedItems.Count})");
+                }
+                string message = Texts.PushPartialFailureMessage.FormatNoThrow(
+                    result.LinkedFileCount,
+                    Utils.GetReadableBytes(result.TotalFileSize),
+                    result.FailedItems.Count,
+                    string.Join('\n', lines));
+                await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
+            }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>

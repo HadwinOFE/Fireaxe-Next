@@ -1,4 +1,6 @@
 # Unreleased
+- fix: restrict .addonroot deserialization with a strict type allowlist binder, guard Push against corrupted addonlist.txt with atomic writes and per-item failure reporting, roll back failed workshop-to-local conversions, and surface file-deletion errors
+- improve: validate downloaded workshop VPK integrity (file size and VPK directory header) before updating metadata, harden async/backup error handling, and add a prominent restart banner and button when web proxy settings change
 - fix: point app update checks and repository links to HadwinOFE/Fireaxe-Next with SemVer comparison, optional pre-release update toggle, and bilingual upstream attribution in About
 - improve: atomic file writes and corruption/lossy-load backup quarantine for .addonroot, Settings.json, workshop metadata and backups, plus path-traversal guards on persisted relative paths
 - improve: default danger delete confirmations to No on Enter, fix read-only workshop problem explanations, and fix the English addons/workshop path typo

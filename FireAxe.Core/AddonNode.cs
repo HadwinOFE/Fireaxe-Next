@@ -1011,21 +1011,25 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         {
             try
             {
-                if (FileSystemUtils.Exists(pathToDelete))
+                await Task.Run(() =>
                 {
-                    if (permanent)
+                    if (FileSystemUtils.Exists(pathToDelete))
                     {
-                        FileSystemUtils.Delete(pathToDelete);
+                        if (permanent)
+                        {
+                            FileSystemUtils.Delete(pathToDelete);
+                        }
+                        else
+                        {
+                            FileSystemUtils.MoveToRecycleBin(pathToDelete);
+                        }
                     }
-                    else
-                    {
-                        FileSystemUtils.MoveToRecycleBin(pathToDelete);
-                    }
-                }
+                }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Log.Error(ex, permanent ? "Exception occurred during permanently deleting file: {FilePath}" : "Exception occurred during moving file to recycle bin: {FilePath}", pathToDelete);
+                throw;
             }
         }
     }

@@ -1,13 +1,16 @@
 ﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 using Serilog;
 using System;
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Enumeration;
+using System.Text;
 using System.Text.RegularExpressions;
 using ValveKeyValue;
 
@@ -25,11 +28,66 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         Formatting = Formatting.Indented,
         TypeNameHandling = TypeNameHandling.Auto,
+        SerializationBinder = AddonRootSaveSerializationBinder.Instance,
         Converters =
         {
             new StringEnumConverter()
         }
     };
+
+    private sealed class AddonRootSaveSerializationBinder : ISerializationBinder
+    {
+        internal static readonly AddonRootSaveSerializationBinder Instance = new();
+
+        private static readonly FrozenDictionary<string, Type> s_allowedTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
+        {
+            [nameof(AddonRootSave)] = typeof(AddonRootSave),
+            [nameof(AddonNodeSave)] = typeof(AddonNodeSave),
+            [nameof(AddonGroupSave)] = typeof(AddonGroupSave),
+            [nameof(VpkAddonSave)] = typeof(VpkAddonSave),
+            [nameof(LocalVpkAddonSave)] = typeof(LocalVpkAddonSave),
+            [nameof(WorkshopVpkAddonSave)] = typeof(WorkshopVpkAddonSave),
+            [nameof(RefAddonNodeSave)] = typeof(RefAddonNodeSave),
+            [nameof(AddonNodeSave) + "[]"] = typeof(AddonNodeSave[]),
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
+        private static bool IsAllowedAssembly(string? assemblyName) =>
+            string.IsNullOrEmpty(assemblyName)
+            || assemblyName is "FireAxe" or "FireAxe.Core" or "L4D2AddonAssistant" or "L4D2AddonAssistant.Core";
+
+        public Type BindToType(string? assemblyName, string typeName)
+        {
+            if (!IsAllowedAssembly(assemblyName))
+            {
+                throw new JsonSerializationException($"Disallowed assembly in .addonroot: \"{assemblyName}\".");
+            }
+            string shortName;
+            if (typeName.StartsWith("FireAxe.", StringComparison.Ordinal))
+            {
+                shortName = typeName["FireAxe.".Length..];
+            }
+            else if (typeName.StartsWith("L4D2AddonAssistant.", StringComparison.Ordinal))
+            {
+                shortName = typeName["L4D2AddonAssistant.".Length..];
+            }
+            else
+            {
+                throw new JsonSerializationException($"Disallowed type in .addonroot: \"{typeName}\".");
+            }
+
+            if (s_allowedTypes.TryGetValue(shortName, out var type))
+            {
+                return type;
+            }
+            throw new JsonSerializationException($"Disallowed type in .addonroot: \"{typeName}\".");
+        }
+
+        public void BindToName(Type serializedType, out string? assemblyName, out string? typeName)
+        {
+            assemblyName = serializedType.Assembly.GetName().Name;
+            typeName = serializedType.FullName;
+        }
+    }
 
     private static readonly Regex s_pushedLinkVpkFileNameNoExtRegex = new(@"^fireaxe_link_[0-9A-Fa-f]+$");
 
@@ -822,17 +880,24 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return new ImportResult(resultItems);
     }
 
+    public sealed record PushFailedItem(string AddonName, string TargetPath, string ErrorMessage);
+
     public class PushResult
     {
-        internal PushResult(int linkedFileCount, long totalFileSize)
+        internal PushResult(int linkedFileCount, long totalFileSize, IReadOnlyList<PushFailedItem>? failedItems = null)
         {
             LinkedFileCount = linkedFileCount;
             TotalFileSize = totalFileSize;
+            FailedItems = failedItems ?? [];
         }
 
         public int LinkedFileCount { get; }
 
         public long TotalFileSize { get; }
+
+        public IReadOnlyList<PushFailedItem> FailedItems { get; }
+
+        public bool HasFailures => FailedItems.Count > 0;
     }
 
     public PushResult Push()
@@ -841,6 +906,33 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         var gamePath = EnsureValidGamePath();
         string addonsPath = GamePathUtils.GetAddonsPath(gamePath);
+
+        // Read addonlist.txt before touching any existing symbolic links: if the user's
+        // addonlist is corrupted, back it up and abort without losing custom entries.
+        string addonListPath = GamePathUtils.GetAddonListPath(gamePath);
+        KVObject? addonList = null;
+        var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
+        if (File.Exists(addonListPath))
+        {
+            try
+            {
+                string existingText = File.ReadAllText(addonListPath);
+                if (!string.IsNullOrWhiteSpace(existingText))
+                {
+                    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(existingText));
+                    addonList = kv.Deserialize(stream);
+                }
+            }
+            catch (Exception ex)
+            {
+                var backupPath = FileSystemUtils.TryQuarantineFile(
+                    addonListPath,
+                    addonListPath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"),
+                    Path.GetFileName(addonListPath) + ".broken-*");
+                Log.Error(ex, "Exception occurred during deserializing addonlist.txt; push aborted (backup: {BackupPath}).", backupPath);
+                throw new AddonListCorruptedException(addonListPath, backupPath, ex);
+            }
+        }
 
         // Delete old link files.
         var remainingFilePaths = new List<string>();
@@ -888,24 +980,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        // Read addonlist.txt.
-        string addonListPath = GamePathUtils.GetAddonListPath(gamePath);
-        KVObject? addonList = null;
-        var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
-        if (File.Exists(addonListPath))
-        {
-            try
-            {
-                using (var stream = File.OpenRead(addonListPath))
-                {
-                    addonList = kv.Deserialize(stream);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Exception occurred during deserializing addonlist.txt.");
-            }
-        }
+        // Parse foreign entries already captured from addonlist.txt.
 
         var addonEntries = new Dictionary<string, (string IsEnabled, int Priority)>();           
         // Load the content of the addonlist and ignore old entries in addonlist.
@@ -946,6 +1021,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         int nextLinkVpkFileId = 1;
         int linkedFileCount = 0;
         long totalFileSize = 0;
+        var failedItems = new List<PushFailedItem>();
         foreach (var addon in Nodes.SelectMany(addon => addon.GetAllNodesEnabledInHierarchy()))
         {
             var actualAddon = addon;
@@ -970,7 +1046,16 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 }
 
                 var linkFilePath = BuildLinkVpkFilePath(addonsPath, ref nextLinkVpkFileId);
-                File.CreateSymbolicLink(linkFilePath, vpkPath);
+                try
+                {
+                    File.CreateSymbolicLink(linkFilePath, vpkPath);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Exception occurred during creating symbolic link {LinkPath} -> {TargetPath}.", linkFilePath, vpkPath);
+                    failedItems.Add(new PushFailedItem(addon.NodePath, vpkPath, ex.Message));
+                    continue;
+                }
                 linkedFileCount++;
                 totalFileSize += AddonNode.ScanFileSize(vpkPath) ?? 0;
                 var linkFileName = Path.GetFileName(linkFilePath);
@@ -978,7 +1063,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        // Finally update addonlist.txt.
+        // Finally update addonlist.txt atomically.
         addonList = new KVObject("AddonList", 
             addonEntries.Select(pair => new 
             {
@@ -986,14 +1071,19 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             })
             .OrderByDescending(obj => obj.Priority)
             .Select(obj => new KVObject(obj.Key, obj.IsEnabled)));
-        using (var stream = File.Create(addonListPath))
+        string addonListText;
+        using (var ms = new MemoryStream())
         {
-            kv.Serialize(stream, addonList);
+            kv.Serialize(ms, addonList);
+            ms.Position = 0;
+            using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            addonListText = reader.ReadToEnd();
         }
+        FileSystemUtils.AtomicWriteAllText(addonListPath, addonListText);
 
         Pushed?.Invoke();
 
-        return new PushResult(linkedFileCount, totalFileSize);
+        return new PushResult(linkedFileCount, totalFileSize, failedItems);
 
         // File name format-related functions
         string BuildLinkVpkFilePath(string addonsPath, ref int nextId)
@@ -1118,24 +1208,34 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        // Delete overflowed items.
-        int overflowedCount = existingItems.Count + 1 - maxRetainedFileCount;
-        if (overflowedCount > 0)
-        {
-            for (int i = 0; i < overflowedCount; i++)
-            {
-                var path = existingItems[i].Path;
-                if (File.Exists(path))
-                {
-                    FileSystemUtils.MoveToRecycleBin(path);
-                }
-            }
-        }
-
-        // Finally create the backup.
+        // Create the new backup atomically first, then trim overflowed older ones.
         content ??= Serialize(CreateSave());
         var backupPath = Path.Join(dir, BuildBackupFileName(currentDateTime));
         FileSystemUtils.AtomicWriteAllText(backupPath, content);
+
+        int overflowedCount = existingItems.Count + 1 - maxRetainedFileCount;
+        if (overflowedCount > 0)
+        {
+            for (int i = 0; i < overflowedCount && i < existingItems.Count; i++)
+            {
+                var path = existingItems[i].Path;
+                if (FileSystemUtils.IsSamePath(path, backupPath))
+                {
+                    continue;
+                }
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        FileSystemUtils.MoveToRecycleBin(path);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Exception occurred during removing old backup file: {FilePath}", path);
+                }
+            }
+        }
         return true;
     }
 
@@ -1491,36 +1591,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         ArgumentNullException.ThrowIfNull(str);
 
-        JObject jobj;
-        try
-        {
-            jobj = JObject.Parse(str);
-        }
-        catch (Exception ex)
-        {
-            throw new AddonRootDeserializationException("Exception occurred during parsing the JSON text.", ex);
-        }
-
-        // handle old version content
-        foreach (var jtoken in jobj.Descendants())
-        {
-            if (jtoken is JProperty jproperty)
-            {
-                if (jproperty.Name == "$type" && jproperty.Value is JValue jvalue && jvalue.Value is string typeValue)
-                {
-                    jvalue.Value = typeValue.Replace("L4D2AddonAssistant", "FireAxe");
-                }
-            }
-        }
-
         AddonRootSave? save;
         try
         {
-            save = jobj.ToObject<AddonRootSave>(JsonSerializer.Create(s_jsonSettings));
+            save = JsonConvert.DeserializeObject<AddonRootSave>(str, s_jsonSettings);
         }
         catch (Exception ex)
         {
-            throw new AddonRootDeserializationException($"Exception occurred during converting {nameof(JObject)} to {nameof(AddonRootSave)}.", ex);
+            throw new AddonRootDeserializationException($"Exception occurred during deserializing {nameof(AddonRootSave)}.", ex);
         }
         if (save is null)
         {

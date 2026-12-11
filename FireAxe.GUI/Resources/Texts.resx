@@ -1369,4 +1369,17 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="LicenseColon" xml:space="preserve">
     <value>License: </value>
   </data>
+  <data name="WebProxyChangedRestartMessage" xml:space="preserve">
+    <value>Proxy settings have changed. Restart the application to apply them.</value>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>Restart Now</value>
+  </data>
+  <data name="AddonListCorruptedMessage" xml:space="preserve">
+    <value>Failed to parse "{0}" (backed up to "{1}"). Push was aborted to avoid losing manually configured addon entries.</value>
+  </data>
+  <data name="PushPartialFailureMessage" xml:space="preserve">
+    <value>Push completed with errors: linked {0} file(s) ({1}), {2} failed:
+{3}</value>
+  </data>
 </root>

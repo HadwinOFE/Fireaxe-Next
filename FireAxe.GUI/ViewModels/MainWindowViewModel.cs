@@ -462,11 +462,24 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
             void DisposeAddonRoot()
             {
-                _addonRoot.NewDownloadItem -= OnAddonRootNewDownloadItem;
-                _addonRoot.Pushed -= OnAddonRootPushed;
-                _addonRoot.DisposeAsync().AsTask(); // TODO
+                var rootToDispose = _addonRoot;
                 _addonRoot = null;
+                rootToDispose.NewDownloadItem -= OnAddonRootNewDownloadItem;
+                rootToDispose.Pushed -= OnAddonRootPushed;
+                _ = DisposeAddonRootSafelyAsync(rootToDispose);
             }
+        }
+    }
+
+    private static async Task DisposeAddonRootSafelyAsync(AddonRoot root)
+    {
+        try
+        {
+            await root.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during disposing AddonRoot.");
         }
     }
 
@@ -600,18 +613,25 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         _inited = true;
 
-        CheckUpdate(true);
-
-        // Try to open the LastOpenDirectory.
-        var lastOpenDir = _appSettings.LastOpenDirectory;
-        if (lastOpenDir != null)
+        try
         {
-            _appSettings.LastOpenDirectory = null;
-            _appSettings.TrySave();
-            if (Directory.Exists(lastOpenDir))
+            CheckUpdate(true);
+
+            // Try to open the LastOpenDirectory.
+            var lastOpenDir = _appSettings.LastOpenDirectory;
+            if (lastOpenDir != null)
             {
-                await OpenDirectoryAsync(lastOpenDir);
+                _appSettings.LastOpenDirectory = null;
+                _appSettings.TrySave();
+                if (Directory.Exists(lastOpenDir))
+                {
+                    await OpenDirectoryAsync(lastOpenDir);
+                }
             }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during MainWindowViewModel.InitIfNot.");
         }
     }
 
@@ -744,7 +764,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowPushErrorInteraction.Handle(ex);
             return;
         }
-        if (_appSettings.IsPushSuccessMessageVisible)
+        if (result.HasFailures || _appSettings.IsPushSuccessMessageVisible)
         {
             await ShowPushSuccessInteraction.Handle(result);
         }
@@ -923,15 +943,21 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             cancelled = true;
         }
-        if (activity == _checkUpdateActivity)
+        catch (Exception ex)
         {
-            _isCheckingUpdate = false;
-            _checkUpdateActivity = null;
-            _checkUpdateCts.Dispose();
-            _checkUpdateCts = null;
+            Log.Error(ex, "Exception occurred during CheckUpdate.");
         }
-
-        CloseCheckingUpdateWindow?.Invoke();
+        finally
+        {
+            if (activity == _checkUpdateActivity)
+            {
+                _isCheckingUpdate = false;
+                _checkUpdateActivity = null;
+                _checkUpdateCts?.Dispose();
+                _checkUpdateCts = null;
+            }
+            CloseCheckingUpdateWindow?.Invoke();
+        }
         if (cancelled || checkResult is null)
         {
             return;
@@ -1068,9 +1094,18 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             }
             return null;
         }
-        await Check();
-
-        _isCheckingClipboard = false;
+        try
+        {
+            await Check();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during CheckClipboard.");
+        }
+        finally
+        {
+            _isCheckingClipboard = false;
+        }
     }
 
     public void AutoRedownload()
@@ -1151,7 +1186,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             return;
         }
-        AddonRoot?.BackUpIfNeed(_appSettings.MaxRetainedBackupFileCount, _appSettings.FileBackupIntervalMinutes);
+        try
+        {
+            AddonRoot?.BackUpIfNeed(_appSettings.MaxRetainedBackupFileCount, _appSettings.FileBackupIntervalMinutes);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during periodic backup.");
+        }
     }
 
     public void DummyCrash()

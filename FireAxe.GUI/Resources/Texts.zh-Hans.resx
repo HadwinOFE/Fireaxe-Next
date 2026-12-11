@@ -1369,4 +1369,17 @@
   <data name="LicenseColon" xml:space="preserve">
     <value>许可证：</value>
   </data>
+  <data name="WebProxyChangedRestartMessage" xml:space="preserve">
+    <value>代理设置已更改，需要重启应用后生效。</value>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>立即重启</value>
+  </data>
+  <data name="AddonListCorruptedMessage" xml:space="preserve">
+    <value>无法解析“{0}”（已备份至“{1}”）。为防止丢失手动配置的模组条目，本次推送已中止。</value>
+  </data>
+  <data name="PushPartialFailureMessage" xml:space="preserve">
+    <value>推送已完成但存在错误：成功链接 {0} 个文件（共 {1}），{2} 个失败：
+{3}</value>
+  </data>
 </root>

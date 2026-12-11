@@ -24,6 +24,8 @@ public partial class App : Application
 
     private string _documentDirectoryPath;
 
+    private bool _isShuttingDown = false;
+
     public event Action? ShutdownRequested = null;
 
     public App()
@@ -79,6 +81,13 @@ public partial class App : Application
 
                 desktop.ShutdownRequested += (sender, args) =>
                 {
+                    if (_isShuttingDown)
+                    {
+                        args.Cancel = true;
+                        return;
+                    }
+                    _isShuttingDown = true;
+
                     ShutdownRequested?.Invoke();
 
                     args.Cancel = true;
@@ -163,5 +172,15 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    public void Restart()
+    {
+        Services.GetRequiredService<SaveManager>().SaveAll(forceSave: true);
+        Program.RequestRestart();
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.TryShutdown();
+        }
     }
 }
