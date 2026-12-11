@@ -94,7 +94,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ## 入门
 
-1. **下载**最新版（在 [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) 获取，可配合同目录 `.sha256` 文件校验压缩包完整性），解压后运行单个 `FireAxe.exe`。官方正式构建与测试面向 **Windows x64**（单文件自包含 `.exe`，推送依赖 NTFS 符号链接，秘密存储依赖 Windows DPAPI）；仓库保留的跨平台兼容代码仅作实验性 / 社区自编译支持。运行时会申请管理员权限以创建符号链接（也可在 Windows 设置中开启“开发者模式”）。
+1. **下载**最新版（在 [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) 获取，可配合同目录 `.sha256` 文件校验压缩包完整性），解压后运行单个 `FireAxeNext.exe`。官方正式构建与测试面向 **Windows x64**（单文件自包含 `.exe`，推送依赖 NTFS 符号链接，秘密存储依赖 Windows DPAPI）；仓库保留的跨平台兼容代码仅作实验性 / 社区自编译支持。运行时会申请管理员权限以创建符号链接（也可在 Windows 设置中开启“开发者模式”）。
 2. **准备一个存放模组的目录**。注意：该目录不是 `left4dead2/addons` 或 `left4dead2/addons/workshop`。
 3. 在 FireAxe Next 中点击“文件 → 打开目录”选择该目录。
 4. 在“文件 → 设置”中设置游戏路径；同一处还可以选填 Steam API 密钥，让工坊检查更可靠，密钥以 DPAPI 加密存储而非明文。

@@ -26,7 +26,7 @@
 
 ### 1.1 是什么
 
-- **项目名**：FireAxe Next（仓库 HadwinOFE/Fireaxe-Next；为平滑升级保留可执行文件名 FireAxe.exe 与数据目录 Documents/FireAxe/，窗口标题、产品元数据与 Release 发行包统一为 FireAxe Next）
+- **项目名**：FireAxe Next（仓库 HadwinOFE/Fireaxe-Next；Release 发行压缩包内可执行文件名为 `FireAxeNext.exe`，开发编译输出名保持 `FireAxe.exe`，数据目录保留 `Documents/FireAxe/` 以平滑升级）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
 - **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方主打 Windows x64，保留跨平台兼容代码作为实验性/社区自编译支持；目标正式版 `0.8.0` 待核心可靠性与性能批次收口后发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
@@ -154,7 +154,7 @@ dotnet build FireAxe.GUI/FireAxe.GUI.csproj -c Release   # 只 GUI，更快
 dotnet run --project FireAxe.GUI
 ```
 
-- 需要 .NET 10 SDK。Windows 上构建前确认无 `FireAxe.exe` 残留进程锁文件（`MSB3026/MSB3021`）；后台启动测试后回收进程。
+- 需要 .NET 10 SDK。Windows 上构建前确认无 `FireAxe.exe` / `FireAxeNext.exe` 残留进程锁文件（`MSB3026/MSB3021`）；后台启动测试后回收进程。
 - Linux 上也能编译 GUI Release（查编译/XAML 错误），但 Windows 视觉/运行/DPAPI 真路径只能真机验。Linux 交叉发布时图标是 Git LFS 指针，需 `-p:ApplicationIcon=` 覆盖（约 17 KB 体积偏差）。
 - 已知无害警告：`CA1416`（DPAPI Windows-only 调用，应用本就 Windows-only 且有异常守卫）、`RXUIBIND002`。`NU1903`（Tmds.DBus.Protocol）是 Linux 传递依赖问题，Avalonia 升级后状态未复核，勿凭旧结论断言。
 

@@ -43,6 +43,13 @@ jobs:
             --property:PublishSingleFile=true `
             --output publish/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "publish/win-x64/FireAxe.exe")) {
+            throw "FireAxe.exe was not produced in publish/win-x64."
+          }
+          Rename-Item -Path "publish/win-x64/FireAxe.exe" -NewName "FireAxeNext.exe"
+          if (-not (Test-Path "publish/win-x64/FireAxeNext.exe")) {
+            throw "FireAxeNext.exe was not produced in publish/win-x64."
+          }
           $pdbs = Get-ChildItem -Path "publish/win-x64" -Filter "*.pdb" -Recurse
           if ($pdbs) {
             throw "Unexpected .pdb files found in publish output: $($pdbs.FullName -join ', ')"
@@ -65,7 +72,7 @@ jobs:
           prerelease: true
           body: |
             手动触发的测试构建，基于提交 ${{ github.sha }}。
-            下载 zip 解压后运行 FireAxe.exe 测试。
+            下载 zip 解压后运行 FireAxeNext.exe 测试。
           files: |
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip.sha256

@@ -183,7 +183,11 @@ public class Batch4ReleaseReadinessTests
             string yml = File.ReadAllText(Path.Join(repoRoot, ".github", "workflows", workflow));
             Assert.Contains("FireAxe Next ${{ steps.ver.outputs.tag }}", yml);
             Assert.Contains("FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip", yml);
+            Assert.Contains("Rename-Item -Path \"publish/win-x64/FireAxe.exe\" -NewName \"FireAxeNext.exe\"", yml);
         }
+
+        string ciYml = File.ReadAllText(Path.Join(repoRoot, ".github", "workflows", "ci.yml"));
+        Assert.Contains("Rename-Item -Path \"publish/win-x64/FireAxe.exe\" -NewName \"FireAxeNext.exe\"", ciYml);
     }
 
     private static string ReadResxValue(string path, string key)

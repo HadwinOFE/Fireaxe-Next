@@ -94,7 +94,7 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 
 ## Getting Started
 
-1. **Download** the latest release from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) (verify the archive with its accompanying `.sha256` checksum file if needed) and run `FireAxe.exe`. Official builds target **Windows x64** (single-file self-contained `.exe`, using NTFS symbolic links and Windows DPAPI); cross-platform compatibility code remains in the repository for experimental community builds. It asks for administrator rights, which it needs to create symbolic links when pushing (or enable Windows Developer Mode).
+1. **Download** the latest release from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) (verify the archive with its accompanying `.sha256` checksum file if needed) and run `FireAxeNext.exe`. Official builds target **Windows x64** (single-file self-contained `.exe`, using NTFS symbolic links and Windows DPAPI); cross-platform compatibility code remains in the repository for experimental community builds. It asks for administrator rights, which it needs to create symbolic links when pushing (or enable Windows Developer Mode).
 2. **Prepare a storage directory** for your addons. (NOTE: This directory is NOT `left4dead2/addons` or `left4dead2/addons/workshop`!)
 3. **Open the directory** in FireAxe Next with "File → Open Directory".
 4. **Set the game path** under "File → Settings". In the same place you can optionally enter a Steam API key to make workshop checks more reliable; it is stored DPAPI-encrypted, not in plain text.

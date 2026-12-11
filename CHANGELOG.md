@@ -1,5 +1,5 @@
 # v0.8.0
-- change: unify application branding, window titles, assembly product metadata, localization strings, refreshed Fluent application icon, and GitHub Release names/archives under FireAxe Next (preserving FireAxe.exe and Documents/FireAxe for seamless upgrades)
+- change: unify application branding, window titles, assembly product metadata, localization strings, refreshed Fluent application icon, and GitHub Release names/archives (`FireAxeNext.exe`) under FireAxe Next (preserving Documents/FireAxe for seamless upgrades)
 - improve: move archive VPK extraction and secret protection state into FireAxe.Core with zip-bomb extraction quotas, stricter archive path traversal guards, unit tests, and NuGet Central Package Management
 - add: welcome onboarding card when no directory is open, empty-group quick-action card with drag-and-drop hints, and a one-click clear button when search/tag filters return no matches
 - add: dismissible warning banner when the game path is missing or invalid, plus a direct "Open Settings" action from the invalid-game-path Push prompt

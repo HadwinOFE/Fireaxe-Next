@@ -51,6 +51,10 @@ jobs:
           if (-not (Test-Path "publish/win-x64/FireAxe.exe")) {
             throw "FireAxe.exe was not produced in publish/win-x64."
           }
+          Rename-Item -Path "publish/win-x64/FireAxe.exe" -NewName "FireAxeNext.exe"
+          if (-not (Test-Path "publish/win-x64/FireAxeNext.exe")) {
+            throw "FireAxeNext.exe was not produced in publish/win-x64."
+          }
           $pdbs = Get-ChildItem -Path "publish/win-x64" -Filter "*.pdb" -Recurse
           if ($pdbs) {
             throw "Unexpected .pdb files found in publish output: $($pdbs.FullName -join ', ')"
