@@ -27,7 +27,7 @@ internal sealed class Program
         CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
         SetupLogger();
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
-        Log.Information("FireAxe Start (Version: {Version})", AppGlobal.VersionString);
+        Log.Information("FireAxe Next Start (Version: {Version})", AppGlobal.VersionString);
         PerformanceLog.Begin("app-init");
 
         try

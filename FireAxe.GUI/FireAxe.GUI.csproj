@@ -9,6 +9,8 @@
     <RootNamespace>FireAxe</RootNamespace>
     <ApplicationIcon>Assets/AppLogo.ico</ApplicationIcon>
     <AssemblyName>FireAxe</AssemblyName>
+    <Product>FireAxe Next</Product>
+    <AssemblyTitle>FireAxe Next</AssemblyTitle>
     <Configurations>Debug;Release</Configurations>
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>

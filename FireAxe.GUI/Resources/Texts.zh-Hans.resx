@@ -121,7 +121,7 @@
     <value>终止</value>
   </data>
   <data name="AboutApp" xml:space="preserve">
-    <value>关于FireAxe</value>
+    <value>关于 FireAxe Next</value>
   </data>
   <data name="Add" xml:space="preserve">
     <value>添加</value>
@@ -733,7 +733,7 @@
     <value>刷新中...</value>
   </data>
   <data name="CrashReporterMessageHeader" xml:space="preserve">
-    <value>FireAxe因一个未处理的异常而崩溃，以下是该异常的详情：</value>
+    <value>FireAxe Next 因一个未处理的异常而崩溃，以下是该异常的详情：</value>
   </data>
   <data name="Find" xml:space="preserve">
     <value>查找</value>
@@ -1131,7 +1131,7 @@
     <value>没有发现问题。</value>
   </data>
   <data name="AppAlreadyRunningMessage" xml:space="preserve">
-    <value>FireAxe正在运行中。在同一时间只允许运行一个实例。</value>
+    <value>FireAxe Next 正在运行中。在同一时间只允许运行一个实例。</value>
   </data>
   <data name="FileBackup" xml:space="preserve">
     <value>文件备份</value>
@@ -1449,7 +1449,7 @@
     <value>视图模式</value>
   </data>
   <data name="SymlinkPrivilegeExceptionMessage" xml:space="preserve">
-    <value>缺少创建符号链接的权限。请以管理员身份运行 FireAxe，或在 Windows 系统设置中开启“开发者模式”，并确保游戏目录位于 NTFS 分区。</value>
+    <value>缺少创建符号链接的权限。请以管理员身份运行 FireAxe Next，或在 Windows 系统设置中开启“开发者模式”，并确保游戏目录位于 NTFS 分区。</value>
   </data>
   <data name="UnauthorizedAccessExceptionMessage" xml:space="preserve">
     <value>访问被拒绝。请检查文件或目录权限（推送创建符号链接时请以管理员身份运行或开启开发者模式），并确认目标文件未设为只读。</value>

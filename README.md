@@ -39,7 +39,7 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
   <tr>
     <td width="50%" valign="top">
       <h3>03 · Conflict detection</h3>
-      <p>FireAxe reads the file lists of your enabled VPKs and reports same-priority file conflicts before the game does something unexpected. Results are cached, so repeat checks stay fast.</p>
+      <p>FireAxe Next reads the file lists of your enabled VPKs and reports same-priority file conflicts before the game does something unexpected. Results are cached, so repeat checks stay fast.</p>
     </td>
     <td width="50%" valign="top">
       <h3>04 · One-click Push</h3>
@@ -96,11 +96,11 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 
 1. **Download** the latest release from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) (verify the archive with its accompanying `.sha256` checksum file if needed) and run `FireAxe.exe`. Official builds target **Windows x64** (single-file self-contained `.exe`, using NTFS symbolic links and Windows DPAPI); cross-platform compatibility code remains in the repository for experimental community builds. It asks for administrator rights, which it needs to create symbolic links when pushing (or enable Windows Developer Mode).
 2. **Prepare a storage directory** for your addons. (NOTE: This directory is NOT `left4dead2/addons` or `left4dead2/addons/workshop`!)
-3. **Open the directory** in FireAxe with "File → Open Directory".
+3. **Open the directory** in FireAxe Next with "File → Open Directory".
 4. **Set the game path** under "File → Settings". In the same place you can optionally enter a Steam API key to make workshop checks more reliable; it is stored DPAPI-encrypted, not in plain text.
 5. **Add addons**:
    - Local VPK files: put them into the directory, then use "File → Import" — or drag `.vpk` files (or zip/rar/7z archives containing them) onto the main window.
-   - Workshop items: right-click and choose "New → Workshop Addon", then enter the item id or link (item and collection links both work). FireAxe downloads what you need.
+   - Workshop items: right-click and choose "New → Workshop Addon", then enter the item id or link (item and collection links both work). FireAxe Next downloads what you need.
 6. **Organize** addons into groups, enable the ones you want, and click **Push** to apply them to the game.
 7. **Check** with the check button to refresh statuses. If updates are available, a summary lets you update all, decide later, or ignore that version (ignored updates can be reviewed from the Tools menu); per item, use its "Download update now" button — checking alone never downloads anything.
 
@@ -124,14 +124,14 @@ The GUI is built on Avalonia 12.1.6, Semi.Avalonia 12.1.0.2, Irihi.Ursa 2.3.2 (w
 Please ensure that your addon itself is enabled and all groups containing the addon are enabled. Ensure you have clicked the push button.
 If the game is already running before the push, you need to refresh the addons in the game menu after the push.
 
-## What's the best way to migrate my subscribed Workshop addons to FireAxe?
+## What's the best way to migrate my subscribed Workshop addons to FireAxe Next?
 You can use the Workshop VPK Finder in the Tools menu.
 
 ## Do I need to unsubscribe from the Workshop addons after migration?
-Yes. FireAxe will not manage the subscribed Workshop addons.
+Yes. FireAxe Next will not manage the subscribed Workshop addons.
 
 ## How to troubleshoot push failures?
-Please ensure your file system is NTFS or any other file system capable of creating symbolic links, and run FireAxe as administrator or enable Developer Mode in Windows Settings. For detailed diagnostics, open **Help → Open Log Directory** (`Documents/FireAxe/Logs`).
+Please ensure your file system is NTFS or any other file system capable of creating symbolic links, and run FireAxe Next as administrator or enable Developer Mode in Windows Settings. For detailed diagnostics, open **Help → Open Log Directory** (`Documents/FireAxe/Logs`).
 
 ## How does the priority system work?
 For files with identical names existing across multiple VPKs, the game will ultimately load the one with the highest priority.
@@ -145,7 +145,7 @@ A reference addon is a reference to another addon, with its own enablement state
 For example, you can create reference addons based on a collection of addons, which essentially configures another play scheme and allows for quick switching between different schemes.
 
 ## What's the purpose of importing/exporting .addonroot files?
-.addonroot is a file format used by FireAxe to store addon information (such as enablement state, Workshop ID, etc.).
+.addonroot is a file format used by FireAxe Next to store addon information (such as enablement state, Workshop ID, etc.).
 For example, you can export a collection of Workshop addons as an .addonroot file and share it with friends.
 Your friend can then import this file to get all the addons you exported just by a one click.
 

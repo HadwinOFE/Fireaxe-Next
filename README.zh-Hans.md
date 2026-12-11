@@ -134,7 +134,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ### 推送失败怎么办？
 
-确认游戏目录所在文件系统为 NTFS 或其他支持符号链接的文件系统，并以管理员身份运行 FireAxe（或在 Windows 设置中开启“开发者模式”）。如需排查详细报错，可通过 **帮助 → 打开日志目录**（`Documents/FireAxe/Logs`）查看日志。
+确认游戏目录所在文件系统为 NTFS 或其他支持符号链接的文件系统，并以管理员身份运行 FireAxe Next（或在 Windows 设置中开启“开发者模式”）。如需排查详细报错，可通过 **帮助 → 打开日志目录**（`Documents/FireAxe/Logs`）查看日志。
 
 ### 优先级如何生效？
 

@@ -8,7 +8,7 @@ namespace FireAxe;
 
 public static class CrashReporter
 {
-    private const string Title = "====FireAxe Crash Reporter====";
+    private const string Title = "====FireAxe Next Crash Reporter====";
 
     public static void Run(Exception unhandledException)
     {

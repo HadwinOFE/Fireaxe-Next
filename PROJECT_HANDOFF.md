@@ -1,4 +1,4 @@
-# Fireaxe-Next 项目交接文档（供 AI 智能体阅读）
+# FireAxe Next 项目交接文档（供 AI 智能体阅读）
 
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
@@ -26,7 +26,7 @@
 
 ### 1.1 是什么
 
-- **项目名**：Fireaxe-Next（程序集/窗口名仍为 FireAxe）
+- **项目名**：FireAxe Next（仓库 HadwinOFE/Fireaxe-Next；为平滑升级保留可执行文件名 FireAxe.exe 与数据目录 Documents/FireAxe/，窗口标题、产品元数据与 Release 发行包统一为 FireAxe Next）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
 - **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方主打 Windows x64，保留跨平台兼容代码作为实验性/社区自编译支持；目标正式版 `0.8.0` 待核心可靠性与性能批次收口后发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。

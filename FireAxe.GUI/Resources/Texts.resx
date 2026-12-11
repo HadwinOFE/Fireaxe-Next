@@ -121,7 +121,7 @@
     <value>Abort</value>
   </data>
   <data name="AboutApp" xml:space="preserve">
-    <value>About FireAxe</value>
+    <value>About FireAxe Next</value>
   </data>
   <data name="Add" xml:space="preserve">
     <value>Add</value>
@@ -733,7 +733,7 @@
     <value>Refreshing...</value>
   </data>
   <data name="CrashReporterMessageHeader" xml:space="preserve">
-    <value>FireAxe crashed due to an unhandled exception. The following is the details of the exception:</value>
+    <value>FireAxe Next crashed due to an unhandled exception. The following is the details of the exception:</value>
   </data>
   <data name="Find" xml:space="preserve">
     <value>Find</value>
@@ -1131,7 +1131,7 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>No problems found.</value>
   </data>
   <data name="AppAlreadyRunningMessage" xml:space="preserve">
-    <value>FireAxe is already running. Only one instance is allowed to run at the same time.</value>
+    <value>FireAxe Next is already running. Only one instance is allowed to run at the same time.</value>
   </data>
   <data name="FileBackup" xml:space="preserve">
     <value>File Backup</value>
@@ -1449,10 +1449,10 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>View Mode</value>
   </data>
   <data name="SymlinkPrivilegeExceptionMessage" xml:space="preserve">
-    <value>Insufficient permission to create symbolic links. Run FireAxe as administrator, or enable Developer Mode in Windows Settings, and ensure the game directory is on an NTFS volume.</value>
+    <value>Insufficient permission to create symbolic links. Run FireAxe Next as administrator, or enable Developer Mode in Windows Settings, and ensure the game directory is on an NTFS volume.</value>
   </data>
   <data name="UnauthorizedAccessExceptionMessage" xml:space="preserve">
-    <value>Access denied. Check file/folder permissions (or run FireAxe as administrator when pushing symbolic links), and ensure target files are not read-only.</value>
+    <value>Access denied. Check file/folder permissions (or run FireAxe Next as administrator when pushing symbolic links), and ensure target files are not read-only.</value>
   </data>
   <data name="FileInUseExceptionMessage" xml:space="preserve">
     <value>The file is currently in use by another program (such as Left 4 Dead 2 or an archive tool). Close the program and try again.</value>

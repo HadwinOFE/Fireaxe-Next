@@ -87,6 +87,7 @@ public partial class App : Application
                         {
                             Timeout = TimeSpan.FromSeconds(30),
                         };
+                        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FireAxe-Next", AppGlobal.VersionString));
                         httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(".NET", null));
                         return httpClient;
                     })

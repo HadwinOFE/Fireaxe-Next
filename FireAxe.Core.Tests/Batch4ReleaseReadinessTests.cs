@@ -158,6 +158,42 @@ public class Batch4ReleaseReadinessTests
     private static double Linearize(double channel)
         => channel <= 0.03928 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
 
+    [Fact]
+    public void BrandingAndReleaseWorkflows_UseFireAxeNextConsistently()
+    {
+        string repoRoot = FindRepoRoot();
+
+        var csproj = XDocument.Load(Path.Join(repoRoot, "FireAxe.GUI", "FireAxe.GUI.csproj"));
+        var pg = csproj.Root!.Elements("PropertyGroup").First();
+        Assert.Equal("FireAxe", pg.Element("AssemblyName")?.Value.Trim());
+        Assert.Equal("FireAxe Next", pg.Element("Product")?.Value.Trim());
+        Assert.Equal("FireAxe Next", pg.Element("AssemblyTitle")?.Value.Trim());
+
+        string mainWindowAxaml = File.ReadAllText(Path.Join(repoRoot, "FireAxe.GUI", "Views", "MainWindow.axaml"));
+        Assert.Contains("StringFormat=FireAxe Next{0}", mainWindowAxaml);
+        Assert.Contains("Text=\"FireAxe Next\"", mainWindowAxaml);
+
+        string enAboutApp = ReadResxValue(Path.Join(repoRoot, "FireAxe.GUI", "Resources", "Texts.resx"), "AboutApp");
+        string zhAboutApp = ReadResxValue(Path.Join(repoRoot, "FireAxe.GUI", "Resources", "Texts.zh-Hans.resx"), "AboutApp");
+        Assert.Equal("About FireAxe Next", enAboutApp);
+        Assert.Equal("关于 FireAxe Next", zhAboutApp);
+
+        foreach (string workflow in new[] { "release.yml", "pre-release.yml" })
+        {
+            string yml = File.ReadAllText(Path.Join(repoRoot, ".github", "workflows", workflow));
+            Assert.Contains("FireAxe Next ${{ steps.ver.outputs.tag }}", yml);
+            Assert.Contains("FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip", yml);
+        }
+    }
+
+    private static string ReadResxValue(string path, string key)
+    {
+        var doc = XDocument.Load(path);
+        var element = doc.Root!.Elements("data").FirstOrDefault(e => e.Attribute("name")?.Value == key);
+        Assert.NotNull(element);
+        return element!.Element("value")!.Value;
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

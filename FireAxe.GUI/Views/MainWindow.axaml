@@ -10,7 +10,7 @@
         x:Class="FireAxe.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/AppLogo.ico"
-        Title="{Binding TitleExtraInfo, StringFormat=FireAxe{0}}"
+        Title="{Binding TitleExtraInfo, StringFormat=FireAxe Next{0}}"
         WindowStartupLocation="CenterScreen"
         Width="1145" Height="700">
   <Window.Styles>
@@ -67,7 +67,7 @@
             VerticalAlignment="Center"/>
           <Control Width="8"/>
           <TextBlock
-            Text="FireAxe"
+            Text="FireAxe Next"
             FontSize="{DynamicResource font_body_large}"
             FontWeight="SemiBold"
             Foreground="{DynamicResource color_text}"
