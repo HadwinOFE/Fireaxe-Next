@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -113,6 +114,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private bool _isSearchFlatten = false;
     private bool _isSearchRegex = false;
     private bool _isFilterEnabled = false;
+    private bool _showGuidedEmptyState = false;
+    private bool _isCurrentNodesEmpty = true;
     private IEnumerable<string>? _existingTags = null;
     private AddonTagFilterMode _tagFilterMode = AddonTagFilterMode.Or;
     private IEnumerable<string> _selectedTags = [];
@@ -124,6 +127,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         ArgumentNullException.ThrowIfNull(addonRoot);
 
         _addonRoot = addonRoot;
+        ((INotifyCollectionChanged)_currentNodes).CollectionChanged += OnCurrentNodesCollectionChanged;
 
         _navBarItemViewModels = this.WhenAnyValue(x => x.CurrentGroup)
             .Select(currentGroup =>
@@ -263,6 +267,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         {
             await OpenNewWorkshopCollectionAsync();
         });
+        ImportCurrentGroupCommand = ReactiveCommand.CreateFromTask(ImportCurrentGroupAsync);
+        ClearSearchAndFilterCommand = ReactiveCommand.Create(ClearSearchAndFilter);
 
         CreateRefAddonsBasedOnSelectedCommand = ReactiveCommand.Create(() => { CreateRefAddonsBasedOnSelected(); }, this.WhenAnyValue(x => x.HasSelection));
 
@@ -406,7 +412,65 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public ReadOnlyObservableCollection<AddonNode> CurrentNodes
     {
         get => _currentNodes;
-        private set => this.RaiseAndSetIfChanged(ref _currentNodes, value);
+        private set
+        {
+            if (!ReferenceEquals(_currentNodes, value))
+            {
+                ((INotifyCollectionChanged)_currentNodes).CollectionChanged -= OnCurrentNodesCollectionChanged;
+                _currentNodes = value;
+                ((INotifyCollectionChanged)_currentNodes).CollectionChanged += OnCurrentNodesCollectionChanged;
+                this.RaisePropertyChanged();
+            }
+            UpdateEmptyStateProperties();
+        }
+    }
+
+    private void OnCurrentNodesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        UpdateEmptyStateProperties();
+    }
+
+    public bool ShowGuidedEmptyState
+    {
+        get => _showGuidedEmptyState;
+        set
+        {
+            if (_showGuidedEmptyState == value)
+            {
+                return;
+            }
+            _showGuidedEmptyState = value;
+            this.RaisePropertyChanged();
+            RaiseEmptyStatePropertiesChanged();
+        }
+    }
+
+    private bool HasActiveOrAppliedSearchOrFilter =>
+        _searchText.Length > 0
+        || _lastAppliedSearchText.Length > 0
+        || _isFilterEnabled
+        || _searchOptions.Tags is not null;
+
+    public bool IsGuidedEmptyGroupVisible =>
+        _isCurrentNodesEmpty && !_isSearching && !HasActiveOrAppliedSearchOrFilter && _showGuidedEmptyState;
+
+    public bool IsSimpleEmptyGroupVisible =>
+        _isCurrentNodesEmpty && !_isSearching && !HasActiveOrAppliedSearchOrFilter && !_showGuidedEmptyState;
+
+    public bool IsEmptySearchResultVisible =>
+        _isCurrentNodesEmpty && !_isSearching && HasActiveOrAppliedSearchOrFilter;
+
+    private void UpdateEmptyStateProperties()
+    {
+        _isCurrentNodesEmpty = _currentNodes.Count == 0;
+        RaiseEmptyStatePropertiesChanged();
+    }
+
+    private void RaiseEmptyStatePropertiesChanged()
+    {
+        this.RaisePropertyChanged(nameof(IsGuidedEmptyGroupVisible));
+        this.RaisePropertyChanged(nameof(IsSimpleEmptyGroupVisible));
+        this.RaisePropertyChanged(nameof(IsEmptySearchResultVisible));
     }
 
     public AddonNodeSortMethod SortMethod
@@ -460,7 +524,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public string SearchText
     {
         get => _searchText;
-        set => this.RaiseAndSetIfChanged(ref _searchText, value);
+        set
+        {
+            string normalized = value ?? "";
+            if (_searchText == normalized)
+            {
+                return;
+            }
+            this.RaiseAndSetIfChanged(ref _searchText, normalized);
+            RaiseEmptyStatePropertiesChanged();
+        }
     }
 
     public bool IsSearchTextClearable => _isSearchTextClearable.Value;
@@ -468,7 +541,15 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsSearching
     {
         get => _isSearching;
-        private set => this.RaiseAndSetIfChanged(ref _isSearching, value);
+        private set
+        {
+            if (_isSearching == value)
+            {
+                return;
+            }
+            this.RaiseAndSetIfChanged(ref _isSearching, value);
+            RaiseEmptyStatePropertiesChanged();
+        }
     }
 
     public bool SearchIgnoreCase
@@ -492,7 +573,15 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsFilterEnabled
     {
         get => _isFilterEnabled;
-        set => this.RaiseAndSetIfChanged(ref _isFilterEnabled, value);
+        set
+        {
+            if (_isFilterEnabled == value)
+            {
+                return;
+            }
+            this.RaiseAndSetIfChanged(ref _isFilterEnabled, value);
+            RaiseEmptyStatePropertiesChanged();
+        }
     }
 
     public AddonTagFilterMode TagFilterMode
@@ -528,7 +617,15 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public AddonNodeSearchOptions SearchOptions
     {
         get => _searchOptions;
-        private set => this.RaiseAndSetIfChanged(ref _searchOptions, value);
+        private set
+        {
+            if (ReferenceEquals(_searchOptions, value))
+            {
+                return;
+            }
+            this.RaiseAndSetIfChanged(ref _searchOptions, value);
+            RaiseEmptyStatePropertiesChanged();
+        }
     }
 
 
@@ -557,6 +654,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<RxVoid, RxVoid> NewWorkshopAddonCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> NewWorkshopCollectionCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> ImportCurrentGroupCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> ClearSearchAndFilterCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> CreateRefAddonsBasedOnSelectedCommand { get; }
 
@@ -1149,7 +1250,47 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
 
+        bool needRefresh = _searchText.Length > 0 || _lastAppliedSearchText.Length > 0;
         SearchText = "";
+        if (needRefresh)
+        {
+            RefreshCurrentNodes();
+        }
+    }
+
+    public void ClearSearchAndFilter()
+    {
+        this.ThrowIfInvalid();
+
+        bool hadFilter = _isFilterEnabled || _searchText.Length > 0;
+        SearchText = "";
+        IsFilterEnabled = false;
+        UpdateFilterTags();
+        UpdateSearchOptions();
+        if (hadFilter)
+        {
+            RefreshCurrentNodes();
+        }
+    }
+
+    private async Task ImportCurrentGroupAsync()
+    {
+        this.ThrowIfInvalid();
+
+        using var blockAutoCheck = _addonRoot.BlockAutoCheck();
+        AddonRoot.ImportResult result;
+        try
+        {
+            result = await _addonRoot.ImportAsync(CurrentGroup);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during importing current group.");
+            await ShowImportErrorInteraction.Handle(ex);
+            return;
+        }
+        _addonRoot.Check();
+        await ShowImportResultInteraction.Handle(result);
     }
 
     public void Dispose()
@@ -1165,6 +1306,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             if (disposing)
             {
                 IsValid = false;
+                ((INotifyCollectionChanged)_currentNodes).CollectionChanged -= OnCurrentNodesCollectionChanged;
                 _disposables.Dispose();
             }
 

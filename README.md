@@ -72,6 +72,9 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 
 ## Screenshots
 
+> [!NOTE]
+> The screenshots below were captured from an earlier release; **v0.8.0** has upgraded to a modernized Avalonia 12 + Semi / Ursa interface with unified rounded corners, onboarding cards, and smooth transitions.
+
 ![Main Window](Images/MainWindow.png)
 
 <p align="center"><sub>The main window: group tree, addon list and details in one place.</sub></p>
@@ -91,7 +94,7 @@ FireAxe Next (formerly L4D2AddonAssistant) is an open-source GUI tool for managi
 
 ## Getting Started
 
-1. **Download** the latest release and run the single `FireAxe.exe`. It asks for administrator rights, which it needs to create symbolic links when pushing.
+1. **Download** the latest release from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) (verify the archive with its accompanying `.sha256` checksum file if needed) and run `FireAxe.exe`. Official builds target **Windows x64** (single-file self-contained `.exe`, using NTFS symbolic links and Windows DPAPI); cross-platform compatibility code remains in the repository for experimental community builds. It asks for administrator rights, which it needs to create symbolic links when pushing (or enable Windows Developer Mode).
 2. **Prepare a storage directory** for your addons. (NOTE: This directory is NOT `left4dead2/addons` or `left4dead2/addons/workshop`!)
 3. **Open the directory** in FireAxe with "File → Open Directory".
 4. **Set the game path** under "File → Settings". In the same place you can optionally enter a Steam API key to make workshop checks more reliable; it is stored DPAPI-encrypted, not in plain text.
@@ -128,7 +131,7 @@ You can use the Workshop VPK Finder in the Tools menu.
 Yes. FireAxe will not manage the subscribed Workshop addons.
 
 ## How to troubleshoot push failures?
-Please ensure your file system is NTFS or any other file system capable of creating symbolic links.
+Please ensure your file system is NTFS or any other file system capable of creating symbolic links, and run FireAxe as administrator or enable Developer Mode in Windows Settings. For detailed diagnostics, open **Help → Open Log Directory** (`Documents/FireAxe/Logs`).
 
 ## How does the priority system work?
 For files with identical names existing across multiple VPKs, the game will ultimately load the one with the highest priority.

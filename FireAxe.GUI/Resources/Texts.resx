@@ -1382,4 +1382,82 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>Push completed with errors: linked {0} file(s) ({1}), {2} failed:
 {3}</value>
   </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>Open Log Directory</value>
+  </data>
+  <data name="AppSettingsLogDirectoryNote" xml:space="preserve">
+    <value>Log files are located at:
+"{0}"</value>
+  </data>
+  <data name="CrashReporterLogDirectoryNote" xml:space="preserve">
+    <value>Log directory: {0}</value>
+  </data>
+  <data name="OpenSettings" xml:space="preserve">
+    <value>Open Settings</value>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>Get Started with Your Addon Library</value>
+  </data>
+  <data name="WelcomeStepsHint" xml:space="preserve">
+    <value>1. Choose a dedicated folder to store your addons.
+2. Drag in .vpk / archive files or add Workshop items.
+3. Configure the Left 4 Dead 2 game path in Settings, then click Push.</value>
+  </data>
+  <data name="GamePathNotConfiguredBannerMessage" xml:space="preserve">
+    <value>Game path is not configured yet. Set your Left 4 Dead 2 directory before pushing addons.</value>
+  </data>
+  <data name="GamePathInvalidBannerMessage" xml:space="preserve">
+    <value>The configured game path is invalid. Update your Left 4 Dead 2 directory before pushing addons.</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="EmptyAddonListTitle" xml:space="preserve">
+    <value>No Addons in This Group Yet</value>
+  </data>
+  <data name="EmptyAddonListHint" xml:space="preserve">
+    <value>Drag .vpk files or archives (.zip / .rar / .7z) here, or use a quick action below:</value>
+  </data>
+  <data name="NoMatchingAddonsHint" xml:space="preserve">
+    <value>No items match the current search or tag filter.</value>
+  </data>
+  <data name="ClearSearchAndFilter" xml:space="preserve">
+    <value>Clear Search &amp; Filter</value>
+  </data>
+  <data name="ClearSearch" xml:space="preserve">
+    <value>Clear Search</value>
+  </data>
+  <data name="SearchAndFilterOptions" xml:space="preserve">
+    <value>Search &amp; Filter Options</value>
+  </data>
+  <data name="GoToParentGroup" xml:space="preserve">
+    <value>Go to Parent Group</value>
+  </data>
+  <data name="GoToParentGroupTip" xml:space="preserve">
+    <value>Go to parent group (Alt+Left)</value>
+  </data>
+  <data name="GoToRootGroup" xml:space="preserve">
+    <value>Go to Root Directory</value>
+  </data>
+  <data name="SortMethodLabel" xml:space="preserve">
+    <value>Sort Method</value>
+  </data>
+  <data name="ViewModeLabel" xml:space="preserve">
+    <value>View Mode</value>
+  </data>
+  <data name="SymlinkPrivilegeExceptionMessage" xml:space="preserve">
+    <value>Insufficient permission to create symbolic links. Run FireAxe as administrator, or enable Developer Mode in Windows Settings, and ensure the game directory is on an NTFS volume.</value>
+  </data>
+  <data name="UnauthorizedAccessExceptionMessage" xml:space="preserve">
+    <value>Access denied. Check file/folder permissions (or run FireAxe as administrator when pushing symbolic links), and ensure target files are not read-only.</value>
+  </data>
+  <data name="FileInUseExceptionMessage" xml:space="preserve">
+    <value>The file is currently in use by another program (such as Left 4 Dead 2 or an archive tool). Close the program and try again.</value>
+  </data>
+  <data name="NetworkRequestExceptionMessage" xml:space="preserve">
+    <value>Network connection failed. Check your internet connection, firewall, or Web Proxy configuration in Settings.</value>
+  </data>
 </root>

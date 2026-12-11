@@ -72,6 +72,9 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ## 界面预览
 
+> [!NOTE]
+> 以下截图摄于早期版本；**v0.8.0** 已升级为 Avalonia 12 + Semi / Ursa 现代圆角界面、新用户引导卡片与平滑过渡动效。
+
 ![主窗口](Images/MainWindow.png)
 
 <p align="center"><sub>主窗口：分组树、模组列表与详情一屏呈现。</sub></p>
@@ -91,7 +94,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ## 入门
 
-1. **下载**最新版，运行单个 `FireAxe.exe`。它会申请管理员权限——推送时创建符号链接需要这个权限。
+1. **下载**最新版（在 [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) 获取，可配合同目录 `.sha256` 文件校验压缩包完整性），解压后运行单个 `FireAxe.exe`。官方正式构建与测试面向 **Windows x64**（单文件自包含 `.exe`，推送依赖 NTFS 符号链接，秘密存储依赖 Windows DPAPI）；仓库保留的跨平台兼容代码仅作实验性 / 社区自编译支持。运行时会申请管理员权限以创建符号链接（也可在 Windows 设置中开启“开发者模式”）。
 2. **准备一个存放模组的目录**。注意：该目录不是 `left4dead2/addons` 或 `left4dead2/addons/workshop`。
 3. 在 FireAxe Next 中点击“文件 → 打开目录”选择该目录。
 4. 在“文件 → 设置”中设置游戏路径；同一处还可以选填 Steam API 密钥，让工坊检查更可靠，密钥以 DPAPI 加密存储而非明文。
@@ -131,7 +134,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ### 推送失败怎么办？
 
-确认文件系统为 NTFS 或其他支持符号链接的文件系统。
+确认游戏目录所在文件系统为 NTFS 或其他支持符号链接的文件系统，并以管理员身份运行 FireAxe（或在 Windows 设置中开启“开发者模式”）。如需排查详细报错，可通过 **帮助 → 打开日志目录**（`Documents/FireAxe/Logs`）查看日志。
 
 ### 优先级如何生效？
 

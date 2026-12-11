@@ -3840,5 +3840,155 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("PushPartialFailureMessage", resourceCulture);
             }
         }
+
+        public static string Edit {
+            get {
+                return ResourceManager.GetString("Edit", resourceCulture);
+            }
+        }
+
+        public static string OpenLogDirectory {
+            get {
+                return ResourceManager.GetString("OpenLogDirectory", resourceCulture);
+            }
+        }
+
+        public static string AppSettingsLogDirectoryNote {
+            get {
+                return ResourceManager.GetString("AppSettingsLogDirectoryNote", resourceCulture);
+            }
+        }
+
+        public static string CrashReporterLogDirectoryNote {
+            get {
+                return ResourceManager.GetString("CrashReporterLogDirectoryNote", resourceCulture);
+            }
+        }
+
+        public static string OpenSettings {
+            get {
+                return ResourceManager.GetString("OpenSettings", resourceCulture);
+            }
+        }
+
+        public static string WelcomeTitle {
+            get {
+                return ResourceManager.GetString("WelcomeTitle", resourceCulture);
+            }
+        }
+
+        public static string WelcomeStepsHint {
+            get {
+                return ResourceManager.GetString("WelcomeStepsHint", resourceCulture);
+            }
+        }
+
+        public static string GamePathNotConfiguredBannerMessage {
+            get {
+                return ResourceManager.GetString("GamePathNotConfiguredBannerMessage", resourceCulture);
+            }
+        }
+
+        public static string GamePathInvalidBannerMessage {
+            get {
+                return ResourceManager.GetString("GamePathInvalidBannerMessage", resourceCulture);
+            }
+        }
+
+        public static string Dismiss {
+            get {
+                return ResourceManager.GetString("Dismiss", resourceCulture);
+            }
+        }
+
+        public static string EmptyAddonListTitle {
+            get {
+                return ResourceManager.GetString("EmptyAddonListTitle", resourceCulture);
+            }
+        }
+
+        public static string EmptyAddonListHint {
+            get {
+                return ResourceManager.GetString("EmptyAddonListHint", resourceCulture);
+            }
+        }
+
+        public static string NoMatchingAddonsHint {
+            get {
+                return ResourceManager.GetString("NoMatchingAddonsHint", resourceCulture);
+            }
+        }
+
+        public static string ClearSearchAndFilter {
+            get {
+                return ResourceManager.GetString("ClearSearchAndFilter", resourceCulture);
+            }
+        }
+
+        public static string ClearSearch {
+            get {
+                return ResourceManager.GetString("ClearSearch", resourceCulture);
+            }
+        }
+
+        public static string SearchAndFilterOptions {
+            get {
+                return ResourceManager.GetString("SearchAndFilterOptions", resourceCulture);
+            }
+        }
+
+        public static string GoToParentGroup {
+            get {
+                return ResourceManager.GetString("GoToParentGroup", resourceCulture);
+            }
+        }
+
+        public static string GoToParentGroupTip {
+            get {
+                return ResourceManager.GetString("GoToParentGroupTip", resourceCulture);
+            }
+        }
+
+        public static string GoToRootGroup {
+            get {
+                return ResourceManager.GetString("GoToRootGroup", resourceCulture);
+            }
+        }
+
+        public static string SortMethodLabel {
+            get {
+                return ResourceManager.GetString("SortMethodLabel", resourceCulture);
+            }
+        }
+
+        public static string ViewModeLabel {
+            get {
+                return ResourceManager.GetString("ViewModeLabel", resourceCulture);
+            }
+        }
+
+        public static string SymlinkPrivilegeExceptionMessage {
+            get {
+                return ResourceManager.GetString("SymlinkPrivilegeExceptionMessage", resourceCulture);
+            }
+        }
+
+        public static string UnauthorizedAccessExceptionMessage {
+            get {
+                return ResourceManager.GetString("UnauthorizedAccessExceptionMessage", resourceCulture);
+            }
+        }
+
+        public static string FileInUseExceptionMessage {
+            get {
+                return ResourceManager.GetString("FileInUseExceptionMessage", resourceCulture);
+            }
+        }
+
+        public static string NetworkRequestExceptionMessage {
+            get {
+                return ResourceManager.GetString("NetworkRequestExceptionMessage", resourceCulture);
+            }
+        }
     }
 }

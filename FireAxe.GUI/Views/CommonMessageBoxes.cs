@@ -165,6 +165,25 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
+    public static Task<bool> ConfirmAction(
+        Window ownerWindow, string message, string primaryButtonText,
+        string cancelButtonText, string? title = null)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(primaryButtonText);
+        ArgumentNullException.ThrowIfNull(cancelButtonText);
+        title ??= Texts.Confirm;
+
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(message, null,
+        [
+            CreateDialogButton(primaryButtonText, context, true, isDefault: true),
+            CreateDialogButton(cancelButtonText, context, false),
+        ], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
+    }
+
     // Ursa 1.15.1 MessageBox has no custom button texts (only
     // OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort are shown as
     // custom content in an Ursa Dialog window instead. Skip stays the

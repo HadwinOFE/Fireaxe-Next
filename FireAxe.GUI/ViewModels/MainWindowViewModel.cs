@@ -61,7 +61,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly IObservable<bool> _addonRootNotNullObservable;
 
     private bool _isOpeningDirectory = false;
-    private readonly ObservableAsPropertyHelper<bool> _isEmptyDirectory; 
+    private readonly ObservableAsPropertyHelper<bool> _isEmptyDirectory;
+    private bool _isGamePathBannerDismissed = false;
 
     private readonly AddonRootParentSettings _addonRootParentSettings;
     private VpkAddonConflictCheckSettings _vpkAddonConflictCheckSettings = VpkAddonConflictCheckSettings.Default;
@@ -239,6 +240,17 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         OpenAboutWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenAboutWindow());
         CheckUpdateCommand = ReactiveCommand.Create(() => CheckUpdate(false));
+        OpenLogDirectoryCommand = ReactiveCommand.Create(Utils.OpenLogDirectory);
+        DismissGamePathBannerCommand = ReactiveCommand.Create(() =>
+        {
+            _isGamePathBannerDismissed = true;
+            this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
+        });
+
+        _appSettings.WhenAnyValue(x => x.GamePath)
+            .Skip(1)
+            .Subscribe(_ => _isGamePathBannerDismissed = false)
+            .DisposeWith(_disposables);
 
         _appSettings.WhenAnyValue(x => x.GamePath)
             .CombineLatest(this.WhenAnyValue(x => x.AddonRoot))
@@ -249,6 +261,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 {
                     addonRoot.GamePath = gamePath;
                 }
+                this.RaisePropertyChanged(nameof(IsGamePathValid));
+                this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
+                this.RaisePropertyChanged(nameof(GamePathBannerMessage));
             })
             .DisposeWith(_disposables);
         _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts)
@@ -304,7 +319,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             });
 
         this.WhenAnyValue(x => x.AddonRoot)
-            .Subscribe(_ => LastPushDateTime = null);
+            .Subscribe(_ =>
+            {
+                LastPushDateTime = null;
+                this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
+            });
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
@@ -491,6 +510,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public bool IsEmptyDirectory => _isEmptyDirectory.Value;
 
+    public bool IsGamePathValid => GamePathUtils.CheckValidity(_appSettings.GamePath);
+
+    public bool IsGamePathBannerVisible => _addonRoot is not null && !_isGamePathBannerDismissed && !IsGamePathValid;
+
+    public string GamePathBannerMessage => string.IsNullOrWhiteSpace(_appSettings.GamePath)
+        ? Texts.GamePathNotConfiguredBannerMessage
+        : Texts.GamePathInvalidBannerMessage;
+
     public AddonNodeExplorerViewModel? AddonNodeExplorerViewModel
     {
         get => _addonNodeExplorerViewModel;
@@ -559,6 +586,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> CheckUpdateCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenLogDirectoryCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> DismissGamePathBannerCommand { get; }
+
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
 
     public Interaction<Unit, string?> ChooseOpenDirectoryInteraction { get; } = new();
@@ -577,7 +608,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<Exception, Unit> ShowPushErrorInteraction { get; } = new();
 
-    public Interaction<string, Unit> ShowInvalidGamePathInteraction { get; } = new();
+    public Interaction<string, bool> ShowInvalidGamePathInteraction { get; } = new();
 
     public Interaction<Unit, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
 
@@ -748,7 +779,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         catch (InvalidGamePathException)
         {
-            await ShowInvalidGamePathInteraction.Handle(_addonRoot.GamePath);
+            bool openSettings = await ShowInvalidGamePathInteraction.Handle(_addonRoot.GamePath);
+            if (openSettings)
+            {
+                _windowManager.OpenSettingsWindow();
+            }
             return;
         }
         catch (Exception ex)

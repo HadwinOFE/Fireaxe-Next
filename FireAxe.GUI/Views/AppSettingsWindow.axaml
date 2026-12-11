@@ -43,6 +43,25 @@
           Content="{x:Static r:Texts.Open}"/>
       </DockPanel>
 
+      <!--log directory location note-->
+      <DockPanel
+        LastChildFill="False"
+        Margin="0, 0, 0, 5">
+        <SelectableTextBlock
+          DockPanel.Dock="Left"
+          Classes="Caption"
+          Text="{Binding LogDirectoryPath, StringFormat={x:Static r:Texts.AppSettingsLogDirectoryNote}}"
+          TextWrapping="Wrap"
+          TextAlignment="Left"
+          MaxWidth="400"
+          VerticalAlignment="Center"/>
+        <Control DockPanel.Dock="Left" Width="10"/>
+        <Button
+          DockPanel.Dock="Left"
+          Command="{Binding OpenLogDirectoryCommand}"
+          Content="{x:Static r:Texts.Open}"/>
+      </DockPanel>
+
       <u:Form LabelPosition="Left" LabelWidth="220">
         <!--user interface-->
         <u:FormGroup Header="{x:Static r:Texts.UserInterface}">

@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:views="using:FireAxe.Views">
+        xmlns:views="using:FireAxe.Views"
+        xmlns:r="using:FireAxe.Resources">
   <Design.PreviewWith>
     <StackPanel Width="400" Spacing="10">      
         <StackPanel Background="{DynamicResource SystemRegionBrush}">
@@ -32,6 +33,8 @@
               Grid.Column="1"
               Margin="3"
               Width="{Binding $self.Height}"
+              ToolTip.Tip="{x:Static r:Texts.Edit}"
+              AutomationProperties.Name="{x:Static r:Texts.Edit}"
               Background="{DynamicResource color_item_transparent}">
               <PathIcon Data="{StaticResource icon_edit}" Width="16" Height="16"/>
             </Button>
@@ -50,6 +53,8 @@
               Grid.Column="1"
               Margin="3"
               Width="{Binding $self.Height}"
+              ToolTip.Tip="{x:Static r:Texts.Ok}"
+              AutomationProperties.Name="{x:Static r:Texts.Ok}"
               Background="{DynamicResource color_item_transparent}">
               <PathIcon Data="{StaticResource icon_checkmark}" Width="16" Height="16" Foreground="{DynamicResource color_success}"/>
             </Button>
@@ -58,6 +63,8 @@
               Grid.Column="2"
               Margin="3"
               Width="{Binding $self.Height}"
+              ToolTip.Tip="{x:Static r:Texts.Cancel}"
+              AutomationProperties.Name="{x:Static r:Texts.Cancel}"
               Background="{DynamicResource color_item_transparent}">
               <PathIcon Data="{StaticResource icon_dismiss}" Width="16" Height="16"/>
             </Button>

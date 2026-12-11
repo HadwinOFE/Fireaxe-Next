@@ -42,6 +42,8 @@
       <Button
         Command="{Binding GotoParentCommand}"
         Classes="Regular"
+        ToolTip.Tip="{x:Static r:Texts.GoToParentGroupTip}"
+        AutomationProperties.Name="{x:Static r:Texts.GoToParentGroup}"
         Grid.Row="0" Grid.Column="0">
         <PathIcon Data="{StaticResource icon_arrow_up}"/>
       </Button>
@@ -49,6 +51,8 @@
       <Button
         Command="{Binding GotoRootCommand}"
         Classes="Regular"
+        ToolTip.Tip="{x:Static r:Texts.GoToRootGroup}"
+        AutomationProperties.Name="{x:Static r:Texts.GoToRootGroup}"
         Grid.Row="0" Grid.Column="1">
         <PathIcon Data="{StaticResource icon_home}"/>
       </Button>
@@ -92,12 +96,16 @@
           Classes="EnumComboBox"
           ItemsSource="{Binding Source={me:EnumValues {x:Type vm:AddonNodeSortMethod}}}"
           SelectedItem="{Binding SortMethod}"
+          ToolTip.Tip="{x:Static r:Texts.SortMethodLabel}"
+          AutomationProperties.Name="{x:Static r:Texts.SortMethodLabel}"
           Margin="5"/>
 
         <ComboBox
           Classes="EnumComboBox"
           ItemsSource="{Binding Source={me:EnumValues {x:Type vm:AddonNodeListItemViewKind}}}"
           SelectedItem="{Binding ListItemViewKind}"
+          ToolTip.Tip="{x:Static r:Texts.ViewModeLabel}"
+          AutomationProperties.Name="{x:Static r:Texts.ViewModeLabel}"
           Margin="5"/>
       </StackPanel>
       <!--search-->
@@ -121,6 +129,7 @@
           Name="searchTextBox"
           Text="{Binding SearchText}"
           PlaceholderText="{x:Static r:Texts.Search}"
+          AutomationProperties.Name="{x:Static r:Texts.Search}"
           VerticalAlignment="Center"
           Margin="5"
           Width="220">
@@ -137,6 +146,8 @@
               Command="{Binding ClearSearchText}"
               v:Motion.FadeOnShow="True"
               IsVisible="{Binding IsSearchTextClearable, FallbackValue=false}"
+              ToolTip.Tip="{x:Static r:Texts.ClearSearch}"
+              AutomationProperties.Name="{x:Static r:Texts.ClearSearch}"
               Background="{DynamicResource color_item_transparent}"
               Padding="4"
               MinWidth="0" MinHeight="0"
@@ -153,6 +164,8 @@
         <Button
           Name="searchOptionsButton"
           Classes.active="{Binding #searchOptionsControl.IsVisible}"
+          ToolTip.Tip="{x:Static r:Texts.SearchAndFilterOptions}"
+          AutomationProperties.Name="{x:Static r:Texts.SearchAndFilterOptions}"
           Background="{DynamicResource color_item_transparent}"
           VerticalAlignment="Center"
           Margin="5">
@@ -223,12 +236,16 @@
                       <v:AddonRefView/>
                       <Button
                         Command="{Binding MoveHereCommand}"
+                        ToolTip.Tip="{x:Static r:Texts.MoveHere}"
+                        AutomationProperties.Name="{x:Static r:Texts.MoveHere}"
                         Background="{DynamicResource color_item_transparent}"
                         Margin="2.5, 0, 0, 0">
                         <PathIcon Data="{StaticResource icon_checkmark}"/>
                       </Button>
                       <Button
                         Command="{Binding Remove}"
+                        ToolTip.Tip="{x:Static r:Texts.Remove}"
+                        AutomationProperties.Name="{x:Static r:Texts.Remove}"
                         Background="{DynamicResource color_item_transparent}">
                         <PathIcon Data="{StaticResource icon_dismiss}"/>
                       </Button>
@@ -429,9 +446,70 @@
               </ListBox.ItemsPanel>
             </ListBox>
 
-            <!--empty hint-->
+            <!--empty hints (guided card in main explorer, filter-clear prompt, simple hint in picker)-->
+            <Border
+              Classes="Card"
+              CornerRadius="{StaticResource radius_xl}"
+              IsVisible="{Binding IsGuidedEmptyGroupVisible, FallbackValue=False}"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              MaxWidth="460"
+              Padding="24,20">
+              <StackPanel Orientation="Vertical" Spacing="12" HorizontalAlignment="Center">
+                <PathIcon
+                  Data="{StaticResource icon_folder}"
+                  Width="36" Height="36"
+                  Foreground="{DynamicResource color_accent}"
+                  HorizontalAlignment="Center"/>
+                <TextBlock
+                  Text="{x:Static r:Texts.EmptyAddonListTitle}"
+                  FontSize="{DynamicResource font_body_large}"
+                  FontWeight="SemiBold"
+                  TextAlignment="Center"
+                  Foreground="{DynamicResource color_text}"/>
+                <TextBlock
+                  Text="{x:Static r:Texts.EmptyAddonListHint}"
+                  TextAlignment="Center"
+                  TextWrapping="Wrap"
+                  Foreground="{DynamicResource color_text_secondary}"/>
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8">
+                  <Button
+                    Classes="Primary"
+                    Command="{Binding NewWorkshopAddonCommand}"
+                    Content="{x:Static r:Texts.WorkshopAddon}"/>
+                  <Button
+                    Command="{Binding NewWorkshopCollectionCommand}"
+                    Content="{x:Static r:Texts.WorkshopCollection}"/>
+                  <Button
+                    Command="{Binding ImportCurrentGroupCommand}"
+                    Content="{x:Static r:Texts.Import}"/>
+                  <Button
+                    Command="{Binding NewGroupCommand}"
+                    Content="{x:Static r:Texts.Group}"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <StackPanel
+              Orientation="Vertical"
+              Spacing="10"
+              IsVisible="{Binding IsEmptySearchResultVisible, FallbackValue=False}"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Margin="20">
+              <TextBlock
+                Text="{x:Static r:Texts.NoMatchingAddonsHint}"
+                Foreground="{DynamicResource color_text_secondary}"
+                TextAlignment="Center"
+                TextWrapping="Wrap"/>
+              <Button
+                Command="{Binding ClearSearchAndFilterCommand}"
+                Content="{x:Static r:Texts.ClearSearchAndFilter}"
+                HorizontalAlignment="Center"/>
+            </StackPanel>
+
             <TextBlock
-              IsVisible="{Binding CurrentNodes.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}"
+              IsVisible="{Binding IsSimpleEmptyGroupVisible, FallbackValue=False}"
               Text="{x:Static r:Texts.Empty}"
               Foreground="{DynamicResource color_text_secondary}"
               HorizontalAlignment="Center"
@@ -547,14 +625,14 @@
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.Move}" Command="{Binding MoveCommand}"/>
-          <MenuItem Header="{x:Static r:Texts.MoveHere}" Command="{Binding MoveHereCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.Move}" Command="{Binding MoveCommand}" InputGesture="Ctrl+X"/>
+          <MenuItem Header="{x:Static r:Texts.MoveHere}" Command="{Binding MoveHereCommand}" InputGesture="Ctrl+V"/>
           <MenuItem Header="{x:Static r:Texts.CancelMove}" Command="{Binding CancelMoveCommand}"/>
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.Delete}" Command="{Binding DeleteCommand}"/>
-          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding PermanentDeleteCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.Delete}" Command="{Binding DeleteCommand}" InputGesture="Delete"/>
+          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding PermanentDeleteCommand}" InputGesture="Shift+Delete"/>
           
           <Separator/>
 

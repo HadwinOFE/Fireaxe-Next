@@ -207,6 +207,8 @@
             Margin="5"/>
           <Button
             Name="editTagButton"
+            ToolTip.Tip="{x:Static r:Texts.TagEditor}"
+            AutomationProperties.Name="{x:Static r:Texts.TagEditor}"
             Background="{DynamicResource color_item_transparent}"
             Padding="6">
             <PathIcon Data="{StaticResource icon_edit}" Width="16" Height="16"/>

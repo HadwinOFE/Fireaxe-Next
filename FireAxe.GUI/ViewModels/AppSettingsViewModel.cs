@@ -67,6 +67,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         });
 
         ShowSettingsFileCommand = ReactiveCommand.Create(() => Utils.ShowInFileExplorer(_settings.SettingsFilePath));
+        OpenLogDirectoryCommand = ReactiveCommand.Create(Utils.OpenLogDirectory);
         SelectGamePathCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             var path = await ChooseGamePathDirectoryInteraction.Handle(Unit.Default);
@@ -206,7 +207,11 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         }
     }
 
+    public string LogDirectoryPath => App.GetLogDirectoryPath();
+
     public ReactiveCommand<RxVoid, RxVoid> ShowSettingsFileCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenLogDirectoryCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> SelectGamePathCommand { get; }
 

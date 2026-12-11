@@ -60,9 +60,9 @@
       <SolidColorBrush x:Key="color_item_transparent">#002E3238</SolidColorBrush>
 
       <!-- Semantic -->
-      <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
-      <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
-      <SolidColorBrush x:Key="color_danger">#FFF53F3F</SolidColorBrush>
+      <SolidColorBrush x:Key="color_success">#FF007A1E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning">#FFB85000</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger">#FFC91F1F</SolidColorBrush>
       <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
@@ -102,9 +102,9 @@
       <SolidColorBrush x:Key="ButtonDefaultPressedBackground">#212E3238</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_transparent">#002E3238</SolidColorBrush>
 
-      <SolidColorBrush x:Key="color_success">#FF00B42A</SolidColorBrush>
-      <SolidColorBrush x:Key="color_warning">#FFFF7D00</SolidColorBrush>
-      <SolidColorBrush x:Key="color_danger">#FFF53F3F</SolidColorBrush>
+      <SolidColorBrush x:Key="color_success">#FF007A1E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_warning">#FFB85000</SolidColorBrush>
+      <SolidColorBrush x:Key="color_danger">#FFC91F1F</SolidColorBrush>
       <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>

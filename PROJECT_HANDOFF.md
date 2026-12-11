@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-11（批次 3 性能与大库优化落地，含批量 Steam API、VPK 共享缓存、后台串行自动保存与下载状态机收口）
+> - 最近更新：2026-12-11（批次 4 发布与新用户引导落地，版本号升至 `0.8.0`）
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -31,7 +31,7 @@
 - **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方主打 Windows x64，保留跨平台兼容代码作为实验性/社区自编译支持；目标正式版 `0.8.0` 待核心可靠性与性能批次收口后发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
-- **当前版本**：`0.7.3`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
+- **当前版本**：`0.8.0`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
 - **界面语言**：简体中文 + 英文双语 resx（`FireAxe.GUI/Resources/Texts.resx` 英文、`Texts.zh-Hans.resx` 中文），新增文案必须双语同步。
 
 核心功能：
@@ -181,12 +181,13 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - **trim 警告（IL2026/IL2057/IL2072 等）是预期内的**：Newtonsoft 反射序列化、反射绑定、ViewLocator 等在 partial 模式下所在程序集未被裁，风险低；但这正是发布版要真机冒烟（冷启动、绑定更新、主题/语言、设置保存、对话框、剪贴板、DPAPI、下载、拖拽、Push）的原因。无 IL2104。
 - 未采用：单文件压缩（只减落盘、zip 几乎不变，还付启动解压代价）；NativeAOT（Newtonsoft 硬阻断，需先迁 System.Text.Json 源生成）；框架依赖版（要用户装 .NET 10）。冷启动因关 composite 理论上多几十到一两百毫秒现编译，未真机量化，裁剪减负可能抵消。
 
-### 3.4 CI / pre-release 工作流
+### 3.4 CI / pre-release / release 工作流
 
-仓库当前有 **2 个工作流**（`pre-release.yml` 已不再是唯一工作流）：
+仓库当前有 **3 个工作流**：
 
-- `.github/workflows/ci.yml`（`9075767` 新增）：`push` 到 `main` 与 `pull_request` 自动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → `dotnet build FireAxe.GUI --configuration Release` → `dotnet test FireAxe.Core.Tests --configuration Release`（首跑结果待在 GitHub Actions 确认）。
-- `.github/workflows/pre-release.yml`：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → PowerShell 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → `dotnet test FireAxe.Core.Tests -c Release` → 上述 publish → zip → 建 prerelease。
+- `.github/workflows/ci.yml`：`push` 到 `main` 与 `pull_request` 自动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → `dotnet build FireAxe.sln --configuration Release` → `dotnet test FireAxe.Core.Tests --configuration Release` → `win-x64` 单文件裁剪发布干跑与无 `.pdb` 泄漏校验。
+- `.github/workflows/pre-release.yml`：`workflow_dispatch` 手动触发，windows-latest 单 job：checkout（LFS）→ setup-dotnet 10.0.x → 读 `Directory.Build.props` 版本拼 tag `v<版本>-pre.<run_number>` → 测试 → `win-x64` 单文件发布（校验无 `.pdb`）→ zip + `.sha256` 校验文件 → 建 prerelease。
+- `.github/workflows/release.yml`：推送 `v[0-9]+.[0-9]+.[0-9]+` 正式标签触发，校验标签与 `Directory.Build.props` 一致 → 测试 → `win-x64` 单文件发布（校验无 `.pdb`）→ zip + `.sha256` 校验文件 → 创建正式 GitHub Release。
 
 - **经 API/连接器不能创建或修改 `.github/workflows/` 下文件**（403，见 §5.7）；只能给 Hadwin 可粘贴内容走网页 UI，或经他授权用他的 Chrome 操作。删除工作流文件 API 却能成功——删前务必警告。
 - 没有 Actions 状态/日志的连接器工具；查运行结果走 Hadwin 的已登录 Chrome。云端浏览器未登录 GitHub 时私有仓库页面是 404，不要据此断言仓库不存在。
@@ -221,7 +222,8 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - 批 1（`94a3f01`）：选中/hover 背景、启用图标、按钮 hover、弹窗「落定」动画（入 190ms 淡入+0.98→1 缩放、出 130ms），「界面动画」总开关默认开、关则全停（含既有过渡）、实时生效。
 - 批 2（`b59ca4e`）：统一忙碌呼吸点（关动画时静止）、状态栏/工具栏/属性面板/页签/搜索面板/移动条淡入、瓷砖↔网格淡入。列表行不淡入（防回收串状态）；框选时禁用背景过渡（防拖尾与凹角补片错位）。
 - 闪烁三连修（`8318176`/`92220c7`/`907529b`）：根因与修法见 §5.4。属性面板动画另有子开关（默认开，总关时置灰）；面板淡入 `ecde97f` 改渲染线程合成动画治卡顿，待复测。
-- **批次 3（2026-12-11）**：Steam 详情 50 项批量请求 + `WorkshopDetailsBatcher` 同帧攒批 + 压缩/连接池/429 区分不熔断 Key/流式 64 KB 页面探测；`VpkArchiveCache` 跨检查与冲突扫描共享及单值升级冲突扫描；`ISaveable.CaptureAsyncSaveAction` 后台串行防抖自动保存与未变跳过 + 陈旧 `addoninfo` 清理；删除 `_rawImage`、图片 32 MB 限流与缩略图 1h LRU 节流；`DownloadService` 默认 `4×4` 预算、延后并复用 HEAD、`AtomicWriteAllText` 进度与终态不可逆取消收口（全解决方案 Release 构建与 Core 单测全量 150/150 通过）。
+- **批次 4（2026-12-11）**：`WebUriUtils` HTTP/HTTPS 协议白名单与 `CultureLocalizationUtils` 非中英系统语言规范回退；Serilog 单文件 `10 MB` 滚动上限；主菜单/设置/关于「打开日志目录」入口与常见权限/占用/网络异常人话双语解释；浅色主题 `color_success`/`color_warning`/`color_danger` 提升至 WCAG AA；主窗口欢迎引导页、空分组引导卡、搜索无匹配一键清除、游戏路径缺失/无效横幅与 Push 弹窗一键打开设置；纯图标按钮 `ToolTip.Tip`/`AutomationProperties.Name` 与 `Ctrl+O`、`Ctrl+,`、`Enter`、`Alt+Left`、`Shift+Delete` 快捷键；CI 单文件发布干跑、`.sha256` 校验文件与 `release.yml`；版本升至 `0.8.0` 与双语 README/CHANGELOG 收口。
+- **批次 3（2026-12-11，`333a03f`）**：Steam 详情 50 项批量请求 + `WorkshopDetailsBatcher` 同帧攒批 + 压缩/连接池/429 区分不熔断 Key/流式 64 KB 页面探测；`VpkArchiveCache` 跨检查与冲突扫描共享及单值升级冲突扫描；`ISaveable.CaptureAsyncSaveAction` 后台串行防抖自动保存与未变跳过 + 陈旧 `addoninfo` 清理；删除 `_rawImage`、图片 32 MB 限流与缩略图 1h LRU 节流；`DownloadService` 默认 `4×4` 预算、延后并复用 HEAD、`AtomicWriteAllText` 进度与终态不可逆取消收口（全解决方案 Release 构建与 Core 单测全量 150/150 通过）。
 - **批次 2（2026-12-11，`4ef2593`）**：`.addonroot` 严格 `ISerializationBinder` 类型白名单；Push 前先解析 `addonlist.txt`（损坏即隔离并中止防丢手工条目）+ 逐项捕获失败明细 + 原子写；工坊转本地失败逆序回滚；`DestroyWithFileAsync` 删盘失败如实上抛；下载 VPK 校验 `file_size` 与目录头通过后再更新 `.workshop` meta；`async void` `finally` 状态复位与先写新备份再淘汰旧备份；Web 代理修改显示警告横幅与安全释放 `AppMutex` 后一键重启（Core 单测全量 141/141 通过）。
 - **批次 1（2026-12-11，`d2f60af`）**：更新检查、Releases 与仓库链接切换至 `HadwinOFE/Fireaxe-Next`（SemVer 2.0 解析比较，设置新增「检查预发布版更新」开关默认关，About 窗保留 `ktxiaok/FireAxe` 双语上游署名）；新增 `FileSystemUtils.AtomicWriteAllText` 覆盖 `.addonroot`/`.addonrootversion`/`addoninfo-cache.json`/`Settings.json`/工坊 meta/备份/导出，配合损坏隔离备份与有损/高版本覆盖前强制备份、持久化相对路径穿越拦截（`CustomImagePath`、`WorkshopVpkMetaInfo.CurrentFile`）、`ConfirmDanger` 默认焦点改 `No`、检查只读说明与英文路径拼写修正（附 27 项单测）。
 - 全面打磨（2026-12-11，`a783c6a`）：属性面板升级为渲染线程 `220ms` `+7px` 微上浮落定合成动效（`SlideOffsetY` + 零边距宿主 + 同帧 `IsVisible` 脉冲与 `<90ms` 连按防抖）；属性面板预览图增加 `IsImageLoading` 固定槽位加载显影；浏览区拖放遮罩改同帧代次守卫消抖并支持 `150ms` 双程淡入淡出（受总开关联动 `motion_opacity_150`）；`DialogAnimation` 总开关同时覆盖 `SemiPopupAnimations` 弹出菜单动画；全仓清理残留 `Transparent` 按钮底色并统一全站 16/10-12/8 三级圆角、对称菜单间距与分段大圆角动作组。

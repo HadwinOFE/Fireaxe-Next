@@ -33,19 +33,29 @@ jobs:
         run: dotnet test FireAxe.Core.Tests --configuration Release
               
       - name: Publish win-x64
-        run: >
-          dotnet publish FireAxe.GUI
-          --configuration Release
-          --runtime win-x64
-          --self-contained true
-          --property:PublishReadyToRun=true
-          --property:PublishSingleFile=true
-          --output publish/win-x64
-
-      - name: Zip
         shell: pwsh
         run: |
-          Compress-Archive -Path publish/win-x64/* -DestinationPath "FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip"
+          dotnet publish FireAxe.GUI `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --property:PublishReadyToRun=true `
+            --property:PublishSingleFile=true `
+            --output publish/win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pdbs = Get-ChildItem -Path "publish/win-x64" -Filter "*.pdb" -Recurse
+          if ($pdbs) {
+            throw "Unexpected .pdb files found in publish output: $($pdbs.FullName -join ', ')"
+          }
+
+      - name: Package and checksum
+        shell: pwsh
+        run: |
+          $zipName = "FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip"
+          Compress-Archive -Path publish/win-x64/* -DestinationPath $zipName -Force
+          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path $PWD "$zipName.sha256"), "$hash  $zipName`n", $utf8NoBom)
 
       - name: Create pre-release
         uses: softprops/action-gh-release@v2
@@ -56,4 +66,6 @@ jobs:
           body: |
             手动触发的测试构建，基于提交 ${{ github.sha }}。
             下载 zip 解压后运行 FireAxe.exe 测试。
-          files: FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip
+          files: |
+            FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip
+            FireAxe-${{ steps.ver.outputs.version }}-win-x64.zip.sha256

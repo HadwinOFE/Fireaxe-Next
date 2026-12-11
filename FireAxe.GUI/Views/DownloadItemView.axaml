@@ -80,19 +80,25 @@
       <Button
         Grid.Column="0"
         Command="{Binding ResumeCommand}"
-        IsVisible="{Binding IsResumeable}">
+        IsVisible="{Binding IsResumeable}"
+        ToolTip.Tip="{x:Static r:Texts.Resume}"
+        AutomationProperties.Name="{x:Static r:Texts.Resume}">
         <PathIcon Data="{StaticResource icon_play}"/>
       </Button>
       <Button
         Grid.Column="0"
         Command="{Binding PauseCommand}"
-        IsVisible="{Binding IsPauseable}">
+        IsVisible="{Binding IsPauseable}"
+        ToolTip.Tip="{x:Static r:Texts.Pause}"
+        AutomationProperties.Name="{x:Static r:Texts.Pause}">
         <PathIcon Data="{StaticResource icon_pause}"/>
       </Button>
       <Button
         Grid.Column="1"
         Command="{Binding CancelCommand}"
-        IsVisible="{Binding !IsCompleted}">
+        IsVisible="{Binding !IsCompleted}"
+        ToolTip.Tip="{x:Static r:Texts.Cancel}"
+        AutomationProperties.Name="{x:Static r:Texts.Cancel}">
         <PathIcon Data="{StaticResource icon_dismiss}"/>
       </Button>
     </Grid>

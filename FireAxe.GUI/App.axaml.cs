@@ -31,9 +31,15 @@ public partial class App : Application
 
     public App()
     {
-        _documentDirectoryPath = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DocumentDirectoryName);
+        _documentDirectoryPath = GetDocumentDirectoryPath();
         Directory.CreateDirectory(_documentDirectoryPath);
     }
+
+    public static string GetDocumentDirectoryPath()
+        => Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DocumentDirectoryName);
+
+    public static string GetLogDirectoryPath()
+        => Path.Join(GetDocumentDirectoryPath(), "Logs");
 
     //public static new App Current => (App?)Application.Current ?? throw new InvalidOperationException("The App.Current is null.");
 
@@ -143,6 +149,7 @@ public partial class App : Application
                 {
                     appSettings = services.GetRequiredService<AppSettings>();
                 }
+                CultureManager.Instance.SetCurrentCulture(appSettings.Language);
 
                 DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
                 DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);

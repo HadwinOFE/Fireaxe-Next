@@ -1,4 +1,10 @@
-# Unreleased
+# v0.8.0
+- add: welcome onboarding card when no directory is open, empty-group quick-action card with drag-and-drop hints, and a one-click clear button when search/tag filters return no matches
+- add: dismissible warning banner when the game path is missing or invalid, plus a direct "Open Settings" action from the invalid-game-path Push prompt
+- add: "Open Log Directory" entry in Help, Settings, and About (with log path in crash reports), 10 MB per-file Serilog size rolling, and clearer bilingual explanations for symlink privilege, file-in-use, access-denied, and network/proxy errors
+- improve: accessibility names and tooltips on icon-only buttons, menu shortcut labels, and keyboard navigation (`Ctrl+O`, `Ctrl+,`, `Enter` to open selected group, `Alt+Left` to go to parent, `Shift+Delete` for permanent delete)
+- improve: deeper light-theme semantic text colors (`color_success`, `color_warning`, `color_danger`) meeting WCAG AA (>= 4.5:1) contrast
+- fix: restrict `OpenWebsite` to `http://`/`https://` URIs, normalize non-Chinese/English system locales cleanly to English (and Traditional Chinese to `zh-Hans`) to prevent mixed-language UI, and add `win-x64` single-file publish dry run to CI plus `.sha256` checksums and formal `v*` release workflow
 - improve: coalesce Steam workshop detail checks into batches of up to 50 items with HTTP compression, connection pooling, transient 429/5xx backoff (without rejecting valid API keys), and 64 KB streaming page existence checks
 - improve: share a bounded VPK directory cache across validity checks and conflict scans, reduce conflict scan memory allocations, move periodic autosaves to serialized background IO (skipping unchanged saves), bound image reads/thumbnail LRU touches, and tighten DownloadService concurrency and cancellation guards
 - fix: restrict .addonroot deserialization with a strict type allowlist binder, guard Push against corrupted addonlist.txt with atomic writes and per-item failure reporting, roll back failed workshop-to-local conversions, and surface file-deletion errors

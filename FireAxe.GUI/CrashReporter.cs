@@ -14,7 +14,8 @@ public static class CrashReporter
     {
         ArgumentNullException.ThrowIfNull(unhandledException);
 
-        string message = $"{Texts.CrashReporterMessageHeader}\n{unhandledException}";
+        string logNote = Texts.CrashReporterLogDirectoryNote.FormatNoThrow(App.GetLogDirectoryPath());
+        string message = $"{Texts.CrashReporterMessageHeader}\n{logNote}\n\n{unhandledException}";
 
         if (OperatingSystem.IsWindows())
         {

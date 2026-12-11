@@ -1,10 +1,12 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Reactive.Disposables;
 using System.Reactive;
+using System.Reactive.Linq;
 using ReactiveUI.Avalonia;
 using System.Reactive.Disposables.Fluent;
 
@@ -177,8 +179,10 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ShowInvalidGamePathInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, string.Format(Texts.InvalidGamePathMessage, context.Input), Texts.Error);
-            context.SetOutput(Unit.Default);
+            string msg = string.Format(Texts.InvalidGamePathMessage, context.Input);
+            bool openSettings = await CommonMessageBoxes.ConfirmAction(
+                this, msg, Texts.OpenSettings, Texts.Cancel, Texts.Error);
+            context.SetOutput(openSettings);
         }).DisposeWith(disposables);
 
         viewModel.ConfirmDeleteRedundantVpkFilesInteraction.RegisterHandler(async context =>
@@ -316,5 +320,32 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         {
             context.SetOutput(await CommonMessageBoxes.GetWorkshopUpdatePromptReply(this, context.Input));
         }).DisposeWith(disposables);
+    }
+
+    protected override async void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        if (e.Handled || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
+        {
+            if (!vm.IsOpeningDirectory && ((System.Windows.Input.ICommand)vm.OpenDirectoryCommand).CanExecute(null))
+            {
+                e.Handled = true;
+                await vm.OpenDirectoryCommand.Execute();
+            }
+        }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.OemComma)
+        {
+            if (((System.Windows.Input.ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
+            {
+                e.Handled = true;
+                await vm.OpenSettingsWindowCommand.Execute();
+            }
+        }
     }
 }

@@ -112,9 +112,15 @@ internal static class Utils
     {
         ArgumentNullException.ThrowIfNull(url);
 
+        if (!WebUriUtils.TryNormalizeHttpUrl(url, out var safeUrl))
+        {
+            Log.Warning("Blocked opening non-HTTP(S) URL: {Url}", url);
+            return;
+        }
+
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(url)
+            using var process = Process.Start(new ProcessStartInfo(safeUrl)
             {
                 UseShellExecute = true
             });
@@ -123,6 +129,20 @@ internal static class Utils
         {
             Log.Error(ex, "Exception occurred during Utils.OpenWebsite");
         }
+    }
+
+    public static void OpenLogDirectory()
+    {
+        string logDir = App.GetLogDirectoryPath();
+        try
+        {
+            Directory.CreateDirectory(logDir);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Exception occurred during creating log directory: {LogDir}", logDir);
+        }
+        ShowInFileExplorer(logDir, openDir: true);
     }
 
     public static void OpenWorkshopPage(ulong publishedFileId)

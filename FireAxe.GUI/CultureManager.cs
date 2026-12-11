@@ -29,28 +29,20 @@ public sealed class CultureManager
 
     public void SetCurrentCulture(CultureInfo? culture)
     {
-        culture ??= DefaultCulture;
+        var resolved = CultureLocalizationUtils.ResolveSupportedCulture(culture, _defaultCulture);
 
-        CultureInfo.DefaultThreadCurrentCulture = culture;
-        CultureInfo.DefaultThreadCurrentUICulture = culture;
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = resolved;
+        CultureInfo.DefaultThreadCurrentUICulture = resolved;
+        CultureInfo.CurrentCulture = resolved;
+        CultureInfo.CurrentUICulture = resolved;
 
         if (Application.Current is { } app) 
         {
-            SemiTheme.OverrideLocaleResources(app, culture);
-            // Ursa locale keys (1.15.1; re-verify for 2.3.2) are exact zh-CN/en-US/fr-FR/ru-RU,
-            // while the app uses zh-Hans/en; map before overriding.
-            UrsaSemiTheme.OverrideLocaleResources(app, MapToUrsaLocale(culture));
+            var componentLocale = CultureLocalizationUtils.MapToComponentLocale(resolved);
+            SemiTheme.OverrideLocaleResources(app, componentLocale);
+            UrsaSemiTheme.OverrideLocaleResources(app, componentLocale);
         }
     }
 
     public void SetCurrentCulture(string? cultureStr) => SetCurrentCulture(cultureStr is null ? null : new CultureInfo(cultureStr));
-
-    private static CultureInfo MapToUrsaLocale(CultureInfo culture) => culture.TwoLetterISOLanguageName switch
-    {
-        "zh" => new CultureInfo("zh-CN"),
-        "en" => new CultureInfo("en-US"),
-        _ => culture,
-    };
 }

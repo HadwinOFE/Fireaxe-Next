@@ -193,6 +193,10 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
     {
+        this.WhenAnyValue(x => x.IsFileDropImportEnabled)
+            .Subscribe(enabled => viewModel.ShowGuidedEmptyState = enabled)
+            .DisposeWith(disposables);
+
         viewModel.WhenAnyValue(x => x.CurrentGroup)
             .Subscribe(_ => Focus())
             .DisposeWith(disposables);
@@ -1068,20 +1072,36 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
             if (e.KeyModifiers == KeyModifiers.Control)
             {
-                if (e.Key == Key.X)
+                if (e.Key == Key.X && ((System.Windows.Input.ICommand)viewModel.MoveCommand).CanExecute(null))
                 {
                     e.Handled = true;
                     await viewModel.MoveCommand.Execute();
                 }
-                else if (e.Key == Key.V)
+                else if (e.Key == Key.V && ((System.Windows.Input.ICommand)viewModel.MoveHereCommand).CanExecute(null))
                 {
                     e.Handled = true;
                     await viewModel.MoveHereCommand.Execute();
                 }
             }
+            else if (e.KeyModifiers == KeyModifiers.Shift && e.Key == Key.Delete)
+            {
+                if (((System.Windows.Input.ICommand)viewModel.PermanentDeleteCommand).CanExecute(null))
+                {
+                    e.Handled = true;
+                    await viewModel.PermanentDeleteCommand.Execute();
+                }
+            }
+            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left)
+            {
+                if (viewModel.CurrentGroup is not null)
+                {
+                    e.Handled = true;
+                    viewModel.GotoParent();
+                }
+            }
             else if (e.KeyModifiers == KeyModifiers.None)
             {
-                if (e.Key == Key.Delete)
+                if (e.Key == Key.Delete && ((System.Windows.Input.ICommand)viewModel.DeleteCommand).CanExecute(null))
                 {
                     e.Handled = true;
                     await viewModel.DeleteCommand.Execute();
@@ -1092,6 +1112,20 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                     {
                         e.Handled = true;
                         addonNodeView.NameEditingControl.StartEditing();
+                    }
+                }
+                else if (e.Key == Key.Enter
+                    && !(e.Source is Visual sourceVisual && sourceVisual.GetSelfAndVisualAncestors().Any(a => a is Button)))
+                {
+                    if (viewModel.SelectedNode is AddonGroup selectedGroup)
+                    {
+                        e.Handled = true;
+                        viewModel.GotoGroup(selectedGroup);
+                    }
+                    else if (viewModel.SelectedNode is RefAddonNode refAddon && refAddon.ActualSourceAddon is AddonGroup refTargetGroup)
+                    {
+                        e.Handled = true;
+                        viewModel.GotoGroup(refTargetGroup);
                     }
                 }
             }

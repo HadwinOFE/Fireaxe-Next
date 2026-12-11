@@ -12,6 +12,8 @@ namespace FireAxe;
 
 internal sealed class Program
 {
+    internal const long MaxLogFileSizeBytes = 10 * 1024 * 1024;
+
     private static volatile bool s_restartRequested = false;
     private static int s_exited = 0;
 
@@ -22,7 +24,7 @@ internal sealed class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        _ = CultureManager.Instance;
+        CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
         SetupLogger();
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         Log.Information("FireAxe Start (Version: {Version})", AppGlobal.VersionString);
@@ -140,14 +142,15 @@ internal sealed class Program
         // Keep the logs with the rest of the app's data (Documents/FireAxe)
         // instead of the process working directory, which for a single-file
         // build is wherever the user happened to launch the exe from.
-        string logFilePath = Path.Join(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            App.DocumentDirectoryName,
-            "Logs",
-            "Log.txt");
+        string logFilePath = Path.Join(App.GetLogDirectoryPath(), "Log.txt");
         Log.Logger = new LoggerConfiguration()
             .WriteTo.Console()
-            .WriteTo.File(logFilePath, rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)
+            .WriteTo.File(
+                logFilePath,
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 7,
+                fileSizeLimitBytes: MaxLogFileSizeBytes,
+                rollOnFileSizeLimit: true)
             .CreateLogger();
     }
 

@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:FireAxe.ViewModels"
+             xmlns:r="using:FireAxe.Resources"
              mc:Ignorable="d" d:DesignWidth="100" d:DesignHeight="100"
              x:Class="FireAxe.Views.AddonNodeEnableButton"
              x:DataType="vm:AddonNodeSimpleViewModel">
@@ -28,6 +29,8 @@
   <Button
     Name="button"
     Command="{Binding ToggleEnabledCommand}"
+    ToolTip.Tip="{x:Static r:Texts.EnabledOrDisabled}"
+    AutomationProperties.Name="{x:Static r:Texts.EnabledOrDisabled}"
     HorizontalAlignment="Center"
     VerticalAlignment="Center"
     Background="{DynamicResource color_item_transparent}">

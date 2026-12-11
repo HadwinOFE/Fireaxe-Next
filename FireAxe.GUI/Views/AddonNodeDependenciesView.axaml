@@ -35,6 +35,8 @@
               <Button
                 DockPanel.Dock="Right"
                 Command="{Binding Remove}"
+                ToolTip.Tip="{x:Static r:Texts.Remove}"
+                AutomationProperties.Name="{x:Static r:Texts.Remove}"
                 Background="{DynamicResource color_item_transparent}">
                 <PathIcon Data="{StaticResource icon_dismiss}"/>
               </Button>

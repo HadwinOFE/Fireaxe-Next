@@ -1,5 +1,7 @@
 ﻿using FireAxe.Resources;
 using System;
+using System.IO;
+using System.Net.Http;
 
 namespace FireAxe;
 
@@ -50,5 +52,38 @@ public static class ExceptionExplanations
         manager.Register<FileOutOfAddonRootException>((exception, arg) => Texts.FileMustBeInCurrentDirectory);
         manager.Register<AddonListCorruptedException>((exception, arg) =>
             Texts.AddonListCorruptedMessage.FormatNoThrow(exception.AddonListPath, exception.BackupPath ?? exception.AddonListPath));
+        manager.Register<UnauthorizedAccessException>((exception, arg) =>
+        {
+            if (arg is ExceptionExplanationScene.Input)
+            {
+                return null;
+            }
+            return $"{Texts.UnauthorizedAccessExceptionMessage}\n\n{exception.Message}";
+        });
+        manager.Register<IOException>((exception, arg) =>
+        {
+            if (arg is ExceptionExplanationScene.Input)
+            {
+                return null;
+            }
+            int win32Error = exception.HResult & 0xFFFF;
+            if (win32Error == 1314)
+            {
+                return $"{Texts.SymlinkPrivilegeExceptionMessage}\n\n{exception.Message}";
+            }
+            if (win32Error is 32 or 33)
+            {
+                return $"{Texts.FileInUseExceptionMessage}\n\n{exception.Message}";
+            }
+            return null;
+        });
+        manager.Register<HttpRequestException>((exception, arg) =>
+        {
+            if (arg is ExceptionExplanationScene.Input)
+            {
+                return null;
+            }
+            return $"{Texts.NetworkRequestExceptionMessage}\n\n{exception.Message}";
+        });
     }
 }
