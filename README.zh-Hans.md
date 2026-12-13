@@ -13,7 +13,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-F0762B?labelColor=101725" alt="Apache-2.0 许可证"></a>
     <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10">
     <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
-    <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?include_prereleases=true&label=Release&color=68E0CB&labelColor=101725" alt="最新版本"></a>
+    <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725" alt="最新版本"></a>
   </p>
 </div>
 
