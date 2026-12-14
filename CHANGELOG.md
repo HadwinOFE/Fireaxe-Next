@@ -1,3 +1,12 @@
+# v0.8.2
+- Review required Workshop items when adding a mod or checking it from the properties panel. Select missing map parts, reuse existing items across the library, and optionally group new items or link them to the main mod.
+- Check public Workshop pages when dependency data is incomplete. Warn when the list cannot be verified or reaches the limit of 5 levels or 100 items.
+- Send the Steam API key in a request header only to the Steam API over HTTPS, with redirects disabled for these requests.
+- Prevent repeated update requests from starting the same download again, including requests from the update summary and ignored updates list.
+- Choose between toggling groups only and toggling all items recursively. Undo the latest change from the bottom-right notification within 8 seconds.
+- Add icons to 13 property panel actions and left-align the name editor and enable switch.
+- Add hover and keyboard help in English and Simplified Chinese for source badges, group counts, tile virtualization, the Steam API key, file backups, and custom file managers.
+
 # v0.8.1
 - Keep the current library open if the next library cannot be loaded or its original save cannot be backed up before conversion.
 - Protect Settings.json from being overwritten after a read or backup failure, including during shutdown and restart.

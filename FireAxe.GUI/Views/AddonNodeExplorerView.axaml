@@ -620,8 +620,14 @@
 
           <MenuItem Header="{x:Static r:Texts.Enable}" Command="{Binding EnableCommand}"/>
           <MenuItem Header="{x:Static r:Texts.Disable}" Command="{Binding DisableCommand}"/>
-          <MenuItem Header="{x:Static r:Texts.EnableRecursively}" Command="{Binding EnableRecursivelyCommand}"/>
-          <MenuItem Header="{x:Static r:Texts.DisableRecursively}" Command="{Binding DisableRecursivelyCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.EnableRecursively}" IsEnabled="{Binding HasSelection}">
+            <MenuItem Header="{x:Static r:Texts.EnableGroupsOnly}" Command="{Binding EnableGroupsRecursivelyCommand}"/>
+            <MenuItem Header="{x:Static r:Texts.EnableAllItems}" Command="{Binding EnableRecursivelyCommand}"/>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.DisableRecursively}" IsEnabled="{Binding HasSelection}">
+            <MenuItem Header="{x:Static r:Texts.DisableGroupsOnly}" Command="{Binding DisableGroupsRecursivelyCommand}"/>
+            <MenuItem Header="{x:Static r:Texts.DisableAllItems}" Command="{Binding DisableRecursivelyCommand}"/>
+          </MenuItem>
 
           <Separator/>
 
@@ -645,6 +651,24 @@
           </MenuItem>
         </ContextMenu>
       </Border.ContextMenu>
+    </Border>
+
+    <Border Name="recursiveNotice" Grid.Row="2" Grid.ColumnSpan="3" ZIndex="30"
+            IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+            Margin="16" Padding="14,8,8,8" MaxWidth="520" Classes="Card"
+            Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
+            BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
+            BoxShadow="{DynamicResource boxshadow_regular}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Name="recursiveNoticeText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        <Button Name="undoRecursiveButton" Grid.Column="1" Classes="Primary"
+                Content="{x:Static r:Texts.UndoRecursive}" Click="UndoRecursiveChange" VerticalAlignment="Center"/>
+        <Button Grid.Column="2" Classes="Ghost" Padding="6" VerticalAlignment="Center"
+                Click="DismissRecursiveNotice" ToolTip.Tip="{x:Static r:Texts.Dismiss}"
+                AutomationProperties.Name="{x:Static r:Texts.Dismiss}">
+          <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
+        </Button>
+      </Grid>
     </Border>
 
     <GridSplitter

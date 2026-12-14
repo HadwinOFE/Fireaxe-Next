@@ -84,6 +84,9 @@ public class WorkshopVpkAddon : VpkAddon
 
             ClearCaches();
 
+            // An in-flight request for the previous ID cannot supply details
+            // to a dependency repair started for the new ID.
+            _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
             NotifyChanged();
 
@@ -175,6 +178,10 @@ public class WorkshopVpkAddon : VpkAddon
 
     public Task? DownloadCheckTask { get; private set => NotifyAndSetIfChanged(ref field, value); } = null;
 
+    public bool CanRequestUpdate() => IsValid && PublishedFileId.HasValue
+        && DownloadItem is null && DownloadCheckTask is not { IsCompleted: false }
+        && Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
+
     public IDownloadItem? DownloadItem
     {
         get => _download;
@@ -238,11 +245,16 @@ public class WorkshopVpkAddon : VpkAddon
     {
         this.ThrowIfInvalid();
 
+        var id = PublishedFileId;
         var result = await GetOrCreateRawDetailsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
         // The details-cache write is an apply-phase action: it always lands
         // on the root task scheduler, never on a scan/background thread.
         var addonTaskCreator = this.GetValidTaskCreator();
-        await addonTaskCreator.StartNew(self => self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null).ConfigureAwait(false);
+        await addonTaskCreator.StartNew(self =>
+        {
+            if (self.PublishedFileId == id)
+                self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null;
+        }).ConfigureAwait(false);
         return result;
     }
 
@@ -762,41 +774,80 @@ public class WorkshopVpkAddon : VpkAddon
         return await baseTask.ConfigureAwait(false);
     }
 
+    private enum DownloadMode { Check, MissingOnly, Update, Force }
+
+    private ulong _checkingId;
+    private DownloadMode _requestedMode;
+
     public Task CheckDownloadAsync(bool forceDownload = false)
+        => StartDownloadCheck(forceDownload ? DownloadMode.Force : DownloadMode.Check);
+
+    public Task UpdateIfNeededAsync() => StartDownloadCheck(DownloadMode.Update);
+
+    internal Task DownloadMissingAsync(ulong id)
+        => IsValid && Root.IsValid && PublishedFileId == id
+            ? StartDownloadCheck(DownloadMode.MissingOnly) : Task.CompletedTask;
+
+    private Task StartDownloadCheck(DownloadMode mode)
     {
         this.ThrowIfInvalid();
-
-        if (_publishedFileId.HasValue)
+        if (_publishedFileId is not { } id)
         {
-            // NOTE: A completed task counts as no task. The completion
-            // callback that clears DownloadCheckTask runs on the root's task
-            // scheduler and can lag behind callers that awaited the task;
-            // without this, a follow-up call (e.g. the manual download
-            // right after a check) could be handed the stale finished task
-            // and silently do nothing.
-            if (DownloadCheckTask is null || DownloadCheckTask.IsCompleted)
-            {
-                var addonTaskCreator = this.GetValidTaskCreator();
-                var checkTask = RunDownloadCheckTask(_publishedFileId.Value, addonTaskCreator, forceDownload);
-                DownloadCheckTask = checkTask;
-                checkTask.ContinueWith(_ =>
-                {
-                    if (DownloadCheckTask == checkTask)
-                    {
-                        DownloadCheckTask = null;
-                    }
-                }, Root.TaskScheduler);
-            }
+            SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null ? new(this) : null);
+            return Task.CompletedTask;
         }
 
-        WorkshopVpkNotLoadedProblem? vpkNotLoadedProblem = null;
-        if (VpkFilePath is null)
+        // Requests are made on the node's owning thread. Join the whole scan,
+        // including queueing, transfer, validation and application of results.
+        if (DownloadCheckTask is { IsCompleted: false } running)
         {
-            vpkNotLoadedProblem = new(this);
-        }
-        SetProblem(vpkNotLoadedProblem);
+            if (_checkingId != id)
+                return CheckAfterRetargetAsync(running, id, mode);
 
-        return DownloadCheckTask ?? Task.CompletedTask;
+            // Only a check that didn't attempt a transfer may need a second
+            // pass. Never queue a forced retry behind an existing download.
+            if (mode == DownloadMode.Update && _requestedMode is DownloadMode.Check or DownloadMode.MissingOnly)
+                _requestedMode = mode;
+            else if (mode == DownloadMode.MissingOnly && _requestedMode == DownloadMode.Check)
+                _requestedMode = mode;
+            return running;
+        }
+
+        _checkingId = id;
+        _requestedMode = mode;
+        var checkTask = RunDownloadRequestAsync(id, mode);
+        DownloadCheckTask = checkTask;
+        checkTask.ContinueWith(_ =>
+        {
+            if (DownloadCheckTask == checkTask) DownloadCheckTask = null;
+        }, Root.TaskScheduler);
+
+        SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null ? new(this) : null);
+        return checkTask;
+    }
+
+    private async Task CheckAfterRetargetAsync(Task previous, ulong id, DownloadMode mode)
+    {
+        await previous;
+        if (IsValid && Root.IsValid && PublishedFileId == id)
+            await StartDownloadCheck(mode);
+    }
+
+    private async Task RunDownloadRequestAsync(ulong id, DownloadMode mode)
+    {
+        var creator = this.GetValidTaskCreator();
+        while (true)
+        {
+            var decision = await RunDownloadCheckTask(id, creator, mode);
+            if (decision is not { IsCheckOnly: true } || !IsValid || !Root.IsValid || PublishedFileId != id)
+                return;
+
+            // A click during a pure check must still work. A completed,
+            // failed or cancelled transfer never reaches this branch.
+            if (_requestedMode == mode || (_requestedMode == DownloadMode.MissingOnly && !decision.FileMissing))
+                return;
+            mode = _requestedMode;
+        }
     }
 
     protected override void OnCheck(Action<Task> taskSubmitter)
@@ -806,7 +857,7 @@ public class WorkshopVpkAddon : VpkAddon
         taskSubmitter(CheckDownloadAsync());
     }
 
-    private async Task RunDownloadCheckTask(ulong publishedFileId, ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator, bool forceDownload = false)
+    private async Task<WorkshopCheckDecision?> RunDownloadCheckTask(ulong publishedFileId, ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator, DownloadMode mode)
     {
         // B3 scan/apply: take a snapshot on the calling thread, scan in the
         // background (WorkshopCheckScanner), then apply the outcome on the
@@ -823,9 +874,11 @@ public class WorkshopVpkAddon : VpkAddon
                 Path.Join(FullFilePath, MetaInfoFileName),
                 GetImageCacheFilePath(),
                 PublishedFileDetailsCache,
-                IsAutoUpdateActually,
-                Root.IsAutoDownloadOnCheck,
-                forceDownload,
+                // User updates opt into available versions, dependency
+                // repairs only opt into missing files. Neither forces a copy.
+                mode == DownloadMode.Update || (mode != DownloadMode.MissingOnly && IsAutoUpdateActually),
+                mode is DownloadMode.MissingOnly or DownloadMode.Update || Root.IsAutoDownloadOnCheck,
+                mode == DownloadMode.Force,
                 RequestAutoSetName,
                 RequestApplyTagsFromWorkshop);
             var httpClient = Root.HttpClient;
@@ -844,6 +897,7 @@ public class WorkshopVpkAddon : VpkAddon
                     string? dirPath = null;
                     bool hookInvalid = await addonTaskCreator.StartNew(self =>
                     {
+                        if (self.PublishedFileId != publishedFileId) return;
                         blockMove.Current = self.BlockMove();
                         dirPath = self.FullFilePath;
                     }).ConfigureAwait(false);
@@ -856,21 +910,23 @@ public class WorkshopVpkAddon : VpkAddon
                 .ConfigureAwait(false);
             if (outcome is null)
             {
-                // Node went away mid-scan; nothing to apply.
+                // Node went away or changed ID while the move block was released.
                 invalid = true;
-                return;
+                return null;
             }
 
             invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove))
                 .ConfigureAwait(false);
+            return invalid ? null : outcome.Decision;
         }
         catch (OperationCanceledException)
         {
-            return;
+            return null;
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Exception occurred during WorkshopVpkAddon.RunDownloadCheckTask.");
+            return null;
         }
         finally
         {
@@ -937,6 +993,18 @@ public class WorkshopVpkAddon : VpkAddon
 
         switch (outcome.DownloadProblemAction)
         {
+            case WorkshopDownloadProblemAction.Failed:
+                SetProblem(new AddonDownloadFailedProblem(this)
+                {
+                    Url = outcome.FailedDownloadUrl!,
+                    FilePath = outcome.FailedDownloadFilePath!,
+                    Exception = outcome.FailedDownloadException
+                });
+                // A dependency download may have had no prior check to
+                // populate the manual retry button.
+                if (outcome.Decision is { FileMissing: true } or { UpdateAvailable: true })
+                    goto case WorkshopDownloadProblemAction.CheckOnly;
+                break;
             case WorkshopDownloadProblemAction.CheckOnly:
                 if (outcome.Decision is { FileMissing: true })
                 {
@@ -945,8 +1013,7 @@ public class WorkshopVpkAddon : VpkAddon
                 }
                 else
                 {
-                    // pfd is non-null here: CheckOnly is only produced when
-                    // details were available.
+                    // Both check-only and transfer outcomes have details.
                     SetProblem(new AddonUpdateAvailableProblem(this, pfd!.TimeUpdated));
                     InvalidateProblem<AddonDownloadRequiredProblem>();
                 }
@@ -966,14 +1033,6 @@ public class WorkshopVpkAddon : VpkAddon
                 {
                     IgnoredUpdateTimeUpdated = null;
                 }
-                break;
-            case WorkshopDownloadProblemAction.Failed:
-                SetProblem(new AddonDownloadFailedProblem(this)
-                {
-                    Url = outcome.FailedDownloadUrl!,
-                    FilePath = outcome.FailedDownloadFilePath!,
-                    Exception = outcome.FailedDownloadException
-                });
                 break;
             case WorkshopDownloadProblemAction.None:
                 break;

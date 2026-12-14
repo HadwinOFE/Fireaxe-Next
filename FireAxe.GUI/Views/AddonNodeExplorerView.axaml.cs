@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -7,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FireAxe.Resources;
@@ -24,7 +26,7 @@ using System.Reactive.Linq;
 
 namespace FireAxe.Views;
 
-public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplorerViewModel>
+public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplorerViewModel>, Motion.IMotionAware
 {
     public static readonly StyledProperty<bool> IsSingleSelectionEnabledProperty =
         AvaloniaProperty.Register<AddonNodeExplorerView, bool>(nameof(IsSingleSelectionEnabled), defaultValue: false);
@@ -97,6 +99,11 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private int _fileDragGeneration;
     private bool _isFileDropOverlayVisible;
 
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _noticeExitTimer = new();
+    private RecursiveEnableChange? _undoChange;
+    private int _noticeSeconds;
+
     static AddonNodeExplorerView()
     {
         DoubleTappedEvent.AddClassHandler<AddonNodeExplorerView>((x, e) => x.AddonNodeExplorerView_DoubleTapped(e));
@@ -105,6 +112,14 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     public AddonNodeExplorerView()
     {
         InitializeComponent();
+
+        Motion.TrackMotionAware(this);
+        _noticeExitTimer.Tick += (_, _) => HideRecursiveNotice();
+        _noticeTimer.Tick += (_, _) =>
+        {
+            if (--_noticeSeconds <= 0) BeginNoticeExit();
+            else if (_undoChange is not null) UpdateUndoLabel();
+        };
 
         Focusable = true;
 
@@ -191,8 +206,99 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         set => SetValue(IsAddonNodeViewEnabledProperty, value);
     }
 
+    private void ShowRecursiveChange(RecursiveEnableChange change)
+    {
+        if (change.ChangedCount == 0 && _undoChange is not null) return;
+        string text = change.ChangedCount == 0 ? Texts.RecursiveUnchanged :
+            (change.Enabled ? Texts.RecursiveEnabled : Texts.RecursiveDisabled).FormatNoThrow(change.ChangedCount);
+        if (change.ProtectedGroups) text += " " + Texts.RecursiveProtected;
+        ShowRecursiveNotice(text, change.ChangedCount > 0 ? change : null);
+    }
+
+    private void ShowRecursiveNotice(string message, RecursiveEnableChange? change)
+    {
+        _noticeTimer.Stop();
+        _noticeExitTimer.Stop();
+        _undoChange = change;
+        _noticeSeconds = change is null ? 4 : 8;
+        recursiveNoticeText.Text = message;
+        undoRecursiveButton.IsVisible = change is not null;
+        if (change is not null) UpdateUndoLabel();
+        bool replacing = recursiveNotice.IsVisible;
+        recursiveNotice.Transitions = null;
+        recursiveNotice.IsHitTestVisible = true;
+        if (Motion.IsEnabled)
+        {
+            recursiveNotice.Opacity = replacing ? 0.7 : 0;
+            recursiveNotice.RenderTransform = TransformOperations.Parse(replacing ? "translateY(4px)" : "translateY(16px)");
+            recursiveNotice.Transitions = DialogAnimation.CreateTransitions(
+                (TimeSpan)recursiveNotice.FindResource("duration_slow")!, new CubicEaseOut());
+        }
+        recursiveNotice.IsVisible = true;
+        recursiveNotice.Opacity = 1;
+        recursiveNotice.RenderTransform = TransformOperations.Parse("translateY(0px)");
+        _noticeTimer.Start();
+    }
+
+    private void UpdateUndoLabel() => undoRecursiveButton.Content = $"{Texts.UndoRecursive} ({_noticeSeconds})";
+
+    private void UndoRecursiveChange(object? sender, RoutedEventArgs e)
+    {
+        if (_undoChange is not { } change) return;
+        _undoChange = null;
+        int restored = change.Undo();
+        string message = restored == change.ChangedCount
+            ? Texts.RecursiveRestored.FormatNoThrow(restored)
+            : Texts.RecursivePartialUndo.FormatNoThrow(restored, change.ChangedCount - restored);
+        ShowRecursiveNotice(message, null);
+    }
+
+    private void DismissRecursiveNotice(object? sender, RoutedEventArgs e) => BeginNoticeExit();
+
+    private void BeginNoticeExit()
+    {
+        if (!Motion.IsEnabled)
+        {
+            HideRecursiveNotice();
+            return;
+        }
+        if (_noticeExitTimer.IsEnabled) return;
+        _noticeTimer.Stop();
+        _undoChange = null;
+        recursiveNotice.IsHitTestVisible = false;
+        _noticeExitTimer.Interval = (TimeSpan)recursiveNotice.FindResource("duration_normal")!;
+        recursiveNotice.Transitions = DialogAnimation.CreateTransitions(_noticeExitTimer.Interval, new CubicEaseIn());
+        recursiveNotice.Opacity = 0;
+        recursiveNotice.RenderTransform = TransformOperations.Parse("translateY(12px)");
+        _noticeExitTimer.Start();
+    }
+
+    void Motion.IMotionAware.OnMotionSettingChanged(bool enabled)
+    {
+        if (enabled || !recursiveNotice.IsVisible) return;
+        if (_noticeExitTimer.IsEnabled) HideRecursiveNotice();
+        else recursiveNotice.Transitions = null;
+    }
+
+    private void HideRecursiveNotice()
+    {
+        _noticeTimer.Stop();
+        _noticeExitTimer.Stop();
+        _undoChange = null;
+        recursiveNotice.IsVisible = false;
+        recursiveNotice.Transitions = null;
+    }
+
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
     {
+        Observable.Merge<RecursiveEnableChange>(viewModel.EnableGroupsRecursivelyCommand,
+            viewModel.DisableGroupsRecursivelyCommand, viewModel.EnableRecursivelyCommand,
+            viewModel.DisableRecursivelyCommand)
+            .Subscribe(ShowRecursiveChange)
+            .DisposeWith(disposables);
+        viewModel.AddonRoot.RegisterInvalidHandler(HideRecursiveNotice).DisposeWith(disposables);
+        Disposable.Create(HideRecursiveNotice).DisposeWith(disposables);
+
         this.WhenAnyValue(x => x.IsFileDropImportEnabled)
             .Subscribe(enabled => viewModel.ShowGuidedEmptyState = enabled)
             .DisposeWith(disposables);

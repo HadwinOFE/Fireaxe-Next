@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新于 2026-12-14，补充存档保护、保存失败交互与推送回滚。本批对应 `v0.8.1`，尚未发布。
+> - 最近更新于 2026-12-14，对应 `v0.8.2`。新增工坊依赖检查、手动更新去重、分组递归开关与限时撤销、属性面板图标及六项设置说明。
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -13,7 +13,7 @@
 1. [项目概述与当前状态](#1-项目概述与当前状态)
 2. [架构与工作原理](#2-架构与工作原理)
 3. [构建、测试、发布与 CI](#3-构建测试发布与-ci)
-4. [近期已落地工作（2026-12-05 → 12-11）](#4-近期已落地工作2026-12-05--12-11)
+4. [近期已落地工作（2026-12-05 → 12-14）](#4-近期已落地工作2026-12-05--12-14)
 5. [关键坑（根因 + 正确做法）](#5-关键坑根因--正确做法)
 6. [待验证 / 未决 / 已放弃](#6-待验证--未决--已放弃)
 7. [与 Hadwin 协作的规矩](#7-与-hadwin-协作的规矩)
@@ -28,16 +28,16 @@
 
 - **项目名**：FireAxe Next（仓库 HadwinOFE/Fireaxe-Next；Release 发行压缩包内可执行文件名为 `FireAxeNext.exe`，开发编译输出名保持 `FireAxe.exe`，数据目录保留 `Documents/FireAxe/` 以平滑升级）
 - **用途**：开源的《求生之路 2》（Left 4 Dead 2）模组（addon）管理器，Windows 桌面 GUI 工具。
-- **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方正式构建与测试主打 Windows x64（单文件自包含 `FireAxeNext.exe`），保留跨平台兼容代码作为实验性/社区自编译支持；`v0.8.0` 正式版已发布。
+- **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方正式构建与测试主打 Windows x64（单文件自包含 `FireAxeNext.exe`），保留跨平台兼容代码作为实验性/社区自编译支持。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
-- **当前版本**：`0.8.1`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
+- **当前版本**：`0.8.2`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
 - **界面语言**：简体中文 + 英文双语 resx（`FireAxe.GUI/Resources/Texts.resx` 英文、`Texts.zh-Hans.resx` 中文），新增文案必须双语同步。
 
 核心功能：
 
-- 层级「组」管理模组（组即磁盘目录，可嵌套）；启用/禁用、标签、优先级、依赖管理。
-- 创意工坊物品与合集的下载、更新检查（检查只读、下载显式触发，见 §2.4）。
+- 分组与磁盘目录对应，可嵌套。支持标签、优先级、依赖、递归切换分组或全部项目以及 8 秒撤销。
+- 创意工坊物品与合集下载、更新检查、依赖预览与缺失分包补全。同一模组的并发更新请求共享任务，见 §2.4。
 - 本地 VPK 管理与信息显示；VPK 冲突检测；模组问题检测系统（各种 `*Problem`）。
 - 引用模组（`RefAddonNode`，快速切换游玩方案）。
 - 导入/导出（`.addonroot` 存档格式）；拖拽导入 `.vpk` 与压缩包（zip/rar/7z 解压导入）。
@@ -59,13 +59,14 @@
 
 ### 1.3 当前 HEAD 与最近提交
 
-当前版本为 `0.8.1`，包含存档保护、保存失败交互与推送回滚。基线为本地标签 `v0.8.0` 对应的 `f71f6da`。本次仅本地提交，尚未推送或发布。
+本次交接基于 `main` 的 `v0.8.2` 标签。用 `git rev-parse HEAD` 和 `git rev-parse "v0.8.2^{commit}"` 核对当前检出与发布提交。
 
 最近提交（新→旧，细节见 §4）：
 
-| SHA | 内容 |
+| 提交或标签 | 内容 |
 |---|---|
-| `v0.8.1`（本地提交） | 保护存档和设置文件，处理保存失败并在推送异常时恢复链接，新增 13 项回归测试 |
+| `v0.8.2` | 工坊依赖、手动更新去重、递归开关与撤销、属性面板和设置提示。新增 45 项 Core 测试 |
+| `af4b043`（`v0.8.1`） | 合入上游 README 更新。该版本保护存档和设置文件，处理保存失败并在推送异常时恢复链接，新增 13 项回归测试 |
 | `f71f6da`（本地 `tag: v0.8.0`） | 更新交接文档与 CHANGELOG |
 | `c889d6f` | CI / pre-release / release 工作流将单文件发布产物重命名为 `FireAxeNext.exe` 并同步双语文档与单测 |
 | `59abae0` | 全仓对外品牌统一为 `FireAxe Next`（主窗口标题与顶栏、双语 resx、程序集 `Product`/`AssemblyTitle`、HTTP `User-Agent`、日志与崩溃报告器、Release 标题与 `FireAxe-Next-*.zip` 包名）并替换 7 帧透明圆角 Fluent 新图标 `AppLogo.ico` |
@@ -101,9 +102,9 @@
 
 | 项目 | 作用 | 备注 |
 |---|---|---|
-| `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺约 88 个文件、无子目录 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs`；含 `ArchiveVpkExtractor.cs`、`ProtectedSecretStore.cs`、`VpkArchiveCache.cs`、`WorkshopDetailsBatcher.cs` |
+| `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺 96 个 `.cs` 文件 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs`；含 `ArchiveVpkExtractor.cs`、`ProtectedSecretStore.cs`、`VpkArchiveCache.cs`、`WorkshopDetailsBatcher.cs` |
 | `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 25 文件 + 子目录（下） |
-| `FireAxe.Core.Tests/` | xUnit 测试，平铺 17 个 `.cs` 文件（共 201 项测试） | Core 对它 `InternalsVisibleTo` |
+| `FireAxe.Core.Tests/` | xUnit 测试，平铺 21 个 `.cs` 文件（共 246 项测试） | Core 对它 `InternalsVisibleTo` |
 
 GUI 子目录：`ViewModels/`（约 46 文件，`AddonNodeExplorerViewModel.cs`、`MainWindowViewModel.cs` 最大）、`Views/`（约 99 文件，含 `Motion.cs` 动画、`VirtualizingTilePanel.cs` 瓷砖虚拟化、`CommonMessageBoxes.cs` 全部对话框入口、`DialogAnimation.cs`）、`Assets/`（`CommonResources.axaml` 设计令牌、`Icons.axaml`、图标）、`Resources/`（双语 resx）、`ValueConverters/`、`DataTemplates/`（`ViewLocator.cs`）、`MarkupExtensions/`、`ExportedAssets/`（内嵌资源，勿改回旁置文件）。
 
@@ -141,10 +142,14 @@ AddonNode  (抽象基类，AddonNode.cs)
 
 ### 2.4 核心工作流
 
+**工坊手动更新**　属性面板、批量更新、已忽略更新窗口统一调用 `WorkshopVpkAddon.UpdateIfNeededAsync()`。同一节点、同一工坊 ID 共享正在运行的检查和下载任务。只有先前仅检查并标记缺件或更新时，用户请求才会触发后续下载。已尝试传输的任务即使取消或失败，也不会因之前的点击重启。更新要求远端时间戳更新或本地文件缺失；显式 `CheckDownloadAsync(forceDownload: true)` 仍支持同版重下。用户可选的「自动重新下载」定时重试策略独立生效。
+
+**工坊依赖**　确认剪贴板链接、填写 ID 或链接、属性面板「检查工坊依赖」均调用 `WorkshopReview`。普通项目没有声明依赖时沿用单项添加流程，合集仍走原窗口。用户确认后，`WorkshopDependencyPlan` 在全库按工坊 ID 复用节点，仅将新增节点放入可选新组。已有节点保留位置和启用状态。可向主项目追加所选节点的 GUID，保留原有依赖。补下缺失文件时，扫描器复核磁盘元数据，无需升级已安装版本。启动、全库检查、导入与推送不触发依赖解析。
+
 1. **打开与退出**　`MainWindowViewModel` 先在候选 `AddonRoot` 中读档，加载与必要备份均成功后才切换。遇到有损修正或高版本存档，必须保留原始文件副本。复用相同内容的备份也视为成功。设置读取或必要备份失败时，该会话禁止写入 `Settings.json`。切换、关闭、退出与重启通过 `PrepareToLeaveAsync` 等待推送和后台保存，保存失败可重试、取消或明确放弃。默认取消。
 2. **导入**：本地 VPK 放进目录后 Import 生成 `LocalVpkAddon`；工坊填 item id/链接生成 `WorkshopVpkAddon` 并下载；拖拽 `.vpk`/压缩包到主窗口浏览器区亦可（压缩包每包建同名目录、剥单层顶层文件夹、条目路径消毒防穿越）。从 Bandizip 等软件直接拖出的虚拟文件不支持（Hadwin 已接受以拖压缩包覆盖，勿再提原生 OLE 方案）。
 3. **下载**：`DownloadService.cs` 封装 Downloader，并行分块、断点续传、默认 `4` 并发下载 × `4` 分块预算、延后并复用 HEAD、进度/速度上报与终态不可逆取消收口。
-4. **组织与启用**：`AddonGroup.EnableStrategy` 支持 `None/Single/SingleRandom/All`。
+4. **组织与启用**　普通开关沿用原有行为。右键递归启用或禁用分为「仅操作分组」和「全部项目」。`RecursiveEnableChange` 对嵌套选择去重，遇到「唯一 / 随机唯一」按整组切换并保留内部选择。「仅操作分组」跳过会联动模组的「全部」策略开关。资源管理器右下角的通知提供 8 秒单次撤销，后续有改动的递归操作会替换前一条。通知在状态栏上方滑入淡显（200 ms）、滑出淡隐（150 ms），跟随「界面动画」总开关。按节点 GUID、对象、直接父组、启用变更次数和策略核对，跳过不安全的还原。撤销记录不进入存档，切库时释放。
 5. **Push**　`AddonRoot.Push()` 先读 `addonlist.txt` 并计算计划，将旧链接临时改名到同目录的 `.tmp`，再创建新链接并原子替换列表。单项失败且有其他项成功时保留成功项。全部创建失败或列表替换失败时撤回新链接、恢复旧链接。零项计划仍正常取消推送。恢复失败时检查日志中的原路径与暂存路径，勿直接清理暂存链接。进程被强制终止时没有跨进程自动恢复。
 6. **检查（Check）只读**：`AddonRoot.Check()` 对每节点跑 `OnCheck`/`OnPostCheck` 产出 `AddonProblem`。**Check 本身不下载任何文件**：缺文件标「需要下载」、仅有新版本标「存在更新」、详情拿不到标「无法获取详情」；下载由用户手动触发（或默认关闭的「检查时自动下载」设置）。预览图只在本地缓存缺失时拉取。VPK 冲突检测 `AddonConflictUtils.cs` 按全局优先级分组找同名文件冲突，条目清单有缓存（路径+修改时间+大小）。架构 Part B 已把 Check/Import/冲突/工坊检查拆成 scan/apply 两段（`WorkshopCheckScanner.cs`、`ImportScanner.cs` 等），改检查逻辑先看对应 Scanner 与其测试。
 
@@ -170,7 +175,7 @@ dotnet run --project FireAxe.GUI
 dotnet test FireAxe.Core.Tests --configuration Release
 ```
 
-- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）及 Bug 回归测试（`v0.8.1` 共 **201 项**）。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）、工坊依赖、更新请求去重、递归操作与撤销（`v0.8.2` 共 **246 项**）。
 - **v0.8.0 历史验证**：在 Windows 本机 `.NET 10 SDK` 与 GitHub Actions `windows-latest` 下均可直接全量跑通（`188/188` 通过，且通过 16 线程 × 30 轮高并发压测）；若在受限云端/Linux VM 上遇 testhost 挂起，需明说并靠 CI 验证，**禁止声称本地测试通过而实际没跑**。
 - 写测试时对着代码现状写；改不可见重构要加回归测试。
 
@@ -200,15 +205,28 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - `.github/workflows/release.yml`：推送 `v[0-9]+.[0-9]+.[0-9]+` 正式标签触发，校验标签与 `Directory.Build.props` 一致 → 测试 → `win-x64` 单文件发布并重命名为 `FireAxeNext.exe`（校验无 `.pdb`）→ `FireAxe-Next-<版本>-win-x64.zip` + `.sha256` 校验文件 → 创建标题为 `FireAxe Next v<版本>` 的正式 GitHub Release。
 
 - **经 API/连接器不能创建或修改 `.github/workflows/` 下文件**（403，见 §5.7）；只能给 Hadwin 可粘贴内容走网页 UI，或经他授权用他的 Chrome 操作。删除工作流文件 API 却能成功——删前务必警告。
-- 没有 Actions 状态/日志的连接器工具；查运行结果走 Hadwin 的已登录 Chrome。云端浏览器未登录 GitHub 时私有仓库页面是 404，不要据此断言仓库不存在。
+- 推送后按提交 SHA 检查 `push` 事件下的 CI 与 Release，核对正式发布页上的压缩包和校验文件。可用 GitHub 连接器或 `gh run list` / `gh release view`。
 
 ---
 
-## 4. 近期已落地工作（2026-12-05 → 12-11）
+## 4. 近期已落地工作（2026-12-05 → 12-14）
 
 更早的（pre.6–pre.20：列表虚拟化、单文件发布、检查只读化、Steam API Key + DPAPI + 测试门、拖拽/压缩包导入等）见 git 历史与旧版要点已并入 §2/§5，此处不重复。
 
 ### 4.1 功能与修复
+
+#### v0.8.2（2026-12-14）
+
+- 工坊依赖检查支持选择分包、可选分组、追加依赖和复用已有项目。手动更新入口共享任务，防止排队或下载中再次点击导致同一文件重下。工坊请求、限制与凭据处理见 §2.4 和 §5.2。
+- 递归操作可只切换分组或包含模组，右下角通知支持 8 秒内撤销最近一次更改。具体策略和撤销保护见 §2.4。
+- 属性面板的 9 个分段操作按钮（`GroupedAction`）使用 18 px 图标、图文左对齐，4 个辅助按钮（`PropertyAction`）使用 16 px 图标、图文居中。`App.axaml` 的共用模板从按钮 `Tag` 读取几何图形，`Content` 保留本地化文字。检查工坊依赖、添加依赖共用 `icon_dependency_branch`，分别叠加放大镜、加号。名称与启用开关左对齐，仅名称编辑器使用 `NameEditor` 样式。已核对编译后图标资源与 13 个按钮的映射。
+- 设置窗口的显示模组来源徽章、显示分组计数、瓷砖视图虚拟化、Steam API 密钥、文件备份和进程文件自定义共用 `SettingsHelpLabel`。文件备份的问号在开关标签旁，进程文件自定义的问号在分组标题旁。问号悬停 300 ms 或键盘聚焦后显示中英文说明，淡入淡出跟随界面动画。密钥申请链接保留在表单中。已离线检查六项的中英文资源与标签绑定。
+
+#### v0.8.1（2026-12-14）
+
+- 加载或备份失败时保留当前库并保护原文件。保存失败可重试、取消或放弃更改。推送失败时回滚链接并报告部分成功与恢复结果。新增 13 项回归测试，Core 共 201 项。
+
+#### 早期版本
 
 - **#48 工坊转本地**：作者删帖但本地 VPK 还能用的模组，可原地转 `LocalVpkAddon`（同组重建节点、接管旧 GUID、移 VPK、复制预览图为同名关联图、回收 `.workshop` 目录、存档保留 `FormerPublishedFileId` 并在属性面板显示「原项目ID」可复制行）。入口：属性面板按钮、右键「更多」批量转换、问题提示。**不要**把预览图塞进 VPK 做 `addonimage.jpg`（Hadwin 明确拒绝）。
 - **#39 来源徽章 + 分组计数**：工坊模组显示官方 Steam 图标（本地无徽章、引用跟随目标），瓷砖内右下 16px、网格在右侧状态区；分组计数为递归 `(启用/总数)`。两个设置开关：徽章默认开、计数默认关。
@@ -253,6 +271,7 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 - **MSBuild 属性先核对目标框架支持**：`IncludeSymbolsInSingleFile` 在 .NET 5+ 不支持（NETSDK1142），凭旧记忆添加直接打挂 publish。单文件防 PDB：`IncludeNativeLibrariesForSelfExtract` + 条件 `DebugType=none`/`DebugSymbols=false` + csproj 里的 PDB 剥离 Target。
 - **`Directory.Build.props` 只能有恰好一个 PropertyGroup**：工作流 PowerShell `$props.Project.PropertyGroup.Version` 读版本，第二个组使其变数组、产出带尾随空格的非法 tag。条件设置写在该唯一组内元素自身上。**改任何配置文件结构前，先查所有解析它的消费者。**
+- 升版时同步 `FireAxe.Core.Tests/Batch4ReleaseReadinessTests.cs` 中的版本字符串与 `AppVersion` 断言、`CHANGELOG.md`、双语 README 及本文档。
 - **`.gitignore` 的 `*.manifest`**（VS 模板）曾把 `FireAxe.GUI/app.manifest` 挡在仓库外：本地过、CI 报 CS1926。文件本地有、CI 说缺失，先查忽略规则。
 - **`ReadOnlyObservableCollection<T>.CollectionChanged` 是 protected**，直接订阅 CS0112；经 `((INotifyCollectionChanged)collection).CollectionChanged` 订阅，Rx FromEventPattern 的 add/remove 里同样 cast。
 - **Git LFS 指针**：`*.ico/*.png/*.asset` 等是 LFS；非完整克隆里它们只是约 130 字节指针文本，会报图标格式错误（CS7065）。本地构建报此类错先查是不是指针文件。
@@ -265,6 +284,7 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 - **坏 key 熔断**：Steam Web API key 是 32 位十六进制；坏 key 收到 HTML 拒绝页。key 须先在设置里「测试密钥」通过（探针物品 `2121557118`），检查只用 `EffectiveSteamApiKey`；被拒 key 按哈希进程内熔断。改这条链路前先理解测试门，勿绕过。
 - **读操作禁止副作用**：Check 曾静默下载整包 VPK、每检重拉预览图跑满带宽。下载必须显式触发；WeakReference 缓存不能当数据源，检查取新鲜数据、失败才回退缓存；复用缓存任务前先判 `IsCompleted`，否则强制下载标志会被吞。
 - 集合判定与测试样本见 §4.1 #4。
+- **依赖查询**　`WorkshopDependencies.ResolveAsync` 按层去重，最多 5 层、含主项 100 项。仅专用查询传 `includechildren=true`，用 `sortorder` 排序。缺少可信子项信息时读取英文工坊页的 `RequiredItems` 区域，限 512 KiB、并发 3，与 64 KiB 存在性探测分开。截断、不可用或页面无法识别时提示用户核对。密钥测试和带 Key 详情请求逐次设置 `x-webapi-key`，`SteamRequestHandler` 对此类请求限定 Steam API 主机并通过禁用重定向的通道发送。
 
 ### 5.3 DPAPI / 秘密
 
@@ -316,11 +336,12 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ### 6.1 当前发布后跟进事项
 
-- 2026-12-14 本地离线验证完成。Release 构建 0 错误、5 个既有警告，Core 单测 201/201 通过，新增 13 项覆盖加载失败、备份失败、保存决策、真实 Windows 文件锁、部分推送成功与回滚。临时目录另测设置写保护和候选目录读取失败。未运行真实游戏、GUI 交互或发布流程。
-- Hadwin 已反馈本批改动实机验证未发现问题。验证使用升版前的本地 Release 构建，未逐项记录故障注入结果。
+- `v0.8.2` 本地 Release 构建通过，5 个既有警告。Core 246/246 通过，新增工坊依赖 20 项、更新去重 10 项、递归与撤销 15 项。工坊合批测试在详情写入时保留强引用，避免弱缓存被提前回收。
+- Hadwin 已确认重复下载修复与设置提示验收通过。发布包回归可重点抽查多分包地图的添加与复用、仅切换分组后的倒计时撤销、窄属性面板和明暗主题下的图标及说明卡片。
+- `v0.8.1` 实机验证未发现问题。另以临时目录验证设置写保护和候选目录读取失败。
 
 - **批次 1–5 与 UI/动画全量打磨均已由 Hadwin 真机验收通过**，全套 188 项 Core 单测在本地与高并发压测下全部通过，`v0.8.0` 已正式发布。
-- **README 截图待后续择机换新**：`Images/MainWindow.png` 等截图仍为早期版本界面（双语 `README` 已加 `[!NOTE]` 说明 `v0.8.0` 新界面特性），后续若 Hadwin 需要更新展示图时再由真机截图替换。
+- **README 截图** 仍为早期版本，后续有新截图时再同步双语展示图。
 - **冷启动耗时未单独量化**：单文件 `FireAxeNext.exe`（约 89–90 MB）真机运行流畅正常，未做毫秒级冷启动对比基准。
 
 ### 6.2 未决（等 Hadwin 拍板，勿擅自推进）
@@ -366,6 +387,9 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 | 模组/组/引用数据结构、优先级、标签、依赖 | `FireAxe.Core/AddonNode.cs`、`AddonGroup.cs`、`RefAddonNode.cs`、`VpkAddon.cs` |
 | Push、符号链接、addonlist | `FireAxe.Core/AddonRoot.cs` 的 `Push()` |
 | 下载、工坊/合集获取、详情解析与攒批 | `DownloadService.cs`、`WorkshopVpkAddon.cs`、`PublishedFileUtils.cs`、`PublishedFileDetails.cs`、`WorkshopDetailsBatcher.cs` |
+| 工坊依赖与密钥请求 | `WorkshopDependencies.cs`、`WorkshopDependencyPlan.cs`、`SteamRequestHandler.cs`、`ViewModels/WorkshopDependencyViewModel.cs`、`Views/WorkshopDependencyWindow.axaml(.cs)` |
+| 递归开关与撤销通知 | `FireAxe.Core/RecursiveEnableChange.cs`、`AddonNode.cs`、`AddonNodeExplorerViewModel.cs`、`AddonNodeExplorerView.axaml(.cs)` |
+| 属性面板按钮与设置帮助 | `App.axaml`、`Assets/Icons.axaml`、`Views/AddonNodeView.axaml`、`AppSettingsWindow.axaml`、`SettingsHelpLabel.axaml(.cs)` |
 | 检查/导入/冲突扫描与压缩包解压 | `WorkshopCheckScanner.cs`、`ImportScanner.cs`、`AddonConflictUtils.cs`、`ArchiveVpkExtractor.cs` + 对应 Tests |
 | VPK 解析与共享目录缓存 | `VpkUtils.cs`（ValvePak）、`VpkArchiveCache.cs` |
 | 保存格式/字段 | 各 `*Save.cs` + `AddonRoot.cs` 的 Serialize/Deserialize |

@@ -92,24 +92,45 @@
 
           <!--source badge-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.ShowSourceBadge}"
+            AutomationProperties.Name="{x:Static r:Texts.ShowSourceBadge}"
+            AutomationProperties.HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
+            IsChecked="{Binding Settings.IsSourceBadgeVisible}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowSourceBadge}"
+                                   HelpTitle="{x:Static r:Texts.ShowSourceBadgeHelpTitle}"
+                                   HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--group count-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.ShowGroupCount}"
+            AutomationProperties.Name="{x:Static r:Texts.ShowGroupCount}"
+            AutomationProperties.HelpText="{x:Static r:Texts.ShowGroupCountHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsGroupCountVisible}"/>
+            IsChecked="{Binding Settings.IsGroupCountVisible}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowGroupCount}"
+                                   HelpTitle="{x:Static r:Texts.ShowGroupCountHelpTitle}"
+                                   HelpText="{x:Static r:Texts.ShowGroupCountHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--tile virtualization-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.TileVirtualization}"
+            AutomationProperties.Name="{x:Static r:Texts.TileVirtualization}"
+            AutomationProperties.HelpText="{x:Static r:Texts.TileVirtualizationHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsTileVirtualizationEnabled}"/>
+            IsChecked="{Binding Settings.IsTileVirtualizationEnabled}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.TileVirtualization}"
+                                   HelpTitle="{x:Static r:Texts.TileVirtualizationHelpTitle}"
+                                   HelpText="{x:Static r:Texts.TileVirtualizationHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--push success message-->
           <ToggleSwitch
@@ -243,13 +264,20 @@
               placeholder text; typing starts a fresh entry and an empty
               entry preserves the stored key-->
           <TextBox
-            u:FormItem.Label="{x:Static r:Texts.SteamApiKey}"
+            AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
+            AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
             Text="{Binding SteamApiKeyInput}"
             PlaceholderText="{Binding SteamApiKeyPlaceholder}"
             Width="320"
             HorizontalAlignment="Left"
             LostFocus="SteamApiKeyTextBox_LostFocus"
-            KeyDown="SteamApiKeyTextBox_KeyDown"/>
+            KeyDown="SteamApiKeyTextBox_KeyDown">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.SteamApiKey}"
+                                   HelpTitle="{x:Static r:Texts.SteamApiKeyHelpTitle}"
+                                   HelpText="{x:Static r:Texts.SteamApiKeyHelp}"/>
+            </u:FormItem.Label>
+          </TextBox>
           <TextBlock
             u:FormItem.NoLabel="True"
             Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
@@ -274,17 +302,13 @@
             Text="{Binding SteamApiKeyStatusText}"
             TextWrapping="Wrap"
             IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap">
-            <Run Text="{x:Static r:Texts.SteamApiKeyHintBefore}"/>
-            <InlineUIContainer>
-              <HyperlinkButton
-                Content="steamcommunity.com/dev/apikey"
-                NavigateUri="https://steamcommunity.com/dev/apikey"
-                Padding="0"
-                Margin="2, 0"/>
-            </InlineUIContainer>
-            <Run Text="{x:Static r:Texts.SteamApiKeyHintAfter}"/>
-          </TextBlock>
+          <HyperlinkButton
+            u:FormItem.NoLabel="True"
+            HorizontalAlignment="Left"
+            Padding="0"
+            Content="{x:Static r:Texts.GetSteamApiKey}"
+            NavigateUri="https://steamcommunity.com/dev/apikey"
+            ToolTip.Tip="steamcommunity.com/dev/apikey"/>
         </u:FormGroup>
 
         <!--web proxy-->
@@ -369,10 +393,17 @@
         <u:FormGroup Header="{x:Static r:Texts.FileBackup}">
           <!--file backup enablement-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.FileBackup}"
+            AutomationProperties.Name="{x:Static r:Texts.FileBackup}"
+            AutomationProperties.HelpText="{x:Static r:Texts.FileBackupHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsFileBackupEnabled}"/>
+            IsChecked="{Binding Settings.IsFileBackupEnabled}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.FileBackup}"
+                                   HelpTitle="{x:Static r:Texts.FileBackupHelpTitle}"
+                                   HelpText="{x:Static r:Texts.FileBackupHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--max retained backup file count-->
           <u:FormItem
@@ -408,7 +439,12 @@
         </u:FormGroup>
 
         <!--process file customization-->
-        <u:FormGroup Header="{x:Static r:Texts.ProcessFileCustomization}">
+        <u:FormGroup>
+          <u:FormGroup.Header>
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProcessFileCustomization}"
+                                 HelpTitle="{x:Static r:Texts.ProcessFileCustomizationHelpTitle}"
+                                 HelpText="{x:Static r:Texts.ProcessFileCustomizationHelp}"/>
+          </u:FormGroup.Header>
           <!--open directory-->
           <TextBlock
             Text="{x:Static r:Texts.OpenDirectory}"

@@ -23,9 +23,7 @@
         DockPanel.Dock="Left"
         Text="{x:Static r:Texts.SourceColon}"
         VerticalAlignment="Center"/>
-      <StackPanel
-        Orientation="Horizontal"
-        HorizontalAlignment="Right">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" HorizontalAlignment="Right">
         <TextBlock
           Text="{x:Static r:Texts.Empty}"
           Foreground="{DynamicResource color_text_secondary}"
@@ -36,11 +34,13 @@
           DataContext="{Binding SourceViewModel}"
           IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
         </v:AddonRefView>
-        <Control Width="10"/>
         <Button
           Name="setSourceButton"
+          Grid.Column="1"
+          Classes="PropertyAction"
+          Tag="{StaticResource icon_link}"
           Content="{x:Static r:Texts.Set}"/>
-      </StackPanel>
+      </Grid>
     </DockPanel>
 
     <Control Height="10"/>

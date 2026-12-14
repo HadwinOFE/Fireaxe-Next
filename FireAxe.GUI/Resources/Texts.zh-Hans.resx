@@ -277,7 +277,7 @@
     <value>禁用</value>
   </data>
   <data name="DisableRecursively" xml:space="preserve">
-    <value>递归禁用（包括所有子项目）</value>
+    <value>递归禁用</value>
   </data>
   <data name="DontOpenGameAddonsDirectory" xml:space="preserve">
     <value>不要去打开目录“left4dead2/addons”。</value>
@@ -298,7 +298,7 @@
     <value>启用/禁用</value>
   </data>
   <data name="EnableRecursively" xml:space="preserve">
-    <value>递归启用（包括所有子项目）</value>
+    <value>递归启用</value>
   </data>
   <data name="EnableStrategy" xml:space="preserve">
     <value>启用策略</value>
@@ -672,8 +672,22 @@
   <data name="ShowSourceBadge" xml:space="preserve">
     <value>显示模组来源徽章</value>
   </data>
+  <data name="ShowSourceBadgeHelpTitle" xml:space="preserve">
+    <value>Steam 徽章代表什么？</value>
+  </data>
+  <data name="ShowSourceBadgeHelp" xml:space="preserve">
+    <value>开启后，瓷砖和表格视图都会用 Steam 徽章标记创意工坊模组及其引用。本地模组没有徽章。</value>
+  </data>
   <data name="ShowGroupCount" xml:space="preserve">
     <value>显示分组计数</value>
+  </data>
+  <data name="ShowGroupCountHelpTitle" xml:space="preserve">
+    <value>分组计数怎么看？</value>
+  </data>
+  <data name="ShowGroupCountHelp" xml:space="preserve">
+    <value>分组名称旁的数字表示“已启用数/模组总数”，统计范围包括所有子分组中的模组。
+
+例如，(3/5) 表示共 5 个模组，其中 3 个已启用。</value>
   </data>
   <data name="ShowPushSuccessMessage" xml:space="preserve">
     <value>显示推送成功提示</value>
@@ -686,6 +700,14 @@
   </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>瓷砖视图虚拟化</value>
+  </data>
+  <data name="TileVirtualizationHelpTitle" xml:space="preserve">
+    <value>什么是瓷砖视图虚拟化？</value>
+  </data>
+  <data name="TileVirtualizationHelp" xml:space="preserve">
+    <value>开启后，只渲染可见区域及其附近的模组瓷砖，减少内存占用和绘制开销。模组较多时，建议保持开启。
+
+如果瓷砖显示或滚动异常，可以尝试关闭此选项。此设置不影响表格视图。</value>
   </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>创意工坊项目自动更新</value>
@@ -1052,11 +1074,16 @@
   <data name="SteamApiKey" xml:space="preserve">
     <value>Steam API 密钥</value>
   </data>
-  <data name="SteamApiKeyHintBefore" xml:space="preserve">
-    <value>可选。在</value>
+  <data name="SteamApiKeyHelpTitle" xml:space="preserve">
+    <value>为什么要配置 Steam API 密钥？</value>
   </data>
-  <data name="SteamApiKeyHintAfter" xml:space="preserve">
-    <value>免费申请。填入后，被 Steam 接口误报“不存在”的工坊物品也能正常检测更新与下载；留空则使用旧接口。</value>
+  <data name="SteamApiKeyHelp" xml:space="preserve">
+    <value>密钥为可选项。通过 Steam Web API，FireAxe Next 可以直接查询工坊依赖项，减少物品被误报为“不存在”的情况，让更新检查和下载信息获取更可靠。
+
+填写后请点击“测试密钥”，验证通过后才会生效。请勿与他人分享密钥。</value>
+  </data>
+  <data name="GetSteamApiKey" xml:space="preserve">
+    <value>申请 Steam API 密钥</value>
   </data>
   <data name="TestSteamApiKey" xml:space="preserve">
     <value>测试密钥</value>
@@ -1135,6 +1162,14 @@
   </data>
   <data name="FileBackup" xml:space="preserve">
     <value>文件备份</value>
+  </data>
+  <data name="FileBackupHelpTitle" xml:space="preserve">
+    <value>会备份哪些内容？</value>
+  </data>
+  <data name="FileBackupHelp" xml:space="preserve">
+    <value>自动备份当前的 .addonroot 存档，包括分组和模组启用状态。备份不含 VPK 文件本身。
+
+达到设定间隔后，只有存档内容发生变化才会生成新备份。超过保留数量时，优先清理最早的备份。</value>
   </data>
   <data name="AddonRootBackupDirectoryLocationNote" xml:space="preserve">
     <value>备份文件位于“.addonrootdir/backups”。</value>
@@ -1260,6 +1295,14 @@
   </data>
   <data name="ProcessFileCustomization" xml:space="preserve">
     <value>进程文件自定义</value>
+  </data>
+  <data name="ProcessFileCustomizationHelpTitle" xml:space="preserve">
+    <value>如何使用其他文件管理器？</value>
+  </data>
+  <data name="ProcessFileCustomizationHelp" xml:space="preserve">
+    <value>可为“打开目录”和“显示文件”分别填写程序路径和启动参数。全部留空时使用默认文件管理器。
+
+参数中的 {0} 会替换为目标目录或文件的路径。建议写成 "{0}"，以兼容含空格的路径。</value>
   </data>
   <data name="ProcessFileName" xml:space="preserve">
     <value>进程文件名</value>
@@ -1483,5 +1526,107 @@
   </data>
   <data name="AddonListBackupFailed" xml:space="preserve">
     <value>无法读取或备份“{0}”。已中止推送，未更改模组链接。</value>
+  </data>
+  <data name="CheckRequiredItems" xml:space="preserve">
+    <value>检查工坊依赖</value>
+  </data>
+  <data name="RequiredLoading" xml:space="preserve">
+    <value>正在查询工坊依赖…</value>
+  </data>
+  <data name="RequiredSummary" xml:space="preserve">
+    <value>已选 {0} 项 · 预计下载 {1} 项 · {2}</value>
+  </data>
+  <data name="RequiredLimit" xml:space="preserve">
+    <value>已达到 100 项或 5 层上限，请到工坊核对剩余依赖。</value>
+  </data>
+  <data name="RequiredIncomplete" xml:space="preserve">
+    <value>部分依赖无法确认，可重试或点工坊 ID 核对。已识别的可用项目仍可选择。</value>
+  </data>
+  <data name="RequiredHint" xml:space="preserve">
+    <value>只下载缺失文件，保留已有项目的位置和启用状态。点击 ID 可打开工坊页面。</value>
+  </data>
+  <data name="RequiredNone" xml:space="preserve">
+    <value>该工坊项目没有声明依赖。</value>
+  </data>
+  <data name="RequiredMain" xml:space="preserve">
+    <value>主项目</value>
+  </data>
+  <data name="RequiredUnavailable" xml:space="preserve">
+    <value>无法获取或不支持</value>
+  </data>
+  <data name="RequiredNew" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="RequiredDownloading" xml:space="preserve">
+    <value>下载中</value>
+  </data>
+  <data name="RequiredMissing" xml:space="preserve">
+    <value>缺少文件</value>
+  </data>
+  <data name="RequiredUpdate" xml:space="preserve">
+    <value>有更新</value>
+  </data>
+  <data name="RequiredInstalled" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="RequiredDisabled" xml:space="preserve">
+    <value>未启用</value>
+  </data>
+  <data name="RequiredUnknown" xml:space="preserve">
+    <value>依赖未确认</value>
+  </data>
+  <data name="RequiredLocal" xml:space="preserve">
+    <value>存在转为本地的副本</value>
+  </data>
+  <data name="RequiredSelectAll" xml:space="preserve">
+    <value>全选依赖</value>
+  </data>
+  <data name="RequiredSelectNone" xml:space="preserve">
+    <value>清空依赖选择</value>
+  </data>
+  <data name="RequiredGroup" xml:space="preserve">
+    <value>将新增项目放入新分组</value>
+  </data>
+  <data name="RequiredLink" xml:space="preserve">
+    <value>将所选依赖关联到主项目，保留已有依赖关系</value>
+  </data>
+  <data name="RequiredSingle" xml:space="preserve">
+    <value>仅添加主项目</value>
+  </data>
+  <data name="RequiredApply" xml:space="preserve">
+    <value>确认并下载缺失文件</value>
+  </data>
+  <data name="EnableGroupsOnly" xml:space="preserve">
+    <value>仅启用所有分组</value>
+  </data>
+  <data name="DisableGroupsOnly" xml:space="preserve">
+    <value>仅禁用所有分组</value>
+  </data>
+  <data name="EnableAllItems" xml:space="preserve">
+    <value>启用全部项目</value>
+  </data>
+  <data name="DisableAllItems" xml:space="preserve">
+    <value>禁用全部项目</value>
+  </data>
+  <data name="UndoRecursive" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="RecursiveEnabled" xml:space="preserve">
+    <value>已启用 {0} 项。</value>
+  </data>
+  <data name="RecursiveDisabled" xml:space="preserve">
+    <value>已禁用 {0} 项。</value>
+  </data>
+  <data name="RecursiveProtected" xml:space="preserve">
+    <value>已按分组策略保留部分勾选。</value>
+  </data>
+  <data name="RecursiveUnchanged" xml:space="preserve">
+    <value>没有更改。</value>
+  </data>
+  <data name="RecursiveRestored" xml:space="preserve">
+    <value>已恢复 {0} 项。</value>
+  </data>
+  <data name="RecursivePartialUndo" xml:space="preserve">
+    <value>已恢复 {0} 项，跳过后来发生变化的 {1} 项。</value>
   </data>
 </root>

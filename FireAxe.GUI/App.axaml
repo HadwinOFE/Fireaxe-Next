@@ -308,12 +308,39 @@
       <Setter Property="Height" Value="1"/>
       <Setter Property="Background" Value="{DynamicResource color_border}"/>
     </Style>
-    <Style Selector="Button.GroupedAction">
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <!-- Keep localized text as Button.Content (including its accessible name).
+         Tag holds the vector geometry for these property-panel actions. -->
+    <Style Selector="Button.GroupedAction, Button.PropertyAction">
+      <Setter Property="ContentTemplate">
+        <DataTemplate x:DataType="x:String">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <PathIcon Classes="PropertyActionIcon"
+                      VerticalAlignment="Center"
+                      Data="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                      Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
+            <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </Grid>
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="PathIcon.PropertyActionIcon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+    </Style>
+    <Style Selector="Button.PropertyAction">
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.PropertyAction /template/ ContentPresenter PathIcon.PropertyActionIcon">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="Button.GroupedAction">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="MinHeight" Value="36"/>
-      <Setter Property="Padding" Value="12, 8"/>
+      <Setter Property="Padding" Value="14, 8"/>
       <Setter Property="CornerRadius" Value="0"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>

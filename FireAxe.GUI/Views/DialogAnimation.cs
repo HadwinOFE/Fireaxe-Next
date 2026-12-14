@@ -213,7 +213,7 @@ public static class DialogAnimation
         };
     }
 
-    private static Transitions CreateTransitions(TimeSpan duration, Easing easing)
+    internal static Transitions CreateTransitions(TimeSpan duration, Easing easing)
     {
         return new Transitions
         {

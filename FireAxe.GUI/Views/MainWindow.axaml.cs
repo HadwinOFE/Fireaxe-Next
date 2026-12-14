@@ -272,6 +272,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         })
         .DisposeWith(disposables);
 
+        viewModel.ReviewDependenciesInteraction.RegisterHandler(async context =>
+        {
+            context.SetOutput(await WorkshopDependencyWindow.ReviewAsync(this, context.Input));
+        }).DisposeWith(disposables);
+
         viewModel.ShowAutoDetectWorkshopItemLinkDialogInteraction.RegisterHandler(async (context) =>
         {
             var link = context.Input;

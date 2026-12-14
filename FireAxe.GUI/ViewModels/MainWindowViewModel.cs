@@ -602,6 +602,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<string, bool> ShowAutoDetectWorkshopItemLinkDialogInteraction { get; } = new();
 
+    public Interaction<WorkshopReview, WorkshopChoice> ReviewDependenciesInteraction { get; } = new();
+
     public Interaction<string, bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
 
     public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
@@ -882,7 +884,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         switch (reply)
         {
             case WorkshopUpdatePromptReply.UpdateAll:
-                // Two-step manual download per item, started together;
                 // DownloadService limits the actual downloads. Failures
                 // only leave their problem marks, no second prompt.
                 await Task.WhenAll(candidates.Select(UpdateWorkshopAddonAsync));
@@ -913,13 +914,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         try
         {
-            // Same two steps as the property panel's manual download: wait
-            // out any running check first, then force the download.
-            await addon.CheckDownloadAsync();
-            if (addon.IsValid)
-            {
-                await addon.CheckDownloadAsync(forceDownload: true);
-            }
+            await addon.UpdateIfNeededAsync();
         }
         catch (Exception ex)
         {
@@ -1082,37 +1077,25 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 {
                     if (PublishedFileUtils.TryParsePublishedFileIdLink(clipboardText, out var id))
                     {
-                        bool confirm = await ShowAutoDetectWorkshopItemLinkDialogInteraction.Handle(clipboardText);
-                        if (confirm)
+                        var root = explorerViewModel.AddonRoot;
+                        var parent = explorerViewModel.CurrentGroup;
+                        bool Current() => explorerViewModel.IsValid && AddonNodeExplorerViewModel == explorerViewModel
+                            && _addonRoot == root && explorerViewModel.CurrentGroup == parent;
+                        if (!await ShowAutoDetectWorkshopItemLinkDialogInteraction.Handle(clipboardText) || !Current()) return;
+                        try
                         {
-                            // A collection link looks like an item link;
-                            // route it to the collection flow instead of
-                            // creating a single node that would download
-                            // a preview image as a fake VPK (#4).
-                            bool isCollection = false;
-                            if (_addonRoot is { } root)
-                            {
-                                try
-                                {
-                                    var details = await PublishedFileUtils.GetPublishedFileDetailsAsync(id, root.HttpClient, root.SteamApiKey, CancellationToken.None);
-                                    isCollection = details.IsSucceeded && details.Content.IsCollection;
-                                }
-                                catch (Exception)
-                                {
-                                    // Detection failed: fall through to the
-                                    // single-item path; the check-time
-                                    // guard still prevents a fake download.
-                                }
-                            }
-                            if (isCollection)
-                            {
+                            var result = await WorkshopReview.RunAsync(root, parent, id, null, false,
+                                ReviewDependenciesInteraction, Current, CancellationToken.None);
+                            if (result.Choice == WorkshopChoice.Collection)
                                 await explorerViewModel.OpenNewWorkshopCollectionAsync(id.ToString());
-                            }
-                            else
-                            {
-                                var addon = explorerViewModel.NewWorkshopAddon();
-                                addon.PublishedFileId = id;
-                            }
+                            else if (result.Choice == WorkshopChoice.Single)
+                                explorerViewModel.NewWorkshopAddon().PublishedFileId = id;
+                            else if (result.Main is { } main)
+                                explorerViewModel.GotoNode(main);
+                        }
+                        catch (Exception ex)
+                        {
+                            if (Current()) await ShowExceptionInteraction.Handle(ex);
                         }
                     }
                 }

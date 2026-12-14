@@ -122,7 +122,9 @@ internal static class WorkshopCheckScanner
                 needDownload = true;
                 fileMissing = true;
             }
-            if (metaInfo.TimeUpdated != detailsTimeUpdated)
+            // A stale response (or an omitted timestamp, parsed as zero)
+            // must not turn an installed version into an update candidate.
+            if (detailsTimeUpdated > metaInfo.TimeUpdated)
             {
                 updateAvailable = true;
                 if (isAutoUpdateActually)
@@ -137,9 +139,8 @@ internal static class WorkshopCheckScanner
             }
         }
 
-        // A manual download always downloads the current version when the
-        // details are available (it also repairs a corrupt local file); a
-        // plain check only marks the item.
+        // Only an explicit force request may re-download the same version
+        // (e.g. to repair a corrupt local file).
         bool shouldDownload = forceDownload || needDownload;
 
         // Check-only mode: report the state instead of silently
@@ -416,6 +417,10 @@ internal static class WorkshopCheckScanner
                             failedDownloadFilePath = downloadFilePath;
                             failedDownloadException = validationError;
                         }
+                    }
+                    else if (status == DownloadStatus.Cancelled && (decision.FileMissing || decision.UpdateAvailable))
+                    {
+                        downloadProblemAction = WorkshopDownloadProblemAction.CheckOnly;
                     }
                     else if (status == DownloadStatus.Failed)
                     {

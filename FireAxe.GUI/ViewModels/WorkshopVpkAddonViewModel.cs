@@ -48,6 +48,12 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             })
             .ToProperty(this, nameof(WorkshopTagsString));
 
+        CheckDependenciesCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            if (Addon is { PublishedFileId: { } id } node)
+                await AssignItemIdAsync(node, id, recheck: true);
+        }, this.WhenAnyValue(x => x.ItemId).Select(value => value.Length > 0));
+
         ApplyTagsFromWorkshopCommand = ReactiveCommand.Create(() =>
         {
             var addon = Addon;
@@ -61,18 +67,9 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         });
         DownloadCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            var addon = Addon;
-            if (addon == null)
-            {
-                return;
-            }
-
-            // If a check is already running for this item, wait for it to
-            // finish first; otherwise the forced download would be dropped
-            // by the running-task guard and the click would do nothing.
-            await addon.CheckDownloadAsync();
-            await addon.CheckDownloadAsync(forceDownload: true);
-        });
+            if (Addon is { } addon && addon.CanRequestUpdate())
+                await addon.UpdateIfNeededAsync();
+        }, this.WhenAnyValue(x => x.HasPendingDownload));
         DeleteRedundantVpkFilesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             var addon = Addon;
@@ -188,44 +185,48 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         }
     }
 
-    private async System.Threading.Tasks.Task AssignItemIdAsync(WorkshopVpkAddon addon, ulong id)
+    private CancellationTokenSource? _review;
+    internal void CancelReview() => _review?.Cancel();
+    public Interaction<WorkshopReview, WorkshopChoice> ReviewDependenciesInteraction { get; } = new();
+    public ReactiveCommand<RxVoid, RxVoid> CheckDependenciesCommand { get; }
+
+    private async System.Threading.Tasks.Task AssignItemIdAsync(WorkshopVpkAddon addon, ulong id, bool recheck = false)
     {
-        bool isCollection = false;
+        _review?.Cancel();
+        using var request = new CancellationTokenSource();
+        _review = request;
+        var parent = addon.Group;
+        var original = addon.PublishedFileId;
+        bool Current() => _review == request && addon.IsValid && Addon == addon
+            && addon.Group == parent && original == addon.PublishedFileId;
         try
         {
-            var details = await PublishedFileUtils.GetPublishedFileDetailsAsync(id, addon.Root.HttpClient, addon.Root.SteamApiKey, System.Threading.CancellationToken.None);
-            isCollection = details.IsSucceeded && details.Content.IsCollection;
-        }
-        catch (System.Exception)
-        {
-            // Detection failed: assign as before.
-        }
-
-        if (!addon.IsValid)
-        {
-            return;
-        }
-        if (isCollection)
-        {
-            try
-            {
+            var result = await WorkshopReview.RunAsync(addon.Root, parent, id, addon, recheck,
+                ReviewDependenciesInteraction, Current, request.Token);
+            if (result.Choice == WorkshopChoice.Collection)
                 await RouteToCollectionInteraction.Handle(id);
-            }
-            catch (System.Exception)
-            {
-                // No handler (section view gone): leave the node as is.
-            }
-            return;
+            else if (result.Choice == WorkshopChoice.Single)
+                addon.PublishedFileId = id;
         }
-        addon.PublishedFileId = id;
+        catch (Exception ex)
+        {
+            if (!request.IsCancellationRequested && Current()) await ShowExceptionInteraction.Handle(ex);
+        }
+        finally
+        {
+            if (_review == request)
+            {
+                _review = null;
+                this.RaisePropertyChanged(nameof(ItemId));
+            }
+        }
     }
 
     public string DisplayItemId => _displayItemId.Value;
 
     public string WorkshopTagsString => _workshopTagsString.Value;
 
-    // True while the item is marked as needing a download (missing file or
-    // update available); the download button is only shown then.
+    // Hide the action throughout queueing, transfer and validation.
     public bool HasPendingDownload
     {
         get => _hasPendingDownload;
@@ -286,9 +287,11 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
         void UpdateHasPendingDownload()
         {
-            HasPendingDownload = addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
+            HasPendingDownload = addon.CanRequestUpdate();
         }
-        UpdateHasPendingDownload();
+        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem)
+            .Subscribe(_ => UpdateHasPendingDownload())
+            .DisposeWith(disposables);
         // NOTE: Problems is a ReadOnlyObservableCollection, whose
         // CollectionChanged event is only accessible through the
         // INotifyCollectionChanged interface.
@@ -320,6 +323,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
     protected override void OnNullAddon()
     {
+        _review?.Cancel();
         base.OnNullAddon();
 
         this.RaisePropertyChanged(nameof(ItemId));

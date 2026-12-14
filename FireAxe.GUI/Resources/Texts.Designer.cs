@@ -1055,7 +1055,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Disable Recursively (including all subitems).
+        ///   Looks up a localized string similar to Disable recursively.
         /// </summary>
         public static string DisableRecursively {
             get {
@@ -1091,20 +1091,47 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Optional. Get a free key at.
+        ///   Looks up a localized string similar to Why use a Steam API key?.
         /// </summary>
-        public static string SteamApiKeyHintBefore {
+        public static string SteamApiKeyHelpTitle {
             get {
-                return ResourceManager.GetString("SteamApiKeyHintBefore", resourceCulture);
+                return ResourceManager.GetString("SteamApiKeyHelpTitle", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to . With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API..
+        ///   Looks up a localized string similar to A key is optional. It lets FireAxe Next query Workshop dependencies directly through the Steam Web API.
         /// </summary>
-        public static string SteamApiKeyHintAfter {
+        public static string SteamApiKeyHelp {
             get {
-                return ResourceManager.GetString("SteamApiKeyHintAfter", resourceCulture);
+                return ResourceManager.GetString("SteamApiKeyHelp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Get a Steam API key.
+        /// </summary>
+        public static string GetSteamApiKey {
+            get {
+                return ResourceManager.GetString("GetSteamApiKey", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What is tile view virtualization?.
+        /// </summary>
+        public static string TileVirtualizationHelpTitle {
+            get {
+                return ResourceManager.GetString("TileVirtualizationHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Only tiles in or near the visible area are rendered.
+        /// </summary>
+        public static string TileVirtualizationHelp {
+            get {
+                return ResourceManager.GetString("TileVirtualizationHelp", resourceCulture);
             }
         }
 
@@ -1343,7 +1370,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Enable Recursively (including all subitems).
+        ///   Looks up a localized string similar to Enable recursively.
         /// </summary>
         public static string EnableRecursively {
             get {
@@ -1664,6 +1691,24 @@ namespace FireAxe.Resources {
         public static string FileBackup {
             get {
                 return ResourceManager.GetString("FileBackup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What gets backed up?
+        /// </summary>
+        public static string FileBackupHelpTitle {
+            get {
+                return ResourceManager.GetString("FileBackupHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to FireAxe backs up the current .addonroot file, including groups and mod enablement settings.
+        /// </summary>
+        public static string FileBackupHelp {
+            get {
+                return ResourceManager.GetString("FileBackupHelp", resourceCulture);
             }
         }
         
@@ -2712,6 +2757,24 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("ProcessFileCustomization", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to How do I use a different file manager?
+        /// </summary>
+        public static string ProcessFileCustomizationHelpTitle {
+            get {
+                return ResourceManager.GetString("ProcessFileCustomizationHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to For Open Directory or Show File, enter the program path and its arguments.
+        /// </summary>
+        public static string ProcessFileCustomizationHelp {
+            get {
+                return ResourceManager.GetString("ProcessFileCustomizationHelp", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Process File Name.
@@ -3440,11 +3503,47 @@ namespace FireAxe.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to What does the Steam badge mean?
+        /// </summary>
+        public static string ShowSourceBadgeHelpTitle {
+            get {
+                return ResourceManager.GetString("ShowSourceBadgeHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The Steam badge identifies Workshop mods and references to them in both tile and grid views.
+        /// </summary>
+        public static string ShowSourceBadgeHelp {
+            get {
+                return ResourceManager.GetString("ShowSourceBadgeHelp", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show Group Count.
         /// </summary>
         public static string ShowGroupCount {
             get {
                 return ResourceManager.GetString("ShowGroupCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to How do I read the group count?
+        /// </summary>
+        public static string ShowGroupCountHelpTitle {
+            get {
+                return ResourceManager.GetString("ShowGroupCountHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The first number shows how many mods are enabled.
+        /// </summary>
+        public static string ShowGroupCountHelp {
+            get {
+                return ResourceManager.GetString("ShowGroupCountHelp", resourceCulture);
             }
         }
 
@@ -4036,6 +4135,210 @@ namespace FireAxe.Resources {
         public static string AddonListBackupFailed {
             get {
                 return ResourceManager.GetString("AddonListBackupFailed", resourceCulture);
+            }
+        }
+
+        public static string CheckRequiredItems {
+            get {
+                return ResourceManager.GetString("CheckRequiredItems", resourceCulture);
+            }
+        }
+
+        public static string RequiredLoading {
+            get {
+                return ResourceManager.GetString("RequiredLoading", resourceCulture);
+            }
+        }
+
+        public static string RequiredSummary {
+            get {
+                return ResourceManager.GetString("RequiredSummary", resourceCulture);
+            }
+        }
+
+        public static string RequiredLimit {
+            get {
+                return ResourceManager.GetString("RequiredLimit", resourceCulture);
+            }
+        }
+
+        public static string RequiredIncomplete {
+            get {
+                return ResourceManager.GetString("RequiredIncomplete", resourceCulture);
+            }
+        }
+
+        public static string RequiredHint {
+            get {
+                return ResourceManager.GetString("RequiredHint", resourceCulture);
+            }
+        }
+
+        public static string RequiredNone {
+            get {
+                return ResourceManager.GetString("RequiredNone", resourceCulture);
+            }
+        }
+
+        public static string RequiredMain {
+            get {
+                return ResourceManager.GetString("RequiredMain", resourceCulture);
+            }
+        }
+
+        public static string RequiredUnavailable {
+            get {
+                return ResourceManager.GetString("RequiredUnavailable", resourceCulture);
+            }
+        }
+
+        public static string RequiredNew {
+            get {
+                return ResourceManager.GetString("RequiredNew", resourceCulture);
+            }
+        }
+
+        public static string RequiredDownloading {
+            get {
+                return ResourceManager.GetString("RequiredDownloading", resourceCulture);
+            }
+        }
+
+        public static string RequiredMissing {
+            get {
+                return ResourceManager.GetString("RequiredMissing", resourceCulture);
+            }
+        }
+
+        public static string RequiredUpdate {
+            get {
+                return ResourceManager.GetString("RequiredUpdate", resourceCulture);
+            }
+        }
+
+        public static string RequiredInstalled {
+            get {
+                return ResourceManager.GetString("RequiredInstalled", resourceCulture);
+            }
+        }
+
+        public static string RequiredDisabled {
+            get {
+                return ResourceManager.GetString("RequiredDisabled", resourceCulture);
+            }
+        }
+
+        public static string RequiredUnknown {
+            get {
+                return ResourceManager.GetString("RequiredUnknown", resourceCulture);
+            }
+        }
+
+        public static string RequiredLocal {
+            get {
+                return ResourceManager.GetString("RequiredLocal", resourceCulture);
+            }
+        }
+
+        public static string RequiredSelectAll {
+            get {
+                return ResourceManager.GetString("RequiredSelectAll", resourceCulture);
+            }
+        }
+
+        public static string RequiredSelectNone {
+            get {
+                return ResourceManager.GetString("RequiredSelectNone", resourceCulture);
+            }
+        }
+
+        public static string RequiredGroup {
+            get {
+                return ResourceManager.GetString("RequiredGroup", resourceCulture);
+            }
+        }
+
+        public static string RequiredLink {
+            get {
+                return ResourceManager.GetString("RequiredLink", resourceCulture);
+            }
+        }
+
+        public static string RequiredSingle {
+            get {
+                return ResourceManager.GetString("RequiredSingle", resourceCulture);
+            }
+        }
+
+        public static string RequiredApply {
+            get {
+                return ResourceManager.GetString("RequiredApply", resourceCulture);
+            }
+        }
+
+        public static string EnableGroupsOnly {
+            get {
+                return ResourceManager.GetString("EnableGroupsOnly", resourceCulture);
+            }
+        }
+
+        public static string DisableGroupsOnly {
+            get {
+                return ResourceManager.GetString("DisableGroupsOnly", resourceCulture);
+            }
+        }
+
+        public static string EnableAllItems {
+            get {
+                return ResourceManager.GetString("EnableAllItems", resourceCulture);
+            }
+        }
+
+        public static string DisableAllItems {
+            get {
+                return ResourceManager.GetString("DisableAllItems", resourceCulture);
+            }
+        }
+
+        public static string UndoRecursive {
+            get {
+                return ResourceManager.GetString("UndoRecursive", resourceCulture);
+            }
+        }
+
+        public static string RecursiveEnabled {
+            get {
+                return ResourceManager.GetString("RecursiveEnabled", resourceCulture);
+            }
+        }
+
+        public static string RecursiveDisabled {
+            get {
+                return ResourceManager.GetString("RecursiveDisabled", resourceCulture);
+            }
+        }
+
+        public static string RecursiveProtected {
+            get {
+                return ResourceManager.GetString("RecursiveProtected", resourceCulture);
+            }
+        }
+
+        public static string RecursiveUnchanged {
+            get {
+                return ResourceManager.GetString("RecursiveUnchanged", resourceCulture);
+            }
+        }
+
+        public static string RecursiveRestored {
+            get {
+                return ResourceManager.GetString("RecursiveRestored", resourceCulture);
+            }
+        }
+
+        public static string RecursivePartialUndo {
+            get {
+                return ResourceManager.GetString("RecursivePartialUndo", resourceCulture);
             }
         }
     }

@@ -45,7 +45,8 @@ public static class PublishedFileUtils
         IEnumerable<ulong> publishedFileIds,
         HttpClient httpClient,
         string? steamApiKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeChildren = false)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -67,7 +68,7 @@ public static class PublishedFileUtils
                 // details (including file_url and time_updated) for items that
                 // the legacy keyless endpoint wrongly reports as not found
                 // (see ktxiaok/FireAxe issue #21).
-                var keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken).ConfigureAwait(false);
+                var keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
                 foreach (var (id, parsed) in keyResults)
                 {
                     parsedById[id] = parsed;
@@ -173,18 +174,25 @@ public static class PublishedFileUtils
         }
     }
 
+    private static HttpRequestMessage CreateKeyedRequest(string url, string key)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("x-webapi-key", key);
+        return request;
+    }
+
     private static async Task<Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>> FetchBatchDetailsWithApiKeyAsync(
         IReadOnlyList<ulong> publishedFileIds,
         string steamApiKey,
         HttpClient httpClient,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeChildren)
     {
         try
         {
             var urlBuilder = new StringBuilder(256);
-            urlBuilder.Append("https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key=");
-            urlBuilder.Append(Uri.EscapeDataString(steamApiKey));
-            urlBuilder.Append("&includetags=true");
+            urlBuilder.Append("https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?includetags=true");
+            if (includeChildren) urlBuilder.Append("&includechildren=true");
             for (int i = 0; i < publishedFileIds.Count; i++)
             {
                 urlBuilder.Append("&publishedfileids[").Append(i).Append("]=").Append(publishedFileIds[i]);
@@ -193,7 +201,7 @@ public static class PublishedFileUtils
 
             using var response = await SendWithTransientRetryAsync(
                 httpClient,
-                () => new HttpRequestMessage(HttpMethod.Get, url),
+                () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
                 cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -217,8 +225,7 @@ public static class PublishedFileUtils
             var parsed = ParseBatchDetailsResponse(responseContentStr, publishedFileIds);
             if (parsed.Count == 0 && publishedFileIds.Count > 0)
             {
-                string preview = responseContentStr.Length <= 400 ? responseContentStr : responseContentStr[..400];
-                Log.Information("GetDetails via Steam API key returned no usable details for batch ({Count} items); response preview: {ResponsePreview}", publishedFileIds.Count, preview);
+                Log.Information("GetDetails via Steam API key returned no usable details for batch ({Count} items).", publishedFileIds.Count);
             }
             return parsed;
         }
@@ -228,7 +235,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(FetchBatchDetailsWithApiKeyAsync)}.");
+            Log.Warning("Steam keyed details request failed ({ErrorType}).", ex.GetType().Name);
             return [];
         }
     }
@@ -382,6 +389,21 @@ public static class PublishedFileUtils
                             content = element.ToObject<PublishedFileDetails>();
                         }
                     }
+                    if (content is not null)
+                    {
+                        content.HasGameId = consumerAppIdToken is not null;
+                        if (int.TryParse(element["num_children"]?.ToString(), out int count))
+                            content.ChildCount = count;
+                        if (!content.IsCollection && element["children"] is JArray children)
+                        {
+                            content.ChildIds = children.OfType<JObject>()
+                                .Where(child => child["file_type"]?.ToString() is null or "0")
+                                .OrderBy(child => int.TryParse(child["sortorder"]?.ToString(), out int order) ? order : int.MaxValue)
+                                .Select(child => ulong.TryParse(child["publishedfileid"]?.ToString(), out ulong id) ? id : 0)
+                                .Where(id => id > 0).Distinct().ToArray();
+                            content.ChildCount ??= children.Count;
+                        }
+                    }
                 }
                 else
                 {
@@ -452,7 +474,7 @@ public static class PublishedFileUtils
         }
     }
 
-    internal static async Task<byte[]?> DownloadImageBytesAsync(
+    public static async Task<byte[]?> DownloadImageBytesAsync(
         HttpClient httpClient,
         string? imageUrl,
         CancellationToken cancellationToken,
@@ -557,8 +579,9 @@ public static class PublishedFileUtils
         }
         try
         {
-            string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?key={Uri.EscapeDataString(key)}&publishedfileids[0]={SteamApiKeyTestPublishedFileId}&includetags=true";
-            using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            string url = $"https://api.steampowered.com/IPublishedFileService/GetDetails/v1/?publishedfileids[0]={SteamApiKeyTestPublishedFileId}&includetags=true";
+            using var request = CreateKeyedRequest(url, key);
+            using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 Log.Information("Steam API key test failed with HTTP status {StatusCode}.", (int)response.StatusCode);
@@ -576,7 +599,7 @@ public static class PublishedFileUtils
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(TestSteamApiKeyAsync)} while parsing the response.");
+                Log.Warning("Steam key test response parsing failed ({ErrorType}).", ex.GetType().Name);
                 return SteamApiKeyTestResult.Inconclusive;
             }
             return content is not null ? SteamApiKeyTestResult.Valid : SteamApiKeyTestResult.Inconclusive;
@@ -587,7 +610,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(TestSteamApiKeyAsync)}.");
+            Log.Warning("Steam key test failed ({ErrorType}).", ex.GetType().Name);
             return SteamApiKeyTestResult.NetworkError;
         }
     }

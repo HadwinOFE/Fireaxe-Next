@@ -208,8 +208,13 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         EnableCommand = ReactiveCommand.Create(() => SetSelectionEnabled(true), this.WhenAnyValue(x => x.HasSelection));
         DisableCommand = ReactiveCommand.Create(() => SetSelectionEnabled(false), this.WhenAnyValue(x => x.HasSelection));
-        EnableRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(true), this.WhenAnyValue(x => x.HasSelection));
-        DisableRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(false), this.WhenAnyValue(x => x.HasSelection));
+        var hasGroups = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
+            .Select(_ => SelectedNodes.Any(node => node is AddonGroup));
+        var hasSelection = this.WhenAnyValue(x => x.HasSelection);
+        EnableGroupsRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(true, true), hasGroups);
+        DisableGroupsRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(false, true), hasGroups);
+        EnableRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(true, false), hasSelection);
+        DisableRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionEnabledRecursively(false, false), hasSelection);
 
         MoveCommand = ReactiveCommand.Create(() =>
         {
@@ -636,9 +641,13 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> DisableCommand { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> EnableRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RecursiveEnableChange> EnableGroupsRecursivelyCommand { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> DisableRecursivelyCommand { get; }
+    public ReactiveCommand<RxVoid, RecursiveEnableChange> DisableGroupsRecursivelyCommand { get; }
+
+    public ReactiveCommand<RxVoid, RecursiveEnableChange> EnableRecursivelyCommand { get; }
+
+    public ReactiveCommand<RxVoid, RecursiveEnableChange> DisableRecursivelyCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> MoveCommand { get; }
 
@@ -1359,18 +1368,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    private void SetSelectionEnabledRecursively(bool enabled)
+    private RecursiveEnableChange SetSelectionEnabledRecursively(bool enabled, bool groupsOnly)
     {
         this.ThrowIfInvalid();
-
-        var selectedNodes = SelectedNodes.ToArray();
-        foreach (var node in selectedNodes)
-        {
-            foreach (var node1 in node.GetSelfAndDescendantsByDfsPreorder())
-            {
-                node1.IsEnabled = enabled;
-            }
-        }
+        return RecursiveEnableChange.Apply(AddonRoot, SelectedNodes, enabled, groupsOnly);
     }
 
     private void SetSelectionAutoUpdateStrategyRecursively(bool? strategy)

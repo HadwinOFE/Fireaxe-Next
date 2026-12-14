@@ -30,8 +30,10 @@ FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/Fi
 ## 🎉 Features
 
 - 📁 Nested groups with tags, priorities, and dependencies
+- ↩️ Toggle groups recursively while preserving individual mod selections, with an 8-second undo window
 - 🔀 Reference addons to switch whole play schemes in one click
 - ⬇️ Workshop item and collection downloads, parallel chunks with resume
+- 🧩 Review required Workshop items, reuse installed mods, and download missing map parts
 - 🔍 Read-only update checks with clear per-item status; downloads are always manual
 - 🔔 Update summary prompt: update all, later, or ignore this version
 - 🔑 Optional Steam API key for more reliable checks, stored DPAPI-encrypted
@@ -41,6 +43,7 @@ FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/Fi
 - 🚀 One-click push via symlinks — no copying gigabytes
 - 📦 `.addonroot` import/export to share a whole setup with friends
 - ✨ Modern rounded UI with smooth animations, virtualized for large libraries
+- 💡 Icons for property panel actions and help for settings when you hover over a question mark or focus it with Tab
 
 ## 🖼️ Screenshots
 
@@ -77,6 +80,22 @@ Get the latest build from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/r
 <summary><strong>Why can't I see my addons in the game?</strong></summary>
 
 Make sure the addon and all its parent groups are enabled, and that you clicked Push. If the game was already running, refresh addons from the game menu.
+
+</details>
+
+<details>
+<summary><strong>How do I get all parts of a Workshop map?</strong></summary>
+
+FireAxe Next checks for required items when you add a map. For an existing map, click **Check Workshop dependencies** in the properties panel. Select the parts you need and click **Add and download missing files**. Existing items keep their location and enabled state. Before pushing, check that each part and its parent groups are enabled.
+
+If the list is incomplete or reaches the lookup limit, click a Workshop ID to check the original page. Add any parts the author did not declare manually.
+
+</details>
+
+<details>
+<summary><strong>How do I toggle nested groups without changing individual mods?</strong></summary>
+
+Right-click the group and choose **Enable groups only** or **Disable groups only** from the recursive actions. Choose **Enable all items** or **Disable all items** to include mods. To reverse the last change, click **Undo** in the bottom-right notification within 8 seconds.
 
 </details>
 

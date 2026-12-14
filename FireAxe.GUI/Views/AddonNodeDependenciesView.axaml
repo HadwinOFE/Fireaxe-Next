@@ -9,15 +9,20 @@
              x:Class="FireAxe.Views.AddonNodeDependenciesView"
              x:DataType="vm:AddonNodeDependenciesViewModel">
   <StackPanel Orientation="Vertical">
-    <StackPanel Orientation="Horizontal">
+    <WrapPanel Orientation="Horizontal">
       <Button
         Name="addDependencyButton"
+        Classes="PropertyAction"
+        Tag="{StaticResource icon_dependency_add}"
+        Margin="0,0,10,4"
         Content="{x:Static r:Texts.Add}"/>
-      <Control Width="10"/>
       <Button
         Name="enableAllDependenciesButton"
+        Classes="PropertyAction"
+        Tag="{StaticResource icon_check_circle}"
+        Margin="0,0,0,4"
         Content="{x:Static r:Texts.EnableAll}"/>
-    </StackPanel>
+    </WrapPanel>
 
     <Control Height="15"/>
 

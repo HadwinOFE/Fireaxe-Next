@@ -73,6 +73,9 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     public bool IsValid => _isValid;
 
+    // Session-local. Undo must also notice a manual toggle away and back.
+    internal long EnableRevision { get; private set; }
+
     public bool IsEnabled
     {
         get => _isEnabled;
@@ -93,6 +96,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             try
             {
                 _isEnabled = value;
+                EnableRevision++;
                 NotifyChanged();
                 UpdateEnabledInHierarchy();
                 if (Group is { } group)

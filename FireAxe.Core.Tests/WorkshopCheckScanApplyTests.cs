@@ -156,7 +156,7 @@ public class WorkshopCheckScannerTests
         public void Dispose() { }
     }
 
-    private sealed class StubDownloadService(DownloadStatus status) : IDownloadService
+    internal sealed class StubDownloadService(DownloadStatus status) : IDownloadService
     {
         public int DownloadCount { get; private set; }
 

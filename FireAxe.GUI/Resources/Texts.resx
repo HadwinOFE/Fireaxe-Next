@@ -277,7 +277,7 @@
     <value>Disable</value>
   </data>
   <data name="DisableRecursively" xml:space="preserve">
-    <value>Disable Recursively (including all subitems)</value>
+    <value>Disable recursively</value>
   </data>
   <data name="DontOpenGameAddonsDirectory" xml:space="preserve">
     <value>Do not open the directory "left4dead2/addons".</value>
@@ -298,7 +298,7 @@
     <value>Enabled/Disabled</value>
   </data>
   <data name="EnableRecursively" xml:space="preserve">
-    <value>Enable Recursively (including all subitems)</value>
+    <value>Enable recursively</value>
   </data>
   <data name="EnableStrategy" xml:space="preserve">
     <value>Strategy of Enablement</value>
@@ -672,8 +672,22 @@
   <data name="ShowSourceBadge" xml:space="preserve">
     <value>Show Mod Source Badge</value>
   </data>
+  <data name="ShowSourceBadgeHelpTitle" xml:space="preserve">
+    <value>What does the Steam badge mean?</value>
+  </data>
+  <data name="ShowSourceBadgeHelp" xml:space="preserve">
+    <value>The Steam badge identifies Workshop mods and references to them in both tile and grid views. Local mods have no badge.</value>
+  </data>
   <data name="ShowGroupCount" xml:space="preserve">
     <value>Show Group Count</value>
+  </data>
+  <data name="ShowGroupCountHelpTitle" xml:space="preserve">
+    <value>How do I read the group count?</value>
+  </data>
+  <data name="ShowGroupCountHelp" xml:space="preserve">
+    <value>The first number shows how many mods are enabled. The second is the total, including mods in subgroups.
+
+For example, (3/5) means 3 of 5 mods are enabled.</value>
   </data>
   <data name="ShowPushSuccessMessage" xml:space="preserve">
     <value>Show Push Success Message</value>
@@ -686,6 +700,14 @@
   </data>
   <data name="TileVirtualization" xml:space="preserve">
     <value>Tile View Virtualization</value>
+  </data>
+  <data name="TileVirtualizationHelpTitle" xml:space="preserve">
+    <value>What is tile view virtualization?</value>
+  </data>
+  <data name="TileVirtualizationHelp" xml:space="preserve">
+    <value>Only tiles in or near the visible area are rendered. This saves memory and reduces rendering work, especially with many mods. We recommend leaving it on.
+
+Try turning it off if tiles display or scroll incorrectly. Table view is unaffected.</value>
   </data>
   <data name="WorkshopItemAutoUpdate" xml:space="preserve">
     <value>Workshop Item Auto Update</value>
@@ -1052,11 +1074,16 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="SteamApiKey" xml:space="preserve">
     <value>Steam API Key</value>
   </data>
-  <data name="SteamApiKeyHintBefore" xml:space="preserve">
-    <value>Optional. Get a free key at</value>
+  <data name="SteamApiKeyHelpTitle" xml:space="preserve">
+    <value>Why use a Steam API key?</value>
   </data>
-  <data name="SteamApiKeyHintAfter" xml:space="preserve">
-    <value>. With a key, workshop items that the Steam API wrongly reports as not found can be checked for updates and downloaded again. Leave empty to use the legacy API.</value>
+  <data name="SteamApiKeyHelp" xml:space="preserve">
+    <value>A key is optional. It lets FireAxe Next query Workshop dependencies directly through the Steam Web API. It can reduce false “not found” reports and improve update checks and download details.
+
+After entering a key, select “Test API Key”. The key takes effect once the test passes. Keep your key private.</value>
+  </data>
+  <data name="GetSteamApiKey" xml:space="preserve">
+    <value>Get a Steam API key</value>
   </data>
   <data name="TestSteamApiKey" xml:space="preserve">
     <value>Test API Key</value>
@@ -1135,6 +1162,14 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="FileBackup" xml:space="preserve">
     <value>File Backup</value>
+  </data>
+  <data name="FileBackupHelpTitle" xml:space="preserve">
+    <value>What gets backed up?</value>
+  </data>
+  <data name="FileBackupHelp" xml:space="preserve">
+    <value>FireAxe backs up the current .addonroot file, including groups and mod enablement settings. Backups exclude the VPK files themselves.
+
+After the interval has elapsed, FireAxe creates a new backup only if the content has changed. Older backups are removed when the limit is exceeded.</value>
   </data>
   <data name="AddonRootBackupDirectoryLocationNote" xml:space="preserve">
     <value>Backup files are in ".addonrootdir/backups".</value>
@@ -1260,6 +1295,14 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="ProcessFileCustomization" xml:space="preserve">
     <value>Process File Customization</value>
+  </data>
+  <data name="ProcessFileCustomizationHelpTitle" xml:space="preserve">
+    <value>How do I use a different file manager?</value>
+  </data>
+  <data name="ProcessFileCustomizationHelp" xml:space="preserve">
+    <value>For Open Directory or Show File, enter the program path and its arguments. Leave all fields blank to use the default file manager.
+
+In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle paths with spaces.</value>
   </data>
   <data name="ProcessFileName" xml:space="preserve">
     <value>Process File Name</value>
@@ -1483,5 +1526,107 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="AddonListBackupFailed" xml:space="preserve">
     <value>Could not read or back up “{0}”. The push stopped before changing any links.</value>
+  </data>
+  <data name="CheckRequiredItems" xml:space="preserve">
+    <value>Check Workshop dependencies</value>
+  </data>
+  <data name="RequiredLoading" xml:space="preserve">
+    <value>Checking required items…</value>
+  </data>
+  <data name="RequiredSummary" xml:space="preserve">
+    <value>{0} selected · {1} to download · {2}</value>
+  </data>
+  <data name="RequiredLimit" xml:space="preserve">
+    <value>Reached the limit of 100 items or 5 levels. Check the Workshop for additional items.</value>
+  </data>
+  <data name="RequiredIncomplete" xml:space="preserve">
+    <value>Some dependencies could not be verified. Retry or check the Workshop links before continuing.</value>
+  </data>
+  <data name="RequiredHint" xml:space="preserve">
+    <value>Only missing files will download. Existing items keep their location and enabled state. Click an ID to open the Workshop.</value>
+  </data>
+  <data name="RequiredNone" xml:space="preserve">
+    <value>This Workshop item has no declared dependencies.</value>
+  </data>
+  <data name="RequiredMain" xml:space="preserve">
+    <value>Main item</value>
+  </data>
+  <data name="RequiredUnavailable" xml:space="preserve">
+    <value>Unavailable or unsupported</value>
+  </data>
+  <data name="RequiredNew" xml:space="preserve">
+    <value>New item</value>
+  </data>
+  <data name="RequiredDownloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="RequiredMissing" xml:space="preserve">
+    <value>Missing file</value>
+  </data>
+  <data name="RequiredUpdate" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="RequiredInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="RequiredDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="RequiredUnknown" xml:space="preserve">
+    <value>Dependencies unverified</value>
+  </data>
+  <data name="RequiredLocal" xml:space="preserve">
+    <value>Local copy detected</value>
+  </data>
+  <data name="RequiredSelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="RequiredSelectNone" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="RequiredGroup" xml:space="preserve">
+    <value>Group new items under</value>
+  </data>
+  <data name="RequiredLink" xml:space="preserve">
+    <value>Add selected dependencies to the main item and keep existing links</value>
+  </data>
+  <data name="RequiredSingle" xml:space="preserve">
+    <value>Main item only</value>
+  </data>
+  <data name="RequiredApply" xml:space="preserve">
+    <value>Add and download missing files</value>
+  </data>
+  <data name="EnableGroupsOnly" xml:space="preserve">
+    <value>Enable groups only</value>
+  </data>
+  <data name="DisableGroupsOnly" xml:space="preserve">
+    <value>Disable groups only</value>
+  </data>
+  <data name="EnableAllItems" xml:space="preserve">
+    <value>Enable all items</value>
+  </data>
+  <data name="DisableAllItems" xml:space="preserve">
+    <value>Disable all items</value>
+  </data>
+  <data name="UndoRecursive" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="RecursiveEnabled" xml:space="preserve">
+    <value>Enabled {0} item(s).</value>
+  </data>
+  <data name="RecursiveDisabled" xml:space="preserve">
+    <value>Disabled {0} item(s).</value>
+  </data>
+  <data name="RecursiveProtected" xml:space="preserve">
+    <value>Some selections were preserved by group rules.</value>
+  </data>
+  <data name="RecursiveUnchanged" xml:space="preserve">
+    <value>No changes.</value>
+  </data>
+  <data name="RecursiveRestored" xml:space="preserve">
+    <value>Restored {0} item(s).</value>
+  </data>
+  <data name="RecursivePartialUndo" xml:space="preserve">
+    <value>Restored {0} item(s). Skipped {1} that changed afterwards.</value>
   </data>
 </root>

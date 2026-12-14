@@ -233,7 +233,7 @@ public sealed class Batch3PerformanceTests
                 string url = req.RequestUri?.ToString() ?? "";
                 if (url.Contains(Fixtures.GetDetailsFragment, StringComparison.Ordinal))
                 {
-                    if (url.Contains(badKey, StringComparison.Ordinal))
+                    if (req.Headers.GetValues("x-webapi-key").Single() == badKey)
                     {
                         Interlocked.Increment(ref keyAttempts);
                         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)
@@ -372,6 +372,9 @@ public sealed class Batch3PerformanceTests
             DirectoryPath = temp.Path,
         };
 
+        // The production cache is weak. Keep each published value alive
+        // while other checks finish so parallel tests cannot GC it first.
+        var observed = new ConcurrentDictionary<WorkshopVpkAddon, PublishedFileDetails>();
         var workshops = new List<WorkshopVpkAddon>();
         using (root.BlockAutoCheck())
         {
@@ -380,6 +383,11 @@ public sealed class Batch3PerformanceTests
                 var w = AddonNode.Create<WorkshopVpkAddon>(root);
                 w.Name = $"Mod_{i}";
                 w.PublishedFileId = (ulong)(5000 + i);
+                w.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(w.PublishedFileDetailsCache) && w.PublishedFileDetailsCache is { } details)
+                        observed[w] = details;
+                };
                 workshops.Add(w);
             }
         }
@@ -389,7 +397,12 @@ public sealed class Batch3PerformanceTests
         await root.CheckTask;
 
         Assert.Equal(1, legacyHits);
-        Assert.All(workshops, w => Assert.NotNull(w.PublishedFileDetailsCache));
+        Assert.All(workshops, w =>
+        {
+            Assert.True(observed.TryGetValue(w, out var details));
+            Assert.Equal($"Coalesced {w.PublishedFileId}", details.Title);
+            Assert.Same(details, w.PublishedFileDetailsCache);
+        });
 
         await root.DisposeAsync();
     }

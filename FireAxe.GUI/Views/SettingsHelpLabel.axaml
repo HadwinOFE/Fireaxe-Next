@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FireAxe.Views.SettingsHelpLabel"
+             x:Name="root">
+  <UserControl.Styles>
+    <Style Selector="Border#ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border#target:pointerover Border#ring, Border#target:focus-visible Border#ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="Auto,24" ColumnSpacing="2" VerticalAlignment="Center">
+    <TextBlock Text="{Binding #root.Caption}" VerticalAlignment="Center"/>
+    <Border x:Name="target" Grid.Column="1" Width="24" Height="24" Focusable="True"
+            Background="{DynamicResource color_item_transparent}"
+            AutomationProperties.Name="{Binding #root.HelpTitle}"
+            AutomationProperties.HelpText="{Binding #root.HelpText}">
+      <Border x:Name="ring" Width="16" Height="16" BorderThickness="1.2"
+              CornerRadius="{StaticResource radius_md}">
+        <PathIcon Width="6" Height="10" Data="{StaticResource icon_question}"
+                  Foreground="{Binding #ring.BorderBrush}"/>
+      </Border>
+    </Border>
+    <Popup x:Name="tip" PlacementTarget="{Binding #target}" Placement="Top"
+           TakesFocusFromNativeControl="False" IsLightDismissEnabled="False">
+      <Border x:Name="card" MaxWidth="320" Margin="12" Padding="14,12"
+              IsHitTestVisible="False" Opacity="0" Transitions="{DynamicResource motion_opacity_150}"
+              Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
+              BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
+              BoxShadow="{StaticResource boxshadow_regular}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding #root.HelpTitle}" TextWrapping="Wrap"
+                     FontWeight="SemiBold" FontSize="{StaticResource font_body}"
+                     Foreground="{DynamicResource color_text}"/>
+          <TextBlock Text="{Binding #root.HelpText}" TextWrapping="Wrap" LineHeight="20"
+                     FontSize="{StaticResource font_body_small}" Foreground="{DynamicResource color_text_secondary}"/>
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

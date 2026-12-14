@@ -40,18 +40,24 @@
     <!--name-->
     <v:EditableTextBlock
       Name="nameEditingControl"
+      Classes="NameEditor"
       Value="{Binding Addon.Name}"
       HorizontalAlignment="Stretch">
       <v:EditableTextBlock.Styles>
-        <Style Selector=":is(TextBlock)">
+        <Style Selector="v|EditableTextBlock.NameEditor /template/ Grid#PART_DisplayView">
+          <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="v|EditableTextBlock.NameEditor /template/ SelectableTextBlock#PART_TextBlock">
           <Setter Property="FontSize" Value="{DynamicResource font_title}"/>
           <Setter Property="FontWeight" Value="Bold"/>
           <Setter Property="TextWrapping" Value="Wrap"/>
-          <Setter Property="TextAlignment" Value="Center"/>
+          <Setter Property="HorizontalAlignment" Value="Left"/>
+          <Setter Property="TextAlignment" Value="Left"/>
         </Style>
-        <Style Selector="TextBox">
+        <Style Selector="v|EditableTextBlock.NameEditor /template/ TextBox#PART_TextBox">
           <Setter Property="TextWrapping" Value="Wrap"/>
           <Setter Property="HorizontalAlignment" Value="Stretch"/>
+          <Setter Property="TextAlignment" Value="Left"/>
           <Setter Property="AcceptsReturn" Value="False"/>
         </Style>
       </v:EditableTextBlock.Styles>
@@ -60,9 +66,9 @@
     <!--enable button-->
     <StackPanel
       Orientation="Horizontal"
-      HorizontalAlignment="Center"
+      HorizontalAlignment="Left"
       VerticalAlignment="Center"
-      Margin="3">
+      Margin="0,3">
       <TextBlock
         Text="{x:Static r:Texts.EnabledOrDisabled}"
         VerticalAlignment="Center"
@@ -117,17 +123,20 @@
         <Button
           Classes="GroupedAction top"
           CornerRadius="9,9,0,0"
+          Tag="{StaticResource icon_sync}"
           Content="{x:Static r:Texts.Check}"
           Command="{Binding Check}"/>
         <Border Classes="ActionDivider"/>
         <Button
           Classes="GroupedAction"
+          Tag="{StaticResource icon_broom}"
           Content="{x:Static r:Texts.ClearCaches}"
           Command="{Binding ClearCaches}"/>
         <Border Classes="ActionDivider"/>
         <Button
           Classes="GroupedAction bottom"
           CornerRadius="0,0,9,9"
+          Tag="{StaticResource icon_folder}"
           Content="{x:Static r:Texts.ShowInFileExplorer}"
           Command="{Binding ShowInFileExplorer}"/>
       </StackPanel>
@@ -272,6 +281,8 @@
     <!--customize image (low frequency)-->
     <Button
       Name="customizeImageButton"
+      Classes="PropertyAction"
+      Tag="{StaticResource icon_image_edit}"
       Content="{x:Static r:Texts.CustomizePreviewImage}"
       HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Center"

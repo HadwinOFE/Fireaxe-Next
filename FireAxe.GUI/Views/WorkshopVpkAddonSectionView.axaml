@@ -28,30 +28,41 @@
           <Button
             Classes="GroupedAction top"
             CornerRadius="9,9,0,0"
+            Tag="{StaticResource icon_steam}"
             Content="{x:Static r:Texts.OpenWorkshopPage}"
             Command="{Binding OpenWorkshopPage}"/>
           <Border Classes="ActionDivider"/>
           <Button
             Classes="GroupedAction"
+            Tag="{StaticResource icon_tag}"
             Content="{x:Static r:Texts.ApplyTagsFromWorkshop}"
             Command="{Binding ApplyTagsFromWorkshopCommand}"/>
+          <Border Classes="ActionDivider"/>
+          <Button
+            Classes="GroupedAction"
+            Tag="{StaticResource icon_dependency_search}"
+            Content="{x:Static r:Texts.CheckRequiredItems}"
+            Command="{Binding CheckDependenciesCommand}"/>
           <Border
             Classes="ActionDivider"
             IsVisible="{Binding HasPendingDownload}"/>
           <Button
             Classes="GroupedAction"
+            Tag="{StaticResource icon_download}"
             Content="{x:Static r:Texts.DownloadUpdateNow}"
             Command="{Binding DownloadCommand}"
             IsVisible="{Binding HasPendingDownload}"/>
           <Border Classes="ActionDivider"/>
           <Button
             Classes="GroupedAction"
+            Tag="{StaticResource icon_delete}"
             Content="{x:Static r:Texts.DeleteRedundantVpkFiles}"
             Command="{Binding DeleteRedundantVpkFilesCommand}"/>
           <Border Classes="ActionDivider"/>
           <Button
             Classes="GroupedAction bottom"
             CornerRadius="0,0,9,9"
+            Tag="{StaticResource icon_drive}"
             Content="{x:Static r:Texts.ConvertToLocalAddon}"
             Command="{Binding ConvertToLocalCommand}"/>
         </StackPanel>

@@ -55,6 +55,11 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
                 bool confirm = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
                 context.SetOutput(confirm);
             }).DisposeWith(disposables);
+            Disposable.Create(viewModel.CancelReview).DisposeWith(disposables);
+            viewModel.ReviewDependenciesInteraction.RegisterHandler(async context =>
+            {
+                context.SetOutput(await WorkshopDependencyWindow.ReviewAsync(this.GetRootWindow(), context.Input));
+            }).DisposeWith(disposables);
             viewModel.RouteToCollectionInteraction.RegisterHandler(context =>
             {
                 var addon = viewModel.Addon;

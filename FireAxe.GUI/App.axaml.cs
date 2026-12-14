@@ -71,18 +71,15 @@ public partial class App : Application
                     .AddSingleton<HttpClient>(services =>
                     {
                         var appSettings = services.GetRequiredService<AppSettings>();
-                        var socketsHttpHandler = new SocketsHttpHandler
+                        SocketsHttpHandler CreateHandler(bool redirect) => new()
                         {
+                            AllowAutoRedirect = redirect,
+                            Proxy = appSettings.GetWebProxy(),
                             AutomaticDecompression = DecompressionMethods.All,
                             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
                             MaxConnectionsPerServer = 16,
                         };
-                        if (appSettings.GetWebProxy() is { } webProxy)
-                        {
-                            socketsHttpHandler.UseProxy = true;
-                            socketsHttpHandler.Proxy = webProxy;
-                        }
-                        var httpClient = new HttpClient(socketsHttpHandler)
+                        var httpClient = new HttpClient(new SteamRequestHandler(CreateHandler(true), CreateHandler(false)))
                         {
                             Timeout = TimeSpan.FromSeconds(30),
                         };

@@ -298,12 +298,7 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
         addon.IgnoredUpdateTimeUpdated = null;
         try
         {
-            // Same two steps as the property panel's manual download.
-            await addon.CheckDownloadAsync();
-            if (addon.IsValid)
-            {
-                await addon.CheckDownloadAsync(forceDownload: true);
-            }
+            await addon.UpdateIfNeededAsync();
         }
         catch (Exception ex)
         {

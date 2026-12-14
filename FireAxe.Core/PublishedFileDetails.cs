@@ -56,6 +56,10 @@ public class PublishedFileDetails
     [JsonProperty("file_type")]
     public int? FileType { get; init; } = null;
 
+    internal bool HasGameId { get; set; }
+    internal int? ChildCount { get; set; }
+    internal IReadOnlyList<ulong>? ChildIds { get; set; }
+
     [JsonProperty("filename")]
     [AllowNull]
     public string FileName { get; init => field = value ?? ""; } = "";
