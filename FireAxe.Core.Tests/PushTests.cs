@@ -127,6 +127,148 @@ public class PushTests
     }
 
     [Fact]
+    public async Task Push_LockedAddonList_OnWindows_RestoresPreviousPlan()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // Unix permits replacing an open file.
+        }
+
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var old = CreateLocalAddon(root, "Old", 9, true);
+        root.Push();
+        var list = GamePathUtils.GetAddonListPath(game);
+        var previous = File.ReadAllBytes(list);
+        old.IsEnabled = false;
+        var next = CreateLocalAddon(root, "Next", 10, true);
+        using (File.Open(list, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var ex = Assert.Throws<PushRollbackException>(() => root.Push());
+            Assert.True(ex.Restored);
+            Assert.True(ex.InnerException is IOException or UnauthorizedAccessException);
+        }
+        Assert.Equal(previous, File.ReadAllBytes(list));
+        string link = Assert.Single(Directory.GetFiles(GetAddonsPath(game)));
+        Assert.Equal(old.FullFilePath, new FileInfo(link).LinkTarget);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(list)!, "*.tmp"));
+        Assert.False(root.Push().HasFailures);
+        Assert.Equal(next.FullFilePath, new FileInfo(link).LinkTarget);
+    }
+
+    [Fact]
+    public async Task Push_ListWriteFailure_RestoresOldLinksAndLeavesForeignFilesUntouched()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        string dir = GetAddonsPath(game);
+        string list = GamePathUtils.GetAddonListPath(game);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var old = CreateLocalAddon(root, "Old", 20, true);
+        File.WriteAllText(list, "\"AddonList\"\n{\n\"manual.vpk\" \"1\"\n}");
+        string manual = Path.Join(dir, "manual.vpk");
+        File.WriteAllText(manual, "untouched");
+        string foreign = Path.Join(dir, "third-party.vpk");
+        File.CreateSymbolicLink(foreign, manual);
+        root.Push();
+        byte[] previous = File.ReadAllBytes(list);
+        old.IsEnabled = false;
+        CreateLocalAddon(root, "New", 30, true);
+        CreateLocalAddon(root, "Extra", 40, true);
+        bool pushed = false;
+        root.Pushed += () => pushed = true;
+        string first = Path.Join(dir, "fireaxe_link_1.vpk");
+        string second = Path.Join(dir, "fireaxe_link_2.vpk");
+        bool attempted = false;
+        var error = Assert.Throws<PushRollbackException>(() => root.Push(
+            (path, target) => File.CreateSymbolicLink(path, target),
+            (path, text) =>
+            {
+                attempted = File.Exists(second) && new FileInfo(first).LinkTarget != old.FullFilePath;
+                throw new IOException("Simulated list write failure");
+            }));
+        Assert.True(attempted);
+        Assert.True(error.Restored);
+        Assert.False(pushed);
+        Assert.Equal(previous, File.ReadAllBytes(list));
+        Assert.Equal(old.FullFilePath, new FileInfo(first).LinkTarget);
+        Assert.False(File.Exists(second));
+        Assert.Equal("untouched", File.ReadAllText(manual));
+        Assert.Equal(manual, new FileInfo(foreign).LinkTarget);
+        Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Push_LinkFailure_RollsBackOnlyWhenAllFail(bool allFail)
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var old = CreateLocalAddon(root, "Old", 9, true);
+        root.Push();
+        var list = GamePathUtils.GetAddonListPath(game);
+        var previous = File.ReadAllBytes(list);
+        old.IsEnabled = false;
+        var bad = CreateLocalAddon(root, "Bad", 15, true);
+        var good = CreateLocalAddon(root, "Good", 12, true);
+        void Create(string path, string target)
+        {
+            if (allFail || target == bad.FullFilePath)
+            {
+                throw new UnauthorizedAccessException("Simulated link error");
+            }
+            File.CreateSymbolicLink(path, target);
+        }
+
+        if (allFail)
+        {
+            var ex = Assert.Throws<PushRollbackException>(() => root.Push(Create, FileSystemUtils.AtomicWriteAllText));
+            Assert.True(ex.Restored);
+            Assert.Equal(previous, File.ReadAllBytes(list));
+        }
+        else
+        {
+            var result = root.Push(Create, FileSystemUtils.AtomicWriteAllText);
+            Assert.Equal(bad.FullFilePath, Assert.Single(result.FailedItems).TargetPath);
+            Assert.Equal(1, result.LinkedFileCount);
+            Assert.Equal(12, result.TotalFileSize);
+        }
+        string link = Assert.Single(Directory.GetFiles(GetAddonsPath(game)));
+        Assert.Equal(allFail ? old.FullFilePath : good.FullFilePath, new FileInfo(link).LinkTarget);
+        Assert.Contains(Path.GetFileName(link), File.ReadAllText(list));
+    }
+
+    [Fact]
+    public async Task Push_RollbackConflict_DoesNotOverwriteReplacementFile()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var old = CreateLocalAddon(root, "Old", 9, true);
+        root.Push();
+        var dir = GetAddonsPath(game);
+        var link = Assert.Single(Directory.GetFiles(dir));
+        var error = Assert.Throws<PushRollbackException>(() => root.Push(
+            (path, target) => File.CreateSymbolicLink(path, target),
+            (_, _) =>
+            {
+                File.Delete(link);
+                File.WriteAllText(link, "replacement");
+                throw new IOException("Simulated interference");
+            }));
+        Assert.False(error.Restored);
+        Assert.Equal("replacement", File.ReadAllText(link));
+        Assert.Equal(old.FullFilePath, new FileInfo(Assert.Single(Directory.GetFiles(dir, "*.tmp"))).LinkTarget);
+    }
+
+    [Fact]
     public async Task Push_InvalidGamePath_Throws()
     {
         using var temp = new TempDirectory();

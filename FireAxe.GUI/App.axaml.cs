@@ -13,7 +13,6 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -21,13 +20,13 @@ public partial class App : Application
 {
     public const string DocumentDirectoryName = "FireAxe";
 
-    private IServiceProvider? _services = null;
+    private ServiceProvider? _services;
 
     private string _documentDirectoryPath;
 
     private bool _isShuttingDown = false;
 
-    public event Action? ShutdownRequested = null;
+    private bool _checkingShutdown;
 
     public App()
     {
@@ -95,54 +94,14 @@ public partial class App : Application
 
                 _services = services;
 
-                desktop.ShutdownRequested += (sender, args) =>
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                desktop.ShutdownRequested += (_, args) =>
                 {
-                    if (_isShuttingDown)
+                    if (!_isShuttingDown)
                     {
                         args.Cancel = true;
-                        return;
+                        BeginShutdown(desktop, restart: false);
                     }
-                    _isShuttingDown = true;
-
-                    ShutdownRequested?.Invoke();
-
-                    args.Cancel = true;
-
-                    var windows = desktop.Windows.ToArray();
-                    foreach (var window in windows)
-                    {
-                        window.Close();
-                    }
-
-                    services.DisposeAsync()
-                        .AsTask()
-                        .ContinueWith(task =>
-                        {
-                            if (task.Exception is { } ex)
-                            {
-                                Log.Error(ex, "Exception occurred during disposing services.");
-                            }
-                            else
-                            {
-                                Log.Information("All services disposed successfully.");
-                            }
-
-                            desktop.Shutdown();
-                        }, TaskScheduler.FromCurrentSynchronizationContext());
-
-                    new Thread(() =>
-                    {
-                        try
-                        {
-                            Thread.Sleep(TimeSpan.FromSeconds(15));
-                            Log.Warning("Application Shutdown Timeout: The application will be forcibly terminated.");
-                            Program.OnExit();
-                        }
-                        finally
-                        {
-                            Environment.Exit(-1);
-                        }
-                    }){ IsBackground = true }.Start();
                 };
 
                 AppSettings appSettings;
@@ -172,12 +131,23 @@ public partial class App : Application
                 var mainWindowViewModel = services.GetRequiredService<MainWindowViewModel>();
                 var mainWindow = services.GetRequiredService<IAppWindowManager>().CreateMainWindow(mainWindowViewModel);
                 desktop.MainWindow = mainWindow;
-                mainWindow.Show();
-                PerformanceLog.End("app-init");
-
+                mainWindow.Closing += (_, args) =>
+                {
+                    if (!_isShuttingDown)
+                    {
+                        args.Cancel = true;
+                        BeginShutdown(desktop, restart: false);
+                    }
+                };
                 var saveManager = services.GetRequiredService<SaveManager>();
-                saveManager.Register(services.GetRequiredService<MainWindowViewModel>());
-                saveManager.Register(services.GetRequiredService<AppSettings>());
+                saveManager.Register(appSettings);
+                saveManager.Register(mainWindowViewModel);
+                mainWindow.Show();
+                if (!appSettings.CanSave)
+                {
+                    _ = CommonMessageBoxes.ShowError(mainWindow, FireAxe.Resources.Texts.SettingsWriteProtected);
+                }
+                PerformanceLog.End("app-init");
                 saveManager.Run();
             }
             else
@@ -193,11 +163,74 @@ public partial class App : Application
 
     public void Restart()
     {
-        Services.GetRequiredService<SaveManager>().SaveAll(forceSave: true);
-        Program.RequestRestart();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.TryShutdown();
+            BeginShutdown(desktop, restart: true);
         }
+    }
+
+    private void BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart)
+    {
+        if (_checkingShutdown || _isShuttingDown)
+        {
+            return;
+        }
+        _checkingShutdown = true;
+        // Let the original Closing event finish before displaying a dialog or closing again.
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                var vm = Services.GetRequiredService<MainWindowViewModel>();
+                if (!await vm.PrepareToLeaveAsync(shutdown: true))
+                {
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Shutdown cancelled while saving changes.");
+                return;
+            }
+            finally
+            {
+                _checkingShutdown = false;
+            }
+
+            _isShuttingDown = true;
+            if (restart)
+            {
+                Program.RequestRestart();
+            }
+            foreach (var window in desktop.Windows.ToArray())
+            {
+                window.Close();
+            }
+
+            new Thread(() =>
+            {
+                try
+                {
+                    Thread.Sleep(TimeSpan.FromSeconds(15));
+                    Log.Warning("Application Shutdown Timeout: The application will be forcibly terminated.");
+                    Program.OnExit();
+                }
+                finally
+                {
+                    Environment.Exit(-1);
+                }
+            }) { IsBackground = true }.Start();
+
+            try
+            {
+                await _services!.DisposeAsync();
+                Log.Information("All services disposed successfully.");
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception occurred during disposing services.");
+            }
+            desktop.Shutdown();
+        });
     }
 }

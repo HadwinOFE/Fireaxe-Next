@@ -165,6 +165,21 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
+    public static Task<SaveFailureChoice> GetSaveFailureChoice(Window owner, bool settings, Exception error)
+    {
+        var context = new CustomDialogContext<SaveFailureChoice>();
+        var discard = CreateDialogButton(Texts.DiscardChanges, context, SaveFailureChoice.Discard);
+        discard.Classes.Add("Danger");
+        string message = settings ? Texts.SettingsSaveFailed : Texts.DirectorySaveFailed;
+        var content = CreateDialogContent(message + "\n\n" + error.Message, null,
+        [
+            CreateDialogButton(Texts.Retry, context, SaveFailureChoice.Retry),
+            CreateDialogButton(Texts.Cancel, context, SaveFailureChoice.Cancel, isDefault: true),
+            discard,
+        ], context, SaveFailureChoice.Cancel);
+        return ShowCustomDialogAsync(owner, Texts.Error, content, context);
+    }
+
     public static Task<bool> ConfirmAction(
         Window ownerWindow, string message, string primaryButtonText,
         string cancelButtonText, string? title = null)

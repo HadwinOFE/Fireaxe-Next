@@ -1460,4 +1460,28 @@
   <data name="NetworkRequestExceptionMessage" xml:space="preserve">
     <value>网络连接失败。请检查网络连接、防火墙，或前往“设置 → Web 代理”检查代理配置。</value>
   </data>
+  <data name="SaveBackupFailed" xml:space="preserve">
+    <value>无法将原始存档备份到“{0}”，已取消打开目录。请检查备份目录权限和剩余空间后重试。</value>
+  </data>
+  <data name="SettingsWriteProtected" xml:space="preserve">
+    <value>无法读取或备份设置文件。本次设置更改仅在当前会话生效。请检查 Settings.json 的访问权限后重启 FireAxe Next。</value>
+  </data>
+  <data name="DiscardChanges" xml:space="preserve">
+    <value>放弃修改</value>
+  </data>
+  <data name="SettingsSaveFailed" xml:space="preserve">
+    <value>无法保存 Settings.json。请检查文件占用、权限和剩余空间后重试，或取消以继续编辑。放弃修改将丢失未保存的设置。</value>
+  </data>
+  <data name="DirectorySaveFailed" xml:space="preserve">
+    <value>无法保存当前模组目录。请检查文件占用、权限和剩余空间后重试，或取消以保留当前目录。放弃修改将丢失未保存的更改。</value>
+  </data>
+  <data name="PushRolledBack" xml:space="preserve">
+    <value>已恢复原有模组链接，模组列表文件保持不变。</value>
+  </data>
+  <data name="PushRollbackIncomplete" xml:space="preserve">
+    <value>部分模组链接未能恢复。请在启动游戏前检查 addons 目录和日志。</value>
+  </data>
+  <data name="AddonListBackupFailed" xml:space="preserve">
+    <value>无法读取或备份“{0}”。已中止推送，未更改模组链接。</value>
+  </data>
 </root>

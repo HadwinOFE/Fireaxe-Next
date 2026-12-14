@@ -133,6 +133,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         || _webProxyPasswordSecret.PlainText != _initialWebProxyCredentialPassword
         || _webProxyPasswordSecret.UndecryptableSerialized != _initialUndecryptableWebProxyPassword;
 
+    public bool CanSave { get; private set; }
+
     public bool RequestSave { get; set; } = true;
 
     public string SettingsFilePath => _settingsFilePath;
@@ -922,21 +924,22 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     public void LoadFile()
     {
-        if (!File.Exists(_settingsFilePath))
-        {
-            return;
-        }
-
+        CanSave = false;
+        RequestSave = false;
         string rawText;
         try
         {
             rawText = File.ReadAllText(_settingsFilePath);
         }
+        catch (FileNotFoundException)
+        {
+            CanSave = true;
+            RequestSave = true;
+            return;
+        }
         catch (Exception ex)
         {
-            // Unreadable (locked/permissions): never let autosave overwrite it with defaults.
-            Log.Error(ex, "Exception occurred during reading the settings file; autosave is suppressed until a setting changes.");
-            RequestSave = false;
+            Log.Error(ex, "Settings could not be read. Writing is disabled for this session.");
             return;
         }
 
@@ -974,6 +977,12 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
                 _settingsFilePath,
                 _settingsFilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"),
                 SettingsFileName + ".broken-*");
+            if (backup is null)
+            {
+                Log.Error("Settings backup failed. Writing is disabled for this session.");
+                RequestSave = false;
+                return;
+            }
             Log.Warning("The settings file was damaged or partly invalid; a copy was kept at {BackupPath}.", backup);
             RequestSave = true;
         }
@@ -982,6 +991,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             _lastSavedContent = needsSecretMigration ? null : rawText;
             RequestSave = needsSecretMigration;
         }
+        CanSave = true;
     }
 
     private static bool IsLegacyPlainSecret(JToken? token)
@@ -990,14 +1000,14 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     public void Save()
     {
-        // Throws on failure so SaveManager keeps RequestSave set and retries.
+        EnsureCanSave();
         string json = JsonConvert.SerializeObject(this, s_jsonSettings);
         WriteSettingsJsonCore(json, skipIfUnchanged: false);
     }
 
     public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
     {
-        if (_disposed)
+        if (_disposed || !CanSave)
         {
             return null;
         }
@@ -1005,10 +1015,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         return cancellationToken => Task.Run(() => WriteSettingsJsonCore(json, skipIfUnchanged: true), cancellationToken);
     }
 
+    private void EnsureCanSave()
+    {
+        if (!CanSave)
+        {
+            throw new InvalidOperationException("Settings are protected after a read or backup failure.");
+        }
+    }
+
     private void WriteSettingsJsonCore(string json, bool skipIfUnchanged)
     {
         lock (_saveIoLock)
         {
+            EnsureCanSave();
             if (skipIfUnchanged
                 && _lastSavedContent is not null
                 && string.Equals(json, _lastSavedContent, StringComparison.Ordinal)
@@ -1023,6 +1042,10 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     public bool TrySave()
     {
+        if (!CanSave)
+        {
+            return false;
+        }
         try
         {
             Save();

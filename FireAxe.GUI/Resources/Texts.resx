@@ -1460,4 +1460,28 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="NetworkRequestExceptionMessage" xml:space="preserve">
     <value>Network connection failed. Check your internet connection, firewall, or Web Proxy configuration in Settings.</value>
   </data>
+  <data name="SaveBackupFailed" xml:space="preserve">
+    <value>Could not back up the original library in “{0}”. The library was left unopened. Check permissions and free space, then try again.</value>
+  </data>
+  <data name="SettingsWriteProtected" xml:space="preserve">
+    <value>Settings could not be read or backed up. Changes to settings will only apply to this session. Check access to Settings.json and restart FireAxe Next.</value>
+  </data>
+  <data name="DiscardChanges" xml:space="preserve">
+    <value>Discard changes</value>
+  </data>
+  <data name="SettingsSaveFailed" xml:space="preserve">
+    <value>Could not save Settings.json. Retry after checking file access and free space, or cancel to keep editing. Discarding loses unsaved settings.</value>
+  </data>
+  <data name="DirectorySaveFailed" xml:space="preserve">
+    <value>Could not save the current library. Retry after checking file access and free space, or cancel to keep this library open. Discarding loses unsaved changes.</value>
+  </data>
+  <data name="PushRolledBack" xml:space="preserve">
+    <value>The previous links were restored. The addon list was left unchanged.</value>
+  </data>
+  <data name="PushRollbackIncomplete" xml:space="preserve">
+    <value>Could not fully restore the previous links. Check the addons folder and the log before starting the game.</value>
+  </data>
+  <data name="AddonListBackupFailed" xml:space="preserve">
+    <value>Could not read or back up “{0}”. The push stopped before changing any links.</value>
+  </data>
 </root>

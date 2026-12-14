@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新：2026-12-11（完成批次 1–5 全部 31 项改进、CI 高并发测试加固、全仓品牌/新图标/产物名 `FireAxeNext.exe` 升级，正式发布 `v0.8.0`）
+> - 最近更新于 2026-12-14，补充存档保护、保存失败交互与推送回滚。本批对应 `v0.8.1`，尚未发布。
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -31,7 +31,7 @@
 - **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方正式构建与测试主打 Windows x64（单文件自包含 `FireAxeNext.exe`），保留跨平台兼容代码作为实验性/社区自编译支持；`v0.8.0` 正式版已发布。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
-- **当前版本**：`0.8.0`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
+- **当前版本**：`0.8.1`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
 - **界面语言**：简体中文 + 英文双语 resx（`FireAxe.GUI/Resources/Texts.resx` 英文、`Texts.zh-Hans.resx` 中文），新增文案必须双语同步。
 
 核心功能：
@@ -59,13 +59,15 @@
 
 ### 1.3 当前 HEAD 与最近提交
 
-`main` 已完成 31 项改进报告（批次 1–5）、CI 高并发测试隔离加固、全仓 `FireAxe Next` 品牌与新图标升级，并在 `c889d6f` 正式打标发布 `v0.8.0`。
+当前版本为 `0.8.1`，包含存档保护、保存失败交互与推送回滚。基线为本地标签 `v0.8.0` 对应的 `f71f6da`。本次仅本地提交，尚未推送或发布。
 
 最近提交（新→旧，细节见 §4）：
 
 | SHA | 内容 |
 |---|---|
-| `c889d6f`（`tag: v0.8.0`） | CI / pre-release / release 工作流将单文件发布产物重命名为 `FireAxeNext.exe` 并同步双语文档与单测 |
+| `v0.8.1`（本地提交） | 保护存档和设置文件，处理保存失败并在推送异常时恢复链接，新增 13 项回归测试 |
+| `f71f6da`（本地 `tag: v0.8.0`） | 更新交接文档与 CHANGELOG |
+| `c889d6f` | CI / pre-release / release 工作流将单文件发布产物重命名为 `FireAxeNext.exe` 并同步双语文档与单测 |
 | `59abae0` | 全仓对外品牌统一为 `FireAxe Next`（主窗口标题与顶栏、双语 resx、程序集 `Product`/`AssemblyTitle`、HTTP `User-Agent`、日志与崩溃报告器、Release 标题与 `FireAxe-Next-*.zip` 包名）并替换 7 帧透明圆角 Fluent 新图标 `AppLogo.ico` |
 | `9ffacb0` | 根治 CI 高并发测试偶发失败：`WorkshopDetailsBatcher.DeferFlush()` 引用计数作用域确定性合批 + `VpkArchiveCache.AccessObserved` 按测试目录隔离计数（16 线程 × 30 轮零失败） |
 | `2487d14` | 批次 5：启用 `Directory.Packages.props`（CPM），压缩包解压下沉至 Core `ArchiveVpkExtractor`（防 Zip Bomb 配额与路径/ADS 消毒），DPAPI 状态机抽离至 Core `ProtectedSecretStore` + 20 项单测 |
@@ -101,7 +103,7 @@
 |---|---|---|
 | `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺约 88 个文件、无子目录 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs`；含 `ArchiveVpkExtractor.cs`、`ProtectedSecretStore.cs`、`VpkArchiveCache.cs`、`WorkshopDetailsBatcher.cs` |
 | `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 25 文件 + 子目录（下） |
-| `FireAxe.Core.Tests/` | xUnit 测试，平铺 17 个 `.cs` 文件（共 188 项测试） | Core 对它 `InternalsVisibleTo` |
+| `FireAxe.Core.Tests/` | xUnit 测试，平铺 17 个 `.cs` 文件（共 201 项测试） | Core 对它 `InternalsVisibleTo` |
 
 GUI 子目录：`ViewModels/`（约 46 文件，`AddonNodeExplorerViewModel.cs`、`MainWindowViewModel.cs` 最大）、`Views/`（约 99 文件，含 `Motion.cs` 动画、`VirtualizingTilePanel.cs` 瓷砖虚拟化、`CommonMessageBoxes.cs` 全部对话框入口、`DialogAnimation.cs`）、`Assets/`（`CommonResources.axaml` 设计令牌、`Icons.axaml`、图标）、`Resources/`（双语 resx）、`ValueConverters/`、`DataTemplates/`（`ViewLocator.cs`）、`MarkupExtensions/`、`ExportedAssets/`（内嵌资源，勿改回旁置文件）。
 
@@ -139,11 +141,11 @@ AddonNode  (抽象基类，AddonNode.cs)
 
 ### 2.4 核心工作流
 
-1. **打开仓库**：`MainWindowViewModel` 创建 `AddonRoot` 绑定用户目录；首帧先出、初始 Check 延后（性能三步，§4）。
+1. **打开与退出**　`MainWindowViewModel` 先在候选 `AddonRoot` 中读档，加载与必要备份均成功后才切换。遇到有损修正或高版本存档，必须保留原始文件副本。复用相同内容的备份也视为成功。设置读取或必要备份失败时，该会话禁止写入 `Settings.json`。切换、关闭、退出与重启通过 `PrepareToLeaveAsync` 等待推送和后台保存，保存失败可重试、取消或明确放弃。默认取消。
 2. **导入**：本地 VPK 放进目录后 Import 生成 `LocalVpkAddon`；工坊填 item id/链接生成 `WorkshopVpkAddon` 并下载；拖拽 `.vpk`/压缩包到主窗口浏览器区亦可（压缩包每包建同名目录、剥单层顶层文件夹、条目路径消毒防穿越）。从 Bandizip 等软件直接拖出的虚拟文件不支持（Hadwin 已接受以拖压缩包覆盖，勿再提原生 OLE 方案）。
 3. **下载**：`DownloadService.cs` 封装 Downloader，并行分块、断点续传、默认 `4` 并发下载 × `4` 分块预算、延后并复用 HEAD、进度/速度上报与终态不可逆取消收口。
 4. **组织与启用**：`AddonGroup.EnableStrategy` 支持 `None/Single/SingleRandom/All`。
-5. **Push（最核心）**：`AddonRoot.Push()` 校验游戏路径（`GamePathUtils.cs` 可从注册表/SteamLibrary 找）→ 删 `left4dead2/addons` 旧 `fireaxe_link_*.vpk` 符号链接 → 读 `addonlist.txt`（ValveKeyValue）保留非 FireAxe 条目 → 为层级内启用的 VPK 建符号链接 → 按全局优先级降序重写 `addonlist.txt`。需要 NTFS。Push 已移出 UI 线程；成功弹窗显示链接文件数与总大小（设置可关成功提示，失败照弹）。
+5. **Push**　`AddonRoot.Push()` 先读 `addonlist.txt` 并计算计划，将旧链接临时改名到同目录的 `.tmp`，再创建新链接并原子替换列表。单项失败且有其他项成功时保留成功项。全部创建失败或列表替换失败时撤回新链接、恢复旧链接。零项计划仍正常取消推送。恢复失败时检查日志中的原路径与暂存路径，勿直接清理暂存链接。进程被强制终止时没有跨进程自动恢复。
 6. **检查（Check）只读**：`AddonRoot.Check()` 对每节点跑 `OnCheck`/`OnPostCheck` 产出 `AddonProblem`。**Check 本身不下载任何文件**：缺文件标「需要下载」、仅有新版本标「存在更新」、详情拿不到标「无法获取详情」；下载由用户手动触发（或默认关闭的「检查时自动下载」设置）。预览图只在本地缓存缺失时拉取。VPK 冲突检测 `AddonConflictUtils.cs` 按全局优先级分组找同名文件冲突，条目清单有缓存（路径+修改时间+大小）。架构 Part B 已把 Check/Import/冲突/工坊检查拆成 scan/apply 两段（`WorkshopCheckScanner.cs`、`ImportScanner.cs` 等），改检查逻辑先看对应 Scanner 与其测试。
 
 ---
@@ -168,8 +170,8 @@ dotnet run --project FireAxe.GUI
 dotnet test FireAxe.Core.Tests --configuration Release
 ```
 
-- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）及 Bug 回归测试（截至 `v0.8.0` 共 **188 项**）。
-- **环境说明**：在 Windows 本机 `.NET 10 SDK` 与 GitHub Actions `windows-latest` 下均可直接全量跑通（`188/188` 通过，且通过 16 线程 × 30 轮高并发压测）；若在受限云端/Linux VM 上遇 testhost 挂起，需明说并靠 CI 验证，**禁止声称本地测试通过而实际没跑**。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）及 Bug 回归测试（`v0.8.1` 共 **201 项**）。
+- **v0.8.0 历史验证**：在 Windows 本机 `.NET 10 SDK` 与 GitHub Actions `windows-latest` 下均可直接全量跑通（`188/188` 通过，且通过 16 线程 × 30 轮高并发压测）；若在受限云端/Linux VM 上遇 testhost 挂起，需明说并靠 CI 验证，**禁止声称本地测试通过而实际没跑**。
 - 写测试时对着代码现状写；改不可见重构要加回归测试。
 
 ### 3.3 发布与 exe 瘦身现状（`6b3a8b1`）
@@ -312,9 +314,12 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ## 6. 待验证 / 未决 / 已放弃
 
-### 6.1 当前发布后跟进事项（截至 2026-12-11 `v0.8.0`）
+### 6.1 当前发布后跟进事项
 
-- **批次 1–5 与 UI/动画全量打磨均已由 Hadwin 真机验收通过**，全套 188 项 Core 单测在本地与高并发压测下全部通过，`v0.8.0` 已在 `c889d6f` 正式打标发布。
+- 2026-12-14 本地离线验证完成。Release 构建 0 错误、5 个既有警告，Core 单测 201/201 通过，新增 13 项覆盖加载失败、备份失败、保存决策、真实 Windows 文件锁、部分推送成功与回滚。临时目录另测设置写保护和候选目录读取失败。未运行真实游戏、GUI 交互或发布流程。
+- Hadwin 已反馈本批改动实机验证未发现问题。验证使用升版前的本地 Release 构建，未逐项记录故障注入结果。
+
+- **批次 1–5 与 UI/动画全量打磨均已由 Hadwin 真机验收通过**，全套 188 项 Core 单测在本地与高并发压测下全部通过，`v0.8.0` 已正式发布。
 - **README 截图待后续择机换新**：`Images/MainWindow.png` 等截图仍为早期版本界面（双语 `README` 已加 `[!NOTE]` 说明 `v0.8.0` 新界面特性），后续若 Hadwin 需要更新展示图时再由真机截图替换。
 - **冷启动耗时未单独量化**：单文件 `FireAxeNext.exe`（约 89–90 MB）真机运行流畅正常，未做毫秒级冷启动对比基准。
 

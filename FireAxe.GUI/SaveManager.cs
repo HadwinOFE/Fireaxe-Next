@@ -13,27 +13,21 @@ public sealed class SaveManager : IDisposable
 
     private bool _disposed = false;
     private bool _active = false;
-    private bool _isAutoSaving = false;
-    private Task? _currentBackgroundIoTask = null;
+    private Task _autoSaveTask = Task.CompletedTask;
+    private bool _leaving;
 
-    private readonly App _app;
-    
     private readonly List<ISaveable> _saveables = new();
 
     private readonly Dictionary<Type, long> _lastSaveErrorLogTicks = new();
 
     private readonly DispatcherTimer _autoSaveTimer;
 
-    public SaveManager(App app)
+    public SaveManager()
     {
-        ArgumentNullException.ThrowIfNull(app);
-        _app = app;
-
         _autoSaveTimer = new(DefaultAutoSaveInterval, DispatcherPriority.Normal, (sender, e) =>
         {
             TriggerAutoSave();
         });
-        _app.ShutdownRequested += OnAppShutdownRequested;
     }
 
     public IEnumerable<ISaveable> Saveables => _saveables;
@@ -62,88 +56,72 @@ public sealed class SaveManager : IDisposable
 
     private void TriggerAutoSave()
     {
-        if (_disposed || _isAutoSaving)
+        if (_disposed || _leaving || !_autoSaveTask.IsCompleted)
         {
             return;
         }
-        _ = RunAutoSaveAsync();
+        _autoSaveTask = RunAutoSaveAsync();
     }
 
     private async Task RunAutoSaveAsync()
     {
-        _isAutoSaving = true;
-        try
+        foreach (var saveable in _saveables.ToArray())
         {
-            foreach (var saveable in _saveables.ToArray())
+            if (_disposed || _leaving || !saveable.CanSave || !saveable.RequestSave)
             {
-                if (_disposed || !saveable.RequestSave)
-                {
-                    continue;
-                }
-
-                // Clear RequestSave before capturing the snapshot so edits made
-                // while background disk IO runs trigger another save cycle.
-                saveable.RequestSave = false;
-                try
-                {
-                    var asyncSave = saveable.CaptureAsyncSaveAction();
-                    if (asyncSave is not null)
-                    {
-                        var ioTask = asyncSave(CancellationToken.None);
-                        _currentBackgroundIoTask = ioTask;
-                        await ioTask;
-                    }
-                    else
-                    {
-                        saveable.Save();
-                    }
-                    _lastSaveErrorLogTicks.Remove(saveable.GetType());
-                }
-                catch (Exception ex)
-                {
-                    saveable.RequestSave = true;
-                    LogSaveErrorThrottled(saveable.GetType(), ex);
-                }
-                finally
-                {
-                    _currentBackgroundIoTask = null;
-                }
+                continue;
             }
-        }
-        finally
-        {
-            _isAutoSaving = false;
+
+            // Changes during IO request a fresh snapshot on the next tick.
+            saveable.RequestSave = false;
+            try
+            {
+                if (saveable.CaptureAsyncSaveAction() is { } asyncSave)
+                {
+                    await asyncSave(CancellationToken.None);
+                }
+                else
+                {
+                    saveable.Save();
+                }
+                _lastSaveErrorLogTicks.Remove(saveable.GetType());
+            }
+            catch (Exception ex)
+            {
+                saveable.RequestSave = true;
+                LogSaveErrorThrottled(saveable.GetType(), ex);
+            }
         }
     }
 
-    public void SaveAll(bool forceSave = false)
+    public async Task<bool> PrepareToLeaveAsync(
+        Func<ISaveable, Exception, Task<SaveFailureChoice>> onError, ISaveable? only = null)
     {
-        if (_currentBackgroundIoTask is { IsCompleted: false } pendingIo)
+        if (_leaving || _disposed)
         {
-            try
-            {
-                pendingIo.GetAwaiter().GetResult();
-            }
-            catch
-            {
-            }
+            return false;
         }
-
-        foreach (var saveable in _saveables)
+        _leaving = true;
+        try
         {
-            if (forceSave || saveable.RequestSave)
+            // Finish the old snapshot and its UI continuation before switching roots.
+            await _autoSaveTask;
+            if (only != null)
             {
-                try
+                return await only.SaveBeforeLeavingAsync(ex => onError(only, ex));
+            }
+            foreach (var item in _saveables)
+            {
+                if (!await item.SaveBeforeLeavingAsync(ex => onError(item, ex)))
                 {
-                    saveable.Save();
-                    saveable.RequestSave = false;
-                    _lastSaveErrorLogTicks.Remove(saveable.GetType());
-                }
-                catch (Exception ex)
-                {
-                    LogSaveErrorThrottled(saveable.GetType(), ex);
+                    return false;
                 }
             }
+            return true;
+        }
+        finally
+        {
+            _leaving = false;
         }
     }
 
@@ -164,14 +142,7 @@ public sealed class SaveManager : IDisposable
         {
             _autoSaveTimer.Stop();
 
-            _app.ShutdownRequested -= OnAppShutdownRequested;
-
             _disposed = true;
         }
-    }
-
-    private void OnAppShutdownRequested()
-    {
-        SaveAll(true);
     }
 }

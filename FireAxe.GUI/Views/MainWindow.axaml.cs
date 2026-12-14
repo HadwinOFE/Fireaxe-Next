@@ -73,6 +73,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
                 }
             });
 
+        // Opening the last directory can immediately report a read or backup failure.
+        this.RegisterViewModelConnection(ConnectViewModel);
         this.WhenActivated((MultipleDisposable disposables) =>
         {
             this.WhenAnyValue(x => x.ViewModel)
@@ -93,12 +95,15 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
             ViewModel?.InitIfNot();
         });
-
-        this.RegisterViewModelConnection(ConnectViewModel);
     }
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)
     {
+        viewModel.SaveFailureInteraction.RegisterHandler(async context =>
+        {
+            var (settings, error) = context.Input;
+            context.SetOutput(await CommonMessageBoxes.GetSaveFailureChoice(this, settings, error));
+        }).DisposeWith(disposables);
         viewModel.ChooseOpenDirectoryInteraction.RegisterHandler(async (context) =>
         {
             context.SetOutput(await CommonMessageBoxes.ChooseDirectory(this, new ChooseDirectoryOptions { Title = Texts.OpenDirectory }));

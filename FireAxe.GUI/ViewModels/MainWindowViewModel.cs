@@ -51,6 +51,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private bool _inited = false;
 
+    private readonly SaveManager _saveManager;
     private readonly AppSettings _appSettings;
     private readonly IAppWindowManager _windowManager;
     private readonly IDownloadService _downloadService;
@@ -61,12 +62,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly IObservable<bool> _addonRootNotNullObservable;
 
     private bool _isOpeningDirectory = false;
+    private bool _leavingDirectory;
     private readonly ObservableAsPropertyHelper<bool> _isEmptyDirectory;
     private bool _isGamePathBannerDismissed = false;
 
     private readonly AddonRootParentSettings _addonRootParentSettings;
     private VpkAddonConflictCheckSettings _vpkAddonConflictCheckSettings = VpkAddonConflictCheckSettings.Default;
 
+    private Task _pushTask = Task.CompletedTask;
     private DateTime? _lastPushDateTime = null;
 
     private AddonNodeExplorerViewModel? _addonNodeExplorerViewModel = null;
@@ -95,13 +98,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private IDisposable _backupTimer;
 
-    public MainWindowViewModel(AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, HttpClient httpClient, DownloadItemListViewModel downloadItemListViewModel)
+    public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, HttpClient httpClient, DownloadItemListViewModel downloadItemListViewModel)
     {
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(windowManager);
         ArgumentNullException.ThrowIfNull(downloadService);
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(downloadItemListViewModel);
+        _saveManager = saveManager;
         _appSettings = appSettings;
         _windowManager = windowManager;
         _downloadService = downloadService;
@@ -144,7 +148,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             }
             await OpenDirectoryAsync(path);
         });
-        CloseDirectoryCommand = ReactiveCommand.Create(CloseDirectory, _addonRootNotNullObservable);
+        CloseDirectoryCommand = ReactiveCommand.CreateFromTask(CloseDirectoryAsync, _addonRootNotNullObservable);
         ImportCommand = ReactiveCommand.CreateFromTask(ImportAsync, _addonRootNotNullObservable);
         ImportAddonRootFileCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -374,6 +378,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public AppSettings AppSettings => _appSettings; 
 
+    public bool CanSave => _addonRoot?.CanSave == true;
+
     public bool RequestSave
     {
         get
@@ -393,101 +399,75 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    public AddonRoot? AddonRoot
+    public AddonRoot? AddonRoot => _addonRoot;
+
+    private void SetCurrentRoot(AddonRoot? root)
     {
-        get => _addonRoot;
-        private set
+        var previous = _addonRoot;
+        if (previous == root)
         {
-            if (value == _addonRoot)
-            {
-                return;
-            }
-
-            if (_addonRoot != null)
-            {
-                try
-                {
-                    _addonRoot.Save();
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during saving the previous AddonRoot.");
-                }
-
-                DisposeAddonRoot();
-            }
-
-            _addonRoot = value;
-
-            AddonNodeExplorerViewModel = null;
-            
-            if (_addonRoot is not null)
-            {
-                var root = _addonRoot;
-                var blockAutoCheck = root.BlockAutoCheck();
-
-                _addonRoot.NewDownloadItem += OnAddonRootNewDownloadItem;
-                _addonRoot.Pushed += OnAddonRootPushed;
-                _addonRoot.ParentSettings = _addonRootParentSettings;
-                _addonRoot.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
-                _addonRoot.DownloadService = _downloadService;
-                _addonRoot.HttpClient = _httpClient;
-
-                try
-                {
-                    _addonRoot.LoadFile();
-                }
-                catch (AddonRootDeserializationException)
-                {
-                    blockAutoCheck.Dispose();
-                    DisposeAddonRoot();
-                    this.RaisePropertyChanged();
-                    throw;
-                }
-
-                AddonNodeExplorerViewModel = new(_addonRoot);
-
-                var firstRenderStopwatch = System.Diagnostics.Stopwatch.StartNew();
-                Dispatcher.UIThread.Post(
-                    () => PerformanceLog.Record("first-render", firstRenderStopwatch.ElapsedMilliseconds),
-                    DispatcherPriority.Render);
-
-                // Defer the initial Check fan-out until after the first frame so
-                // the list becomes visible/interactive before the synchronous
-                // per-node checks block the UI thread.
-                Dispatcher.UIThread.Post(
-                    () =>
-                    {
-                        using (blockAutoCheck)
-                        {
-                            if (!ReferenceEquals(_addonRoot, root))
-                            {
-                                return;
-                            }
-
-                            using (PerformanceLog.Measure("root-check-sync"))
-                            {
-                                root.Check();
-                            }
-                            // First check after opening the directory: one
-                            // of the two update-prompt triggers (#52).
-                            _ = PromptWorkshopUpdatesAfterCheckAsync(root);
-                        }
-                    },
-                    DispatcherPriority.Background);
-            }
-
-            this.RaisePropertyChanged();
-
-            void DisposeAddonRoot()
-            {
-                var rootToDispose = _addonRoot;
-                _addonRoot = null;
-                rootToDispose.NewDownloadItem -= OnAddonRootNewDownloadItem;
-                rootToDispose.Pushed -= OnAddonRootPushed;
-                _ = DisposeAddonRootSafelyAsync(rootToDispose);
-            }
+            return;
         }
+
+        _addonRoot = root;
+        AddonNodeExplorerViewModel = null;
+        if (previous != null)
+        {
+            previous.NewDownloadItem -= OnAddonRootNewDownloadItem;
+            previous.Pushed -= OnAddonRootPushed;
+            _ = DisposeAddonRootSafelyAsync(previous);
+        }
+        if (root != null)
+        {
+            root.NewDownloadItem += OnAddonRootNewDownloadItem;
+            root.Pushed += OnAddonRootPushed;
+            AddonNodeExplorerViewModel = new(root);
+        }
+        this.RaisePropertyChanged(nameof(AddonRoot));
+    }
+
+    private void LoadDirectory(string path, bool higherVersion)
+    {
+        var root = new AddonRoot();
+        var blockAutoCheck = root.BlockAutoCheck();
+        try
+        {
+            root.DirectoryPath = path;
+            root.ParentSettings = _addonRootParentSettings;
+            root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
+            root.DownloadService = _downloadService;
+            root.HttpClient = _httpClient;
+            root.LoadFile(higherVersion);
+        }
+        catch
+        {
+            blockAutoCheck.Dispose();
+            _ = DisposeAddonRootSafelyAsync(root);
+            throw;
+        }
+
+        SetCurrentRoot(root);
+        var firstRenderStopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Dispatcher.UIThread.Post(
+            () => PerformanceLog.Record("first-render", firstRenderStopwatch.ElapsedMilliseconds),
+            DispatcherPriority.Render);
+
+        // Defer the initial check until the first frame is visible.
+        Dispatcher.UIThread.Post(() =>
+        {
+            using (blockAutoCheck)
+            {
+                if (!ReferenceEquals(_addonRoot, root))
+                {
+                    return;
+                }
+                using (PerformanceLog.Measure("root-check-sync"))
+                {
+                    root.Check();
+                }
+                _ = PromptWorkshopUpdatesAfterCheckAsync(root);
+            }
+        }, DispatcherPriority.Background);
     }
 
     private static async Task DisposeAddonRootSafelyAsync(AddonRoot root)
@@ -590,6 +570,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> DismissGamePathBannerCommand { get; }
 
+    public Interaction<(bool Settings, Exception Error), SaveFailureChoice> SaveFailureInteraction { get; } = new();
+
     public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
 
     public Interaction<Unit, string?> ChooseOpenDirectoryInteraction { get; } = new();
@@ -670,7 +652,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     {
         ArgumentNullException.ThrowIfNull(dirPath);
 
-        if (IsOpeningDirectory)
+        if (IsOpeningDirectory || _leavingDirectory)
         {
             return;
         }
@@ -686,32 +668,28 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 }
 
                 string versionFilePath = Path.Join(dirPath, AddonRoot.VersionFileName);
-                bool openedHigherVersion = false;
-                if (File.Exists(versionFilePath))
+                string? versionText;
+                try
                 {
-                    if (Version.TryParse(File.ReadAllText(versionFilePath), out var version))
-                    {
-                        if (version > AppGlobal.Version)
-                        {
-                            if (!(await ConfirmOpenHigherVersionFileInteraction.Handle($"{dirPath} v{version.ToString(3)}")))
-                            {
-                                return;
-                            }
-                            openedHigherVersion = true;
-                        }
-                    }
+                    versionText = File.ReadAllText(versionFilePath);
+                }
+                catch (FileNotFoundException)
+                {
+                    versionText = null;
                 }
 
-                var addonRoot = new AddonRoot();
-                addonRoot.DirectoryPath = dirPath;
-                AddonRoot = addonRoot;
-                if (openedHigherVersion)
+                bool openedHigherVersion = Version.TryParse(versionText, out var version) && version > AppGlobal.Version;
+                if (openedHigherVersion &&
+                    !await ConfirmOpenHigherVersionFileInteraction.Handle($"{dirPath} v{version}"))
                 {
-                    // The current format may drop fields a newer version wrote: keep the original first.
-                    addonRoot.CreatePreOverwriteBackupIfPresent("higher_version");
-                    addonRoot.RequestSave = true;
+                    return;
                 }
 
+                if (_addonRoot != null && !await PrepareToLeaveAsync(shutdown: false))
+                {
+                    return;
+                }
+                LoadDirectory(dirPath, openedHigherVersion);
                 _appSettings.LastOpenDirectory = dirPath;
             }, DispatcherPriority.Default);
         }
@@ -720,17 +698,48 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             Log.Error(ex, "Exception occurred during the deserialization of the AddonRoot. Directory Path: {DirectoryPath}", dirPath);
             await ShowAddonRootDeserializationExceptionInteraction.Handle(ex);
         }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not open addon directory {DirectoryPath}.", dirPath);
+            await ShowExceptionInteraction.Handle(ex);
+        }
         finally
         {
             IsOpeningDirectory = false;
         }
     }
 
-    public void CloseDirectory()
+    internal async Task<bool> PrepareToLeaveAsync(bool shutdown)
     {
-        AddonRoot = null;
+        if (_leavingDirectory || (shutdown && IsOpeningDirectory))
+        {
+            return false;
+        }
+        _leavingDirectory = true;
+        try
+        {
+            // Keep the current library alive until links are committed or restored.
+            if (!_pushTask.IsCompleted)
+            {
+                await _pushTask;
+            }
+            return await _saveManager.PrepareToLeaveAsync(
+                async (item, ex) => await SaveFailureInteraction.Handle((item is AppSettings, ex)),
+                shutdown ? null : this);
+        }
+        finally
+        {
+            _leavingDirectory = false;
+        }
+    }
 
-        _appSettings.LastOpenDirectory = null;
+    private async Task CloseDirectoryAsync()
+    {
+        if (!IsOpeningDirectory && await PrepareToLeaveAsync(shutdown: false))
+        {
+            SetCurrentRoot(null);
+            _appSettings.LastOpenDirectory = null;
+        }
     }
 
     public void Save()
@@ -764,22 +773,26 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         await ShowImportResultInteraction.Handle(result);
     }
 
-    private async Task PushAsync()
+    private Task PushAsync()
     {
-        if (_addonRoot == null)
+        if (_addonRoot is null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
         {
-            return;
+            return Task.CompletedTask;
         }
-        
-        _addonRoot.Check();
+        return _pushTask = PushAndReportAsync(_addonRoot);
+    }
+
+    private async Task PushAndReportAsync(AddonRoot root)
+    {
         AddonRoot.PushResult result;
         try
         {
-            result = await Task.Run(() => _addonRoot.Push());
+            root.Check();
+            result = await Task.Run(root.Push);
         }
         catch (InvalidGamePathException)
         {
-            bool openSettings = await ShowInvalidGamePathInteraction.Handle(_addonRoot.GamePath);
+            bool openSettings = await ShowInvalidGamePathInteraction.Handle(root.GamePath);
             if (openSettings)
             {
                 _windowManager.OpenSettingsWindow();
@@ -1239,7 +1252,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         _disposables.Dispose();
         _addonNodeExplorerViewModelDisposables?.Dispose();
-        AddonRoot = null;
+        SetCurrentRoot(null);
         _checkClipboardTimer.Dispose();
         _autoRedownloadTimer.Dispose();
         _backupTimer.Dispose();

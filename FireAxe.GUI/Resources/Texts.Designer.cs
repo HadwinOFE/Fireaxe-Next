@@ -3990,5 +3990,53 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("NetworkRequestExceptionMessage", resourceCulture);
             }
         }
+
+        public static string SaveBackupFailed {
+            get {
+                return ResourceManager.GetString("SaveBackupFailed", resourceCulture);
+            }
+        }
+
+        public static string SettingsWriteProtected {
+            get {
+                return ResourceManager.GetString("SettingsWriteProtected", resourceCulture);
+            }
+        }
+
+        public static string DiscardChanges {
+            get {
+                return ResourceManager.GetString("DiscardChanges", resourceCulture);
+            }
+        }
+
+        public static string SettingsSaveFailed {
+            get {
+                return ResourceManager.GetString("SettingsSaveFailed", resourceCulture);
+            }
+        }
+
+        public static string DirectorySaveFailed {
+            get {
+                return ResourceManager.GetString("DirectorySaveFailed", resourceCulture);
+            }
+        }
+
+        public static string PushRolledBack {
+            get {
+                return ResourceManager.GetString("PushRolledBack", resourceCulture);
+            }
+        }
+
+        public static string PushRollbackIncomplete {
+            get {
+                return ResourceManager.GetString("PushRollbackIncomplete", resourceCulture);
+            }
+        }
+
+        public static string AddonListBackupFailed {
+            get {
+                return ResourceManager.GetString("AddonListBackupFailed", resourceCulture);
+            }
+        }
     }
 }

@@ -193,6 +193,9 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     internal int WrittenSaveCount { get; private set; }
 
+    private bool _saveAllowed = true;
+    public bool CanSave => IsValid && IsDirectoryPathSet && _saveAllowed;
+
     public bool RequestSave { get; set; } = true;
 
     // Set while loading a save when data had to be corrected/dropped, so the
@@ -915,7 +918,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         public bool HasFailures => FailedItems.Count > 0;
     }
 
-    public PushResult Push()
+    public PushResult Push() => Push(
+        (path, target) => File.CreateSymbolicLink(path, target), FileSystemUtils.AtomicWriteAllText);
+
+    internal PushResult Push(Action<string, string> createLink, Action<string, string> writeList)
     {
         this.ThrowIfInvalid();
 
@@ -927,16 +933,21 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         string addonListPath = GamePathUtils.GetAddonListPath(gamePath);
         KVObject? addonList = null;
         var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
-        if (File.Exists(addonListPath))
+        string? existingText;
+        try
+        {
+            existingText = File.ReadAllText(addonListPath);
+        }
+        catch (FileNotFoundException)
+        {
+            existingText = null;
+        }
+        if (!string.IsNullOrWhiteSpace(existingText))
         {
             try
             {
-                string existingText = File.ReadAllText(addonListPath);
-                if (!string.IsNullOrWhiteSpace(existingText))
-                {
-                    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(existingText));
-                    addonList = kv.Deserialize(stream);
-                }
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(existingText));
+                addonList = kv.Deserialize(stream);
             }
             catch (Exception ex)
             {
@@ -949,156 +960,160 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        // Delete old link files.
-        var remainingFilePaths = new List<string>();
+        bool IsManagedName(string name)
         {
-            var filePathsToDelete = new List<string>();
-            foreach (string filePath in Directory.EnumerateFiles(addonsPath))
+            if (!name.EndsWith(".vpk", StringComparison.Ordinal) || name.Contains('/') || name.Contains('\\'))
             {
-                if ((File.GetAttributes(filePath) & FileAttributes.ReparsePoint) == 0)
-                {
-                    continue;
-                }
-
-                if (filePath.EndsWith(".vpk"))
-                {
-                    string fileNameNoExt = Path.GetFileNameWithoutExtension(filePath);
-
-                    if (TryParseLinkVpkFileNameNoExt(fileNameNoExt))
-                    {
-                        filePathsToDelete.Add(filePath);
-                    }
-                    else if (TryParseLegacyLocalVpkFileNameNoExt(fileNameNoExt, out _))
-                    {
-                        filePathsToDelete.Add(filePath);
-                    }
-                    else if (TryParseLegacyWorkshopVpkFileNameNoExt(fileNameNoExt, out _))
-                    {
-                        filePathsToDelete.Add(filePath);
-                    }
-                }
+                return false;
             }
-            foreach (string filePath in filePathsToDelete)
+            string stem = Path.GetFileNameWithoutExtension(name);
+            return TryParseLinkVpkFileNameNoExt(stem)
+                || TryParseLegacyLocalVpkFileNameNoExt(stem, out _)
+                || TryParseLegacyWorkshopVpkFileNameNoExt(stem, out _);
+        }
+
+        // Validate the complete plan before changing anything in the game directory.
+        var oldLinks = new List<string>();
+        var regularFiles = new HashSet<string>();
+        foreach (var path in Directory.EnumerateFiles(addonsPath))
+        {
+            string name = Path.GetFileName(path);
+            if (IsManagedName(name))
             {
-                try
+                if (new FileInfo(path).LinkTarget != null)
                 {
-                    File.Delete(filePath);
+                    oldLinks.Add(path);
                 }
-                catch (Exception ex)
+                else
                 {
-                    Log.Information(ex, "Exception occurred during deleting file {FilePath}.", filePath);
-                }
-                if (File.Exists(filePath))
-                {
-                    remainingFilePaths.Add(filePath);
+                    regularFiles.Add(name);
                 }
             }
         }
 
-        // Parse foreign entries already captured from addonlist.txt.
-
-        var addonEntries = new Dictionary<string, (string IsEnabled, int Priority)>();           
-        // Load the content of the addonlist and ignore old entries in addonlist.
+        var addonEntries = new Dictionary<string, (string IsEnabled, int Priority)>();
         if (addonList != null)
         {
             foreach (var obj in addonList)
             {
-                string name = obj.Name;
-                if (name.EndsWith(".vpk"))
+                if (!IsManagedName(obj.Name) || regularFiles.Contains(obj.Name))
                 {
-                    string nameNoExt = name.Substring(0, name.Length - ".vpk".Length);
-
-                    if (TryParseLinkVpkFileNameNoExt(nameNoExt))
-                    {
-                        continue;
-                    }
-                    if (TryParseLegacyLocalVpkFileNameNoExt(nameNoExt, out _))
-                    {
-                        continue;
-                    }
-                    if (TryParseLegacyWorkshopVpkFileNameNoExt(nameNoExt, out _))
-                    {
-                        continue;
-                    }
+                    addonEntries[obj.Name] = ((string)obj.Value, 0);
                 }
-                addonEntries[name] = ((string)obj.Value, 0);
             }
         }
 
-        // Add remaining files to entries.
-        foreach (string filePath in remainingFilePaths)
+        var plan = new List<(string Name, string Target, int Priority)>();
+        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
         {
-            string fileName = Path.GetFileName(filePath);
-            addonEntries[fileName] = ("0", 0);
+            var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
+            if (source is VpkAddon vpk && vpk.VpkFilePath is string target && File.Exists(target))
+            {
+                plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
+            }
         }
 
-        // Add enabled addons to entries.
-        int nextLinkVpkFileId = 1;
-        int linkedFileCount = 0;
-        long totalFileSize = 0;
+        var staged = new List<(string Original, string Temporary)>();
+        var created = new List<(string Path, string Target)>();
         var failedItems = new List<PushFailedItem>();
-        foreach (var addon in Nodes.SelectMany(addon => addon.GetAllNodesEnabledInHierarchy()))
+        long totalFileSize = 0;
+        try
         {
-            var actualAddon = addon;
-
-            if (addon is RefAddonNode refAddon)
+            // Moving the links themselves preserves relative/broken targets and lets
+            // rollback work even if symlink creation is no longer permitted.
+            foreach (string original in oldLinks)
             {
-                var sourceAddon = refAddon.ActualSourceAddon;
-                if (sourceAddon is null)
+                string temporary = original + $".{Guid.NewGuid():N}.tmp";
+                File.Move(original, temporary);
+                staged.Add((original, temporary));
+                if (new FileInfo(temporary).LinkTarget is null)
                 {
-                    continue;
+                    throw new IOException($"The link at {original} was replaced during push.");
                 }
-                actualAddon = sourceAddon;
             }
 
-            if (actualAddon is VpkAddon vpkAddon)
+            int nextId = 1;
+            foreach (var item in plan)
             {
-                string? vpkPath = vpkAddon.VpkFilePath;
-
-                if (vpkPath == null || !File.Exists(vpkPath))
-                {
-                    continue;
-                }
-
-                var linkFilePath = BuildLinkVpkFilePath(addonsPath, ref nextLinkVpkFileId);
+                string link = BuildLinkVpkFilePath(addonsPath, ref nextId);
                 try
                 {
-                    File.CreateSymbolicLink(linkFilePath, vpkPath);
+                    createLink(link, item.Target);
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "Exception occurred during creating symbolic link {LinkPath} -> {TargetPath}.", linkFilePath, vpkPath);
-                    failedItems.Add(new PushFailedItem(addon.NodePath, vpkPath, ex.Message));
+                    Log.Error(ex, "Could not create symbolic link {LinkPath} -> {TargetPath}.", link, item.Target);
+                    failedItems.Add(new PushFailedItem(item.Name, item.Target, ex.Message));
+                    if (failedItems.Count == plan.Count)
+                    {
+                        throw;
+                    }
                     continue;
                 }
-                linkedFileCount++;
-                totalFileSize += AddonNode.ScanFileSize(vpkPath) ?? 0;
-                var linkFileName = Path.GetFileName(linkFilePath);
-                addonEntries[linkFileName] = ("1", addon.PriorityInHierarchy);
+                created.Add((link, item.Target));
+                totalFileSize += AddonNode.ScanFileSize(item.Target) ?? 0;
+                addonEntries[Path.GetFileName(link)] = ("1", item.Priority);
             }
-        }
 
-        // Finally update addonlist.txt atomically.
-        addonList = new KVObject("AddonList", 
-            addonEntries.Select(pair => new 
-            {
-                Key = pair.Key, IsEnabled = pair.Value.IsEnabled, Priority = pair.Value.Priority
-            })
-            .OrderByDescending(obj => obj.Priority)
-            .Select(obj => new KVObject(obj.Key, obj.IsEnabled)));
-        string addonListText;
-        using (var ms = new MemoryStream())
-        {
+            addonList = new KVObject("AddonList", addonEntries
+                .OrderByDescending(pair => pair.Value.Priority)
+                .Select(pair => new KVObject(pair.Key, pair.Value.IsEnabled)));
+            using var ms = new MemoryStream();
             kv.Serialize(ms, addonList);
             ms.Position = 0;
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            addonListText = reader.ReadToEnd();
+            writeList(addonListPath, reader.ReadToEnd());
         }
-        FileSystemUtils.AtomicWriteAllText(addonListPath, addonListText);
+        catch (Exception ex)
+        {
+            bool restored = true;
+            foreach (var (path, target) in created)
+            {
+                try
+                {
+                    // Never remove a regular file or a replacement link during recovery.
+                    if (new FileInfo(path).LinkTarget != target)
+                    {
+                        throw new IOException("Link changed during push.");
+                    }
+                    File.Delete(path);
+                }
+                catch (Exception cleanupError)
+                {
+                    restored = false;
+                    Log.Error(cleanupError, "Failed to undo new link {LinkPath}.", path);
+                }
+            }
+            foreach (var (original, temporary) in staged)
+            {
+                try
+                {
+                    File.Move(temporary, original);
+                }
+                catch (Exception restoreError)
+                {
+                    restored = false;
+                    Log.Error(restoreError, "Failed to restore {Original} from {Temporary}.", original, temporary);
+                }
+            }
+            throw new PushRollbackException(restored, ex);
+        }
 
+        // The atomic list replacement is the commit point. Cleanup and event
+        // handlers must never roll back a successfully published list.
+        foreach (var (_, temporary) in staged)
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not remove staged link {Temporary}.", temporary);
+            }
+        }
         Pushed?.Invoke();
-
-        return new PushResult(linkedFileCount, totalFileSize, failedItems);
+        return new PushResult(created.Count, totalFileSize, failedItems);
 
         // File name format-related functions
         string BuildLinkVpkFilePath(string addonsPath, ref int nextId)
@@ -1501,31 +1516,37 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
-    public void LoadFile()
+    public void LoadFile() => LoadFile(higherVersion: false);
+
+    public void LoadFile(bool higherVersion)
     {
         this.ThrowIfInvalid();
 
+        // Only a missing file or a fully loaded snapshot may become writable.
+        _saveAllowed = false;
+        RequestSave = false;
         HasLossyLoadAdjustments = false;
         var save = LoadFileFromDirectory(DirectoryPath, out string? rawContent);
-        if (save == null)
+        if (save != null)
         {
-            return;
+            using (PerformanceLog.Measure("root-build"))
+            {
+                LoadSave(save);
+            }
+            if (higherVersion || HasLossyLoadAdjustments)
+            {
+                string reason = higherVersion ? "higher_version" : "lossy_load";
+                if (CreatePreOverwriteBackupIfPresent(reason) is null)
+                {
+                    throw new SaveBackupException(BackupDirectoryPath);
+                }
+                rawContent = null;
+            }
         }
-        using (PerformanceLog.Measure("root-build"))
-        {
-            LoadSave(save);
-        }
-        if (HasLossyLoadAdjustments)
-        {
-            CreatePreOverwriteBackupIfPresent("lossy_load");
-            _lastSavedContent = null;
-            RequestSave = true;
-        }
-        else
-        {
-            _lastSavedContent = rawContent;
-            RequestSave = false;
-        }
+
+        _lastSavedContent = rawContent;
+        RequestSave = rawContent is null;
+        _saveAllowed = true;
     }
 
     public string? CreatePreOverwriteBackupIfPresent(string reasonTag)
@@ -1561,7 +1582,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
     {
-        if (!IsValid || !IsDirectoryPathSet)
+        if (!CanSave)
         {
             return null;
         }
@@ -1575,6 +1596,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         lock (_saveIoLock)
         {
+            if (!CanSave)
+            {
+                throw new InvalidOperationException("Cannot write a save that did not finish loading.");
+            }
             string content = Serialize(save);
             string savePath = Path.Join(dirPath, SaveFileName);
             if (!(skipIfUnchanged
@@ -1637,15 +1662,17 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         rawContent = null;
         string path = Path.Join(dirPath, SaveFileName);
-        if (!File.Exists(path))
-        {
-            return null;
-        }
-
         string content;
         using (PerformanceLog.Measure("root-read"))
         {
-            content = File.ReadAllText(path);
+            try
+            {
+                content = File.ReadAllText(path);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
         }
         rawContent = content;
         using (PerformanceLog.Measure("root-parse"))

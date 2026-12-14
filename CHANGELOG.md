@@ -1,3 +1,9 @@
+# v0.8.1
+- Keep the current library open if the next library cannot be loaded or its original save cannot be backed up before conversion.
+- Protect Settings.json from being overwritten after a read or backup failure, including during shutdown and restart.
+- Offer Retry, Cancel and Discard changes when saving fails during a directory switch, close, exit or restart. Cancel is the default.
+- Restore previous mod links if all new links fail or addonlist.txt cannot be replaced. Report partial successes and warn if recovery is incomplete.
+
 # v0.8.0
 - change: unify application branding, window titles, assembly product metadata, localization strings, refreshed Fluent application icon, and GitHub Release names/archives (`FireAxeNext.exe`) under FireAxe Next (preserving Documents/FireAxe for seamless upgrades)
 - improve: move archive VPK extraction and secret protection state into FireAxe.Core with zip-bomb extraction quotas, stricter archive path traversal guards, unit tests, and NuGet Central Package Management

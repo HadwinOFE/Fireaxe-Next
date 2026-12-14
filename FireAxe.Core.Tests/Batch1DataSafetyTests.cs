@@ -123,6 +123,120 @@ public class Batch1DataSafetyTests
     }
 
     [Fact]
+    public async Task LoadFile_LockedFile_RemainsProtectedAfterUnlock()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        var path = Path.Join(temp.Path, AddonRoot.SaveFileName);
+        const string original = """{"CustomTags":["original"]}""";
+        File.WriteAllText(path, original);
+        var pending = root.CaptureAsyncSaveAction()!;
+
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.ThrowsAny<IOException>(() => root.LoadFile());
+        }
+
+        root.RequestSave = true;
+        Assert.False(root.CanSave);
+        Assert.Null(root.CaptureAsyncSaveAction());
+        Assert.Throws<InvalidOperationException>(() => root.Save());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pending(CancellationToken.None));
+        await ((ISaveable)root).SaveBeforeLeavingAsync(_ => throw new Exception("Unexpected prompt"));
+        Assert.Equal(original, File.ReadAllText(path));
+        Assert.Equal(0, root.WrittenSaveCount);
+    }
+
+    [Fact]
+    public async Task LoadFile_MissingFile_CanSaveNewLibrary()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        root.LoadFile();
+        Assert.True(root.CanSave);
+        Assert.True(root.RequestSave);
+        root.AddCustomTag("new");
+        await root.CaptureAsyncSaveAction()!(CancellationToken.None);
+        Assert.Contains("new", AddonRoot.LoadFileFromDirectory(temp.Path)!.CustomTags);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadFile_RequiredBackupFails_BlocksOverwrite(bool higherVersion)
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        using var block = root.BlockAutoCheck();
+        var path = Path.Join(temp.Path, AddonRoot.SaveFileName);
+        var original = higherVersion ? """{"UnknownFutureField":"preserve"}""" :
+            AddonRoot.Serialize(new AddonRootSave
+            {
+                Nodes = [new LocalVpkAddonSave { Name = "L", CustomImagePath = "../image.png" }]
+            });
+        File.WriteAllText(path, original);
+        // A file in place of the backup directory fails even under an admin account.
+        File.WriteAllText(root.BackupDirectoryPath, "blocked");
+        Assert.Throws<SaveBackupException>(() => root.LoadFile(higherVersion));
+        Assert.False(root.CanSave);
+        Assert.Null(root.CaptureAsyncSaveAction());
+        Assert.Throws<InvalidOperationException>(() => root.Save());
+        Assert.Equal(original, File.ReadAllText(path));
+        Assert.False(File.Exists(Path.Join(temp.Path, AddonRoot.VersionFileName)));
+    }
+
+    [Fact]
+    public async Task LoadFile_HigherVersion_ReusesByteIdenticalBackup()
+    {
+        using var temp = new TempDirectory();
+        var original = Encoding.UTF8.GetBytes("""{"UnknownFutureField":"preserve"}""");
+        File.WriteAllBytes(Path.Join(temp.Path, AddonRoot.SaveFileName), original);
+        for (int index = 0; index < 2; index++)
+        {
+            await using var root = CreateRoot(temp.Path);
+            root.LoadFile(higherVersion: true);
+            Assert.True(root.CanSave);
+            Assert.True(root.RequestSave);
+            var backup = Assert.Single(Directory.GetFiles(root.BackupDirectoryPath, "higher_version_*.addonroot"));
+            Assert.Equal(original, File.ReadAllBytes(backup));
+        }
+    }
+
+    [Theory]
+    [InlineData(SaveFailureChoice.Cancel)]
+    [InlineData(SaveFailureChoice.Discard)]
+    [InlineData(SaveFailureChoice.Retry)]
+    public async Task SaveBeforeLeaving_RespectsUserDecision(SaveFailureChoice choice)
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        root.LoadFile();
+        root.AddCustomTag("unsaved");
+        string path = Path.Join(temp.Path, AddonRoot.SaveFileName);
+        Directory.CreateDirectory(path);
+        int prompts = 0;
+        bool leave = await ((ISaveable)root).SaveBeforeLeavingAsync(error =>
+        {
+            Assert.True(error is IOException or UnauthorizedAccessException);
+            Assert.Equal(1, ++prompts);
+            Directory.Delete(path);
+            return Task.FromResult(choice);
+        });
+        Assert.Equal(1, prompts);
+        Assert.Equal(choice != SaveFailureChoice.Cancel, leave);
+        Assert.Equal(choice != SaveFailureChoice.Retry, root.RequestSave);
+        Assert.Contains("unsaved", root.CustomTags);
+        if (choice == SaveFailureChoice.Retry)
+        {
+            Assert.Contains("unsaved", AddonRoot.LoadFileFromDirectory(temp.Path)!.CustomTags);
+        }
+        else
+        {
+            Assert.False(File.Exists(path));
+        }
+    }
+
+    [Fact]
     public void LoadFile_CleanSave_ClearsRequestSave_UntilModified()
     {
         using var temp = new TempDirectory();
