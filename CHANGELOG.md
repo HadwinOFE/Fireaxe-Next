@@ -5,6 +5,8 @@
 - Open the destination folder after exporting an `.addonroot` file and review import details from the completion notification.
 - Fix overlapping English settings labels and flickering help tips. Add icons to the File, Tools, Operations and Help menus.
 
+> Version 0.8.3 was intentionally skipped. The next release after v0.8.2 was v0.8.4.
+
 # v0.8.2
 - Review required Workshop items when adding a mod or checking it from the properties panel. Select missing map parts, reuse existing items across the library, and optionally group new items or link them to the main mod.
 - Check public Workshop pages when dependency data is incomplete. Warn when the list cannot be verified or reaches the limit of 5 levels or 100 items.
