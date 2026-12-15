@@ -16,7 +16,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SolutionItems", "SolutionIt
 		CHANGELOG.md = CHANGELOG.md
 		Directory.Build.props = Directory.Build.props
 		README.md = README.md
-		README.zh-Hans.md = README.zh-Hans.md
+		README.en.md = README.en.md
 	EndProjectSection
 EndProject
 Global

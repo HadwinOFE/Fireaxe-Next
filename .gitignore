@@ -591,3 +591,6 @@ PublishContents/
 *.vpk
 # app.manifest is a tracked source file; *.manifest above (PyInstaller template) must not hide it
 !FireAxe.GUI/app.manifest
+
+# Local project handoff
+/PROJECT_HANDOFF.md
