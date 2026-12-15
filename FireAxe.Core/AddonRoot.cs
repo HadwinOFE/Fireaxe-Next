@@ -130,6 +130,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     
     public AddonRoot()
     {
+        Deletions = new(this);
         _containerService = new(this);
         _workshopDetailsBatcher = new(this);
         _customTagsReadOnly = new(_customTags);
@@ -137,6 +138,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         ((INotifyCollectionChanged)Nodes).CollectionChanged += OnCollectionChanged;
         ((INotifyCollectionChanged)_customTags).CollectionChanged += OnCustomTagsCollectionChanged;
     }
+
+    public AddonDeletionQueue Deletions { get; }
 
     public event Action<IDownloadItem>? NewDownloadItem = null;
 
@@ -1006,8 +1009,9 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         var plan = new List<(string Name, string Target, int Priority)>();
         foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
         {
+            if (addon.IsPendingDeletion) continue;
             var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
-            if (source is VpkAddon vpk && vpk.VpkFilePath is string target && File.Exists(target))
+            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target))
             {
                 plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
             }
@@ -1750,6 +1754,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         if (!_disposed)
         {
+            using var blockDeletion = Deletions.BlockNew();
+            await Deletions.DrainAsync();
             BlockAutoCheck();
 
             CancelCheckVpkConflicts();

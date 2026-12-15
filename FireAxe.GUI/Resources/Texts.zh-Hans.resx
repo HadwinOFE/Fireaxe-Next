@@ -189,6 +189,9 @@
   <data name="CheckForUpdates" xml:space="preserve">
     <value>检查更新</value>
   </data>
+  <data name="CancelUpdateCheck" xml:space="preserve">
+    <value>取消检查更新</value>
+  </data>
   <data name="CheckingForUpdatesMessage" xml:space="preserve">
     <value>正在检查更新...</value>
   </data>
@@ -211,7 +214,7 @@
     <value>确认删除</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>你确定要删除选中的项目吗？此操作会将模组移动到回收站，恢复需要重新手动导入。</value>
+    <value>将选中项移入回收站？</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>你确定要彻底删除选中的标签吗？</value>
@@ -262,7 +265,7 @@
     <value>确认永久删除</value>
   </data>
   <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
-    <value>你确定要永久删除选中的项目吗？文件将直接删除，不经过回收站，此操作无法撤销。</value>
+    <value>永久删除选中项？文件不会移入回收站。</value>
   </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>（包括所有模组中的标签）</value>
@@ -371,6 +374,18 @@
   </data>
   <data name="FailedToGetLatestVersion" xml:space="preserve">
     <value>获取最新版本失败。</value>
+  </data>
+  <data name="UpdateCheckTimeout" xml:space="preserve">
+    <value>GitHub 响应超时。请检查网络连接或代理设置后重试。</value>
+  </data>
+  <data name="UpdateCheckHttpError" xml:space="preserve">
+    <value>GitHub 返回 HTTP {0}。请稍后重试，或前往发布页面查看版本。</value>
+  </data>
+  <data name="UpdateCheckInvalidResponse" xml:space="preserve">
+    <value>无法读取 GitHub 返回的版本信息，请稍后重试。</value>
+  </data>
+  <data name="UpdateCheckUnexpected" xml:space="preserve">
+    <value>检查更新时发生意外错误。可在“帮助”中打开日志目录查看详情。</value>
   </data>
   <data name="FavoritesColon" xml:space="preserve">
     <value>收藏量：</value>
@@ -550,7 +565,7 @@
     <value>推送失败。</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>推送成功：共{0}个文件，总大小{1}。如果你的游戏正在运行，请进入游戏菜单内刷新。</value>
+    <value>已推送 {0} 个文件（{1}）。游戏运行中请在游戏菜单内刷新模组。</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>推送所有模组的启用状态给游戏。</value>
@@ -817,10 +832,10 @@
     <value>(选中的项目)</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage" xml:space="preserve">
-    <value>未发现多余的VPK文件。</value>
+    <value>未发现多余的 VPK 文件。</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage" xml:space="preserve">
-    <value>已删除总大小为{1}的{0}个多余的VPK文件。</value>
+    <value>已删除 {0} 个多余的 VPK 文件，共 {1}。</value>
   </data>
   <data name="WorkshopVpkFinder" xml:space="preserve">
     <value>创意工坊VPK查找器</value>
@@ -851,6 +866,54 @@
   </data>
   <data name="ImportedGroup" xml:space="preserve">
     <value>导入的组</value>
+  </data>
+  <data name="VpkScanFailed" xml:space="preserve">
+    <value>扫描此模组的 VPK 文件失败。</value>
+  </data>
+  <data name="VpkLibraryScanFailed" xml:space="preserve">
+    <value>全库 VPK 扫描失败。</value>
+  </data>
+  <data name="VpkSelectionScanFailed" xml:space="preserve">
+    <value>扫描选中项的 VPK 文件失败。</value>
+  </data>
+  <data name="ConversionBlocked" xml:space="preserve">
+    <value>暂时无法转为本地模组。</value>
+  </data>
+  <data name="InvalidImportFile" xml:space="preserve">
+    <value>无法解析此 .addonroot 文件。请检查文件内容或重新选择文件。</value>
+  </data>
+  <data name="DropImportSummary" xml:space="preserve">
+    <value>部分文件已跳过或导入失败。</value>
+  </data>
+  <data name="RemovedItem" xml:space="preserve">
+    <value>已移除“{0}”。</value>
+  </data>
+  <data name="PendingDeletion" xml:space="preserve">
+    <value>已移除 {0} 项，包括“{1}”。</value>
+  </data>
+  <data name="PendingPermanentItem" xml:space="preserve">
+    <value>即将永久删除“{0}”。</value>
+  </data>
+  <data name="PendingPermanentDeletion" xml:space="preserve">
+    <value>即将永久删除 {0} 项，包括“{1}”。</value>
+  </data>
+  <data name="DeletionCancelled" xml:space="preserve">
+    <value>已恢复 {0} 项。</value>
+  </data>
+  <data name="DeletionUnavailable" xml:space="preserve">
+    <value>项目已变化或正在等待删除。</value>
+  </data>
+  <data name="DeletionIncomplete" xml:space="preserve">
+    <value>已删除 {0} 项，跳过 {1} 项，失败 {2} 项。</value>
+  </data>
+  <data name="DeletionChanged" xml:space="preserve">
+    <value>已删除 {0} 项，跳过后来发生变化的 {1} 项。</value>
+  </data>
+  <data name="ExportSucceeded" xml:space="preserve">
+    <value>已导出 .addonroot 文件。</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>导出 .addonroot 文件失败。</value>
   </data>
   <data name="SaveAddonRootFileSuccess" xml:space="preserve">
     <value>已成功保存.addonroot文件“{0}”。</value>
@@ -1326,7 +1389,7 @@
     <value>已发现{0}个文件不存在的模组。你确定要删除这些模组吗？</value>
   </data>
   <data name="AddonsWithMissingFilesNotFound" xml:space="preserve">
-    <value>未发现文件不存在的模组。</value>
+    <value>未发现缺失文件的模组。</value>
   </data>
   <data name="ShowWorkshopUpdatePrompt" xml:space="preserve">
     <value>显示工坊更新汇总提示</value>

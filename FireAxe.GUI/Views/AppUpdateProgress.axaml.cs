@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace FireAxe.Views;
 
-public partial class CheckingUpdateWindow : Window
+public partial class AppUpdateProgress : UserControl
 {
-    public CheckingUpdateWindow()
+    public AppUpdateProgress()
     {
         InitializeComponent();
     }

@@ -3,7 +3,7 @@
 > 本文档是自包含交接：新接手的模型无需任何先前对话上下文，读完即可理解项目现状、规矩与坑，并继续工作。
 >
 > - 初版：2026-11-30
-> - 最近更新于 2026-12-14，对应 `v0.8.2`。新增工坊依赖检查、手动更新去重、分组递归开关与限时撤销、属性面板图标及六项设置说明。
+> - 最近更新于 2026-12-15，对应 `v0.8.4`，上一版为 `v0.8.2`（`5a44697`）。本版已通过用户验收，主要变化见 §4.1，回归检查见 §6.1。
 > - 维护要求：每次有实质落地（功能、版本、规矩、已知问题变化）后同步更新本文档的日期、HEAD 与相关章节；过期信息比没有更危险。
 
 ---
@@ -31,7 +31,7 @@
 - **本仓库**：`HadwinOFE/Fireaxe-Next`（已公开），是上游 `ktxiaok/FireAxe` 的现代化续作，2026-11-30 建仓；官方正式构建与测试主打 Windows x64（单文件自包含 `FireAxeNext.exe`），保留跨平台兼容代码作为实验性/社区自编译支持。
 - **维护者/用户**：Hadwin。他本人构建、真机运行测试；AI 负责调查、改代码、回读验证（分工见 §7）。
 - **许可证**：Apache-2.0（根目录 `LICENSE`）。
-- **当前版本**：`0.8.2`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
+- **当前版本**：`0.8.4`（`Directory.Build.props` 的 `Version`，改它有讲究，见 §5.1）。
 - **界面语言**：简体中文 + 英文双语 resx（`FireAxe.GUI/Resources/Texts.resx` 英文、`Texts.zh-Hans.resx` 中文），新增文案必须双语同步。
 
 核心功能：
@@ -59,12 +59,13 @@
 
 ### 1.3 当前 HEAD 与最近提交
 
-本次交接基于 `main` 的 `v0.8.2` 标签。用 `git rev-parse HEAD` 和 `git rev-parse "v0.8.2^{commit}"` 核对当前检出与发布提交。
+本次交接基于 `main` 的 `v0.8.4` 标签。用 `git rev-parse HEAD` 和 `git rev-parse "v0.8.4^{commit}"` 核对当前检出与发布提交。
 
 最近提交（新→旧，细节见 §4）：
 
 | 提交或标签 | 内容 |
 |---|---|
+| `v0.8.4` | 应用内结果通知、永久删除撤销、可取消的更新检查、设置修复和主菜单图标。新增 49 项测试 |
 | `v0.8.2` | 工坊依赖、手动更新去重、递归开关与撤销、属性面板和设置提示。新增 45 项 Core 测试 |
 | `af4b043`（`v0.8.1`） | 合入上游 README 更新。该版本保护存档和设置文件，处理保存失败并在推送异常时恢复链接，新增 13 项回归测试 |
 | `f71f6da`（本地 `tag: v0.8.0`） | 更新交接文档与 CHANGELOG |
@@ -104,7 +105,7 @@
 |---|---|---|
 | `FireAxe.Core/` | 纯逻辑核心，无 UI 依赖。平铺 96 个 `.cs` 文件 | 最大文件 `AddonRoot.cs`、`AddonNode.cs`、`WorkshopVpkAddon.cs`；含 `ArchiveVpkExtractor.cs`、`ProtectedSecretStore.cs`、`VpkArchiveCache.cs`、`WorkshopDetailsBatcher.cs` |
 | `FireAxe.GUI/` | Avalonia 桌面 UI，MVVM（ReactiveUI） | 顶层约 25 文件 + 子目录（下） |
-| `FireAxe.Core.Tests/` | xUnit 测试，平铺 21 个 `.cs` 文件（共 246 项测试） | Core 对它 `InternalsVisibleTo` |
+| `FireAxe.Core.Tests/` | xUnit 测试，含 31 项通知队列、9 项删除和 6 项应用更新会话测试（共 295 项） | Core 对它 `InternalsVisibleTo`，测试工程链接纯 C# 的 `ResultNoticeQueue.cs` 和 `AppUpdateSession.cs`，不引用 GUI 程序集 |
 
 GUI 子目录：`ViewModels/`（约 46 文件，`AddonNodeExplorerViewModel.cs`、`MainWindowViewModel.cs` 最大）、`Views/`（约 99 文件，含 `Motion.cs` 动画、`VirtualizingTilePanel.cs` 瓷砖虚拟化、`CommonMessageBoxes.cs` 全部对话框入口、`DialogAnimation.cs`）、`Assets/`（`CommonResources.axaml` 设计令牌、`Icons.axaml`、图标）、`Resources/`（双语 resx）、`ValueConverters/`、`DataTemplates/`（`ViewLocator.cs`）、`MarkupExtensions/`、`ExportedAssets/`（内嵌资源，勿改回旁置文件）。
 
@@ -129,7 +130,7 @@ AddonNode  (抽象基类，AddonNode.cs)
 - **层级即文件系统**：组名 = 磁盘目录名；`FullFilePath` 由组链拼出。改名/移动节点同步改磁盘。启动时树以 `.addonroot` 存档为准，纯磁盘手术不会转换节点类型。
 - **全局优先级** `PriorityInHierarchy` = 自身 + 全部祖先组优先级之和；冲突时游戏加载更高优先级同名文件。
 - 容器逻辑统一在 `AddonNodeContainerService.cs`（唯一命名、按名/路径查找、移动通知）。注意 `AddonGroup` 无公开 `Nodes` 属性（那是 `IAddonNodeContainer` 显式实现），公开子集合是基类 `AddonNode.Children`；`AddonRoot.Nodes` 是公开的。
-- 删除语义三档：普通「删除」= 节点+文件进回收站（Delete 键绑此）；「永久删除」绕过回收站、单独确认；`DestroyAsync()` 只移除节点不删文件，`DestroyWithFileAsync()` 连文件回收，`DestroyPermanentlyAsync()` 永久删。
+- 删除语义三档。普通删除（Delete）确认后立即移除节点并将文件送往 Windows 回收站，成功通知无撤销。永久删除（Shift+Delete）单独确认后先隐藏，警告通知提供 8 秒撤销。到期或关闭通知后才永久删除。缺失文件清理保留撤销，到期用 `DestroyAsync()` 仅移除节点。详见 §6.1。
 
 ### 2.3 磁盘布局与持久化
 
@@ -175,7 +176,7 @@ dotnet run --project FireAxe.GUI
 dotnet test FireAxe.Core.Tests --configuration Release
 ```
 
-- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）、工坊依赖、更新请求去重、递归操作与撤销（`v0.8.2` 共 **246 项**）。
+- Core.Tests（xUnit）覆盖 Steam 方言矩阵与批量请求、scan/apply、存档往返与反序列化白名单、原子写与损坏备份隔离、Push 与回滚、共享 VPK 缓存、`ArchiveVpkExtractor` 防 Zip Bomb 与路径消毒、`ProtectedSecretStore`、发布就绪（双语 resx 键同步、WCAG AA 对比度、`Directory.Build.props` 单组守护、品牌与工作流一致性）、工坊依赖、更新请求去重、递归操作与撤销、结果通知、删除队列和应用更新检查（`v0.8.4` 共 **295 项**）。
 - **v0.8.0 历史验证**：在 Windows 本机 `.NET 10 SDK` 与 GitHub Actions `windows-latest` 下均可直接全量跑通（`188/188` 通过，且通过 16 线程 × 30 轮高并发压测）；若在受限云端/Linux VM 上遇 testhost 挂起，需明说并靠 CI 验证，**禁止声称本地测试通过而实际没跑**。
 - 写测试时对着代码现状写；改不可见重构要加回归测试。
 
@@ -214,6 +215,12 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 更早的（pre.6–pre.20：列表虚拟化、单文件发布、检查只读化、Steam API Key + DPAPI + 测试门、拖拽/压缩包导入等）见 git 历史与旧版要点已并入 §2/§5，此处不重复。
 
 ### 4.1 功能与修复
+
+#### v0.8.4（2026-12-15）
+
+- 常规结果通过通知或状态栏展示，支持查看导入明细、打开导出目录、重试部分失败操作。慢速应用更新检查可取消。保存受阻、回滚异常及下载决策仍单独处理。
+- 普通删除立即移入回收站，永久删除提供 8 秒撤销，关闭通知会执行删除。切库、关闭选择窗口和退出的处理见 §6.1。
+- 修复英文设置标签重叠与问号提示闪烁，为四个主菜单的 28 个命令添加图标。
 
 #### v0.8.2（2026-12-14）
 
@@ -336,6 +343,22 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 
 ### 6.1 当前发布后跟进事项
 
+- 设置窗口的 Ursa 表单在水平 StackPanel 中测量标签。限定标签最大宽度 210 DIP 并让文字换行，给 220 DIP 列内的问号和右侧控件留出间距。窗口最小尺寸为 520 × 360 DIP。六处问号共用窗口内浮层，浮层宿主和装饰图标均不参与鼠标命中测试。实机复测英文长标签、边缘悬停和窗口缩放。
+
+- 2026-12-15 「已是最新版」、应用更新检查失败、完全推送成功和递归启用、禁用共用 `ResultNoticeHost`。沿用推送成功提示开关。推送部分失败、回滚异常、保存受阻和发现新版后的下载或忽略决策保留原路径。主窗口和模组选择窗口各自管理队列。
+- 「帮助 → 检查更新」在 250 ms 内完成时直接报告结果。慢请求在顶部推送按钮旁显示 `AppUpdateProgress`，可从顶部或帮助菜单取消，不占结果槽位。手动点击会接管未完成的静默启动检查。取消、重试与关闭时，旧请求不能覆盖新结果。失败警告支持重试和详情，仅显示本地化原因或 HTTP 状态码。再次手动检查会清除旧版检查结果，保留递归撤销和其他通知。
+- 随机选择结果、未发现缺失文件、冗余 VPK 检查为空或清理完成、导出选中项为 `.addonroot` 的结果接入同一队列。主菜单、选中项和单模组属性面板共用冗余 VPK 确认与结果逻辑。实机核对空结果不弹窗，有文件时仍需确认，取消不显示成功，清理完成显示数量与大小。
+- `NoticeKind` 区分成功、信息和警告。导出成功提供「打开目录」，沿用自定义目录程序。普通、分组及拖入导入完成后显示结果通知，按需打开原明细窗口，只有文本留在通知中。拖入时跳过的文件另给带详情的提示。外部 `.addonroot` 导入成功显示导入分组的直接子项数。存档写入、覆盖确认、删除异常和批量转换报告保留原处理。
+- 每个库由 `AddonDeletionQueue` 统一跟踪删除，界面和执行逻辑共用 `Batch.SupportsUndo`。待删节点及其后代从主视图和选择窗口隐藏，检查与推送跳过，自动保存保留原节点。各批永久删除可独立撤销，和递归操作互不替换。提交前复核节点、父级、路径、子树和顶层文件元数据，永久删除目录还核对嵌套文件清单和元数据，不遍历重解析点。文件操作前再次复核。切库或退出会提交所有待删批次，等待完成后再保存。选择窗口关闭也会提交该窗口的待删批次。实机请用测试库核对回收站、超时、手动关闭、切库和退出。
+- `Views/MainWindow.axaml` 的文件、工具、操作、帮助菜单分别有 5、9、10、4 个正式命令，均使用 Semi 的 `MenuItem.Icon` 插槽。几何资源在 `Assets/Icons.axaml`，`App.axaml` 中的 `MenuActionIcon` 统一为 16 DIP，禁用时使用 `color_text_disabled`。验收时对照随机选择、删除多余 VPK、删除文件不存在的模组三组命令，只有限定选中项的版本带右下角勾号。检查中英文、明暗主题、快捷键对齐及帮助菜单的检查更新与取消切换。Debug 专用崩溃测试入口保持原样。
+- 第五阶段只合并连续相同且没有操作或详情的信息提示。不同导出路径、导入报告和撤销保持独立。撤销按钮去掉数字，保留底部进度条。状态栏先给操作区留位。所有可见通知暂停且没有补位或退出动画时停止请求动画帧，鼠标、焦点或窗口激活变化时恢复。离线压力测试覆盖 10,000 步混合布局、动效、删除和撤销。
+- 可恢复异常共用 `NoticeOperation`。重试只对已显示的通知生效，每条只能执行一次。同一操作的新结果替换排队中的旧警告。切换选中项会撤下导出、选中项扫描、单模组扫描和转换的重试，切换分组撤下导入重试，切库撤下所有库相关重试，保留详情。更新检查独立。
+- 导入外部 `.addonroot` 在创建分组前读取或解析失败、导出副本遇到 I/O 或权限异常，重试均重新选文件，保留覆盖确认。全库、选中项和单模组的冗余 VPK 扫描失败可重扫，删除前仍需确认。单模组转本地遇到检查或下载占用可重新确认，缺文件、多个候选或目标重名仅显示原因。已进入删除、文件移动或回滚后出现的异常保留原弹窗。实机可用无效的测试副本检查导入失败、详情、重试及取消，避免使用真实存档制造故障。
+- 普通消息显示 5 秒，最近一次有效递归操作优先显示 8 秒撤销，撤销结果和无更改提示显示 4 秒。切库释放撤销记录。悬停或键盘聚焦暂停对应卡片，窗口失焦暂停全部。最多三张，按瓷砖区真实空位限制数量。表格、满屏、框选和拖拽时在状态栏逐条展示，保留撤销按钮，未展示的消息暂停计时。
+- 使用 `DialogAnimation.CreateTransitions` 驱动右侧 20 px 滑入淡显与补位（`duration_slow`，200 ms，CubicEaseOut）、滑出淡隐（`duration_normal`，150 ms，CubicEaseIn）。关闭界面动画时立即切换。通过 `RequestAnimationFrame` 同步寿命与 2 px 进度条，卡片与状态栏的进度条均固定右端，从左向右缩短。空位在布局、交互或消息变动时检查，避免固定间隔逐帧计算位置。
+- 实机验收用 Debug 版主窗口 `Ctrl+Shift+F8` 生成四条编号模拟结果，不执行推送或联网检查。可在少量瓷砖下关闭中间卡片，再切换满屏、框选、失焦及动画开关核对。Release 不含模拟入口。
+
+- `v0.8.4` 本地 Debug、Release 构建通过，Release 测试连续四轮 295/295 通过。工坊依赖下载重试测试用 `BlockAutoCheck()` 隔离父组后台检查，避免测试清理与后台检查并发，保留显式下载、重试和节点去重断言。
 - `v0.8.2` 本地 Release 构建通过，5 个既有警告。Core 246/246 通过，新增工坊依赖 20 项、更新去重 10 项、递归与撤销 15 项。工坊合批测试在详情写入时保留强引用，避免弱缓存被提前回收。
 - Hadwin 已确认重复下载修复与设置提示验收通过。发布包回归可重点抽查多分包地图的添加与复用、仅切换分组后的倒计时撤销、窄属性面板和明暗主题下的图标及说明卡片。
 - `v0.8.1` 实机验证未发现问题。另以临时目录验证设置写保护和候选目录读取失败。
@@ -395,6 +418,9 @@ dotnet publish FireAxe.GUI -c Release -r win-x64 --self-contained true \
 | 保存格式/字段 | 各 `*Save.cs` + `AddonRoot.cs` 的 Serialize/Deserialize |
 | #52 弹窗/忽略管理 | `WorkshopUpdatePromptPlanner.cs`、`IgnoredWorkshopUpdatesViewModel.cs` 及对应 Views |
 | 主窗口命令编排 / 浏览器 | `ViewModels/MainWindowViewModel.cs`、`AddonNodeExplorerViewModel.cs` + `Views/AddonNodeExplorerView.axaml(.cs)` |
+| 结果与撤销通知 | `Views/ResultNoticeHost.axaml(.cs)`、`ResultNoticeQueue.cs`、`ResultNoticeCard.axaml(.cs)`、`AddonNodeExplorerView.ResultSlots()` |
+| 延迟删除与退出前处理 | `FireAxe.Core/AddonDeletionQueue.cs`、`AddonNodeExplorerViewModel.DeleteSelectionAsync()`、`MainWindowViewModel.PrepareToLeaveAsync()` |
+| 应用更新检查 | `FireAxe.Core/AppUpdateChecker.cs`、`ViewModels/AppUpdateSession.cs`、`MainWindowViewModel.CheckUpdate()`、`Views/AppUpdateProgress.axaml(.cs)` |
 | 设置与秘密 | `FireAxe.Core/ProtectedSecretStore.cs`、`FireAxe.GUI/AppSettings.cs`、`ViewModels/AppSettingsViewModel.cs` |
 | 动画 | `Views/Motion.cs`、`Views/DialogAnimation.cs` |
 | 对话框（全部入口） | `Views/CommonMessageBoxes.cs` |

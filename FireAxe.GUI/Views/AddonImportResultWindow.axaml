@@ -19,7 +19,7 @@
       HorizontalAlignment="Center"
       VerticalAlignment="Center">
       <PathIcon
-        IsVisible="{Binding ImportResult.HasFailure, FallbackValue=False}"
+        IsVisible="{Binding HasFailure, FallbackValue=False}"
         Data="{StaticResource icon_warning}"
         Foreground="{DynamicResource color_warning}"
         Margin="0, 0, 8, 0"/>

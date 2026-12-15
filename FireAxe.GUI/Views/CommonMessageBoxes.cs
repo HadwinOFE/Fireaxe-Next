@@ -148,6 +148,29 @@ public static class CommonMessageBoxes
         return result == MessageBoxResult.Yes;
     }
 
+    internal static async Task<bool> ConfirmRedundantVpkDeletion(Window owner, ResultNoticeHost? notices,
+        WorkshopVpkAddon.DeleteRedundantVpkFilesReport report)
+    {
+        if (!report.IsEmpty)
+            return await Confirm(owner, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage
+                .FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
+
+        var message = Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage;
+        if (notices is null) await ShowInfo(owner, message);
+        else notices.Enqueue(message, NoticeKind.Info);
+        return false;
+    }
+
+    internal static Task ShowRedundantVpkDeletionResult(Window owner, ResultNoticeHost? notices,
+        WorkshopVpkAddon.DeleteRedundantVpkFilesReport report)
+    {
+        var message = Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage
+            .FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize));
+        if (notices is null) return ShowInfo(owner, message);
+        notices.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
     // Delete confirmations only: Enter / Esc / closing the window all mean
     // "No" (default button), Yes is the red button that must be chosen
     // explicitly.

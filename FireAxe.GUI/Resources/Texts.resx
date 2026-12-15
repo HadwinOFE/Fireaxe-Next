@@ -189,6 +189,9 @@
   <data name="CheckForUpdates" xml:space="preserve">
     <value>Check for Updates</value>
   </data>
+  <data name="CancelUpdateCheck" xml:space="preserve">
+    <value>Cancel Update Check</value>
+  </data>
   <data name="CheckingForUpdatesMessage" xml:space="preserve">
     <value>Checking for updates...</value>
   </data>
@@ -211,7 +214,7 @@
     <value>Confirm Delete</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>Are you sure you want to delete the selected items? This will move the addons to the Recycle Bin; restoring them requires manually importing them again.</value>
+    <value>Move the selected items to the Recycle Bin?</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>Are you sure you want to delete the selected tags completely?</value>
@@ -241,7 +244,7 @@
     <value>Creation Time: </value>
   </data>
   <data name="CurrentVersionLatestMessage" xml:space="preserve">
-    <value>The current version is latest.</value>
+    <value>FireAxe Next is up to date.</value>
   </data>
   <data name="CustomizePreviewImage" xml:space="preserve">
     <value>Customize Preview Image</value>
@@ -262,7 +265,7 @@
     <value>Confirm Permanent Delete</value>
   </data>
   <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
-    <value>Are you sure you want to permanently delete the selected items? Files will be deleted directly without going to the Recycle Bin. This cannot be undone.</value>
+    <value>Permanently delete the selected items and bypass the Recycle Bin?</value>
   </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>(Include tags in all addons)</value>
@@ -371,6 +374,18 @@
   </data>
   <data name="FailedToGetLatestVersion" xml:space="preserve">
     <value>Failed to retrieve the latest version.</value>
+  </data>
+  <data name="UpdateCheckTimeout" xml:space="preserve">
+    <value>GitHub did not respond in time. Check your connection or proxy settings and retry.</value>
+  </data>
+  <data name="UpdateCheckHttpError" xml:space="preserve">
+    <value>GitHub returned HTTP {0}. Try again later or check the Releases page.</value>
+  </data>
+  <data name="UpdateCheckInvalidResponse" xml:space="preserve">
+    <value>FireAxe Next could not read the release information from GitHub. Try again later.</value>
+  </data>
+  <data name="UpdateCheckUnexpected" xml:space="preserve">
+    <value>The update check failed unexpectedly. Open the log folder from Help for details.</value>
   </data>
   <data name="FavoritesColon" xml:space="preserve">
     <value>Favorites: </value>
@@ -550,7 +565,7 @@
     <value>Push failed.</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>Push succeeded: {0} file(s), total size {1}. If your game is running, go to the game menu to refresh addons.</value>
+    <value>Pushed {0} file(s) ({1}). If the game is running, refresh addons in the game menu.</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>Push enablement states of all addons to the game.</value>
@@ -820,7 +835,7 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>No redundant VPK files were found.</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage" xml:space="preserve">
-    <value>{0} redundant VPK file(s) with a total size of {1} have been deleted.</value>
+    <value>Deleted {0} redundant VPK file(s) ({1}).</value>
   </data>
   <data name="WorkshopVpkFinder" xml:space="preserve">
     <value>Workshop VPK Finder </value>
@@ -851,6 +866,54 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="ImportedGroup" xml:space="preserve">
     <value>Imported Group</value>
+  </data>
+  <data name="VpkScanFailed" xml:space="preserve">
+    <value>VPK scan failed for this addon.</value>
+  </data>
+  <data name="VpkLibraryScanFailed" xml:space="preserve">
+    <value>Library VPK scan failed.</value>
+  </data>
+  <data name="VpkSelectionScanFailed" xml:space="preserve">
+    <value>VPK scan failed for selected items.</value>
+  </data>
+  <data name="ConversionBlocked" xml:space="preserve">
+    <value>Cannot convert to local addon.</value>
+  </data>
+  <data name="InvalidImportFile" xml:space="preserve">
+    <value>This file could not be read as an .addonroot file. Check the file or choose a different one.</value>
+  </data>
+  <data name="DropImportSummary" xml:space="preserve">
+    <value>Some files were skipped or could not be imported.</value>
+  </data>
+  <data name="RemovedItem" xml:space="preserve">
+    <value>Removed “{0}”.</value>
+  </data>
+  <data name="PendingDeletion" xml:space="preserve">
+    <value>Removed {0} items including “{1}”.</value>
+  </data>
+  <data name="PendingPermanentItem" xml:space="preserve">
+    <value>About to permanently delete “{0}”.</value>
+  </data>
+  <data name="PendingPermanentDeletion" xml:space="preserve">
+    <value>About to permanently delete {0} items including “{1}”.</value>
+  </data>
+  <data name="DeletionCancelled" xml:space="preserve">
+    <value>Restored {0} item(s).</value>
+  </data>
+  <data name="DeletionUnavailable" xml:space="preserve">
+    <value>Items changed or are already pending deletion.</value>
+  </data>
+  <data name="DeletionIncomplete" xml:space="preserve">
+    <value>Deleted {0}, skipped {1}, failed {2}.</value>
+  </data>
+  <data name="DeletionChanged" xml:space="preserve">
+    <value>Deleted {0}. Skipped {1} changed item(s).</value>
+  </data>
+  <data name="ExportSucceeded" xml:space="preserve">
+    <value>Exported .addonroot file.</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>Could not export .addonroot file.</value>
   </data>
   <data name="SaveAddonRootFileSuccess" xml:space="preserve">
     <value>The .addonroot file "{0}" saved successfully.</value>
@@ -1015,7 +1078,7 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>{0} items selected randomly.</value>
   </data>
   <data name="NoItemRandomSelected" xml:space="preserve">
-    <value>There are no items to be selected randomly.</value>
+    <value>No items available for random selection.</value>
   </data>
   <data name="WebProxyAddress" xml:space="preserve">
     <value>Web Proxy Address</value>
@@ -1216,10 +1279,10 @@ After the interval has elapsed, FireAxe creates a new backup only if the content
     <value>Failed to load the .addonroot file. This file may be broken. You can use the backup files in ".addonrootdir/backups" to replace the current file.</value>
   </data>
   <data name="ImportCompletedSuccessfullyWithCount" xml:space="preserve">
-    <value>Import completed. {0} items imported successfully.</value>
+    <value>Imported {0} item(s).</value>
   </data>
   <data name="ImportCompletedUnsuccessfullyWithCount" xml:space="preserve">
-    <value>Import completed. {0} items imported successfully and {1} items failed to import.</value>
+    <value>Imported {0} item(s). Failed to import {1}.</value>
   </data>
   <data name="RenamedItemTo" xml:space="preserve">
     <value>Renamed "{0}" to "{1}".</value>
@@ -1326,7 +1389,7 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>{0} addons with missing files found. Are you sure you want to delete these addons?</value>
   </data>
   <data name="AddonsWithMissingFilesNotFound" xml:space="preserve">
-    <value>Addons with missing files not found.</value>
+    <value>No missing addon files found.</value>
   </data>
   <data name="ShowWorkshopUpdatePrompt" xml:space="preserve">
     <value>Show Workshop Update Summary Prompt</value>

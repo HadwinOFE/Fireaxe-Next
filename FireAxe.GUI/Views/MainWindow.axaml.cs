@@ -14,11 +14,10 @@ namespace FireAxe.Views;
 
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 {
-    private WindowReference<CheckingUpdateWindow>? _checkingUpdateWindow = null;
-
     public MainWindow()
     {
         InitializeComponent();
+        resultStatus.Initialize(this, explorer);
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
         debugCrashMenuItem.IsVisible = true;
@@ -110,6 +109,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ChooseAddonRootFileToImportInteraction.RegisterHandler(async context =>
         {
+            resultStatus.ClearOperation(NoticeOperation.Import);
             context.SetOutput(await CommonMessageBoxes.ChooseFile(this, new ChooseFileOptions
             {
                 Title = Texts.ImportAddonRootFile,
@@ -118,6 +118,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.SaveAddonRootFileInteraction.RegisterHandler(async context =>
         {
+            resultStatus.ClearOperation(NoticeOperation.Export);
             context.SetOutput(await CommonMessageBoxes.SaveFile(this, new SaveFileOptions
             {
                 Title = Texts.SaveAddonRootFile,
@@ -132,14 +133,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        viewModel.ShowImportResultInteraction.RegisterHandler(async context =>
+        viewModel.ShowImportResultInteraction.RegisterHandler(context =>
         {
-            var importResult = context.Input;
-            var window = new AddonImportResultWindow
-            {
-                DataContext = new AddonImportResultViewModel(importResult)
-            };
-            await window.ShowDialog(this);
+            resultStatus.ShowImport(context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportErrorInteraction.RegisterHandler(async (context) =>
@@ -153,7 +149,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             var result = context.Input;
             if (!result.HasFailures)
             {
-                await CommonMessageBoxes.ShowInfo(this, Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)), Texts.Success);
+                resultStatus.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else
             {
@@ -190,26 +186,24 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             context.SetOutput(openSettings);
         }).DisposeWith(disposables);
 
+        viewModel.ShowScanFailureInteraction.RegisterHandler(context =>
+        {
+            var (error, selected) = context.Input;
+            resultStatus.ShowFailure(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll,
+                selected ? Texts.VpkSelectionScanFailed : Texts.VpkLibraryScanFailed,
+                ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice),
+                selected ? viewModel.DeleteRedundantVpkFilesForSelectedItemsCommand : viewModel.DeleteRedundantVpkFilesCommand);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
         viewModel.ConfirmDeleteRedundantVpkFilesInteraction.RegisterHandler(async context =>
         {
-            var report = context.Input;
-            if (report.IsEmpty)
-            {
-                await CommonMessageBoxes.ShowInfo(this, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage);
-                context.SetOutput(false);
-                return;
-            }
-            var count = report.Files.Count;
-            var totalFileSize = Utils.GetReadableBytes(report.TotalFileSize);
-            bool confirm = await CommonMessageBoxes.Confirm(this, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage.FormatNoThrow(count, totalFileSize));
-            context.SetOutput(confirm);
+            var (report, selected) = context.Input;
+            resultStatus.ClearOperation(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll);
+            context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this, resultStatus, report));
         }).DisposeWith(disposables);
         viewModel.ShowDeleteRedundantVpkFilesSuccessInteraction.RegisterHandler(async context =>
         {
-            var report = context.Input;
-            var count = report.Files.Count;
-            var totalFileSize = Utils.GetReadableBytes(report.TotalFileSize);
-            await CommonMessageBoxes.ShowInfo(this, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage.FormatNoThrow(count, totalFileSize));
+            await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this, resultStatus, context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -219,48 +213,33 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        var showCheckingUpdateWindow = () =>
-        {
-            if (_checkingUpdateWindow == null || _checkingUpdateWindow.Get() == null)
-            {
-                var window = new CheckingUpdateWindow();
-                window.Closed += (sender, args) =>
-                {
-                    ViewModel?.CancelCheckUpdate();
-                };
-                _checkingUpdateWindow = new(window);
-            }
-            var checkingUpdateWindow = _checkingUpdateWindow.Get()!;
-            checkingUpdateWindow.Show();
-            checkingUpdateWindow.Activate();
-        };
-        var closeCheckingUpdateWindow = () =>
-        {
-            _checkingUpdateWindow?.Get()?.Close();
-        };
-        viewModel.ShowCheckingUpdateWindow += showCheckingUpdateWindow;
-        viewModel.CloseCheckingUpdateWindow += closeCheckingUpdateWindow;
-        Disposable.Create(() =>
-        {
-            viewModel.ShowCheckingUpdateWindow -= showCheckingUpdateWindow;
-            viewModel.CloseCheckingUpdateWindow -= closeCheckingUpdateWindow;
-        })
-        .DisposeWith(disposables);
+        void ClearUpdate() => resultStatus.ClearOperation(NoticeOperation.Update);
+        viewModel.ManualUpdateRequested += ClearUpdate;
+        Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
+            .DisposeWith(disposables);
 
-        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(async (context) =>
+        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(context =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.FailedToGetLatestVersion, Texts.Error);
+            string details = context.Input.Failure switch
+            {
+                AppUpdateFailure.Http when context.Input.ResponseStatus is { } code =>
+                    Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
+                AppUpdateFailure.Network => Texts.NetworkRequestExceptionMessage,
+                AppUpdateFailure.Timeout => Texts.UpdateCheckTimeout,
+                AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
+                _ => Texts.UpdateCheckUnexpected,
+            };
+            resultStatus.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
             context.SetOutput(Unit.Default);
-        })
-        .DisposeWith(disposables);
+        }).DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
             context.SetOutput(await CommonMessageBoxes.GetUpdateRequestReply(this, context.Input));
         })
         .DisposeWith(disposables);
-        viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(async (context) =>
+        viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.CurrentVersionLatestMessage, Texts.Update);
+            resultStatus.ShowOperation(NoticeOperation.Update, Texts.CurrentVersionLatestMessage);
             context.SetOutput(Unit.Default);
         })
         .DisposeWith(disposables);
@@ -293,23 +272,43 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         })
         .DisposeWith(disposables);
 
-        viewModel.ShowSaveAddonRootFileSuccessInteraction.RegisterHandler(async context =>
+        viewModel.ShowFileImportedInteraction.RegisterHandler(context =>
         {
-            var filePath = context.Input;
-            await CommonMessageBoxes.ShowInfo(this, Texts.SaveAddonRootFileSuccess.FormatNoThrow(filePath));
+            resultStatus.Enqueue(Texts.ImportCompletedSuccessfullyWithCount.FormatNoThrow(context.Input));
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ShowImportFileFailureInteraction.RegisterHandler(context =>
+        {
+            var (filePath, error) = context.Input;
+            var reason = error is AddonRootDeserializationException
+                ? Texts.InvalidImportFile : ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice);
+            resultStatus.ShowFailure(NoticeOperation.Import, Texts.ImportErrorMessage,
+                $"{filePath}\n{reason}", viewModel.ImportAddonRootFileCommand);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        viewModel.ShowItemsRandomSelectedInteraction.RegisterHandler(async context =>
+        viewModel.ShowExportResultInteraction.RegisterHandler(context =>
+        {
+            var (filePath, error, canRetry) = context.Input;
+            if (error is null)
+                resultStatus.ShowExport(filePath);
+            else
+                resultStatus.ShowFailure(NoticeOperation.Export, Texts.ExportFailed,
+                    $"{filePath}\n{ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice)}",
+                    canRetry ? viewModel.ExportSelectedItemsAsAddonRootFile : null);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+
+        viewModel.ShowItemsRandomSelectedInteraction.RegisterHandler(context =>
         {
             int count = context.Input;
             if (count == 0)
             {
-                await CommonMessageBoxes.ShowInfo(this, Texts.NoItemRandomSelected);
+                resultStatus.Enqueue(Texts.NoItemRandomSelected, NoticeKind.Info);
             }
             else
             {
-                await CommonMessageBoxes.ShowInfo(this, Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
+                resultStatus.Enqueue(Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
             }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -320,9 +319,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             bool confirm = await CommonMessageBoxes.Confirm(this, Texts.ConfirmDeleteAddonsWithMissingFilesWithCount.FormatNoThrow(count));
             context.SetOutput(confirm);
         }).DisposeWith(disposables);
-        viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(async context =>
+        viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(context =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.AddonsWithMissingFilesNotFound);
+            resultStatus.Enqueue(Texts.AddonsWithMissingFilesNotFound, NoticeKind.Info);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -341,6 +340,20 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             return;
         }
 
+#if DEBUG
+        // Exercise queue overflow and placement without checking GitHub or pushing mods.
+        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.F8)
+        {
+            e.Handled = true;
+            for (int i = 1; i <= 4; i++)
+            {
+                string message = i % 2 == 0 ? Texts.PushSuccessMessage.FormatNoThrow(12, "45 MB")
+                                             : Texts.CurrentVersionLatestMessage;
+                resultStatus.Enqueue($"[Debug {i}/4] {message}");
+            }
+            return;
+        }
+#endif
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
         {
             if (!vm.IsOpeningDirectory && ((System.Windows.Input.ICommand)vm.OpenDirectoryCommand).CanExecute(null))

@@ -295,7 +295,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Addons with missing files not found..
+        ///   Looks up a localized string similar to No missing addon files found..
         /// </summary>
         public static string AddonsWithMissingFilesNotFound {
             get {
@@ -631,7 +631,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Are you sure you want to delete the selected items? This cannot be undone. .
+        ///   Move the selected items to the Recycle Bin?
         /// </summary>
         public static string ConfirmDeleteMessage {
             get {
@@ -775,7 +775,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The current version is latest..
+        ///   Looks up a localized string similar to FireAxe Next is up to date.
         /// </summary>
         public static string CurrentVersionLatestMessage {
             get {
@@ -866,7 +866,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Are you sure you want to permanently delete the selected items? Files will be deleted directly without going to the Recycle Bin. This cannot be undone..
+        ///   Permanently delete the selected items and bypass the Recycle Bin?
         /// </summary>
         public static string ConfirmPermanentDeleteMessage {
             get {
@@ -1648,6 +1648,41 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("FailedToGetLatestVersion", resourceCulture);
             }
         }
+
+        /// <summary>Cancel Update Check</summary>
+        public static string CancelUpdateCheck {
+            get {
+                return ResourceManager.GetString("CancelUpdateCheck", resourceCulture);
+            }
+        }
+
+        /// <summary>GitHub did not respond in time. Check your connection or proxy settings and retry.</summary>
+        public static string UpdateCheckTimeout {
+            get {
+                return ResourceManager.GetString("UpdateCheckTimeout", resourceCulture);
+            }
+        }
+
+        /// <summary>GitHub returned HTTP {0}. Try again later or check the Releases page.</summary>
+        public static string UpdateCheckHttpError {
+            get {
+                return ResourceManager.GetString("UpdateCheckHttpError", resourceCulture);
+            }
+        }
+
+        /// <summary>FireAxe Next could not read the release information from GitHub. Try again later.</summary>
+        public static string UpdateCheckInvalidResponse {
+            get {
+                return ResourceManager.GetString("UpdateCheckInvalidResponse", resourceCulture);
+            }
+        }
+
+        /// <summary>The update check failed unexpectedly. Open the log folder from Help for details.</summary>
+        public static string UpdateCheckUnexpected {
+            get {
+                return ResourceManager.GetString("UpdateCheckUnexpected", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Failed to get the name..
@@ -2067,7 +2102,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Import completed. {0} items imported successfully..
+        ///   Looks up a localized string similar to Imported {0} item(s).
         /// </summary>
         public static string ImportCompletedSuccessfullyWithCount {
             get {
@@ -2076,7 +2111,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Import completed. {0} items imported successfully and {1} items failed to import..
+        ///   Looks up a localized string similar to Imported {0} item(s). Failed to import {1}.
         /// </summary>
         public static string ImportCompletedUnsuccessfullyWithCount {
             get {
@@ -2460,7 +2495,7 @@ namespace FireAxe.Resources {
         
         
         /// <summary>
-        ///   Looks up a localized string similar to There are no items to be selected randomly..
+        ///   Looks up a localized string similar to No items available for random selection..
         /// </summary>
         public static string NoItemRandomSelected {
             get {
@@ -2813,7 +2848,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Push succeeded: {0} file(s), total size {1}. If your game is running, go to the game menu to refresh addons..
+        ///   Looks up a localized string similar to Pushed {0} file(s) ({1}). If the game is running, refresh addons in the game menu.
         /// </summary>
         public static string PushSuccessMessage {
             get {
@@ -2976,6 +3011,38 @@ namespace FireAxe.Resources {
             }
         }
         
+        public static string VpkScanFailed => ResourceManager.GetString("VpkScanFailed", resourceCulture);
+
+        public static string VpkLibraryScanFailed => ResourceManager.GetString("VpkLibraryScanFailed", resourceCulture);
+
+        public static string VpkSelectionScanFailed => ResourceManager.GetString("VpkSelectionScanFailed", resourceCulture);
+
+        public static string ConversionBlocked => ResourceManager.GetString("ConversionBlocked", resourceCulture);
+
+        public static string InvalidImportFile => ResourceManager.GetString("InvalidImportFile", resourceCulture);
+
+        public static string DropImportSummary => ResourceManager.GetString("DropImportSummary", resourceCulture);
+
+        public static string RemovedItem => ResourceManager.GetString("RemovedItem", resourceCulture);
+
+        public static string PendingDeletion => ResourceManager.GetString("PendingDeletion", resourceCulture);
+
+        public static string PendingPermanentItem => ResourceManager.GetString("PendingPermanentItem", resourceCulture);
+
+        public static string PendingPermanentDeletion => ResourceManager.GetString("PendingPermanentDeletion", resourceCulture);
+
+        public static string DeletionCancelled => ResourceManager.GetString("DeletionCancelled", resourceCulture);
+
+        public static string DeletionUnavailable => ResourceManager.GetString("DeletionUnavailable", resourceCulture);
+
+        public static string DeletionIncomplete => ResourceManager.GetString("DeletionIncomplete", resourceCulture);
+
+        public static string DeletionChanged => ResourceManager.GetString("DeletionChanged", resourceCulture);
+
+        public static string ExportSucceeded => ResourceManager.GetString("ExportSucceeded", resourceCulture);
+
+        public static string ExportFailed => ResourceManager.GetString("ExportFailed", resourceCulture);
+
         /// <summary>
         ///   Looks up a localized string similar to The .addonroot file &quot;{0}&quot; saved successfully..
         /// </summary>
@@ -3608,7 +3675,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} redundant VPK file(s) with a total size of {1} have been deleted..
+        ///   Looks up a localized string similar to Deleted {0} redundant VPK file(s) ({1})..
         /// </summary>
         public static string WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage {
             get {

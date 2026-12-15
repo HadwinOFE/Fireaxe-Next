@@ -373,6 +373,14 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                 RefreshCurrentNodesDeferred();
             }
             AddonRoot.DescendantNodeMoved += OnNodeMoved;
+            void OnDeletionsChanged()
+            {
+                if (!IsValid || !AddonRoot.IsValid) return;
+                if (CurrentGroup is { IsPendingDeletion: true }) CurrentGroup = null;
+                else RefreshCurrentNodes();
+            }
+            AddonRoot.Deletions.Changed += OnDeletionsChanged;
+            Disposable.Create(() => AddonRoot.Deletions.Changed -= OnDeletionsChanged).DisposeWith(disposables);
             Disposable.Create(() => AddonRoot.DescendantNodeMoved -= OnNodeMoved)
                 .DisposeWith(disposables);
 
@@ -872,7 +880,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<Unit, bool> ConfirmPermanentDeleteInteraction { get; } = new();
 
-    public Interaction<IEnumerable<(Task, string)>, Unit> ShowDeletionProgressInteraction { get; } = new();
+    public Interaction<(AddonNode[] Nodes, DeletionMode Mode), Unit> ShowDeletionInteraction { get; } = new();
 
     public Interaction<(Exception, string), Unit> ShowMoveExceptionInteraction { get; } = new();
 
@@ -910,7 +918,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         ArgumentNullException.ThrowIfNull(node);
 
         _selectedNodes.Clear();
-        if (node.Root == AddonRoot)
+        if (node.Root == AddonRoot && !node.IsPendingDeletion)
         {
             _selectedNodes.Add(node);
         }
@@ -921,7 +929,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.ThrowIfInvalid();
         ArgumentNullException.ThrowIfNull(nodes);
 
-        _selectedNodes.Reset(nodes.Where(node => node.Root == AddonRoot).Distinct());
+        _selectedNodes.Reset(nodes.Where(node => node.Root == AddonRoot && !node.IsPendingDeletion).Distinct());
     }
 
     public void GotoGroup(AddonGroup? group)
@@ -929,7 +937,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.ThrowIfInvalid();
         if (group is not null)
         {
-            if (!group.IsValid || group.Root != AddonRoot)
+            if (!group.IsValid || group.Root != AddonRoot || group.IsPendingDeletion)
             {
                 return;
             }
@@ -952,7 +960,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
         ArgumentNullException.ThrowIfNull(node);
-        if (!node.IsValid || node.Root != AddonRoot)
+        if (!node.IsValid || node.Root != AddonRoot || node.IsPendingDeletion)
         {
             return;
         }
@@ -965,7 +973,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
         ArgumentNullException.ThrowIfNull(node);
-        if (!node.IsValid || node.Root != AddonRoot)
+        if (!node.IsValid || node.Root != AddonRoot || node.IsPendingDeletion)
         {
             return;
         }
@@ -998,7 +1006,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
         ArgumentNullException.ThrowIfNull(node);
-        if (!node.IsValid || node.Root != AddonRoot)
+        if (!node.IsValid || node.Root != AddonRoot || node.IsPendingDeletion)
         {
             return;
         }
@@ -1159,7 +1167,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         var rawNodes = Search(CurrentGroup?.Children ?? AddonRoot.Nodes, out var isSearching);
         _lastAppliedSearchText = _searchText;
-        var nodesObservableChangeSet = rawNodes.ToObservableChangeSet();
+        var nodesObservableChangeSet = rawNodes.ToObservableChangeSet().Filter(node => !node.IsPendingDeletion);
         var sortMethod = SortMethod;
         if (sortMethod is not AddonNodeSortMethod.None)
         {
@@ -1336,25 +1344,14 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
 
+        var selectedNodes = SelectedNodes.ToArray();
         bool confirm = await (permanent ? ConfirmPermanentDeleteInteraction : ConfirmDeleteInteraction).Handle(Unit.Default);
         if (!confirm)
         {
             return;
         }
-        var selectedNodes = SelectedNodes.ToArray();
-        int count = selectedNodes.Length;
-        if (count == 0)
-        {
-            return;
-        }
-        var operations = new (Task, string)[count];
-        for (int i = 0; i < count; i++)
-        {
-            var node = selectedNodes[i];
-            var nodePath = node.NodePath;
-            operations[i] = (permanent ? node.DestroyPermanentlyAsync() : node.DestroyWithFileAsync(), nodePath);
-        }
-        await ShowDeletionProgressInteraction.Handle(operations);
+        if (IsValid && selectedNodes.Length > 0)
+            await ShowDeletionInteraction.Handle((selectedNodes, permanent ? DeletionMode.Permanent : DeletionMode.Recycle));
     }
 
     private void SetSelectionEnabled(bool enabled)

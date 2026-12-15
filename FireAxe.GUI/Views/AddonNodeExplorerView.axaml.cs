@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -8,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FireAxe.Resources;
@@ -26,7 +24,7 @@ using System.Reactive.Linq;
 
 namespace FireAxe.Views;
 
-public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplorerViewModel>, Motion.IMotionAware
+public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplorerViewModel>
 {
     public static readonly StyledProperty<bool> IsSingleSelectionEnabledProperty =
         AvaloniaProperty.Register<AddonNodeExplorerView, bool>(nameof(IsSingleSelectionEnabled), defaultValue: false);
@@ -98,11 +96,59 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private Point? _concavePatchContentOrigin;
     private int _fileDragGeneration;
     private bool _isFileDropOverlayVisible;
+    private bool _dragOver;
 
-    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly DispatcherTimer _noticeExitTimer = new();
-    private RecursiveEnableChange? _undoChange;
-    private int _noticeSeconds;
+    internal Canvas ResultHost => resultHost;
+
+    internal int ResultSlots()
+    {
+        if (!tileListBox.IsEffectivelyVisible || _boxActive || _dragOver)
+            return 0;
+
+        var size = resultHost.Bounds.Size;
+        double left = size.Width - ResultNoticeQueue.Width - 2 * ResultNoticeQueue.Inset;
+        double bottom = 0;
+        void Reserve(Control control)
+        {
+            if (!control.IsVisible) return;
+            var origin = control.TranslatePoint(default, resultHost);
+            if (origin is not { } p || control.Bounds.Height <= 0)
+                bottom = size.Height;
+            else if (p.X + control.Bounds.Width > left)
+                bottom = Math.Max(bottom, p.Y + control.Bounds.Height);
+        }
+
+        // Empty-group and search prompts are real content too.
+        foreach (var child in currentNodesContainerControl.Children)
+            if (child is not (ListBox or Canvas)) Reserve(child);
+
+        if (tileListBox.ItemCount > 0)
+        {
+            if (tileListBox.ItemsPanelRoot is VirtualizingTilePanel panel)
+            {
+                // Use the same geometry as box selection, including unrealized rows.
+                if (panel.TranslatePoint(default, resultHost) is not { } origin) return 0;
+                bottom = Math.Max(bottom, ResultNoticeQueue.TileBottom(tileListBox.ItemCount,
+                    panel.Columns, panel.CellWidth, panel.CellHeight, origin.X, origin.Y, left));
+            }
+            else if (tileListBox.ItemsPanelRoot is WrapPanel wrap && wrap.Children.Count == tileListBox.ItemCount)
+            {
+                // With more rows below the viewport, conservatively use the status bar.
+                for (int i = wrap.Children.Count - 1; i >= 0; --i)
+                {
+                    var child = wrap.Children[i];
+                    if (child.TranslatePoint(default, resultHost) is not { } origin) return 0;
+                    if (origin.Y >= size.Height) return 0;
+                    if (origin.Y + child.Bounds.Height <= bottom) break;
+                    Reserve(child);
+                }
+            }
+            else return 0;
+        }
+        return ResultNoticeQueue.Slots(size.Width, size.Height - bottom);
+    }
+
+    internal ResultNoticeHost? Notices { get; set; }
 
     static AddonNodeExplorerView()
     {
@@ -112,14 +158,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     public AddonNodeExplorerView()
     {
         InitializeComponent();
-
-        Motion.TrackMotionAware(this);
-        _noticeExitTimer.Tick += (_, _) => HideRecursiveNotice();
-        _noticeTimer.Tick += (_, _) =>
-        {
-            if (--_noticeSeconds <= 0) BeginNoticeExit();
-            else if (_undoChange is not null) UpdateUndoLabel();
-        };
 
         Focusable = true;
 
@@ -208,85 +246,20 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void ShowRecursiveChange(RecursiveEnableChange change)
     {
-        if (change.ChangedCount == 0 && _undoChange is not null) return;
+        if (Notices is not { } notices) return;
         string text = change.ChangedCount == 0 ? Texts.RecursiveUnchanged :
             (change.Enabled ? Texts.RecursiveEnabled : Texts.RecursiveDisabled).FormatNoThrow(change.ChangedCount);
         if (change.ProtectedGroups) text += " " + Texts.RecursiveProtected;
-        ShowRecursiveNotice(text, change.ChangedCount > 0 ? change : null);
-    }
+        notices.ShowRecursive(text, change.ChangedCount == 0 ? null : Undo, unchanged: change.ChangedCount == 0);
 
-    private void ShowRecursiveNotice(string message, RecursiveEnableChange? change)
-    {
-        _noticeTimer.Stop();
-        _noticeExitTimer.Stop();
-        _undoChange = change;
-        _noticeSeconds = change is null ? 4 : 8;
-        recursiveNoticeText.Text = message;
-        undoRecursiveButton.IsVisible = change is not null;
-        if (change is not null) UpdateUndoLabel();
-        bool replacing = recursiveNotice.IsVisible;
-        recursiveNotice.Transitions = null;
-        recursiveNotice.IsHitTestVisible = true;
-        if (Motion.IsEnabled)
+        void Undo()
         {
-            recursiveNotice.Opacity = replacing ? 0.7 : 0;
-            recursiveNotice.RenderTransform = TransformOperations.Parse(replacing ? "translateY(4px)" : "translateY(16px)");
-            recursiveNotice.Transitions = DialogAnimation.CreateTransitions(
-                (TimeSpan)recursiveNotice.FindResource("duration_slow")!, new CubicEaseOut());
+            int restored = change.Undo();
+            string message = restored == change.ChangedCount
+                ? Texts.RecursiveRestored.FormatNoThrow(restored)
+                : Texts.RecursivePartialUndo.FormatNoThrow(restored, change.ChangedCount - restored);
+            notices.ShowRecursive(message, null);
         }
-        recursiveNotice.IsVisible = true;
-        recursiveNotice.Opacity = 1;
-        recursiveNotice.RenderTransform = TransformOperations.Parse("translateY(0px)");
-        _noticeTimer.Start();
-    }
-
-    private void UpdateUndoLabel() => undoRecursiveButton.Content = $"{Texts.UndoRecursive} ({_noticeSeconds})";
-
-    private void UndoRecursiveChange(object? sender, RoutedEventArgs e)
-    {
-        if (_undoChange is not { } change) return;
-        _undoChange = null;
-        int restored = change.Undo();
-        string message = restored == change.ChangedCount
-            ? Texts.RecursiveRestored.FormatNoThrow(restored)
-            : Texts.RecursivePartialUndo.FormatNoThrow(restored, change.ChangedCount - restored);
-        ShowRecursiveNotice(message, null);
-    }
-
-    private void DismissRecursiveNotice(object? sender, RoutedEventArgs e) => BeginNoticeExit();
-
-    private void BeginNoticeExit()
-    {
-        if (!Motion.IsEnabled)
-        {
-            HideRecursiveNotice();
-            return;
-        }
-        if (_noticeExitTimer.IsEnabled) return;
-        _noticeTimer.Stop();
-        _undoChange = null;
-        recursiveNotice.IsHitTestVisible = false;
-        _noticeExitTimer.Interval = (TimeSpan)recursiveNotice.FindResource("duration_normal")!;
-        recursiveNotice.Transitions = DialogAnimation.CreateTransitions(_noticeExitTimer.Interval, new CubicEaseIn());
-        recursiveNotice.Opacity = 0;
-        recursiveNotice.RenderTransform = TransformOperations.Parse("translateY(12px)");
-        _noticeExitTimer.Start();
-    }
-
-    void Motion.IMotionAware.OnMotionSettingChanged(bool enabled)
-    {
-        if (enabled || !recursiveNotice.IsVisible) return;
-        if (_noticeExitTimer.IsEnabled) HideRecursiveNotice();
-        else recursiveNotice.Transitions = null;
-    }
-
-    private void HideRecursiveNotice()
-    {
-        _noticeTimer.Stop();
-        _noticeExitTimer.Stop();
-        _undoChange = null;
-        recursiveNotice.IsVisible = false;
-        recursiveNotice.Transitions = null;
     }
 
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
@@ -296,15 +269,30 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             viewModel.DisableRecursivelyCommand)
             .Subscribe(ShowRecursiveChange)
             .DisposeWith(disposables);
-        viewModel.AddonRoot.RegisterInvalidHandler(HideRecursiveNotice).DisposeWith(disposables);
-        Disposable.Create(HideRecursiveNotice).DisposeWith(disposables);
+        void SelectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) =>
+            Notices?.DisableRetry(NoticeOperation.Export, NoticeOperation.ScanSelection,
+                NoticeOperation.ScanAddon, NoticeOperation.Convert);
+        viewModel.SelectedNodes.CollectionChanged += SelectionChanged;
+        Disposable.Create(() => viewModel.SelectedNodes.CollectionChanged -= SelectionChanged).DisposeWith(disposables);
+        void ClearNotice()
+        {
+            Notices?.DisableRetry(NoticeOperation.Import, NoticeOperation.Export, NoticeOperation.ScanAll,
+                NoticeOperation.ScanSelection, NoticeOperation.ScanAddon, NoticeOperation.Convert);
+            Notices?.ClearRecursive();
+        }
+        viewModel.AddonRoot.RegisterInvalidHandler(ClearNotice).DisposeWith(disposables);
+        Disposable.Create(ClearNotice).DisposeWith(disposables);
 
         this.WhenAnyValue(x => x.IsFileDropImportEnabled)
             .Subscribe(enabled => viewModel.ShowGuidedEmptyState = enabled)
             .DisposeWith(disposables);
 
         viewModel.WhenAnyValue(x => x.CurrentGroup)
-            .Subscribe(_ => Focus())
+            .Subscribe(_ =>
+            {
+                Notices?.DisableRetry(NoticeOperation.Import);
+                Focus();
+            })
             .DisposeWith(disposables);
 
         // A box drag's snapshot / cached bounds are only valid for the item
@@ -366,25 +354,23 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             context.SetOutput(reply);
         }).DisposeWith(disposables);
 
-        viewModel.ShowDeletionProgressInteraction.RegisterHandler(context =>
+        viewModel.ShowDeletionInteraction.RegisterHandler(async context =>
         {
-            var operations = context.Input;
-            var progressViewModel = new OperationsProgressViewModel();
-
-            var window = new OperationsProgressWindow
+            var owner = this.GetRootWindow();
+            try
             {
-                DataContext = progressViewModel,
-                Title = Texts.DeletingAddons,
-                OperationsProgressView =
+                var (nodes, mode) = context.Input;
+                if (Notices is { } notices)
                 {
-                    MessageTemplate = OperationsProgressViewMessageTemplates.Deletion
+                    var batch = viewModel.AddonRoot.Deletions.Begin(nodes, mode);
+                    if (batch == null) notices.Enqueue(Texts.DeletionUnavailable, NoticeKind.Warning);
+                    else notices.ShowDeletion(batch);
                 }
-            };
-            window.Show();
-            window.Activate();
-
-            new TaskOperationsProgressNotifier(operations, false, progressViewModel);
-
+            }
+            catch (Exception ex)
+            {
+                await CommonMessageBoxes.ShowException(owner, ex, Texts.DeletingAddons);
+            }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -401,13 +387,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        viewModel.ShowImportResultInteraction.RegisterHandler(async context =>
+        viewModel.ShowImportResultInteraction.RegisterHandler(context =>
         {
-            var window = new AddonImportResultWindow
-            {
-                DataContext = new AddonImportResultViewModel(context.Input)
-            };
-            await window.ShowDialog(this.GetRootWindow());
+            Notices?.ShowImport(context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportErrorInteraction.RegisterHandler(async context =>
@@ -415,9 +397,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             await CommonMessageBoxes.ShowException(this.GetRootWindow(), context.Input, Texts.ImportErrorMessage);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
-        viewModel.ShowDropImportSummaryInteraction.RegisterHandler(async context =>
+        viewModel.ShowDropImportSummaryInteraction.RegisterHandler(context =>
         {
-            await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+            Notices?.Enqueue(Texts.DropImportSummary, NoticeKind.Warning, context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -516,6 +498,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 return;
             }
             _boxActive = true;
+            Notices?.RefreshPlacement();
             currentNodesContainerControl.Classes.Set("box-selecting", true);
             Focus();
             _boxAutoScrollTimer.Start();
@@ -612,6 +595,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         _boxScrollViewer = null;
         _boxActive = false;
         _boxUnion = false;
+        Notices?.RefreshPlacement();
         _boxSnapshot = new HashSet<int>();
         _boxContainerBounds.Clear();
         _boxAutoScrollTimer.Stop();
@@ -1014,6 +998,12 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
+        if (!_dragOver)
+        {
+            _dragOver = true;
+            Notices?.RefreshPlacement();
+        }
+        _fileDragGeneration++;
         if (!IsFileDropImportEnabled || ViewModel is null)
         {
             SetFileDropOverlayVisible(false);
@@ -1024,7 +1014,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         e.Handled = true;
         if (canImport)
         {
-            _fileDragGeneration++;
             SetFileDropOverlayVisible(true);
         }
         else
@@ -1044,6 +1033,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             if (_fileDragGeneration == generationAtLeave)
             {
+                _dragOver = false;
+                Notices?.RefreshPlacement();
                 SetFileDropOverlayVisible(false);
             }
         }, DispatcherPriority.Background);
@@ -1051,7 +1042,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
+        _dragOver = false;
         _fileDragGeneration++;
+        Notices?.RefreshPlacement();
         SetFileDropOverlayVisible(false);
         if (!IsFileDropImportEnabled || ViewModel is not { } viewModel)
         {

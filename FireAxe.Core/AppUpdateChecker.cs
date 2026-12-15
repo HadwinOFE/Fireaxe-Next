@@ -164,11 +164,25 @@ public enum AppUpdateCheckStatus
     Failed,
 }
 
+public enum AppUpdateFailure
+{
+    InvalidResponse,
+    Network,
+    Timeout,
+    Http,
+    Unexpected,
+}
+
 public sealed record AppUpdateCheckResult(
     AppUpdateCheckStatus Status,
     string? LatestTagName = null,
     AppVersion? LatestVersion = null,
-    string? ReleaseHtmlUrl = null);
+    string? ReleaseHtmlUrl = null)
+{
+    // Never pass response bodies, request headers or exception messages to notifications.
+    public AppUpdateFailure? Failure { get; init; }
+    public HttpStatusCode? ResponseStatus { get; init; }
+}
 
 public static class AppUpdateChecker
 {
@@ -199,7 +213,7 @@ public static class AppUpdateChecker
             string? tagName = (string?)jobj["tag_name"];
             if (!AppVersion.TryParse(tagName, out var candidate))
             {
-                return new(AppUpdateCheckStatus.Failed);
+                return new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.InvalidResponse };
             }
             if (candidate > currentVersion)
             {
@@ -210,7 +224,7 @@ public static class AppUpdateChecker
         catch (Exception ex)
         {
             Log.Warning(ex, "Failed to parse the latest release JSON.");
-            return new(AppUpdateCheckStatus.Failed);
+            return new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.InvalidResponse };
         }
     }
 
@@ -259,7 +273,7 @@ public static class AppUpdateChecker
         catch (Exception ex)
         {
             Log.Warning(ex, "Failed to parse the releases list JSON.");
-            return new(AppUpdateCheckStatus.Failed);
+            return new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.InvalidResponse };
         }
     }
 
@@ -297,7 +311,11 @@ public static class AppUpdateChecker
             if (!response.IsSuccessStatusCode)
             {
                 Log.Warning("The update check failed with HTTP status {StatusCode}.", (int)response.StatusCode);
-                return new(AppUpdateCheckStatus.Failed);
+                return new(AppUpdateCheckStatus.Failed)
+                {
+                    Failure = AppUpdateFailure.Http,
+                    ResponseStatus = response.StatusCode,
+                };
             }
             string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             return includePrerelease
@@ -311,7 +329,15 @@ public static class AppUpdateChecker
         catch (Exception ex)
         {
             Log.Error(ex, "Exception occurred during AppUpdateChecker.CheckAsync");
-            return new(AppUpdateCheckStatus.Failed);
+            return new(AppUpdateCheckStatus.Failed)
+            {
+                Failure = ex switch
+                {
+                    OperationCanceledException or TimeoutException => AppUpdateFailure.Timeout,
+                    HttpRequestException or System.IO.IOException => AppUpdateFailure.Network,
+                    _ => AppUpdateFailure.Unexpected,
+                },
+            };
         }
     }
 }

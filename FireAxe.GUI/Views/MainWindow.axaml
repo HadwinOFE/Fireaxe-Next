@@ -34,12 +34,12 @@
     <Style Selector="Button.HeaderButton:pointerover, Button.HeaderButton:pressed, Button.HeaderButton:flyout-open">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
-    <Style Selector="Button.HeaderButton PathIcon">
+    <Style Selector="Button.HeaderButton > StackPanel > PathIcon">
       <Setter Property="Width" Value="12"/>
       <Setter Property="Height" Value="12"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
     </Style>
-    <Style Selector="Button.HeaderButton:pointerover PathIcon, Button.HeaderButton:pressed PathIcon, Button.HeaderButton:flyout-open PathIcon">
+    <Style Selector="Button.HeaderButton:pointerover > StackPanel > PathIcon, Button.HeaderButton:pressed > StackPanel > PathIcon, Button.HeaderButton:flyout-open > StackPanel > PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
   </Window.Styles>
@@ -88,13 +88,33 @@
             </StackPanel>
             <Button.Flyout>
               <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.OpenDirectory}" Command="{Binding OpenDirectoryCommand}" InputGesture="Ctrl+O" ToolTip.Tip="{x:Static r:Texts.OpenDirectoryTip}"/>
-                <MenuItem Header="{x:Static r:Texts.CloseDirectory}" Command="{Binding CloseDirectoryCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.OpenDirectory}" Command="{Binding OpenDirectoryCommand}" InputGesture="Ctrl+O" ToolTip.Tip="{x:Static r:Texts.OpenDirectoryTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.CloseDirectory}" Command="{Binding CloseDirectoryCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder_close}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
-                <MenuItem Header="{x:Static r:Texts.Import}" Command="{Binding ImportCommand}" ToolTip.Tip="{x:Static r:Texts.ImportTip}"/>
-                <MenuItem Header="{x:Static r:Texts.ImportAddonRootFile}" Command="{Binding ImportAddonRootFileCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.Import}" Command="{Binding ImportCommand}" ToolTip.Tip="{x:Static r:Texts.ImportTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_import}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.ImportAddonRootFile}" Command="{Binding ImportAddonRootFileCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_import}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
-                <MenuItem Header="{x:Static r:Texts.Settings}" Command="{Binding OpenSettingsWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.Settings}" Command="{Binding OpenSettingsWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sliders}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -107,15 +127,51 @@
             </StackPanel>
             <Button.Flyout>
               <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.AddonNameAutoSetter}" Command="{Binding OpenAddonNameAutoSetterWindowCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.FileNameFixer}" Command="{Binding OpenFileNameFixerWindowCommand}" ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}"/>
+                <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_warning}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_tag}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.AddonNameAutoSetter}" Command="{Binding OpenAddonNameAutoSetterWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_wand}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.FileNameFixer}" Command="{Binding OpenFileNameFixerWindowCommand}" ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_edit}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -128,11 +184,33 @@
             </StackPanel>
             <Button.Flyout>
               <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.Push}" Command="{Binding PushCommand}" ToolTip.Tip="{x:Static r:Texts.PushTip}"/>
-                <MenuItem Header="{x:Static r:Texts.Check}" Command="{Binding CheckCommand}" ToolTip.Tip="{x:Static r:Texts.CheckAllTip}"/>
-                <MenuItem Header="{x:Static r:Texts.ClearCaches}" Command="{Binding ClearCachesCommand}" ToolTip.Tip="{x:Static r:Texts.ClearAllCachesTip}"/>
-                <MenuItem Header="{x:Static r:Texts.RandomlySelect}" Command="{Binding RandomlySelectCommand}" ToolTip.Tip="{x:Static r:Texts.RandomlySelectTip}"/>
+                <MenuItem Header="{x:Static r:Texts.Push}" Command="{Binding PushCommand}" ToolTip.Tip="{x:Static r:Texts.PushTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_arrow_up_circle}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.Check}" Command="{Binding CheckCommand}" ToolTip.Tip="{x:Static r:Texts.CheckAllTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_check_circle}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.ClearCaches}" Command="{Binding ClearCachesCommand}" ToolTip.Tip="{x:Static r:Texts.ClearAllCachesTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.RandomlySelect}" Command="{Binding RandomlySelectCommand}" ToolTip.Tip="{x:Static r:Texts.RandomlySelectTip}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_shuffle}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Command="{Binding RandomlySelectForSelectedItemsCommand}">
+                  <MenuItem.Icon>
+                    <Grid Width="16" Height="16">
+                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_shuffle}"/>
+                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                    </Grid>
+                  </MenuItem.Icon>
                   <MenuItem.Header>
                     <MultiBinding StringFormat="{}{0} {1}">
                       <Binding Source="{x:Static r:Texts.RandomlySelect}"/>
@@ -140,8 +218,18 @@
                     </MultiBinding>
                   </MenuItem.Header>
                 </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DeleteRedundantVpkFiles}" Command="{Binding DeleteRedundantVpkFilesCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.DeleteRedundantVpkFiles}" Command="{Binding DeleteRedundantVpkFilesCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}">
+                  <MenuItem.Icon>
+                    <Grid Width="16" Height="16">
+                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_delete}"/>
+                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                    </Grid>
+                  </MenuItem.Icon>
                   <MenuItem.Header>
                     <MultiBinding StringFormat="{}{0} {1}">
                       <Binding Source="{x:Static r:Texts.DeleteRedundantVpkFiles}"/>
@@ -149,9 +237,23 @@
                     </MultiBinding>
                   </MenuItem.Header>
                 </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}" Command="{Binding ExportSelectedItemsAsAddonRootFile}"/>
-                <MenuItem Header="{x:Static r:Texts.DeleteAddonsWithMissingFiles}" Command="{Binding DeleteAddonsWithMissingFilesCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}" Command="{Binding ExportSelectedItemsAsAddonRootFile}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_export}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.DeleteAddonsWithMissingFiles}" Command="{Binding DeleteAddonsWithMissingFilesCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_missing}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}">
+                  <MenuItem.Icon>
+                    <Grid Width="16" Height="16">
+                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_file_missing}"/>
+                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                    </Grid>
+                  </MenuItem.Icon>
                   <MenuItem.Header>
                     <MultiBinding StringFormat="{}{0} {1}">
                       <Binding Source="{x:Static r:Texts.DeleteAddonsWithMissingFiles}"/>
@@ -175,10 +277,29 @@
             </StackPanel>
             <Button.Flyout>
               <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.CheckForUpdates}" Command="{Binding CheckUpdateCommand}"/>
-                <MenuItem Header="{x:Static r:Texts.OpenLogDirectory}" Command="{Binding OpenLogDirectoryCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.CheckForUpdates}" Command="{Binding CheckUpdateCommand}"
+                          IsVisible="{Binding !IsAppUpdateProgressVisible}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sync}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.CancelUpdateCheck}" Command="{Binding CancelCheckUpdate}"
+                          IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.OpenLogDirectory}" Command="{Binding OpenLogDirectoryCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_log}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
-                <MenuItem Header="{x:Static r:Texts.AboutApp}" Command="{Binding OpenAboutWindowCommand}"/>
+                <MenuItem Header="{x:Static r:Texts.AboutApp}" Command="{Binding OpenAboutWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_info}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -198,6 +319,8 @@
             <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
           </StackPanel>
         </Button>
+        <v:AppUpdateProgress DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,12,0"
+                             IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}"/>
       </DockPanel>
     </Border>
 
@@ -249,9 +372,19 @@
       BorderBrush="{DynamicResource color_border}"
       BorderThickness="0,1,0,0"
       Padding="12,6">
-      <DockPanel LastChildFill="False">
+      <DockPanel LastChildFill="True">
+        <!-- Reserve room for actions before measuring long import progress text. -->
+        <v:ResultNoticeHost Name="resultStatus" DockPanel.Dock="Right" MaxWidth="400" Margin="10,0,0,0"/>
+        <Panel DockPanel.Dock="Right" IsVisible="{Binding !#resultStatus.IsVisible}">
+          <TextBlock
+            v:Motion.FadeOnShow="True"
+            Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
+            IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Foreground="{DynamicResource color_text_secondary}"
+            HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Panel>
         <StackPanel
-          DockPanel.Dock="Left"
+          ClipToBounds="True"
           Orientation="Horizontal">
           <Button
             Classes="Ghost"
@@ -309,19 +442,12 @@
           </Button>
         </StackPanel>
 
-        <TextBlock
-          DockPanel.Dock="Right"
-          v:Motion.FadeOnShow="True"
-          Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
-          IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
-          Foreground="{DynamicResource color_text_secondary}"
-          VerticalAlignment="Center"/>
       </DockPanel>
     </Border>
 
     <!-- ============ Content ============ -->
     <Panel Margin="12">
-      <v:AddonNodeExplorerView
+      <v:AddonNodeExplorerView Name="explorer"
         DataContext="{Binding AddonNodeExplorerViewModel}"
         IsFileDropImportEnabled="True"
         IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>

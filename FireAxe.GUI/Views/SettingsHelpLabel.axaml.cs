@@ -1,8 +1,10 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace FireAxe.Views;
 
@@ -41,6 +43,13 @@ public partial class SettingsHelpLabel : UserControl
     public SettingsHelpLabel()
     {
         InitializeComponent();
+        // Keep the hover target in the same input root. The overlay's own
+        // presenter (including its transparent margin) must also pass input through.
+        card.AttachedToVisualTree += (_, _) =>
+        {
+            if (card.FindAncestorOfType<OverlayPopupHost>() is { } host)
+                host.IsHitTestVisible = false;
+        };
         _show.Tick += (_, _) => ShowTip();
         _close.Tick += CloseTip;
         // Don't let the form label forward help clicks to the setting itself.

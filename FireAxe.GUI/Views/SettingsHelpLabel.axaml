@@ -10,19 +10,20 @@
       <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
     </Style>
   </UserControl.Styles>
-  <Grid ColumnDefinitions="Auto,24" ColumnSpacing="2" VerticalAlignment="Center">
-    <TextBlock Text="{Binding #root.Caption}" VerticalAlignment="Center"/>
+  <Grid ColumnDefinitions="*,24" ColumnSpacing="2" HorizontalAlignment="Left" VerticalAlignment="Center">
+    <TextBlock Text="{Binding #root.Caption}" TextWrapping="Wrap" VerticalAlignment="Center"/>
     <Border x:Name="target" Grid.Column="1" Width="24" Height="24" Focusable="True"
             Background="{DynamicResource color_item_transparent}"
             AutomationProperties.Name="{Binding #root.HelpTitle}"
             AutomationProperties.HelpText="{Binding #root.HelpText}">
-      <Border x:Name="ring" Width="16" Height="16" BorderThickness="1.2"
+      <Border x:Name="ring" Width="16" Height="16" BorderThickness="1.2" IsHitTestVisible="False"
               CornerRadius="{StaticResource radius_md}">
         <PathIcon Width="6" Height="10" Data="{StaticResource icon_question}"
                   Foreground="{Binding #ring.BorderBrush}"/>
       </Border>
     </Border>
     <Popup x:Name="tip" PlacementTarget="{Binding #target}" Placement="Top"
+           ShouldUseOverlayLayer="True" PlacementConstraintAdjustment="FlipY,SlideX,SlideY"
            TakesFocusFromNativeControl="False" IsLightDismissEnabled="False">
       <Border x:Name="card" MaxWidth="320" Margin="12" Padding="14,12"
               IsHitTestVisible="False" Opacity="0" Transitions="{DynamicResource motion_opacity_150}"

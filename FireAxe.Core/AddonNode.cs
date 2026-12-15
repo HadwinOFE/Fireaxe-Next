@@ -73,6 +73,18 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     public bool IsValid => _isValid;
 
+    internal volatile bool PendingDeletion;
+    public bool IsPendingDeletion
+    {
+        get
+        {
+            if (!Root.Deletions.HasPending) return false;
+            for (AddonNode? node = this; node != null; node = node.Group)
+                if (node.PendingDeletion) return true;
+            return false;
+        }
+    }
+
     // Session-local. Undo must also notice a manual toggle away and back.
     internal long EnableRevision { get; private set; }
 
@@ -995,7 +1007,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     public Task DestroyPermanentlyAsync() => DestroyWithFileAsync(permanent: true);
 
-    private async Task DestroyWithFileAsync(bool permanent)
+    internal async Task DestroyWithFileAsync(bool permanent, Func<string, bool>? stillCurrent = null)
     {
         if (!IsValid)
         {
@@ -1019,6 +1031,8 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
                 {
                     if (FileSystemUtils.Exists(pathToDelete))
                     {
+                        if (stillCurrent != null && !stillCurrent(pathToDelete))
+                            throw new IOException($"The file changed during deletion: {pathToDelete}");
                         if (permanent)
                         {
                             FileSystemUtils.Delete(pathToDelete);
@@ -1246,7 +1260,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
     {
         this.ThrowIfInvalid();
 
-        if (_isBusyChecking)
+        if (_isBusyChecking || IsPendingDeletion)
         {
             return;
         }

@@ -15,6 +15,7 @@ public static class ExceptionExplanations
         {
             if (arg is ExceptionExplanationScene scene)
             {
+                if (scene == ExceptionExplanationScene.Notice) return exception.Message;
                 if (scene == ExceptionExplanationScene.Input)
                 {
                     return $"{Texts.InvalidInputMessage} ({exception.GetType().Name})";

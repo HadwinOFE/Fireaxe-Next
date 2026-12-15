@@ -11,10 +11,10 @@ public class AddonImportResultViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(importResult);
 
-        ImportResult = importResult;
+        HasFailure = importResult.HasFailure;
 
         var successCount = importResult.SuccessCount;
-        if (importResult.HasFailure)
+        if (HasFailure)
         {
             Message = Texts.ImportCompletedUnsuccessfullyWithCount.FormatNoThrow(successCount, importResult.FailureCount);
         }
@@ -51,7 +51,7 @@ public class AddonImportResultViewModel : ViewModelBase
         Details = detailsBuilder.ToString();
     }
 
-    public AddonRoot.ImportResult ImportResult { get; }
+    public bool HasFailure { get; }
 
     public string Message { get; }
 

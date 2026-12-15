@@ -78,13 +78,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private readonly ObservableAsPropertyHelper<bool> _hasSelection;
 
-    private bool _isCheckingUpdate = false;
+    private readonly AppUpdateSession _appUpdate;
 
     // Guards the workshop update summary prompt against stacking when a
     // manual check finishes while the first-check prompt is still open.
     private bool _isWorkshopUpdatePromptShowing = false;
-    private object? _checkUpdateActivity = null;
-    private CancellationTokenSource? _checkUpdateCts = null;
 
     private IDisposable _checkClipboardTimer;
     private bool _isCheckingClipboard = false;
@@ -107,6 +105,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         ArgumentNullException.ThrowIfNull(downloadItemListViewModel);
         _saveManager = saveManager;
         _appSettings = appSettings;
+        _appUpdate = new(visible => IsAppUpdateProgressVisible = visible);
         _windowManager = windowManager;
         _downloadService = downloadService;
         _httpClient = httpClient;
@@ -152,14 +151,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         ImportCommand = ReactiveCommand.CreateFromTask(ImportAsync, _addonRootNotNullObservable);
         ImportAddonRootFileCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            var filePath = await ChooseAddonRootFileToImportInteraction.Handle(Unit.Default);
-            if (filePath is null)
-            {
-                return;
-            }
-
             var explorerViewModel = AddonNodeExplorerViewModel;
-            if (explorerViewModel is null)
+            if (explorerViewModel is null || IsOpeningDirectory || _leavingDirectory) return;
+            var group = explorerViewModel.CurrentGroup;
+            var filePath = await ChooseAddonRootFileToImportInteraction.Handle(Unit.Default);
+            if (filePath is null || _disposed || AddonNodeExplorerViewModel != explorerViewModel
+                || !explorerViewModel.IsValid || explorerViewModel.CurrentGroup != group)
             {
                 return;
             }
@@ -173,8 +170,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Exception ocurred during importing .addonroot file: {FilePath}", filePath);
-                await ShowExceptionInteraction.Handle(ex);
+                Log.Error(ex, "Exception occurred during importing .addonroot file: {FilePath}", filePath);
+                if (ex is IOException or UnauthorizedAccessException or AddonRootDeserializationException)
+                    await ShowImportFileFailureInteraction.Handle((filePath, ex));
+                else
+                    await ShowExceptionInteraction.Handle(ex);
                 return;
             }
 
@@ -186,6 +186,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 AddonNode.LoadSave(nodeSave, addonRoot, importedGroup);
             }
             addonRoot.Check();
+            await ShowFileImportedInteraction.Handle(importedGroup.Children.Count);
         }, _addonRootNotNullObservable);
 
         OpenSettingsWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenSettingsWindow());
@@ -210,34 +211,37 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         DeleteRedundantVpkFilesForSelectedItemsCommand = ReactiveCommand.CreateFromTask(() => DeleteRedundantVpkFilesAsync(true), this.WhenAnyValue(x => x.HasSelection));
         ExportSelectedItemsAsAddonRootFile = ReactiveCommand.CreateFromTask(async () =>
         {
+            var explorer = AddonNodeExplorerViewModel;
+            if (explorer is null || IsOpeningDirectory || _leavingDirectory) return;
+            var selection = explorer.SelectedNodes.ToArray();
+            bool Current() => !_disposed && explorer == AddonNodeExplorerViewModel && explorer.IsValid
+                && selection.Length > 0 && explorer.SelectedNodes.SequenceEqual(selection);
             var filePath = await SaveAddonRootFileInteraction.Handle(Unit.Default);
-            if (filePath is null)
+            if (filePath is null || !Current())
             {
                 return;
             }
 
             try
             {
-                var explorerViewModel = AddonNodeExplorerViewModel;
-                if (explorerViewModel is null)
-                {
-                    return;
-                }
-
                 var save = new AddonRootSave
                 {
-                    Nodes = [.. explorerViewModel.SelectedNodes.Select(node => node.CreateSave())]
+                    Nodes = [.. selection.Select(node => node.CreateSave())]
                 };
                 await Task.Run(() => FileSystemUtils.AtomicWriteAllText(filePath, AddonRoot.Serialize(save)));
-
-                await ShowSaveAddonRootFileSuccessInteraction.Handle(filePath);
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Exception occurred during exporting .addonroot file: {FilePath}", filePath);
-                await ShowExceptionInteraction.Handle(ex);
+                if (_disposed) return;
+                if (ex is IOException or UnauthorizedAccessException)
+                    await ShowExportResultInteraction.Handle((filePath, ex, Current()));
+                else
+                    await ShowExceptionInteraction.Handle(ex);
                 return;
             }
+
+            if (!_disposed) await ShowExportResultInteraction.Handle((filePath, null, false));
         }, this.WhenAnyValue(x => x.HasSelection));
         DeleteAddonsWithMissingFilesCommand = ReactiveCommand.CreateFromTask(() => DeleteAddonsWithMissingFilesAsync(), _addonRootNotNullObservable);
         DeleteAddonsWithMissingFilesForSelectedItemsCommand = ReactiveCommand.CreateFromTask(() => DeleteAddonsWithMissingFilesAsync(true), this.WhenAnyValue(x => x.HasSelection));
@@ -370,9 +374,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             .DisposeWith(_disposables);
     }
 
-    public event Action? ShowCheckingUpdateWindow = null;
+    public event Action? ManualUpdateRequested;
 
-    public event Action? CloseCheckingUpdateWindow = null;
+    public bool IsAppUpdateProgressVisible
+    {
+        get;
+        private set => this.RaiseAndSetIfChanged(ref field, value);
+    }
 
     public ViewModelActivator Activator { get; } = new();
 
@@ -592,7 +600,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<string, bool> ShowInvalidGamePathInteraction { get; } = new();
 
-    public Interaction<Unit, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
+    public Interaction<AppUpdateCheckResult, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
 
     public Interaction<string, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
 
@@ -606,11 +614,17 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<string, bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
 
-    public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
+    public Interaction<(WorkshopVpkAddon.DeleteRedundantVpkFilesReport Report, bool Selected), bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
+
+    public Interaction<(Exception Error, bool Selected), Unit> ShowScanFailureInteraction { get; } = new();
 
     public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, Unit> ShowDeleteRedundantVpkFilesSuccessInteraction { get; } = new();
 
-    public Interaction<string, Unit> ShowSaveAddonRootFileSuccessInteraction { get; } = new();
+    public Interaction<(string FilePath, Exception Error), Unit> ShowImportFileFailureInteraction { get; } = new();
+
+    public Interaction<int, Unit> ShowFileImportedInteraction { get; } = new();
+
+    public Interaction<(string FilePath, Exception? Error, bool CanRetry), Unit> ShowExportResultInteraction { get; } = new();
 
     public Interaction<int, Unit> ShowItemsRandomSelectedInteraction { get; } = new();
 
@@ -718,6 +732,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return false;
         }
         _leavingDirectory = true;
+        using var blockDeletion = _addonRoot?.Deletions.BlockNew();
         try
         {
             // Keep the current library alive until links are committed or restored.
@@ -725,6 +740,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             {
                 await _pushTask;
             }
+            if (_addonRoot is { } root && !await root.Deletions.DrainAsync()) return false;
             return await _saveManager.PrepareToLeaveAsync(
                 async (item, ex) => await SaveFailureInteraction.Handle((item is AppSettings, ex)),
                 shutdown ? null : this);
@@ -956,47 +972,21 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public async void CheckUpdate(bool silenced)
     {
-        if (!silenced)
-        {
-            ShowCheckingUpdateWindow?.Invoke();
-        }
-        if (_isCheckingUpdate)
-        {
-            return;
-        }
-
-        _isCheckingUpdate = true;
-        var activity = new object();
-        _checkUpdateActivity = activity;
-        _checkUpdateCts = new();
-        AppUpdateCheckResult? checkResult = null;
-        bool cancelled = false;
+        if (_disposed) return;
+        if (!silenced) ManualUpdateRequested?.Invoke();
+        AppUpdateCheckResult checkResult;
         try
         {
-            checkResult = await AppGlobal.CheckUpdateAsync(_httpClient, _appSettings.IsCheckPrereleaseUpdateEnabled, _checkUpdateCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            cancelled = true;
+            var outcome = await _appUpdate.CheckAsync(silenced, token =>
+                AppGlobal.CheckUpdateAsync(_httpClient, _appSettings.IsCheckPrereleaseUpdateEnabled, token));
+            if (outcome is null || _disposed) return;
+            (checkResult, silenced) = outcome.Value;
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Exception occurred during CheckUpdate.");
-        }
-        finally
-        {
-            if (activity == _checkUpdateActivity)
-            {
-                _isCheckingUpdate = false;
-                _checkUpdateActivity = null;
-                _checkUpdateCts?.Dispose();
-                _checkUpdateCts = null;
-            }
-            CloseCheckingUpdateWindow?.Invoke();
-        }
-        if (cancelled || checkResult is null)
-        {
-            return;
+            if (_disposed) return;
+            checkResult = new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.Unexpected };
         }
 
         switch (checkResult.Status)
@@ -1004,7 +994,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             case AppUpdateCheckStatus.Failed:
                 if (!silenced)
                 {
-                    await ShowCheckUpdateFailedInteraction.Handle(Unit.Default);
+                    await ShowCheckUpdateFailedInteraction.Handle(checkResult);
                 }
                 break;
             case AppUpdateCheckStatus.UpToDate:
@@ -1034,19 +1024,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    public void CancelCheckUpdate()
-    {
-        if (!_isCheckingUpdate)
-        {
-            return;
-        }
-
-        _isCheckingUpdate = false;
-        _checkUpdateActivity = null;
-        _checkUpdateCts!.Cancel();
-        _checkUpdateCts!.Dispose();
-        _checkUpdateCts = null;
-    }
+    public void CancelCheckUpdate() => _appUpdate.Cancel();
 
     public async void CheckClipboard()
     {
@@ -1232,6 +1210,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
         _disposed = true;
+        _appUpdate.Cancel();
 
         _disposables.Dispose();
         _addonNodeExplorerViewModelDisposables?.Dispose();
@@ -1257,17 +1236,23 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
 
+        WorkshopVpkAddon.DeleteRedundantVpkFilesReport? report = null;
         try
         {
-            var report = WorkshopVpkAddon.DeleteRedundantVpkFilesReport.Combine(
+            report = WorkshopVpkAddon.DeleteRedundantVpkFilesReport.Combine(
                 targetAddons.OfType<WorkshopVpkAddon>().Select(addon => addon.RequestDeleteRedundantVpkFiles()));
-            bool confirm = await ConfirmDeleteRedundantVpkFilesInteraction.Handle(report);
+            bool confirm = await ConfirmDeleteRedundantVpkFilesInteraction.Handle((report, selectedItems));
             if (!confirm)
             {
                 return;
             }
             report.Execute();
             await ShowDeleteRedundantVpkFilesSuccessInteraction.Handle(report);
+        }
+        catch (Exception ex) when (report is null && ex is IOException or UnauthorizedAccessException)
+        {
+            // Only the read-only scan is safe to repeat. Execute may have deleted some files.
+            await ShowScanFailureInteraction.Handle((ex, selectedItems));
         }
         catch (Exception ex)
         {
@@ -1289,7 +1274,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         var addonsToDelete = new List<AddonNode>();
         foreach (var addon in targetAddons)
         {
-            if (addon.RequireFile)
+            if (addon.RequireFile && !addon.IsPendingDeletion)
             {
                 bool filePresent = true;
                 var filePath = addon.FullFilePath;
@@ -1318,14 +1303,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             return;
         }
-        var deletionTasks = new (Task, string)[count];
-        for (int i = 0; i < count; i++)
-        {
-            var addon = addonsToDelete[i];
-            var nodePath = addon.NodePath;
-            deletionTasks[i] = (addon.DestroyAsync(), nodePath);
-        }
-        await explorerViewModel.ShowDeletionProgressInteraction.Handle(deletionTasks);
+        if (explorerViewModel.IsValid)
+            await explorerViewModel.ShowDeletionInteraction.Handle((addonsToDelete.ToArray(), DeletionMode.Missing));
     }
 
     private void OnAddonRootNewDownloadItem(IDownloadItem downloadItem)

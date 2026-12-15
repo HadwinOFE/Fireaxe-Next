@@ -44,6 +44,8 @@ public static class FileSystemUtils
             fileop.pFrom = path + '\0' + '\0';
             fileop.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION;
             var result = SHFileOperation(ref fileop);
+            if (fileop.fAnyOperationsAborted)
+                throw new IOException($"Moving \"{path}\" to the Recycle Bin was cancelled.");
             if (result != 0)
             {
                 throw new IOException($"Failed to move the file \"{path}\" to Recycle Bin. Error code: {result}");

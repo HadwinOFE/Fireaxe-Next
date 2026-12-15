@@ -538,6 +538,8 @@
                 IsHitTestVisible="False"/>
             </Canvas>
 
+            <Canvas Name="resultHost" ZIndex="11" ClipToBounds="True"/>
+
             <!--box selection overlay (positioned from code-behind)-->
             <Canvas
               Name="boxSelectionCanvas"
@@ -653,23 +655,6 @@
       </Border.ContextMenu>
     </Border>
 
-    <Border Name="recursiveNotice" Grid.Row="2" Grid.ColumnSpan="3" ZIndex="30"
-            IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-            Margin="16" Padding="14,8,8,8" MaxWidth="520" Classes="Card"
-            Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
-            BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
-            BoxShadow="{DynamicResource boxshadow_regular}">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Name="recursiveNoticeText" VerticalAlignment="Center" TextWrapping="Wrap"/>
-        <Button Name="undoRecursiveButton" Grid.Column="1" Classes="Primary"
-                Content="{x:Static r:Texts.UndoRecursive}" Click="UndoRecursiveChange" VerticalAlignment="Center"/>
-        <Button Grid.Column="2" Classes="Ghost" Padding="6" VerticalAlignment="Center"
-                Click="DismissRecursiveNotice" ToolTip.Tip="{x:Static r:Texts.Dismiss}"
-                AutomationProperties.Name="{x:Static r:Texts.Dismiss}">
-          <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
-        </Button>
-      </Grid>
-    </Border>
 
     <GridSplitter
       Grid.Row="0" Grid.Column="1" Grid.RowSpan="3"

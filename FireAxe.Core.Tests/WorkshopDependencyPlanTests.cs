@@ -168,6 +168,9 @@ public class WorkshopDependencyPlanTests
         using var temp = new TempDirectory();
         var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Failed);
         await using var root = CreateRoot(temp.Path, service);
+        // The test awaits explicit downloads only. Problem changes can otherwise
+        // start parent group checks on the thread pool during teardown.
+        using var block = root.BlockAutoCheck();
         var plan = new WorkshopDependencyPlan(Items(1, 2), root, null, null);
         var main = plan.Apply("Test", true)!;
         await WaitForChecks(root);

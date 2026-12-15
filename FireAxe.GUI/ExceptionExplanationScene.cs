@@ -5,5 +5,6 @@ namespace FireAxe;
 public enum ExceptionExplanationScene
 {
     Default,
-    Input
+    Input,
+    Notice
 }

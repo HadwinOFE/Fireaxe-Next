@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Markup.Xaml;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
@@ -25,6 +26,17 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
 
         this.RegisterViewModelConnection((viewModel, disposables) =>
         {
+            ResultNoticeHost? Notices() => this.FindAncestorOfType<AddonNodeExplorerView>()?.Notices;
+            viewModel.ShowScanFailureInteraction.RegisterHandler(async context =>
+            {
+                if (Notices() is { } notices)
+                    notices.ShowFailure(NoticeOperation.ScanAddon, Texts.VpkScanFailed,
+                        $"{viewModel.Addon?.Name}\n{ObjectExplanationManager.Default.Get(context.Input, ExceptionExplanationScene.Notice)}",
+                        viewModel.DeleteRedundantVpkFilesCommand);
+                else
+                    await CommonMessageBoxes.ShowException(this.GetRootWindow(), context.Input);
+                context.SetOutput(Unit.Default);
+            }).DisposeWith(disposables);
             viewModel.ShowExceptionInteraction.RegisterHandler(async context =>
             {
                 await CommonMessageBoxes.ShowException(this.GetRootWindow(), context.Input);
@@ -32,26 +44,18 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
             }).DisposeWith(disposables);
             viewModel.ConfirmDeleteRedundantVpkFilesInteraction.RegisterHandler(async context =>
             {
-                var report = context.Input;
-                if (report.IsEmpty)
-                {
-                    await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage);
-                    context.SetOutput(false);
-                    return;
-                }
-                bool confirm = await CommonMessageBoxes.Confirm(this.GetRootWindow(),
-                    Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage.FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
-                context.SetOutput(confirm);
+                var notices = Notices();
+                notices?.ClearOperation(NoticeOperation.ScanAddon);
+                context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this.GetRootWindow(), notices, context.Input));
             }).DisposeWith(disposables);
             viewModel.ShowDeleteRedundantVpkFilesSuccessInteraction.RegisterHandler(async context =>
             {
-                var report = context.Input;
-                await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), 
-                    Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportSuccessMessage.FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
+                await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this.GetRootWindow(), Notices(), context.Input);
                 context.SetOutput(Unit.Default);
             }).DisposeWith(disposables);
             viewModel.ConfirmConvertToLocalInteraction.RegisterHandler(async context =>
             {
+                Notices()?.ClearOperation(NoticeOperation.Convert);
                 bool confirm = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
                 context.SetOutput(confirm);
             }).DisposeWith(disposables);
@@ -72,6 +76,16 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
                     window.Show();
                     window.Activate();
                 }
+                context.SetOutput(Unit.Default);
+            }).DisposeWith(disposables);
+            viewModel.ShowConversionBlockedInteraction.RegisterHandler(async context =>
+            {
+                var (reason, busy) = context.Input;
+                if (Notices() is { } notices)
+                    notices.ShowFailure(NoticeOperation.Convert, Texts.ConversionBlocked,
+                        $"{viewModel.Addon?.Name}\n{reason}", busy ? viewModel.ConvertToLocalCommand : null);
+                else
+                    await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), reason);
                 context.SetOutput(Unit.Default);
             }).DisposeWith(disposables);
             viewModel.ShowConvertToLocalResultInteraction.RegisterHandler(async context =>

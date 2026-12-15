@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:FireAxe.Resources"
+             x:Class="FireAxe.Views.ResultNoticeCard">
+  <Border Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
+          BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
+          BoxShadow="{StaticResource boxshadow_regular}">
+    <Grid Name="cardContent" Classes="ResultNotice">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" Margin="12,6,8,8">
+        <Border Width="28" Height="28" CornerRadius="14" VerticalAlignment="Center" Classes="NoticeSubtle">
+          <PathIcon Classes="NoticeIcon" Width="16" Height="16"/>
+        </Border>
+        <TextBlock Grid.Column="1" Name="message" VerticalAlignment="Center" TextWrapping="Wrap"
+                   MaxLines="3" TextTrimming="CharacterEllipsis"
+                   LineHeight="19" FontSize="{StaticResource font_body_small}"
+                   Foreground="{DynamicResource color_text}"/>
+        <Button Grid.Column="2" Name="undo" Content="{x:Static r:Texts.UndoRecursive}" Classes="Primary" Padding="8,5" VerticalAlignment="Center"
+                IsVisible="False" FontSize="{StaticResource font_body_small}"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+          <Button Name="details" Classes="Ghost" Content="{x:Static r:Texts.Details}" Padding="6,4"
+                  IsVisible="False" FontSize="{StaticResource font_body_small}"/>
+          <Button Name="retry" Classes="Primary" Content="{x:Static r:Texts.Retry}" Padding="8,4"
+                  IsVisible="False" FontSize="{StaticResource font_body_small}"/>
+        </StackPanel>
+        <Button Grid.Column="3" Name="dismiss" Classes="Ghost" Padding="6" VerticalAlignment="Center"
+                ToolTip.Tip="{x:Static r:Texts.Dismiss}" AutomationProperties.Name="{x:Static r:Texts.Dismiss}">
+          <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
+        </Button>
+      </Grid>
+      <Border Height="2" Margin="12,0,12,3" VerticalAlignment="Bottom" Classes="NoticeSubtle">
+        <Border Name="remaining" Classes="NoticeTime" RenderTransformOrigin="100%,50%"/>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

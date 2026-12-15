@@ -60,6 +60,39 @@
       <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
+    <!-- Shared by the tile card and the status bar. -->
+    <Style Selector="Grid.ResultNotice">
+      <Style Selector="^ PathIcon.NoticeIcon">
+        <Setter Property="Data" Value="{DynamicResource icon_checkmark}"/>
+        <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+      </Style>
+      <Style Selector="^ Border.NoticeTime">
+        <Setter Property="Background" Value="{DynamicResource color_success}"/>
+      </Style>
+      <Style Selector="^ Border.NoticeSubtle">
+        <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+      </Style>
+      <Style Selector="^.info PathIcon.NoticeIcon">
+        <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+      </Style>
+      <Style Selector="^.info Border.NoticeTime">
+        <Setter Property="Background" Value="{DynamicResource color_accent}"/>
+      </Style>
+      <Style Selector="^.info Border.NoticeSubtle">
+        <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      </Style>
+      <Style Selector="^.warning PathIcon.NoticeIcon">
+        <Setter Property="Data" Value="{DynamicResource icon_warning}"/>
+        <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+      </Style>
+      <Style Selector="^.warning Border.NoticeTime">
+        <Setter Property="Background" Value="{DynamicResource color_warning}"/>
+      </Style>
+      <Style Selector="^.warning Border.NoticeSubtle">
+        <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+      </Style>
+    </Style>
+
     <!-- Empty-list hint, formerly copied into the problem/conflict windows. -->
     <Style Selector="TextBlock.EmptyHint">
       <Setter Property="Text" Value="{x:Static r:Texts.Empty}"/>
@@ -290,6 +323,27 @@
     <Style Selector="MenuFlyoutPresenter MenuItem, ContextMenu MenuItem">
       <Setter Property="Margin" Value="0"/>
       <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="PathIcon.MenuActionIcon">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+      </Style>
+      <Style Selector="^.SelectionBase">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Clip" Value="M0 0 H14 V8 H7 V14 H0 Z"/>
+      </Style>
+      <Style Selector="^.SelectionMark">
+        <Setter Property="Width" Value="9"/>
+        <Setter Property="Height" Value="7"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+      </Style>
     </Style>
     <Style Selector="ComboBoxItem">
       <Setter Property="Margin" Value="0"/>

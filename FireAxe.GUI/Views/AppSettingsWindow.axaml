@@ -14,8 +14,18 @@
         x:Class="FireAxe.Views.AppSettingsWindow"
         x:DataType="vm:AppSettingsViewModel"
         Title="{x:Static r:Texts.Settings}"
-        Width="600" Height="600"
+        Width="600" Height="600" MinWidth="520" MinHeight="360"
         WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <!-- Ursa measures labels in a horizontal StackPanel. Leave a gap before
+         the input in the 220 DIP label column, even for long translations. -->
+    <Style Selector="u|FormItem /template/ Label#PART_Label">
+      <Setter Property="MaxWidth" Value="210"/>
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+      </Style>
+    </Style>
+  </Window.Styles>
   <Window.DataTemplates>
     <dt:ExceptionExplainer Scene="Input"/>
   </Window.DataTemplates>
@@ -66,8 +76,8 @@
         <!--user interface-->
         <u:FormGroup Header="{x:Static r:Texts.UserInterface}">
           <!--language-->
-          <StackPanel Orientation="Horizontal" Spacing="8"
-                      u:FormItem.Label="{x:Static r:Texts.Language}">
+          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4"
+                     u:FormItem.Label="{x:Static r:Texts.Language}">
             <ComboBox
               ItemsSource="{Binding LanguageItemsSource}"
               SelectedItem="{Binding Settings.Language}">
@@ -81,7 +91,7 @@
               Classes="Caption"
               Text="{x:Static r:Texts.NeedRestartHint}"
               VerticalAlignment="Center"/>
-          </StackPanel>
+          </WrapPanel>
 
           <!--color theme-->
           <ComboBox
@@ -167,18 +177,16 @@
         <!--game information-->
         <u:FormGroup Header="{x:Static r:Texts.GameInformation}">
           <!--game path-->
-          <StackPanel Orientation="Horizontal" Spacing="8"
-                      u:FormItem.Label="{x:Static r:Texts.GamePath}">
-            <TextBox
-              Text="{Binding Settings.GamePath}"
-              Width="200"/>
-            <Button
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                u:FormItem.Label="{x:Static r:Texts.GamePath}">
+            <TextBox Text="{Binding Settings.GamePath}"/>
+            <Button Grid.Column="1"
               Command="{Binding SelectGamePathCommand}"
               Content="{x:Static r:Texts.Select}"/>
-            <Button
+            <Button Grid.Column="2"
               Command="{Binding FindGamePathCommand}"
               Content="{x:Static r:Texts.Find}"/>
-          </StackPanel>
+          </Grid>
         </u:FormGroup>
 
         <!--VPK addon conflict-->
@@ -191,33 +199,26 @@
             IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
 
           <!--customize VPK addon conflict ignoring files note-->
-          <DockPanel LastChildFill="False" u:FormItem.NoLabel="True">
+          <WrapPanel ItemSpacing="10" LineSpacing="6" u:FormItem.NoLabel="True">
             <SelectableTextBlock
-              DockPanel.Dock="Left"
               Classes="Caption"
               Text="{Binding Settings.CustomVpkAddonConflictIgnoringFilesDirectoryPath, StringFormat={x:Static r:Texts.CustomizeVpkAddonConflictIgnoringFilesNote}}"
               TextWrapping="Wrap"
               TextAlignment="Left"
               MaxWidth="300"
               VerticalAlignment="Center"/>
-            <Control DockPanel.Dock="Left" Width="10"/>
             <Button
-              DockPanel.Dock="Left"
               Command="{Binding OpenCustomVpkAddonConflictIgnoringFilesDirectory}"
               Content="{x:Static r:Texts.Open}"/>
-            <Control DockPanel.Dock="Left" Width="10"/>
             <Button
-              DockPanel.Dock="Left"
               Command="{Binding Settings.LoadCustomVpkAddonConflictIgnoringFilesCommand}"
               Content="{x:Static r:Texts.Refresh}"/>
             <v:BusyIndicator
-              DockPanel.Dock="Left"
               Text="{x:Static r:Texts.RefreshingHint}"
               v:Motion.FadeOnShow="True"
               IsVisible="{Binding Settings.IsLoadingCustomVpkAddonConflictIgnoringFiles, FallbackValue=False}"
-              VerticalAlignment="Center"
-              Margin="10, 0, 10, 0"/>
-          </DockPanel>
+              VerticalAlignment="Center"/>
+          </WrapPanel>
         </u:FormGroup>
 
         <!--workshop-->
@@ -268,8 +269,7 @@
             AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
             Text="{Binding SteamApiKeyInput}"
             PlaceholderText="{Binding SteamApiKeyPlaceholder}"
-            Width="320"
-            HorizontalAlignment="Left"
+            HorizontalAlignment="Stretch"
             LostFocus="SteamApiKeyTextBox_LostFocus"
             KeyDown="SteamApiKeyTextBox_KeyDown">
             <u:FormItem.Label>
@@ -285,7 +285,7 @@
             FontSize="{DynamicResource font_caption}"
             TextWrapping="Wrap"
             IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
-          <StackPanel Orientation="Horizontal" Spacing="8" u:FormItem.NoLabel="True">
+          <WrapPanel ItemSpacing="8" LineSpacing="6" u:FormItem.NoLabel="True">
             <Button
               Content="{x:Static r:Texts.TestSteamApiKey}"
               Command="{Binding TestSteamApiKeyCommand}"/>
@@ -293,7 +293,7 @@
               Content="{x:Static r:Texts.ClearSteamApiKey}"
               Command="{Binding ClearSteamApiKeyCommand}"
               IsVisible="{Binding HasStoredSteamApiKey}"/>
-          </StackPanel>
+          </WrapPanel>
           <!-- Status on its own full-width row: inside the horizontal
                button row it was measured at unbounded width and clipped. -->
           <TextBlock
@@ -338,22 +338,20 @@
             HorizontalAlignment="Left"/>
 
           <!--web proxy credential password: never populated into the box-->
-          <StackPanel
+          <Grid
             u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}"
-            Orientation="Horizontal"
-            Spacing="8">
+            ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBox
               PasswordChar="●"
               Text="{Binding WebProxyCredentialPasswordInput}"
               PlaceholderText="{Binding WebProxyCredentialPasswordPlaceholder}"
-              Width="200"
               LostFocus="WebProxyPasswordTextBox_LostFocus"
               KeyDown="WebProxyPasswordTextBox_KeyDown"/>
-            <Button
+            <Button Grid.Column="1"
               Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}"
               Command="{Binding ClearWebProxyCredentialPasswordCommand}"
               IsVisible="{Binding HasStoredWebProxyCredentialPassword}"/>
-          </StackPanel>
+          </Grid>
           <TextBlock
             u:FormItem.NoLabel="True"
             Text="{x:Static r:Texts.WebProxyCredentialPasswordDecryptFailed}"
@@ -426,16 +424,16 @@
           </u:FormItem>
 
           <!--file backup directory location note-->
-          <StackPanel Orientation="Horizontal" u:FormItem.NoLabel="True">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" u:FormItem.NoLabel="True">
             <TextBlock
               Classes="Caption"
               Text="{x:Static r:Texts.AddonRootBackupDirectoryLocationNote}"
+              TextWrapping="Wrap"
               VerticalAlignment="Center"/>
-            <Control Width="10"/>
-            <Button
+            <Button Grid.Column="1"
               Command="{Binding OpenBackupDirectoryCommand}"
               Content="{x:Static r:Texts.Open}"/>
-          </StackPanel>
+          </Grid>
         </u:FormGroup>
 
         <!--process file customization-->

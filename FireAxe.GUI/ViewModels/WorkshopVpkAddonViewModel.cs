@@ -2,6 +2,7 @@
 using ReactiveUI;
 using System;
 using System.Collections.Specialized;
+using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -78,9 +79,10 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 return;
             }
 
+            WorkshopVpkAddon.DeleteRedundantVpkFilesReport? report = null;
             try
             {
-                var report = addon.RequestDeleteRedundantVpkFiles();
+                report = addon.RequestDeleteRedundantVpkFiles();
                 bool confirm = await ConfirmDeleteRedundantVpkFilesInteraction.Handle(report);
                 if (report.IsEmpty || !confirm)
                 {
@@ -88,6 +90,10 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 }
                 report.Execute();
                 await ShowDeleteRedundantVpkFilesSuccessInteraction.Handle(report);
+            }
+            catch (Exception ex) when (report is null && ex is IOException or UnauthorizedAccessException)
+            {
+                await ShowScanFailureInteraction.Handle(ex);
             }
             catch (Exception ex)
             {
@@ -146,7 +152,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             };
             if (message is not null)
             {
-                await ShowConvertToLocalResultInteraction.Handle(message);
+                await ShowConversionBlockedInteraction.Handle((message, result.Status == WorkshopVpkAddon.ConvertToLocalStatus.Busy));
             }
             else if (result.Exception is { } exception)
             {
@@ -256,6 +262,10 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     public Interaction<string, bool> ConfirmConvertToLocalInteraction { get; } = new();
 
     public Interaction<string, Unit> ShowConvertToLocalResultInteraction { get; } = new();
+
+    public Interaction<(string Reason, bool Busy), Unit> ShowConversionBlockedInteraction { get; } = new();
+
+    public Interaction<Exception, Unit> ShowScanFailureInteraction { get; } = new();
 
     public Interaction<WorkshopVpkAddon.DeleteRedundantVpkFilesReport, bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
 

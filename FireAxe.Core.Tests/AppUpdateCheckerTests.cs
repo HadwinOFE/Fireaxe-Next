@@ -100,10 +100,41 @@ public class AppUpdateCheckerTests
         using var error = new HttpClient(new StatusHandler(HttpStatusCode.InternalServerError));
         var r500 = await AppUpdateChecker.CheckAsync(error, "https://api.github.com/repos/x/y", V("0.7.3"), false, CancellationToken.None);
         Assert.Equal(AppUpdateCheckStatus.Failed, r500.Status);
+        Assert.Equal(AppUpdateFailure.Http, r500.Failure);
+        Assert.Equal(HttpStatusCode.InternalServerError, r500.ResponseStatus);
 
         using var ok = new HttpClient(new StatusHandler(HttpStatusCode.OK, "{\"tag_name\":\"v0.8.0\"}"));
         var rOk = await AppUpdateChecker.CheckAsync(ok, "https://api.github.com/repos/x/y", V("0.7.3"), false, CancellationToken.None);
         Assert.Equal(AppUpdateCheckStatus.UpdateAvailable, rOk.Status);
+    }
+
+    [Fact]
+    public async Task MalformedResponseDoesNotLeakItsBody()
+    {
+        using var client = new HttpClient(new StatusHandler(HttpStatusCode.OK, "unexpected response body"));
+        var result = await AppUpdateChecker.CheckAsync(client, "https://api.github.com/repos/x/y", V("0.8.2"), false, default);
+        Assert.Equal(AppUpdateFailure.InvalidResponse, result.Failure);
+        Assert.DoesNotContain("unexpected response body", result.ToString());
+    }
+
+    private sealed class ErrorHandler(Exception error) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromException<HttpResponseMessage>(error);
+    }
+
+    [Theory]
+    [InlineData(AppUpdateFailure.Network)]
+    [InlineData(AppUpdateFailure.Timeout)]
+    public async Task TransportFailuresAreClassifiedWithoutExposingExceptionText(AppUpdateFailure expected)
+    {
+        using var client = new HttpClient(new ErrorHandler(expected == AppUpdateFailure.Timeout
+            ? new TaskCanceledException("transport detail")
+            : new HttpRequestException("transport detail")));
+        var result = await AppUpdateChecker.CheckAsync(client, "https://api.github.com/repos/x/y", V("0.8.2"), false, default);
+        Assert.Equal(AppUpdateCheckStatus.Failed, result.Status);
+        Assert.Equal(expected, result.Failure);
+        Assert.DoesNotContain("transport detail", result.ToString());
     }
 
     [Fact]

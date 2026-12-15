@@ -26,6 +26,7 @@
         MinHeight="34"/>
     </Panel>
 
+    <v:ResultNoticeHost Name="resultStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0"/>
     <v:AddonNodeExplorerView
       Name="explorerView"
       DataContext="{Binding ExplorerViewModel}"

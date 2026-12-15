@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:FireAxe.Resources"
+             xmlns:v="using:FireAxe.Views"
+             xmlns:vm="using:FireAxe.ViewModels"
+             x:Class="FireAxe.Views.AppUpdateProgress"
+             x:DataType="vm:MainWindowViewModel">
+  <DockPanel>
+    <Button DockPanel.Dock="Right" Classes="Ghost" Padding="8,4" Margin="6,0,0,0"
+            Command="{Binding CancelCheckUpdate}" Content="{x:Static r:Texts.Cancel}"
+            AutomationProperties.Name="{x:Static r:Texts.CancelUpdateCheck}"
+            ToolTip.Tip="{x:Static r:Texts.CancelUpdateCheck}"/>
+    <v:BusyIndicator Text="{x:Static r:Texts.CheckingForUpdatesMessage}"
+                     VerticalAlignment="Center" FontSize="{StaticResource font_body_small}"
+                     Foreground="{DynamicResource color_text_secondary}"/>
+  </DockPanel>
+</UserControl>

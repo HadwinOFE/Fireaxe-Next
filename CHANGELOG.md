@@ -1,3 +1,10 @@
+# v0.8.4
+- Show routine results in up to three notifications. When space is tight or you are dragging items, the status bar shows them one at a time. Hover or focus a notification to pause its timer.
+- Undo permanent deletion within 8 seconds. Dismissing the notification, switching libraries or exiting commits the deletion. Moving files to the Recycle Bin takes effect immediately.
+- Cancel slow app update checks from the toolbar or Help menu. Retry failed checks and view error details from the notification.
+- Open the destination folder after exporting an `.addonroot` file and review import details from the completion notification.
+- Fix overlapping English settings labels and flickering help tips. Add icons to the File, Tools, Operations and Help menus.
+
 # v0.8.2
 - Review required Workshop items when adding a mod or checking it from the properties panel. Select missing map parts, reuse existing items across the library, and optionally group new items or link them to the main mod.
 - Check public Workshop pages when dependency data is incomplete. Warn when the list cannot be verified or reaches the limit of 5 levels or 100 items.

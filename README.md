@@ -95,7 +95,16 @@ If the list is incomplete or reaches the lookup limit, click a Workshop ID to ch
 <details>
 <summary><strong>How do I toggle nested groups without changing individual mods?</strong></summary>
 
-Right-click the group and choose **Enable groups only** or **Disable groups only** from the recursive actions. Choose **Enable all items** or **Disable all items** to include mods. To reverse the last change, click **Undo** in the bottom-right notification within 8 seconds.
+Right-click the group and choose **Enable groups only** or **Disable groups only** from the recursive actions. Choose **Enable all items** or **Disable all items** to include mods. To reverse the last change, click **Undo** in the notification or status bar within 8 seconds.
+
+</details>
+
+<details>
+<summary><strong>Can I undo a deletion?</strong></summary>
+
+**Delete** moves files to the Windows Recycle Bin immediately after confirmation. To recover a file, open the Recycle Bin.
+
+**Shift+Delete** hides the items after confirmation and gives you 8 seconds to click **Undo**. The deletion becomes permanent when the timer expires, you dismiss the notification, switch libraries or quit. Closing the mod picker also commits deletions started there.
 
 </details>
 
