@@ -1,206 +1,120 @@
-<div align="center">
-<h2>FireAxe Next</h2>
-<img src="Images/AppLogo.png" alt="FireAxe Next 图标" width="96" height="96" />
-<p>一个简约的《求生之路 2》模组管理器</p>
+# FireAxe Next
 
-[下载最新版](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest) | [全部版本](https://github.com/HadwinOFE/Fireaxe-Next/releases) | [问题反馈](https://github.com/HadwinOFE/Fireaxe-Next/issues) | [上游 FireAxe](https://github.com/ktxiaok/FireAxe)
+**《求生之路 2》的 Windows 模组管理器。** 延续原版 FireAxe 的模组管理方式，界面更清爽，本地 VPK 和 `.zip`、`.rar`、`.7z` 压缩包拖进窗口就能导入。工坊模组有更新时会汇总提示，可以全部更新、稍后处理，或忽略这一版。
 
-<br />
+**[下载最新版（Windows x64）](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)** · [快速开始](#快速开始) · [English](README.en.md)
 
-[![Stars](https://img.shields.io/github/stars/HadwinOFE/Fireaxe-Next?style=flat)](https://github.com/HadwinOFE/Fireaxe-Next)
-[![Version](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next)](https://github.com/HadwinOFE/Fireaxe-Next/releases)
-[![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/HadwinOFE/Fireaxe-Next)](LICENSE)
-[![Issues](https://img.shields.io/github/issues/HadwinOFE/Fireaxe-Next)](https://github.com/HadwinOFE/Fireaxe-Next/issues)
+解压即用，无需安装 .NET。自 v0.8.5 起，日常启动无需管理员权限。
 
-**简体中文** · [English](README.en.md)
+![FireAxe Next 主界面](Images/MainWindow-zh.png)
 
-</div>
+## 下载与安装
 
-![主窗口](Images/MainWindow-zh.png)
-
-## 说明
-
-FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok）的现代化延续，用于管理《求生之路 2》的创意工坊模组与本地 VPK。
-
-- 以「组」为核心组织模组，组即磁盘上的真实目录
-- 工坊检查会缓存预览图，默认不自动下载模组文件。可在设置中开启「检查时自动下载」
-- Windows x64 单文件发布，无需安装或预装 .NET
-
-## 系统要求
-
-- Windows 10 或 Windows 11，64 位（x64）。推荐仍受支持的 Windows 11。[.NET 10](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows) 对 Windows 10 的官方支持仅限部分企业版和 LTSC 版本。[Avalonia](https://docs.avaloniaui.net/docs/supported-platforms) 将早于 Windows 10 22H2 的版本列为 Tier 3，本项目未逐一验证这些版本。
-- 从 v0.8.5 起，启动、浏览、下载和检查更新均无需管理员权限。
-- 推送会在游戏的 `left4dead2/addons` 目录中创建符号链接。请确保能写入该目录和 `left4dead2/addonlist.txt`，且文件系统支持符号链接，推荐 NTFS。
-
-## 从 FireAxe 迁移
-
-FireAxe 和 Next 都用 `.addonroot` 保存模组信息。退出 FireAxe，先备份整个模组库和 Windows「文档」下的 `FireAxe/Settings.json`。Next 沿用这一设置路径。在「文件 → 打开目录」中选择含 `.addonroot` 的**模组库副本**，核对分组、启用状态和游戏路径后再推送。
-
-Next 会在打开更高版本保存的库前征求确认。若你同意打开，或加载时需要舍弃部分存档数据，Next 会在改写前将原存档备份到库内的 `.addonrootdir/backups`。备份失败会中止打开。普通旧库不一定触发备份，请保留原件。
-
-| 从 FireAxe 迁移时的常见操作 | Next 中的做法 |
-| --- | --- |
-| 把 VPK 放入库目录后通过「文件 → 导入」添加 | 以普通用户身份启动后，可从资源管理器拖入本地 VPK 或压缩包。请先将压缩软件中的虚拟文件解压到磁盘。管理员窗口可能无法接收普通窗口的拖放，可用菜单导入 VPK |
-| 添加工坊项目后自动下载 | 默认先检查，按需下载。希望自动下载时可在设置中开启 |
-| 地图缺少分包 | 检查作者声明的依赖，复用库中已有项目，只下载缺少的分包 |
-| 批量切换方案 | 只切换分组，保留组内选择，8 秒内可从通知或状态栏撤销 |
-| 工坊更新太多 | 在更新汇总中选择全部更新、稍后处理或忽略此版本，在「工具」中管理忽略项 |
-| 想保留当前版本 | 将已下载的工坊模组原地转为本地模组，保留分组和预览图 |
-| 排查模组冲突 | 在启动游戏前检查不同 VPK 中的同名文件 |
-
-## 🎉 功能
-
-- 📁 分组层级管理，标签、优先级与依赖一应俱全
-- ↩️ 递归启用或禁用时可只切换分组，保留组内模组的选择，操作后 8 秒内可撤销
-- 🔀 引用模组，一键切换整套游玩方案
-- ⬇️ 创意工坊物品与合集下载，支持并行分块与断点续传
-- 🧩 检查工坊地图声明的依赖，复用已有项目，按需补下载缺失的分包
-- 🔍 逐项显示工坊更新状态，手动下载模组更新
-- 🔔 更新汇总弹窗：全部更新、稍后再说或忽略该版本
-- 🔑 可选 Steam API 密钥，检查更可靠，DPAPI 加密存储
-- 🔄 工坊模组原地转本地，作者删帖也不怕
-- ⚔️ VPK 冲突检测，进游戏前先报同名文件冲突
-- 🖱️ 拖拽导入 `.vpk` 与压缩包，框选批量操作
-- 🚀 一键推送，符号链接接入游戏，不复制几个 GB
-- 📦 `.addonroot` 导入导出，整套模组分享给朋友
-- ✨ 现代圆角界面与平滑动画，大型模组库也不卡
-- 💡 属性面板提供图文操作按钮，悬停或用 Tab 聚焦设置项旁的问号可查看说明
-
-## 🖼️ 界面展示
+1. 打开 [GitHub Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)，在 **Assets** 中下载 `FireAxe-Next-<版本>-win-x64.zip` 和同版本的 `.zip.sha256`。不要下载 `Source code`，那是源码。
+2. 按下方步骤核对 SHA-256。校验通过后解压，运行 `FireAxeNext.exe`。
 
 <details>
-<summary>下载列表</summary>
+<summary>如何校验下载？遇到 SmartScreen 提醒怎么办？</summary>
 
-![主窗口与下载列表窗口](Images/MainWindowAndDownloadListWindow-zh.png)
-
-</details>
-
-<details>
-<summary>VPK 冲突列表</summary>
-
-![VPK 冲突列表窗口](Images/VpkConflictListWindow-zh.png)
-
-</details>
-
-## 📦 获取
-
-从[最新版本](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)下载 Windows x64 的 `.zip` 和配套的 `.zip.sha256`。按下方常见问题中的步骤校验压缩包，解压后运行 `FireAxeNext.exe`。
-
-### 快速开始
-
-1. 准备一个存放模组的目录（不要用 `left4dead2/addons`）
-2. 「文件 → 打开目录」选择该目录，在「文件 → 设置」中设置游戏路径
-3. 添加模组：本地 VPK 直接拖入窗口；工坊模组右键「新建 → 创意工坊模组」填 ID 或链接
-4. 分组整理、启用所需模组，点击**推送**同步到游戏
-
-## 隐私与安全
-
-- 应用不收集使用情况遥测，也不会自动上传日志。日志写入 `Documents/FireAxe/Logs`。反馈问题时请只贴相关片段，隐去用户名、完整路径、密钥和代理信息。
-- 工坊功能会查询 Steam API 和创意工坊页面，按 Steam 返回的地址获取预览图和模组文件。应用版本检查会访问 GitHub Releases API。
-- 可选的 Steam API 密钥和代理密码使用 Windows DPAPI 按当前用户加密保存。密钥仅通过 HTTPS 请求头发送到 `api.steampowered.com`，携带密钥的请求不会自动跟随重定向。
-
-## ❓ 常见问题
-
-<details>
-<summary><strong>遇到 SmartScreen 提醒或管理员权限提示怎么办？</strong></summary>
-
-v0.8.5 的发布流程没有代码签名步骤。若 SmartScreen 提醒你，请先确认文件来自本项目的 GitHub Releases。在下载目录打开 PowerShell，运行以下命令（其他版本请替换版本号）。
+发布包未做代码签名，Windows 可能显示 SmartScreen 提醒。先确认下载来自本项目的 GitHub Releases，再在下载目录打开 PowerShell，将下面的文件名换成实际下载的 ZIP：
 
 ```powershell
 Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
 ```
 
-将输出的 Hash 与同版 `.zip.sha256` 中的第一串字符逐位比较，忽略大小写。若不一致或来源存疑，请勿运行。校验值只能核对文件内容，不能证明发布者身份。
+将输出的 Hash 与同版本 `.zip.sha256` 文件开头的校验值对比，忽略大小写。对不上就不要运行。校验值只能确认下载包与发布方公布的哈希一致，不等同于代码签名。
 
-从 v0.8.5 起，程序继承启动它的进程的权限。推送需要新建符号链接时，程序会在移动旧链接前试建链接。如果权限不足，请检查游戏目录的写入权限，按[微软指南](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)开启开发者模式后重试，或选择「以管理员身份重启」。拒绝 UAC 会保留原窗口。重启后只重新打开当前库，不恢复选择，请再次点击「推送」。
+</details>
+
+**系统要求：** Windows x64，推荐 Windows 11。不支持 Windows 7 / 8.1。Windows 10 用户请先核对 [.NET 10 支持的版本](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows)。推送时需要写入游戏的 `left4dead2/addons` 和 `left4dead2/addonlist.txt`，并创建符号链接，推荐使用 NTFS。只有建链接权限不足时，才需要按提示开启 [Windows 开发者模式](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)或以管理员身份重启后再推送。
+
+## 快速开始
+
+1. **建一个模组库。** 新建一个单独的文件夹，例如 `D:\L4D2-Mods`。不要把游戏的 `left4dead2/addons` 当作模组库。
+2. **打开库，设置游戏路径。** 在「文件 → 打开目录」选中模组库，再到「文件 → 设置」填写游戏路径。
+3. **加入模组。** 把本地 `.vpk` 或 `.zip`、`.rar`、`.7z` 压缩包拖进窗口；添加创意工坊模组时，右键选择「新建 → 创意工坊模组」，粘贴链接或填写 ID。
+4. **启用并推送。** 勾选要玩的模组及其所在分组，点击「推送」。若游戏已经运行，进入游戏的「附加组件」菜单刷新列表。
+
+![从资源管理器拖入 VPK 和压缩包](Images/vpk-import-zh.gif)
+
+## 相比原版 FireAxe，有哪些变化？
+
+| 对比项 | 原版 FireAxe | FireAxe Next |
+| --- | --- | --- |
+| 界面 | 简洁的管理界面 | 重新设计的瓷砖和属性面板，支持深浅色主题，界面动画可关闭 |
+| 本地导入 | 拖入 VPK 自动导入是[上游 #36](https://github.com/ktxiaok/FireAxe/issues/36) 提出的需求 | VPK 和压缩包直接拖进窗口；从压缩包中提取 VPK |
+| 创意工坊模组更新 | 已有工坊更新策略；用户希望补上集中提醒和处理入口（[上游 #52](https://github.com/ktxiaok/FireAxe/issues/52)） | 检查后汇总可用更新，可全部更新、稍后处理，或忽略当前版本 |
+| 推送结果 | 成功弹窗需要手动关闭（[上游 #46](https://github.com/ktxiaok/FireAxe/issues/46)） | 完全成功时用通知显示数量和大小，不用点「确定」；部分失败仍显示明细 |
+
+分组、引用、优先级和 VPK 冲突检测延续自原版；已有模组库的处理方式见[从原版 FireAxe 迁移](#从原版-fireaxe-迁移)。
+
+## 三种常用玩法
+
+### 给不同玩法各建一套模组
+
+把战役地图、武器皮肤和整活模组分开，想换一套时按组启用。用「仅启用／禁用所有分组」可以保留组内每个模组的勾选；同一个模组也可以用引用放进多套搭配，不占第二份文件。推送用符号链接接入游戏，也不用把整个库再复制一遍。
+
+### 补齐地图分包，按自己的节奏更新
+
+FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确认后再下载。库里已有的分包会复用；作者未声明的分包需要手动添加。工坊更新可集中处理，也可以稍后再更或忽略当前版本。已下载的工坊模组可转为本地模组。
+
+### 进游戏前先找冲突
+
+冲突列表会标出多个 VPK 包含同名文件的情况。你可以检查相互覆盖的模组，再调整模组或分组优先级。推送完全成功时无需点「确定」；部分失败仍会显示详情。
+
+<details>
+<summary>查看下载列表与 VPK 冲突列表</summary>
+
+![主窗口与下载列表](Images/MainWindowAndDownloadListWindow-zh.png)
+
+![VPK 冲突列表](Images/VpkConflictListWindow-zh.png)
+
+</details>
+
+## 从原版 FireAxe 迁移
+
+FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式和「文档」下的 `FireAxe/Settings.json` 设置位置。先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
+
+
+## 常见问题
+
+<details>
+<summary>已经在 Steam 订阅的模组，需要退订吗？</summary>
+
+FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找器」把已订阅的模组迁到自己的库中。确认迁移完成后，可取消原订阅，避免游戏同时加载两份。
 
 </details>
 
 <details>
-<summary><strong>为什么在游戏中看不到模组？</strong></summary>
+<summary>推送后，为什么游戏里没有出现模组？</summary>
 
-确认模组自身及其所在的所有分组均已启用，并已点击推送。若推送前游戏已在运行，请在游戏菜单中刷新模组。
-
-</details>
-
-<details>
-<summary><strong>工坊地图有多个分包，怎么补齐？</strong></summary>
-
-添加地图时，FireAxe Next 会检查作者声明的依赖。对于已添加的地图，在属性面板点击「检查工坊依赖」。勾选所需分包，点击「确认并下载缺失文件」。已有项目会保留原位置和启用状态。推送前请检查各分包及其上级分组是否已启用。
-
-如果提示依赖无法核实或达到查询上限，点击工坊 ID 到原页面核对。作者未声明的分包需要手动添加。
+先确认模组和它所在的每一级分组都已启用，并且推送没有报错。游戏已经打开时，到「附加组件」菜单刷新列表。若推送失败，检查游戏路径、目录写入权限和符号链接支持，再到「帮助 → 打开日志目录」查看具体原因。
 
 </details>
 
 <details>
-<summary><strong>如何切换整组模组并保留组内选择？</strong></summary>
+<summary>怎么分享一套模组，或者把库搬到另一台电脑？</summary>
 
-右键分组，在「递归启用」或「递归禁用」中选择「仅启用所有分组」或「仅禁用所有分组」。需要同时切换模组时，选择对应的「全部项目」操作。操作后可在 8 秒内点击通知或状态栏中的「撤销」，恢复最近一次更改。
-
-</details>
-
-<details>
-<summary><strong>删除后还能撤销吗？</strong></summary>
-
-按 **Delete** 并确认后，文件立即移入 Windows 回收站。需要恢复文件时，请打开回收站。
-
-按 **Shift+Delete** 并确认后，项目会先隐藏，可在 8 秒内点击「撤销」。倒计时结束、关闭通知、切换模组库或退出程序都会执行永久删除。在模组选择窗口发起的永久删除也会在关闭该窗口时执行。
+导出 `.addonroot` 可以分享模组清单和分组配置，**不包含 VPK 文件**。接收方需另行获取对应文件。搬迁自己的库时，则直接复制完整库目录，保留其中的 `.addonroot` 和模组文件。
 
 </details>
 
 <details>
-<summary><strong>如何迁移已订阅的创意工坊模组？</strong></summary>
+<summary>删除后还能撤销吗？</summary>
 
-使用「工具」菜单中的创意工坊 VPK 查找器。迁移后需要取消创意工坊订阅，FireAxe Next 不会管理已订阅的模组。
-
-</details>
-
-<details>
-<summary><strong>推送失败怎么办？</strong></summary>
-
-检查游戏路径是否正确、`left4dead2/addons` 是否可写，以及所在文件系统是否支持符号链接。通过**帮助 → 打开日志目录**查看具体失败的文件和原因。
+普通删除会把文件移到 Windows 回收站。使用 **Shift+Delete** 确认永久删除后，可在 8 秒内点击「撤销」。倒计时结束、关闭通知、切换库或退出程序都会提交删除；在模组选择窗口发起的删除也会在关闭该窗口时执行。
 
 </details>
 
 <details>
-<summary><strong>优先级如何生效？</strong></summary>
+<summary>Steam API 密钥必须填写吗？会上传日志吗？</summary>
 
-同名文件存在于多个 VPK 时，游戏加载全局优先级最高者。全局优先级等于模组自身优先级与所有上级分组优先级之和。
-
-</details>
-
-<details>
-<summary><strong>如何使用引用模组？</strong></summary>
-
-引用模组指向另一个模组，并拥有独立的启用状态和优先级。可为一批模组创建引用模组，形成另一套游玩方案并快速切换。
+密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能访问 Steam，检查程序更新访问 GitHub。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在「文档」下的 `FireAxe/Logs`。
 
 </details>
 
-<details>
-<summary><strong><code>.addonroot</code> 有什么用途？</strong></summary>
+## 反馈与贡献
 
-`.addonroot` 用于保存模组信息，例如启用状态和创意工坊 ID。可导出一批模组分享给朋友，对方一键导入。
-
-</details>
-
-## 🧑‍💻 开发
-
-- 安装 .NET 10 SDK
-- 构建：`dotnet build FireAxe.sln`
-- 运行：`dotnet run --project FireAxe.GUI`
-- 测试：`dotnet test FireAxe.Core.Tests -c Release`
-
-图形界面基于 Avalonia 12.1.6、Semi.Avalonia 与 Irihi.Ursa，响应式框架为 ReactiveUI。
-
-## 😘 鸣谢
-
-- [FireAxe](https://github.com/ktxiaok/FireAxe) —— 本项目的上游，感谢 ktxiaok 与各位贡献者
-
-## 📜 开源许可
-
-本项目基于 [Apache License 2.0](LICENSE) 开源。
-
-## ⭐ Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=HadwinOFE/Fireaxe-Next&type=Date)](https://star-history.com/#HadwinOFE/Fireaxe-Next&Date)
+- 遇到问题请提交 [Issue](https://github.com/HadwinOFE/Fireaxe-Next/issues)，附上程序版本、Windows 版本、发生问题的步骤和脱敏后的日志片段。
+- 安全问题请通过 [私密报告](SECURITY.md) 提交。参与开发请看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 感谢 [原版 FireAxe](https://github.com/ktxiaok/FireAxe) 的作者 ktxiaok 和各位贡献者。本项目使用 [Apache 2.0](LICENSE) 许可；第三方署名见 [NOTICE](NOTICE)。
