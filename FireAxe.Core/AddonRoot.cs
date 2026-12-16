@@ -924,7 +924,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     public PushResult Push() => Push(
         (path, target) => File.CreateSymbolicLink(path, target), FileSystemUtils.AtomicWriteAllText);
 
-    internal PushResult Push(Action<string, string> createLink, Action<string, string> writeList)
+    internal PushResult Push(Action<string, string> createLink, Action<string, string> writeList,
+        Action<string, string>? probeLink = null)
     {
         this.ThrowIfInvalid();
 
@@ -1015,6 +1016,27 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             {
                 plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
             }
+        }
+
+        // Test the actual directory. A token or Developer Mode alone cannot prove
+        // that the volume supports links or that this directory is writable.
+        if (plan.Count > 0)
+        {
+            string probe = Path.Join(addonsPath, $".fireaxe-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                if (probeLink is null) File.CreateSymbolicLink(probe, plan[0].Target);
+                else probeLink(probe, plan[0].Target);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException ||
+                ex is IOException && (ex.HResult & 0xffff) is 1314 or 5)
+            {
+                throw new PushPermissionException(ex);
+            }
+            // Never delete a pre-existing file on failure, or a replacement.
+            if (new FileInfo(probe).LinkTarget != plan[0].Target)
+                throw new IOException($"Unexpected link target at {probe}.");
+            File.Delete(probe);
         }
 
         var staged = new List<(string Original, string Temporary)>();

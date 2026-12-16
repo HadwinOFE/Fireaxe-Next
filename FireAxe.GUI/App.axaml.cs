@@ -55,118 +55,109 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            var services = new ServiceCollection()
+                .AddSingleton(this)
+                .AddSingleton<MainWindowViewModel>()
+                .AddSingleton<AppSettings>()
+                .AddSingleton<DownloadItemListViewModel>()
+                .AddSingleton<SaveManager>()
+                .AddSingleton<IAppWindowManager, AppWindowManager>()
+                .AddSingleton<IDownloadService, DownloadService>(
+                    services => new DownloadService(services.GetRequiredService<AppSettings>().GetDownloadServiceSettings()))
+                .AddSingleton<HttpClient>(services =>
+                {
+                    var appSettings = services.GetRequiredService<AppSettings>();
+                    SocketsHttpHandler CreateHandler(bool redirect) => new()
+                    {
+                        AllowAutoRedirect = redirect,
+                        Proxy = appSettings.GetWebProxy(),
+                        AutomaticDecompression = DecompressionMethods.All,
+                        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+                        MaxConnectionsPerServer = 16,
+                    };
+                    var httpClient = new HttpClient(new SteamRequestHandler(CreateHandler(true), CreateHandler(false)))
+                    {
+                        Timeout = TimeSpan.FromSeconds(30),
+                    };
+                    httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FireAxe-Next", AppGlobal.VersionString));
+                    httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(".NET", null));
+                    return httpClient;
+                })
+                .BuildServiceProvider();
 
-            if (AppMutex.TryEnter())
+            _services = services;
+
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            desktop.ShutdownRequested += (_, args) =>
             {
-                var services = new ServiceCollection()
-                    .AddSingleton(this)
-                    .AddSingleton<MainWindowViewModel>()
-                    .AddSingleton<AppSettings>()
-                    .AddSingleton<DownloadItemListViewModel>()
-                    .AddSingleton<SaveManager>()
-                    .AddSingleton<IAppWindowManager, AppWindowManager>()
-                    .AddSingleton<IDownloadService, DownloadService>(
-                        services => new DownloadService(services.GetRequiredService<AppSettings>().GetDownloadServiceSettings()))
-                    .AddSingleton<HttpClient>(services =>
-                    {
-                        var appSettings = services.GetRequiredService<AppSettings>();
-                        SocketsHttpHandler CreateHandler(bool redirect) => new()
-                        {
-                            AllowAutoRedirect = redirect,
-                            Proxy = appSettings.GetWebProxy(),
-                            AutomaticDecompression = DecompressionMethods.All,
-                            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-                            MaxConnectionsPerServer = 16,
-                        };
-                        var httpClient = new HttpClient(new SteamRequestHandler(CreateHandler(true), CreateHandler(false)))
-                        {
-                            Timeout = TimeSpan.FromSeconds(30),
-                        };
-                        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FireAxe-Next", AppGlobal.VersionString));
-                        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(".NET", null));
-                        return httpClient;
-                    })
-                    .BuildServiceProvider();
-
-                _services = services;
-
-                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                desktop.ShutdownRequested += (_, args) =>
+                if (!_isShuttingDown)
                 {
-                    if (!_isShuttingDown)
-                    {
-                        args.Cancel = true;
-                        BeginShutdown(desktop, restart: false);
-                    }
-                };
-
-                AppSettings appSettings;
-                using (PerformanceLog.Measure("settings"))
-                {
-                    appSettings = services.GetRequiredService<AppSettings>();
+                    args.Cancel = true;
+                    BeginShutdown(desktop, restart: false);
                 }
-                CultureManager.Instance.SetCurrentCulture(appSettings.Language);
+            };
 
-                DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
-                DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
-                Motion.Register(() => appSettings.IsUiAnimationEnabled, () => appSettings.IsPropertyPanelAnimationEnabled);
-                appSettings.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(AppSettings.IsUiAnimationEnabled))
-                    {
-                        DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
-                        Motion.NotifySettingChanged(appSettings.IsUiAnimationEnabled);
-                    }
-                    else if (e.PropertyName == nameof(AppSettings.IsPropertyPanelAnimationEnabled))
-                    {
-                        Motion.NotifyPropertyPanelSettingChanged(
-                            appSettings.IsUiAnimationEnabled && appSettings.IsPropertyPanelAnimationEnabled);
-                    }
-                };
-
-                var mainWindowViewModel = services.GetRequiredService<MainWindowViewModel>();
-                var mainWindow = services.GetRequiredService<IAppWindowManager>().CreateMainWindow(mainWindowViewModel);
-                desktop.MainWindow = mainWindow;
-                mainWindow.Closing += (_, args) =>
-                {
-                    if (!_isShuttingDown)
-                    {
-                        args.Cancel = true;
-                        BeginShutdown(desktop, restart: false);
-                    }
-                };
-                var saveManager = services.GetRequiredService<SaveManager>();
-                saveManager.Register(appSettings);
-                saveManager.Register(mainWindowViewModel);
-                mainWindow.Show();
-                if (!appSettings.CanSave)
-                {
-                    _ = CommonMessageBoxes.ShowError(mainWindow, FireAxe.Resources.Texts.SettingsWriteProtected);
-                }
-                PerformanceLog.End("app-init");
-                saveManager.Run();
-            }
-            else
+            AppSettings appSettings;
+            using (PerformanceLog.Measure("settings"))
             {
-                var messageWindow = new AppAlreadyRunningMessageWindow();
-                desktop.MainWindow = messageWindow;
-                messageWindow.Show();
+                appSettings = services.GetRequiredService<AppSettings>();
             }
+            CultureManager.Instance.SetCurrentCulture(appSettings.Language);
+
+            DialogAnimation.Register(() => appSettings.IsUiAnimationEnabled);
+            DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+            Motion.Register(() => appSettings.IsUiAnimationEnabled, () => appSettings.IsPropertyPanelAnimationEnabled);
+            appSettings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AppSettings.IsUiAnimationEnabled))
+                {
+                    DialogAnimation.ApplySetting(this, appSettings.IsUiAnimationEnabled);
+                    Motion.NotifySettingChanged(appSettings.IsUiAnimationEnabled);
+                }
+                else if (e.PropertyName == nameof(AppSettings.IsPropertyPanelAnimationEnabled))
+                {
+                    Motion.NotifyPropertyPanelSettingChanged(
+                        appSettings.IsUiAnimationEnabled && appSettings.IsPropertyPanelAnimationEnabled);
+                }
+            };
+
+            var mainWindowViewModel = services.GetRequiredService<MainWindowViewModel>();
+            var mainWindow = services.GetRequiredService<IAppWindowManager>().CreateMainWindow(mainWindowViewModel);
+            desktop.MainWindow = mainWindow;
+            mainWindow.Closing += (_, args) =>
+            {
+                if (!_isShuttingDown)
+                {
+                    args.Cancel = true;
+                    BeginShutdown(desktop, restart: false);
+                }
+            };
+            var saveManager = services.GetRequiredService<SaveManager>();
+            saveManager.Register(appSettings);
+            saveManager.Register(mainWindowViewModel);
+            mainWindow.Show();
+            AppMutex.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!_isShuttingDown) mainWindow.RestoreAndActivate();
+            }));
+            if (!appSettings.CanSave)
+            {
+                _ = CommonMessageBoxes.ShowError(mainWindow, FireAxe.Resources.Texts.SettingsWriteProtected);
+            }
+            PerformanceLog.End("app-init");
+            saveManager.Run();
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    public void Restart()
+    public void Restart(bool elevate = false)
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            BeginShutdown(desktop, restart: true);
-        }
+            BeginShutdown(desktop, restart: true, elevate);
     }
 
-    private void BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart)
+    private void BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart, bool elevate = false)
     {
         if (_checkingShutdown || _isShuttingDown)
         {
@@ -176,29 +167,43 @@ public partial class App : Application
         // Let the original Closing event finish before displaying a dialog or closing again.
         Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
+            EventWaitHandle? cancel = null;
+            bool leaving = false;
             try
             {
                 var vm = Services.GetRequiredService<MainWindowViewModel>();
-                if (!await vm.PrepareToLeaveAsync(shutdown: true))
+                if (restart && OperatingSystem.IsWindows())
                 {
-                    return;
+                    // Get consent before draining pending deletions or saving. If
+                    // preparation is cancelled, dismiss the waiting child as well.
+                    string id = Guid.NewGuid().ToString("N");
+                    cancel = new EventWaitHandle(false, EventResetMode.ManualReset, id);
+                    if (!Program.StartNewInstance(elevate, id, vm.AddonRoot?.DirectoryPath))
+                        return;
                 }
+                if (!await vm.PrepareToLeaveAsync(shutdown: true)) return;
+                leaving = true;
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Shutdown cancelled while saving changes.");
+                Log.Error(ex, "Shutdown cancelled.");
+                if (desktop.MainWindow is { } owner)
+                    await CommonMessageBoxes.ShowException(owner, ex);
                 return;
             }
             finally
             {
+                if (leaving) Program.RestartCancellation = cancel;
+                else
+                {
+                    cancel?.Set();
+                    cancel?.Dispose();
+                }
                 _checkingShutdown = false;
             }
 
             _isShuttingDown = true;
-            if (restart)
-            {
-                Program.RequestRestart();
-            }
+            if (restart && !OperatingSystem.IsWindows()) Program.RestartOnExit();
             foreach (var window in desktop.Windows.ToArray())
             {
                 window.Close();
@@ -210,7 +215,8 @@ public partial class App : Application
                 {
                     Thread.Sleep(TimeSpan.FromSeconds(15));
                     Log.Warning("Application Shutdown Timeout: The application will be forcibly terminated.");
-                    Program.OnExit();
+                    // The OS abandons the UI thread's mutex on forced exit.
+                    Log.CloseAndFlush();
                 }
                 finally
                 {

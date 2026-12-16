@@ -1,124 +1,54 @@
 ﻿using System;
-using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using FireAxe.Resources;
-using Serilog;
 
 namespace FireAxe;
 
 public static class CrashReporter
 {
-    private const string Title = "====FireAxe Next Crash Reporter====";
-
     public static void Run(Exception unhandledException)
     {
         ArgumentNullException.ThrowIfNull(unhandledException);
-
-        string logNote = Texts.CrashReporterLogDirectoryNote.FormatNoThrow(App.GetLogDirectoryPath());
-        string message = $"{Texts.CrashReporterMessageHeader}\n{logNote}\n\n{unhandledException}";
-
-        if (OperatingSystem.IsWindows())
+        string? log = null;
+        try
         {
-            string? messagePath = null;
-            string? batPath = null;
-            
-            try
-            {
-                messagePath = Path.GetTempFileName();
-                batPath = Path.GetTempFileName() + ".bat";
-                File.WriteAllText(messagePath, message);
-                string bat = $"""
-                    @echo off
-                    chcp 65001
-                    @echo off
-                    echo.
-                    echo {Title}
-                    echo.
-                    type "{messagePath}"
-                    echo.
-                    pause
-                    """;
-                File.WriteAllText(batPath, bat);
-                using var process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = batPath,
-                    UseShellExecute = false,
-                }) ?? throw new Exception("Failed to create a bat process.");
-                process.WaitForExit();
-            }
-            catch (Exception ex)
-            {
-                LogException(ex);
-            }
+            string directory = App.GetLogDirectoryPath();
+            Directory.CreateDirectory(directory);
+            string path = Path.Join(directory, $"Crash-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}.txt");
+            File.WriteAllText(path, $"""
+                FireAxe Next {AppGlobal.VersionString}
+                UTC {DateTime.UtcNow:O}
+                {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
+                {RuntimeInformation.FrameworkDescription} ({RuntimeInformation.ProcessArchitecture})
 
-            try
-            {
-                if (messagePath is not null && File.Exists(messagePath))
-                {
-                    File.Delete(messagePath);
-                }
-                if (batPath is not null && File.Exists(batPath))
-                {
-                    File.Delete(batPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                LogException(ex);
-            }
+                {unhandledException}
+                """);
+            log = path;
         }
-        else if (OperatingSystem.IsLinux())
+        catch
         {
-            string? messagePath = null;
-            string? shPath = null;
-
-            try
-            {
-                messagePath = Path.GetTempFileName();
-                shPath = Path.GetTempFileName();
-                File.WriteAllText(messagePath, message);
-                string sh = $"""
-                    set +x
-                    echo "{Title}"
-                    echo ""
-                    cat "{messagePath}"
-                    echo ""
-                    read -n 1 -s -p "Press any key to continue..."
-                    """;
-                File.WriteAllText(shPath, sh);
-                var shFileMode = File.GetUnixFileMode(shPath);
-                shFileMode |= (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
-                File.SetUnixFileMode(shPath, shFileMode);
-                using var process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "/bin/bash",
-                    Arguments = $"\"{shPath}\"",
-                    UseShellExecute = true,
-                }) ?? throw new Exception("Failed to start a bash process");
-                process.WaitForExit();
-            }
-            catch (Exception ex)
-            {
-                LogException(ex);
-            }
-
-            try
-            {
-                if (messagePath is not null && File.Exists(messagePath))
-                {
-                    File.Delete(messagePath);
-                }
-                if (shPath is not null && File.Exists(shPath))
-                {
-                    File.Delete(shPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                LogException(ex);
-            }
+            // The log directory itself may be the cause of the crash.
         }
 
-        void LogException(Exception ex) => Log.Error(ex, "Exception occurred during CrashReporter.Run.");
+        try
+        {
+            string reason = unhandledException.GetBaseException().Message;
+            if (reason.Length > 300) reason = reason[..300] + "…";
+            string note = log == null ? Texts.CrashLogUnavailable : Texts.CrashReporterLogDirectoryNote.FormatNoThrow(log);
+            string message = $"{Texts.CrashReporterMessageHeader}\n{reason}\n\n{note}";
+            if (OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, message, "FireAxe Next", 0x10) != 0)
+                return;
+            Console.Error.WriteLine(message);
+            if (log == null) Console.Error.WriteLine(unhandledException);
+        }
+        catch
+        {
+            // Never replace the original exception with a reporting failure.
+            try { Console.Error.WriteLine(unhandledException); } catch { }
+        }
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int MessageBoxW(IntPtr owner, string message, string caption, uint type);
 }

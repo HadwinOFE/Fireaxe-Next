@@ -4,6 +4,7 @@ using FireAxe.ViewModels;
 using FireAxe.Resources;
 using ReactiveUI;
 using System;
+using System.Runtime.InteropServices;
 using System.Reactive.Disposables;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -14,6 +15,38 @@ namespace FireAxe.Views;
 
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 {
+    internal void RestoreAndActivate()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } platform &&
+            GetForegroundWindow() != platform.Handle)
+        {
+            var flash = new FlashInfo
+            {
+                Size = (uint)Marshal.SizeOf<FlashInfo>(),
+                Window = platform.Handle,
+                Flags = 2, // FLASHW_TRAY
+                Count = 3,
+            };
+            FlashWindowEx(ref flash);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlashInfo
+    {
+        public uint Size;
+        public IntPtr Window;
+        public uint Flags, Count, Timeout;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FlashInfo info);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -172,6 +205,10 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
                 await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
             }
             context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.RequestPushElevationInteraction.RegisterHandler(async context =>
+        {
+            context.SetOutput(await CommonMessageBoxes.RequestPushElevation(this));
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>
         {

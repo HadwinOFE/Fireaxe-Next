@@ -56,6 +56,7 @@ public static class ExceptionExplanations
         manager.Register<AddonListCorruptedException>((exception, arg) =>
             exception.BackupPath is null ? Texts.AddonListBackupFailed.FormatNoThrow(exception.AddonListPath)
                 : Texts.AddonListCorruptedMessage.FormatNoThrow(exception.AddonListPath, exception.BackupPath));
+        manager.Register<PushPermissionException>((exception, arg) => manager.Get(exception.InnerException!));
         manager.Register<PushRollbackException>((exception, arg) =>
             (exception.Restored ? Texts.PushRolledBack : Texts.PushRollbackIncomplete) + "\n\n"
                 + manager.Get(exception.InnerException!));

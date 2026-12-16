@@ -203,6 +203,24 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(owner, Texts.Error, content, context);
     }
 
+    internal static Task<bool> RequestPushElevation(Window owner)
+    {
+        var context = new CustomDialogContext<bool>();
+        var help = new Button { Content = Texts.DeveloperModeHelp };
+        help.Click += (_, _) =>
+        {
+            string locale = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+                ? "zh-cn" : "en-us";
+            Utils.OpenWebsite($"https://learn.microsoft.com/{locale}/windows/advanced-settings/developer-mode");
+        };
+        var content = CreateDialogContent(Texts.PushPermissionDenied, help,
+        [
+            CreateDialogButton(Texts.RestartAsAdministrator, context, true),
+            CreateDialogButton(Texts.Cancel, context, false, isDefault: true),
+        ], context, false);
+        return ShowCustomDialogAsync(owner, Texts.PushErrorMessage, content, context);
+    }
+
     public static Task<bool> ConfirmAction(
         Window ownerWindow, string message, string primaryButtonText,
         string cancelButtonText, string? title = null)

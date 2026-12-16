@@ -268,6 +268,51 @@ public class PushTests
         Assert.Equal(old.FullFilePath, new FileInfo(Assert.Single(Directory.GetFiles(dir, "*.tmp"))).LinkTarget);
     }
 
+    [Theory]
+    [InlineData(1314)]
+    [InlineData(5)]
+    public async Task Push_DeniedProbe_LeavesOldPlanInPlace(int code)
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var old = CreateLocalAddon(root, "Old", 9, true);
+        root.Push();
+        string link = Assert.Single(Directory.GetFiles(GetAddonsPath(game)));
+        string list = GamePathUtils.GetAddonListPath(game);
+        byte[] previous = File.ReadAllBytes(list);
+        old.IsEnabled = false;
+        var next = CreateLocalAddon(root, "Next", 10, true);
+        bool pushed = false;
+        root.Pushed += () => pushed = true;
+        var error = Assert.Throws<PushPermissionException>(() => root.Push(
+            (_, _) => throw new InvalidOperationException(), (_, _) => throw new InvalidOperationException(),
+            (path, target) =>
+            {
+                Assert.Equal(GetAddonsPath(game), Path.GetDirectoryName(path));
+                Assert.Equal(next.FullFilePath, target);
+                Assert.Equal(old.FullFilePath, new FileInfo(link).LinkTarget);
+                if (code == 5) throw new UnauthorizedAccessException();
+                throw new IOException("Privilege not held", unchecked((int)0x80070522));
+            }));
+        Assert.Equal(code, error.InnerException!.HResult & 0xffff);
+        Assert.False(pushed);
+        Assert.Equal(previous, File.ReadAllBytes(list));
+        Assert.Equal(link, Assert.Single(Directory.GetFiles(GetAddonsPath(game))));
+        Assert.Equal(old.FullFilePath, new FileInfo(link).LinkTarget);
+    }
+
+    [Fact]
+    public async Task Push_EmptyPlan_DoesNotRequireLinkPermission()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        void Deny(string path, string target) => throw new UnauthorizedAccessException();
+        Assert.Equal(0, root.Push(Deny, FileSystemUtils.AtomicWriteAllText, Deny).LinkedFileCount);
+    }
+
     [Fact]
     public async Task Push_InvalidGamePath_Throws()
     {

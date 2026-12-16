@@ -770,7 +770,7 @@
     <value>刷新中...</value>
   </data>
   <data name="CrashReporterMessageHeader" xml:space="preserve">
-    <value>FireAxe Next 因一个未处理的异常而崩溃，以下是该异常的详情：</value>
+    <value>FireAxe Next 意外退出。</value>
   </data>
   <data name="Find" xml:space="preserve">
     <value>查找</value>
@@ -1499,7 +1499,7 @@
 “{0}”</value>
   </data>
   <data name="CrashReporterLogDirectoryNote" xml:space="preserve">
-    <value>日志目录：{0}</value>
+    <value>崩溃日志：{0}</value>
   </data>
   <data name="OpenSettings" xml:space="preserve">
     <value>打开设置</value>
@@ -1691,5 +1691,17 @@
   </data>
   <data name="RecursivePartialUndo" xml:space="preserve">
     <value>已恢复 {0} 项，跳过后来发生变化的 {1} 项。</value>
+  </data>
+  <data name="PushPermissionDenied" xml:space="preserve">
+    <value>无法在游戏的 addons 目录创建符号链接。原有链接和列表未改动。请检查目录写入权限，或开启 Windows 开发者模式后重试。也可以以管理员身份重启，重启后会打开当前库，请再次点击推送。</value>
+  </data>
+  <data name="RestartAsAdministrator" xml:space="preserve">
+    <value>以管理员身份重启</value>
+  </data>
+  <data name="DeveloperModeHelp" xml:space="preserve">
+    <value>查看开发者模式开启方法</value>
+  </data>
+  <data name="CrashLogUnavailable" xml:space="preserve">
+    <value>无法写入崩溃日志。</value>
   </data>
 </root>
