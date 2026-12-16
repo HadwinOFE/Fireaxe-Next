@@ -21,15 +21,15 @@ internal static class VpkUtils
             }
             pak.ReadEntry(addonInfoEntry, out data);
             var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
-            var stream = new MemoryStream(data);
-            var document = kv.Deserialize(stream);
+            using var stream = new MemoryStream(data);
+            var root = kv.Deserialize(stream).Root;
 
             return new VpkAddonInfo
             {
-                Version = document.TryGetChildValueIgnoreCase("addonversion")?.ToString(),
-                Title = document.TryGetChildValueIgnoreCase("addontitle")?.ToString(),
-                Author = document.TryGetChildValueIgnoreCase("addonauthor")?.ToString(),
-                Description = document.TryGetChildValueIgnoreCase("addondescription")?.ToString()
+                Version = root.TryGetChildValueIgnoreCase("addonversion")?.ToString(),
+                Title = root.TryGetChildValueIgnoreCase("addontitle")?.ToString(),
+                Author = root.TryGetChildValueIgnoreCase("addonauthor")?.ToString(),
+                Description = root.TryGetChildValueIgnoreCase("addondescription")?.ToString()
             };
         }
         catch (Exception ex)

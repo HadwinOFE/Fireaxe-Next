@@ -127,6 +127,27 @@ public class PushTests
     }
 
     [Fact]
+    public async Task Push_RoundTripsDisabledManualEntryAndLinkPriority()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        string list = GamePathUtils.GetAddonListPath(game);
+        File.WriteAllText(list, "\"AddonList\"\n{\n\"手动.vpk\" \"0\"\n}");
+        CreateLocalAddon(root, "First", 10, true).Priority = 1;
+        CreateLocalAddon(root, "Second", 20, true).Priority = 5;
+
+        Assert.Equal(2, root.Push().LinkedFileCount);
+        string text = File.ReadAllText(list);
+        Assert.StartsWith("\"AddonList\"", text.TrimStart());
+        Assert.Matches(@"""手动\.vpk""\s+""0""", text);
+        Assert.Matches(@"""fireaxe_link_2\.vpk""\s+""1""\s+""fireaxe_link_1\.vpk""\s+""1""", text);
+        Assert.Equal(2, root.Push().LinkedFileCount);
+        Assert.Equal(text, File.ReadAllText(list));
+    }
+
+    [Fact]
     public async Task Push_LockedAddonList_OnWindows_RestoresPreviousPlan()
     {
         if (!OperatingSystem.IsWindows())

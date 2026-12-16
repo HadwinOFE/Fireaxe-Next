@@ -21,7 +21,7 @@ FireAxe.Core
   Newtonsoft.Json                                   13.0.4        MIT
   Serilog                                           4.3.0         Apache-2.0
   SharpCompress                                     1.0.0         MIT
-  ValveKeyValue                                     0.20.0.417    MIT
+  ValveKeyValue                                     0.80.0.542    MIT
   ValvePak                                          4.0.0.142     MIT
 
 FireAxe.GUI

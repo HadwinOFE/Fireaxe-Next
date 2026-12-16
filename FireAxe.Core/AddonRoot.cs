@@ -951,7 +951,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             try
             {
                 using var stream = new MemoryStream(Encoding.UTF8.GetBytes(existingText));
-                addonList = kv.Deserialize(stream);
+                addonList = kv.Deserialize(stream).Root;
             }
             catch (Exception ex)
             {
@@ -998,11 +998,11 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         var addonEntries = new Dictionary<string, (string IsEnabled, int Priority)>();
         if (addonList != null)
         {
-            foreach (var obj in addonList)
+            foreach (var (name, value) in addonList)
             {
-                if (!IsManagedName(obj.Name) || regularFiles.Contains(obj.Name))
+                if (!IsManagedName(name) || regularFiles.Contains(name))
                 {
-                    addonEntries[obj.Name] = ((string)obj.Value, 0);
+                    addonEntries[name] = ((string)value, 0);
                 }
             }
         }
@@ -1081,11 +1081,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 addonEntries[Path.GetFileName(link)] = ("1", item.Priority);
             }
 
-            addonList = new KVObject("AddonList", addonEntries
-                .OrderByDescending(pair => pair.Value.Priority)
-                .Select(pair => new KVObject(pair.Key, pair.Value.IsEnabled)));
+            var output = KVObject.ListCollection(addonEntries.Count);
+            foreach (var (name, entry) in addonEntries.OrderByDescending(pair => pair.Value.Priority))
+            {
+                output.Add(name, entry.IsEnabled);
+            }
             using var ms = new MemoryStream();
-            kv.Serialize(ms, addonList);
+            kv.Serialize(ms, output, "AddonList");
             ms.Position = 0;
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             writeList(addonListPath, reader.ReadToEnd());

@@ -5,23 +5,18 @@ namespace FireAxe;
 
 internal static class KVObjectExtensions
 {
-    public static KVValue? TryGetChildValue(this KVObject obj, string name, StringComparison comparisonType)
+    public static KVObject? TryGetChildValueIgnoreCase(this KVObject obj, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        foreach (KVObject child in obj.Children)
+        foreach (var (key, value) in obj)
         {
-            if (string.Equals(name, child.Name, comparisonType))
+            if (string.Equals(name, key, StringComparison.OrdinalIgnoreCase))
             {
-                return child.Value;
+                return value;
             }
         }
 
         return null;
-    }
-
-    public static KVValue? TryGetChildValueIgnoreCase(this KVObject obj, string name)
-    {
-        return obj.TryGetChildValue(name, StringComparison.OrdinalIgnoreCase);
     }
 }
