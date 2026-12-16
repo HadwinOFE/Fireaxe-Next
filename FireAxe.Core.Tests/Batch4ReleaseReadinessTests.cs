@@ -66,9 +66,9 @@ public class Batch4ReleaseReadinessTests
 
         string? versionText = propertyGroups[0].Element("Version")?.Value.Trim();
         Assert.False(string.IsNullOrWhiteSpace(versionText));
-        Assert.Equal("0.8.4", versionText);
+        Assert.Equal("0.8.5", versionText);
         Assert.True(AppVersion.TryParse(versionText, out var parsed));
-        Assert.Equal(new AppVersion(0, 8, 4), parsed);
+        Assert.Equal(new AppVersion(0, 8, 5), parsed);
     }
 
     [Fact]

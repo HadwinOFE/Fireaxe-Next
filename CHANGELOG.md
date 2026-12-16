@@ -1,17 +1,19 @@
-# 未发布 / Unreleased
+# v0.8.5
 
-<!-- 发布时将上方标题改为 # vX.Y.Z，并在下一行填写发布日期 (YYYY-MM-DD)。
-     For a release, use # vX.Y.Z above and put the release date (YYYY-MM-DD) on the next line. -->
+未发布 / Unreleased
+<!-- 正式发布时将上一行替换为发布日期。Replace the line above with the release date (YYYY-MM-DD). -->
 
 ## 中文
 
-- Windows 10/11 x64 开发版普通启动无需管理员权限。推送会在移动旧链接前检查建链权限，若权限不足，可查看开发者模式指南或以管理员身份重启后再次推送。重启会重新打开当前库。
+- 适配 ValveKeyValue 0.80。读取模组信息时仍忽略字段名大小写，推送时保留手动模组的启用状态和链接优先级。
+- Windows 10/11 x64 普通启动无需管理员权限。推送会在移动旧链接前检查建链权限，若权限不足，可查看开发者模式指南或以管理员身份重启后再次推送。重启会重新打开当前库。
 - 再次启动时会唤醒已有窗口。Windows 崩溃提示会显示日志路径，程序不再生成临时脚本。
 - 可通过 GitHub 私密报告安全漏洞。提交前请先移除日志中的敏感信息。
 
 ## English
 
-- On Windows 10/11 x64, the development build starts without requesting elevation. Push checks permission before moving old links. If needed, open the Developer Mode guide or restart as administrator and retry Push in the reopened library.
+- Updated to ValveKeyValue 0.80. Mod metadata keys remain case-insensitive. Push preserves manual mod enablement and link priority.
+- On Windows 10/11 x64, FireAxe Next starts without requesting elevation. Push checks permission before moving old links. If needed, open the Developer Mode guide or restart as administrator and retry Push in the reopened library.
 - Launching again requests activation of the existing window. Windows crash messages show the log path. Crash reporting no longer generates temporary scripts.
 - You can now report vulnerabilities privately on GitHub. Remove sensitive information from logs before submitting a report.
 
