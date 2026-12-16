@@ -7,7 +7,7 @@
 
 <br />
 
-[![Stars](https://img.shields.io/github/stars/HadwinOFE/Fireaxe-Next?style=flat)](https://github.com/HadwinOFE/Fireaxe-Next/stargazers)
+[![Stars](https://img.shields.io/github/stars/HadwinOFE/Fireaxe-Next?style=flat)](https://github.com/HadwinOFE/Fireaxe-Next)
 [![Version](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next)](https://github.com/HadwinOFE/Fireaxe-Next/releases)
 [![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/HadwinOFE/Fireaxe-Next)](LICENSE)
@@ -24,9 +24,29 @@
 FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok）的现代化延续，用于管理《求生之路 2》的创意工坊模组与本地 VPK。
 
 - 以「组」为核心组织模组，组即磁盘上的真实目录
-- 检查只报告状态，绝不在后台静默下载文件
-- Windows 单文件发布，约 90 MB，无需安装
-- 欢迎 Star 😍
+- 工坊检查会缓存预览图，默认不自动下载模组文件。可在设置中开启「检查时自动下载」
+- Windows x64 单文件发布，无需安装或预装 .NET
+
+## 系统要求
+
+- 使用 64 位 Windows（x64）。v0.8.4 启动时要求管理员权限。
+- 推送会在游戏的 `left4dead2/addons` 目录中创建符号链接。请确保能写入该目录和 `left4dead2/addonlist.txt`，且文件系统支持符号链接，推荐 NTFS。
+
+## 从 FireAxe 迁移
+
+FireAxe 和 Next 都用 `.addonroot` 保存模组信息。退出 FireAxe，先备份整个模组库和 Windows「文档」下的 `FireAxe/Settings.json`。Next 沿用这一设置路径。在「文件 → 打开目录」中选择含 `.addonroot` 的**模组库副本**，核对分组、启用状态和游戏路径后再推送。
+
+Next 会在打开更高版本保存的库前征求确认。若你同意打开，或加载时需要舍弃部分存档数据，Next 会在改写前将原存档备份到库内的 `.addonrootdir/backups`。备份失败会中止打开。普通旧库不一定触发备份，请保留原件。
+
+| 从 FireAxe 迁移时的常见操作 | Next 中的做法 |
+| --- | --- |
+| 把 VPK 放入库目录后通过「文件 → 导入」添加 | 也可将 VPK 或压缩包拖入窗口。如果拖放受限，可继续用菜单导入 VPK |
+| 添加工坊项目后自动下载 | 默认先检查，按需下载。希望自动下载时可在设置中开启 |
+| 地图缺少分包 | 检查作者声明的依赖，复用库中已有项目，只下载缺少的分包 |
+| 批量切换方案 | 只切换分组，保留组内选择，8 秒内可从通知或状态栏撤销 |
+| 工坊更新太多 | 在更新汇总中选择全部更新、稍后处理或忽略此版本，在「工具」中管理忽略项 |
+| 想保留当前版本 | 将已下载的工坊模组原地转为本地模组，保留分组和预览图 |
+| 排查模组冲突 | 在启动游戏前检查不同 VPK 中的同名文件 |
 
 ## 🎉 功能
 
@@ -35,7 +55,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 - 🔀 引用模组，一键切换整套游玩方案
 - ⬇️ 创意工坊物品与合集下载，支持并行分块与断点续传
 - 🧩 检查工坊地图声明的依赖，复用已有项目，按需补下载缺失的分包
-- 🔍 只读更新检查，逐项状态清晰，下载永远手动触发
+- 🔍 逐项显示工坊更新状态，手动下载模组更新
 - 🔔 更新汇总弹窗：全部更新、稍后再说或忽略该版本
 - 🔑 可选 Steam API 密钥，检查更可靠，DPAPI 加密存储
 - 🔄 工坊模组原地转本地，作者删帖也不怕
@@ -64,7 +84,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 
 ## 📦 获取
 
-在 [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases) 下载最新版，解压后运行单个 `FireAxeNext.exe` 即可（可配合同目录 `.sha256` 文件校验完整性）。
+从[最新版本](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)下载 Windows x64 的 `.zip` 和配套的 `.zip.sha256`。按下方常见问题中的步骤校验压缩包，解压后运行 `FireAxeNext.exe`。
 
 ### 快速开始
 
@@ -73,9 +93,28 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 3. 添加模组：本地 VPK 直接拖入窗口；工坊模组右键「新建 → 创意工坊模组」填 ID 或链接
 4. 分组整理、启用所需模组，点击**推送**同步到游戏
 
-> 推送通过 NTFS 符号链接接入游戏，运行时会申请管理员权限；也可在 Windows 设置中开启「开发者模式」。
+## 隐私与安全
+
+- 应用不收集使用情况遥测，也不会自动上传日志。日志写入 `Documents/FireAxe/Logs`。反馈问题时请只贴相关片段，隐去用户名、完整路径、密钥和代理信息。
+- 工坊功能会查询 Steam API 和创意工坊页面，按 Steam 返回的地址获取预览图和模组文件。应用版本检查会访问 GitHub Releases API。
+- 可选的 Steam API 密钥和代理密码使用 Windows DPAPI 按当前用户加密保存。密钥仅通过 HTTPS 请求头发送到 `api.steampowered.com`，携带密钥的请求不会自动跟随重定向。
 
 ## ❓ 常见问题
+
+<details>
+<summary><strong>遇到 SmartScreen 提醒或管理员权限提示怎么办？</strong></summary>
+
+v0.8.4 的发布流程没有代码签名步骤。若 SmartScreen 提醒你，请先确认文件来自本项目的 GitHub Releases。在下载目录打开 PowerShell，运行以下命令（其他版本请替换版本号）。
+
+```powershell
+Get-FileHash .\FireAxe-Next-0.8.4-win-x64.zip -Algorithm SHA256
+```
+
+将输出的 Hash 与同版 `.zip.sha256` 中的第一串字符逐位比较，忽略大小写。若不一致或来源存疑，请勿运行。校验值只能核对文件内容，不能证明发布者身份。
+
+管理员权限提示来自 v0.8.4 的启动配置。即使只浏览模组或已开启 Windows 开发者模式，启动时仍需要管理员权限。
+
+</details>
 
 <details>
 <summary><strong>为什么在游戏中看不到模组？</strong></summary>
@@ -119,7 +158,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 <details>
 <summary><strong>推送失败怎么办？</strong></summary>
 
-确认游戏目录所在文件系统为 NTFS 或其他支持符号链接的文件系统，并以管理员身份运行（或开启「开发者模式」）。详细报错可通过**帮助 → 打开日志目录**（`Documents/FireAxe/Logs`）查看。
+检查游戏路径是否正确、`left4dead2/addons` 是否可写，以及所在文件系统是否支持符号链接。通过**帮助 → 打开日志目录**查看具体失败的文件和原因。
 
 </details>
 

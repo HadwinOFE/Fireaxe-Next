@@ -7,7 +7,7 @@
 
 <br />
 
-[![Stars](https://img.shields.io/github/stars/HadwinOFE/Fireaxe-Next?style=flat)](https://github.com/HadwinOFE/Fireaxe-Next/stargazers)
+[![Stars](https://img.shields.io/github/stars/HadwinOFE/Fireaxe-Next?style=flat)](https://github.com/HadwinOFE/Fireaxe-Next)
 [![Version](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next)](https://github.com/HadwinOFE/Fireaxe-Next/releases)
 [![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/HadwinOFE/Fireaxe-Next)](LICENSE)
@@ -24,9 +24,29 @@
 FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/FireAxe) by ktxiaok, for managing Left 4 Dead 2 Workshop addons and local VPKs.
 
 - Organize addons in groups that map to real folders on disk
-- Checks only report status — nothing downloads silently in the background
-- Single-file Windows release, about 90 MB, no installation
-- Stars welcome 😍
+- Workshop checks cache preview images. Automatic mod downloads are off by default. You can enable **Auto download on check** in Settings
+- Single executable for Windows x64 with .NET included. No installation required
+
+## System requirements
+
+- Use 64-bit Windows (x64). Version 0.8.4 requires administrator privileges at startup.
+- Push creates symbolic links in the game's `left4dead2/addons` folder. Make sure you can write to that folder and `left4dead2/addonlist.txt` and that the file system supports symbolic links. NTFS is recommended.
+
+## Migrating from FireAxe
+
+Both FireAxe and Next store mod information in `.addonroot`. Close FireAxe and back up your entire library and `FireAxe/Settings.json` in your Windows Documents folder. Next uses the same settings path. Choose **File → Open Directory** and open a **copy of the library** containing `.addonroot`. Check your groups, enabled mods and game path before pushing.
+
+Next asks for confirmation before opening a library saved by a newer version. If you proceed, or if loading the library requires potentially lossy changes, Next backs up the original save in `.addonrootdir/backups` inside the library before rewriting it. If the backup fails, the library won't open. Keep the original copy because opening an older library doesn't always trigger a backup.
+
+| Common tasks when moving from FireAxe | What you can do in Next |
+| --- | --- |
+| Copy VPKs into the library and use File → Import | You can also drag VPKs or archives into the window. If drag and drop is blocked, use the menu to import VPKs |
+| Download Workshop items automatically after adding them | Check first and download on demand by default, or enable automatic downloads in Settings |
+| Complete a multi-part map | Review dependencies declared by the author, reuse existing items and download only missing parts |
+| Switch setups | Toggle groups while preserving individual selections. Undo within 8 seconds from a notification or the status bar |
+| Manage Workshop updates | Update all, defer or ignore a version in the summary. Manage ignored updates under Tools |
+| Keep a specific version | Convert a downloaded Workshop addon to a local one in place, keeping its group and preview |
+| Investigate conflicts | Check for files with the same name across VPKs before starting the game |
 
 ## 🎉 Features
 
@@ -35,7 +55,7 @@ FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/Fi
 - 🔀 Reference addons to switch whole play schemes in one click
 - ⬇️ Workshop item and collection downloads, parallel chunks with resume
 - 🧩 Review required Workshop items, reuse installed mods, and download missing map parts
-- 🔍 Read-only update checks with clear per-item status; downloads are always manual
+- 🔍 See the status of each Workshop item and download mod updates manually
 - 🔔 Update summary prompt: update all, later, or ignore this version
 - 🔑 Optional Steam API key for more reliable checks, stored DPAPI-encrypted
 - 🔄 Convert Workshop addons to local in place, even if the author deletes the post
@@ -64,7 +84,7 @@ FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/Fi
 
 ## 📦 Download
 
-Get the latest build from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/releases), unzip, and run the single `FireAxeNext.exe` (verify integrity with the `.sha256` file alongside it).
+Download the Windows x64 `.zip` and its matching `.zip.sha256` from the [latest release](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest). Verify the archive as described in the FAQ below, extract it and run `FireAxeNext.exe`.
 
 ### Quick start
 
@@ -73,9 +93,28 @@ Get the latest build from [Releases](https://github.com/HadwinOFE/Fireaxe-Next/r
 3. Add addons: drag local VPKs into the window, or right-click → New → Workshop Addon and paste an ID or link
 4. Organize into groups, enable what you want, and click **Push**
 
-> Push links addons into the game with NTFS symlinks, so the app requests administrator rights; enabling Windows Developer Mode works too.
+## Privacy and security
+
+- The app collects no usage telemetry and does not automatically upload logs. Logs are written to `Documents/FireAxe/Logs`. When reporting an issue, share only relevant excerpts and redact usernames, full paths, keys and proxy details.
+- Workshop features query the Steam API and Workshop pages. Preview images and mod files come from URLs supplied by Steam. App update checks use the GitHub Releases API.
+- The optional Steam API key and proxy password are encrypted for the current Windows user using DPAPI. The key is sent only in an HTTPS request header to `api.steampowered.com`. Requests carrying the key do not automatically follow redirects.
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>What should I do if SmartScreen warns me or Windows asks for administrator privileges?</strong></summary>
+
+The v0.8.4 release workflow has no code signing step. If SmartScreen displays a warning, first confirm that the files came from this project's GitHub Releases. Open PowerShell in your download folder and run this command, adjusting the version number as needed.
+
+```powershell
+Get-FileHash .\FireAxe-Next-0.8.4-win-x64.zip -Algorithm SHA256
+```
+
+Compare the full Hash value with the first field in the matching `.zip.sha256` file, ignoring letter case. If they differ or you are unsure of the source, do not run the app. The checksum verifies file contents only. It cannot establish publisher identity.
+
+Version 0.8.4 requests administrator privileges at startup, even when you only browse mods or have Windows Developer Mode enabled.
+
+</details>
 
 <details>
 <summary><strong>Why can't I see my addons in the game?</strong></summary>
@@ -119,7 +158,7 @@ Use the Workshop VPK finder in the Tools menu. Afterwards, unsubscribe from thos
 <details>
 <summary><strong>What if push fails?</strong></summary>
 
-Make sure the game folder is on NTFS or another filesystem with symlink support, and run as administrator (or enable Developer Mode). For details, open Help → Open Log Directory (`Documents/FireAxe/Logs`).
+Check the game path, write access to `left4dead2/addons` and file system support for symbolic links. Open **Help → Open Log Directory** to see which files failed and why.
 
 </details>
 
