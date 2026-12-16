@@ -8,7 +8,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Serilog" Version="4.3.0" />
     <PackageVersion Include="SharpCompress" Version="1.0.0" />
-    <PackageVersion Include="ValveKeyValue" Version="0.20.0.417" />
+    <PackageVersion Include="ValveKeyValue" Version="0.80.0.542" />
     <PackageVersion Include="ValvePak" Version="4.0.0.142" />
 
     <!-- FireAxe.GUI -->

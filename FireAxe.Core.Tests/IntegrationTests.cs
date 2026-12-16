@@ -120,6 +120,28 @@ public class VpkUtilsTests
     }
 
     [Fact]
+    public void GetAddonInfo_ReadsFirstMatchingRootKeyAndPreservesUnicode()
+    {
+        const string kv = """
+            "AddonInfo"
+            {
+                "nested" { "addontitle" "not the title" }
+                "AddonTitle" "测试模组"
+                "addontitle" "duplicate"
+                "AddonVersion" "01.20"
+            }
+            """;
+        using var pak = MakePackage(("addoninfo.txt", Encoding.UTF8.GetBytes(kv)));
+        var info = VpkUtils.GetAddonInfo(pak);
+        Assert.NotNull(info);
+        Assert.Equal("测试模组", info.Title);
+        // Both ValveKeyValue 0.20 and 0.80 infer numeric scalars in KV1 text.
+        Assert.Equal("1.2", info.Version);
+        Assert.Null(info.Author);
+        Assert.Null(info.Description);
+    }
+
+    [Fact]
     public void GetAddonInfo_Truncated_RecoversFields()
     {
         // Missing closing brace and the description value is cut off mid-string:
