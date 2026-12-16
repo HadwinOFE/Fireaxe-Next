@@ -30,7 +30,7 @@ FireAxe Next 是 [FireAxe](https://github.com/ktxiaok/FireAxe)（作者 ktxiaok�
 ## 系统要求
 
 - Windows 10 或 Windows 11，64 位（x64）。推荐仍受支持的 Windows 11。[.NET 10](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows) 对 Windows 10 的官方支持仅限部分企业版和 LTSC 版本。[Avalonia](https://docs.avaloniaui.net/docs/supported-platforms) 将早于 Windows 10 22H2 的版本列为 Tier 3，本项目未逐一验证这些版本。
-- 当前开发版可直接以普通用户身份启动、浏览、下载和检查更新。已发布的 v0.8.4 启动时仍要求管理员权限。
+- 从 v0.8.5 起，启动、浏览、下载和检查更新均无需管理员权限。
 - 推送会在游戏的 `left4dead2/addons` 目录中创建符号链接。请确保能写入该目录和 `left4dead2/addonlist.txt`，且文件系统支持符号链接，推荐 NTFS。
 
 ## 从 FireAxe 迁移
@@ -41,7 +41,7 @@ Next 会在打开更高版本保存的库前征求确认。若你同意打开，
 
 | 从 FireAxe 迁移时的常见操作 | Next 中的做法 |
 | --- | --- |
-| 把 VPK 放入库目录后通过「文件 → 导入」添加 | 普通启动开发版后，可从资源管理器拖入本地 VPK 或压缩包。请先将压缩软件中的虚拟文件解压到磁盘。管理员窗口可能无法接收普通窗口的拖放，可用菜单导入 VPK |
+| 把 VPK 放入库目录后通过「文件 → 导入」添加 | 以普通用户身份启动后，可从资源管理器拖入本地 VPK 或压缩包。请先将压缩软件中的虚拟文件解压到磁盘。管理员窗口可能无法接收普通窗口的拖放，可用菜单导入 VPK |
 | 添加工坊项目后自动下载 | 默认先检查，按需下载。希望自动下载时可在设置中开启 |
 | 地图缺少分包 | 检查作者声明的依赖，复用库中已有项目，只下载缺少的分包 |
 | 批量切换方案 | 只切换分组，保留组内选择，8 秒内可从通知或状态栏撤销 |
@@ -105,15 +105,15 @@ Next 会在打开更高版本保存的库前征求确认。若你同意打开，
 <details>
 <summary><strong>遇到 SmartScreen 提醒或管理员权限提示怎么办？</strong></summary>
 
-v0.8.4 的发布流程没有代码签名步骤。若 SmartScreen 提醒你，请先确认文件来自本项目的 GitHub Releases。在下载目录打开 PowerShell，运行以下命令（其他版本请替换版本号）。
+v0.8.5 的发布流程没有代码签名步骤。若 SmartScreen 提醒你，请先确认文件来自本项目的 GitHub Releases。在下载目录打开 PowerShell，运行以下命令（其他版本请替换版本号）。
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
 ```
 
 将输出的 Hash 与同版 `.zip.sha256` 中的第一串字符逐位比较，忽略大小写。若不一致或来源存疑，请勿运行。校验值只能核对文件内容，不能证明发布者身份。
 
-v0.8.4 每次启动都要求管理员权限。当前开发版使用启动它的进程的权限。推送需要新建符号链接时，程序会在移动旧链接前试建链接。如果权限不足，请检查游戏目录的写入权限，按[微软指南](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)开启开发者模式后重试，或选择「以管理员身份重启」。拒绝 UAC 会保留原窗口。重启后只重新打开当前库，不恢复选择，请再次点击「推送」。
+从 v0.8.5 起，程序继承启动它的进程的权限。推送需要新建符号链接时，程序会在移动旧链接前试建链接。如果权限不足，请检查游戏目录的写入权限，按[微软指南](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)开启开发者模式后重试，或选择「以管理员身份重启」。拒绝 UAC 会保留原窗口。重启后只重新打开当前库，不恢复选择，请再次点击「推送」。
 
 </details>
 
