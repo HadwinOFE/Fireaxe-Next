@@ -1,4 +1,20 @@
+# 未发布 / Unreleased
+
+<!-- 发布时将上方标题改为 # vX.Y.Z，并在下一行填写发布日期 (YYYY-MM-DD)。
+     For a release, use # vX.Y.Z above and put the release date (YYYY-MM-DD) on the next line. -->
+
+## 中文
+
+- 可通过 GitHub 私密报告安全漏洞。提交前请先移除日志中的敏感信息。
+
+## English
+
+- You can now report vulnerabilities privately on GitHub. Remove sensitive information from logs before submitting a report.
+
 # v0.8.4
+
+2026-12-15
+
 - Show routine results in up to three notifications. When space is tight or you are dragging items, the status bar shows them one at a time. Hover or focus a notification to pause its timer.
 - Undo permanent deletion within 8 seconds. Dismissing the notification, switching libraries or exiting commits the deletion. Moving files to the Recycle Bin takes effect immediately.
 - Cancel slow app update checks from the toolbar or Help menu. Retry failed checks and view error details from the notification.
@@ -8,6 +24,9 @@
 > Version 0.8.3 was intentionally skipped. The next release after v0.8.2 was v0.8.4.
 
 # v0.8.2
+
+2026-12-15
+
 - Review required Workshop items when adding a mod or checking it from the properties panel. Select missing map parts, reuse existing items across the library, and optionally group new items or link them to the main mod.
 - Check public Workshop pages when dependency data is incomplete. Warn when the list cannot be verified or reaches the limit of 5 levels or 100 items.
 - Send the Steam API key in a request header only to the Steam API over HTTPS, with redirects disabled for these requests.
@@ -17,12 +36,18 @@
 - Add hover and keyboard help in English and Simplified Chinese for source badges, group counts, tile virtualization, the Steam API key, file backups, and custom file managers.
 
 # v0.8.1
+
+2026-12-14
+
 - Keep the current library open if the next library cannot be loaded or its original save cannot be backed up before conversion.
 - Protect Settings.json from being overwritten after a read or backup failure, including during shutdown and restart.
 - Offer Retry, Cancel and Discard changes when saving fails during a directory switch, close, exit or restart. Cancel is the default.
 - Restore previous mod links if all new links fail or addonlist.txt cannot be replaced. Report partial successes and warn if recovery is incomplete.
 
 # v0.8.0
+
+2026-12-13
+
 - change: unify application branding, window titles, assembly product metadata, localization strings, refreshed Fluent application icon, and GitHub Release names/archives (`FireAxeNext.exe`) under FireAxe Next (preserving Documents/FireAxe for seamless upgrades)
 - improve: move archive VPK extraction and secret protection state into FireAxe.Core with zip-bomb extraction quotas, stricter archive path traversal guards, unit tests, and NuGet Central Package Management
 - add: welcome onboarding card when no directory is open, empty-group quick-action card with drag-and-drop hints, and a one-click clear button when search/tag filters return no matches
