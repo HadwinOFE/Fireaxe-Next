@@ -1,14 +1,39 @@
-# FireAxe Next
-
-**《求生之路 2》的 Windows 模组管理器。** 延续原版 FireAxe 的模组管理方式，界面更清爽，本地 VPK 和 `.zip`、`.rar`、`.7z` 压缩包拖进窗口就能导入。工坊模组有更新时会汇总提示，可以全部更新、稍后处理，或忽略这一版。
-
-**[下载最新版（Windows x64）](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)** · [快速开始](#快速开始) · [English](README.en.md)
-
-![Windows x64](https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725) [![最新发行版](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest) [![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml) ![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725) ![Avalonia 12.1.6](https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725)
-
-解压即用，无需安装 .NET。自 v0.8.5 起，日常启动无需管理员权限。
+<p align="center">
+  <img src="Images/AppLogo.png" width="72" height="72" alt="FireAxe Next">
+</p>
+<h1 align="center">FireAxe Next</h1>
+<p align="center"><strong>《求生之路 2》的 Windows 模组管理器。</strong><br>
+拖入 VPK 和压缩包，按组切换模组，集中处理创意工坊更新。</p>
+<p align="center">
+  <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="Images/button-download-zh.svg" width="168" height="45" alt="下载 Windows x64 版"></a>
+</p>
+<p align="center">
+  <a href="#快速开始">快速开始</a> · <a href="README.en.md">English</a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725" alt="Windows x64"> <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&amp;color=68E0CB&amp;labelColor=101725" alt="最新发行版"></a> <a href="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml"><img src="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10.0"> <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
+</p>
 
 ![FireAxe Next 主界面](Images/MainWindow-zh.png)
+
+## 拖放导入演示
+
+把 `.vpk`、`.zip`、`.rar` 或 `.7z` 拖进窗口即可导入。压缩包里的 VPK 不用提前手动解压。
+
+![从资源管理器拖入 VPK 和压缩包](Images/vpk-import-zh.gif)
+
+## 相比原版 FireAxe，有哪些变化？
+
+| 功能 | 原版 FireAxe | FireAxe Next |
+| --- | --- | --- |
+| 界面 | 经典布局 | 新瓷砖和属性面板，支持深浅色主题 |
+| 本地导入 | 拖放 VPK 是上游需求 | 直接拖入 VPK、ZIP、RAR、7z |
+| 工坊模组更新 | 有更新策略 | 集中处理：全部更新、稍后或忽略此版本 |
+| 推送反馈 | 成功后手动关弹窗 | 成功仅通知，失败有明细 |
+
+分组、引用、优先级和 VPK 冲突检测延续自原版；已有模组库的处理方式见[从原版 FireAxe 迁移](#从原版-fireaxe-迁移)。
+
+上游讨论：[VPK 拖放 #36](https://github.com/ktxiaok/FireAxe/issues/36) · [工坊更新 #52](https://github.com/ktxiaok/FireAxe/issues/52) · [推送提示 #46](https://github.com/ktxiaok/FireAxe/issues/46)
 
 ## 下载与安装
 
@@ -37,19 +62,6 @@ Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
 3. **加入模组。** 把本地 `.vpk` 或 `.zip`、`.rar`、`.7z` 压缩包拖进窗口；添加创意工坊模组时，右键选择「新建 → 创意工坊模组」，粘贴链接或填写 ID。
 4. **启用并推送。** 勾选要玩的模组及其所在分组，点击「推送」。若游戏已经运行，进入游戏的「附加组件」菜单刷新列表。
 
-![从资源管理器拖入 VPK 和压缩包](Images/vpk-import-zh.gif)
-
-## 相比原版 FireAxe，有哪些变化？
-
-| 对比项 | 原版 FireAxe | FireAxe Next |
-| --- | --- | --- |
-| 界面 | 简洁的管理界面 | 重新设计的瓷砖和属性面板，支持深浅色主题，界面动画可关闭 |
-| 本地导入 | 拖入 VPK 自动导入是[上游 #36](https://github.com/ktxiaok/FireAxe/issues/36) 提出的需求 | VPK 和压缩包直接拖进窗口；从压缩包中提取 VPK |
-| 创意工坊模组更新 | 已有工坊更新策略；用户希望补上集中提醒和处理入口（[上游 #52](https://github.com/ktxiaok/FireAxe/issues/52)） | 检查后汇总可用更新，可全部更新、稍后处理，或忽略当前版本 |
-| 推送结果 | 成功弹窗需要手动关闭（[上游 #46](https://github.com/ktxiaok/FireAxe/issues/46)） | 完全成功时用通知显示数量和大小，不用点「确定」；部分失败仍显示明细 |
-
-分组、引用、优先级和 VPK 冲突检测延续自原版；已有模组库的处理方式见[从原版 FireAxe 迁移](#从原版-fireaxe-迁移)。
-
 ## 三种常用玩法
 
 ### 给不同玩法各建一套模组
@@ -76,7 +88,6 @@ FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确�
 ## 从原版 FireAxe 迁移
 
 FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式和「文档」下的 `FireAxe/Settings.json` 设置位置。先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
-
 
 ## 常见问题
 

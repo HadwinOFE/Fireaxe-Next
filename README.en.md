@@ -1,14 +1,39 @@
-# FireAxe Next
-
-**A Windows mod manager for Left 4 Dead 2.** FireAxe Next builds on the original FireAxe with a redesigned interface, drag-and-drop import for local VPKs and archives, and a Workshop update summary that lets you update everything, come back later, or skip a specific version.
-
-**[Download the latest release (Windows x64)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)** · [Quick start](#quick-start) · [简体中文](README.md)
-
-![Windows x64](https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725) [![Latest release](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest) [![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml) ![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725) ![Avalonia 12.1.6](https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725)
-
-Extract and run. No separate .NET installation is required. Starting with v0.8.5, the app no longer requests administrator privileges at launch.
+<p align="center">
+  <img src="Images/AppLogo.png" width="72" height="72" alt="FireAxe Next">
+</p>
+<h1 align="center">FireAxe Next</h1>
+<p align="center"><strong>A Windows mod manager for Left 4 Dead 2.</strong><br>
+Drop in VPKs and archives, switch mod groups, and handle Workshop updates in one place.</p>
+<p align="center">
+  <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="Images/button-download.svg" width="168" height="45" alt="Download for Windows x64"></a>
+</p>
+<p align="center">
+  <a href="#quick-start">Quick start</a> · <a href="README.md">简体中文</a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725" alt="Windows x64"> <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&amp;color=68E0CB&amp;labelColor=101725" alt="Latest release"></a> <a href="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml"><img src="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10.0"> <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
+</p>
 
 ![FireAxe Next main window](Images/MainWindow.png)
+
+## Drag-and-drop import
+
+Drop a `.vpk`, `.zip`, `.rar`, or `.7z` file into the window. FireAxe Next extracts the VPKs from archives for you.
+
+![Drag and drop VPK files and archives to import them](Images/vpk-import.gif)
+
+## What's different from the original FireAxe?
+
+| Feature | Original FireAxe | FireAxe Next |
+| --- | --- | --- |
+| Interface | Classic layout | Redesigned tiles and details, light/dark themes |
+| Local import | VPK drag and drop was requested | Drop VPKs or ZIP, RAR and 7z archives |
+| Workshop updates | Update rules | Review updates together: update all, later, or skip this version |
+| Push feedback | Dismiss the success dialog | Brief success notification; details on failure |
+
+Groups, references, priorities, and VPK conflict detection carry over from the original. See [Migrating from FireAxe](#migrating-from-fireaxe) if you already have a library.
+
+Upstream discussions: [VPK drag and drop #36](https://github.com/ktxiaok/FireAxe/issues/36) · [Workshop updates #52](https://github.com/ktxiaok/FireAxe/issues/52) · [Push success #46](https://github.com/ktxiaok/FireAxe/issues/46)
 
 ## Download and install
 
@@ -36,19 +61,6 @@ Compare the full hash with the first value in the matching `.zip.sha256` file, i
 2. **Open the library and set the game path.** Pick the library under **File → Open Directory**, then set the L4D2 path in **File → Settings**.
 3. **Add mods.** Drag a `.vpk`, `.zip`, `.rar`, or `.7z` from File Explorer into the app. To add a Workshop item, right-click and choose **New → Workshop Addon**, then paste its link or ID.
 4. **Enable and push.** Enable the mods and their parent groups, then click **Push**. If the game is already running, open its **Add-ons** menu to refresh the list.
-
-![Drag and drop VPK files and archives to import them](Images/vpk-import.gif)
-
-## What's different from the original FireAxe?
-
-| Feature | Original FireAxe | FireAxe Next |
-| --- | --- | --- |
-| Interface | A simple management interface | Redesigned tiles and properties panel, with light and dark themes and optional animations |
-| Local import | Dragging in VPK files was requested in [upstream #36](https://github.com/ktxiaok/FireAxe/issues/36) | Drop VPKs directly into the app, or extract VPKs from ZIP, RAR, and 7z archives |
-| Steam Workshop mod updates | Existing Workshop update rules; users requested a summary and more control in [upstream #52](https://github.com/ktxiaok/FireAxe/issues/52) | See available updates in one place, update all, come back later, or skip that version |
-| Push feedback | The success dialog had to be dismissed manually ([upstream #46](https://github.com/ktxiaok/FireAxe/issues/46)) | A success notification shows the file count and total size; partial failures still show details |
-
-Groups, references, priorities, and VPK conflict detection carry over from the original. See [Migrating from FireAxe](#migrating-from-fireaxe) if you already have a library.
 
 ## Three ways to use it
 
