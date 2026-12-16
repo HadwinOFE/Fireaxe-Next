@@ -4,7 +4,7 @@
 
 **[Download the latest release (Windows x64)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)** · [Quick start](#quick-start) · [简体中文](README.md)
 
-![Windows x64](https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725) [![Latest release](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)
+![Windows x64](https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725) [![Latest release](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest) [![CI](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml) ![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725) ![Avalonia 12.1.6](https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725)
 
 Extract and run. No separate .NET installation is required. Starting with v0.8.5, the app no longer requests administrator privileges at launch.
 
