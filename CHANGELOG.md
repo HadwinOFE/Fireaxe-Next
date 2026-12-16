@@ -1,7 +1,6 @@
 # v0.8.5
 
-未发布 / Unreleased
-<!-- 正式发布时将上一行替换为发布日期。Replace the line above with the release date (YYYY-MM-DD). -->
+2026-12-16
 
 ## 中文
 
