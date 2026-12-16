@@ -4,6 +4,8 @@
 
 **[下载最新版（Windows x64）](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)** · [快速开始](#快速开始) · [English](README.en.md)
 
+![Windows x64](https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725) [![最新发行版](https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&color=68E0CB&labelColor=101725)](https://github.com/HadwinOFE/Fireaxe-Next/releases/latest)
+
 解压即用，无需安装 .NET。自 v0.8.5 起，日常启动无需管理员权限。
 
 ![FireAxe Next 主界面](Images/MainWindow-zh.png)
