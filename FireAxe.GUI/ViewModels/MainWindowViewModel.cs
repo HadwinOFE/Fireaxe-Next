@@ -598,6 +598,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<Exception, Unit> ShowPushErrorInteraction { get; } = new();
 
+    public Interaction<Unit, bool> RequestPushElevationInteraction { get; } = new();
+
     public Interaction<string, bool> ShowInvalidGamePathInteraction { get; } = new();
 
     public Interaction<AppUpdateCheckResult, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
@@ -647,7 +649,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             CheckUpdate(true);
 
             // Try to open the LastOpenDirectory.
-            var lastOpenDir = _appSettings.LastOpenDirectory;
+            var lastOpenDir = Program.RestartDirectory ?? _appSettings.LastOpenDirectory;
             if (lastOpenDir != null)
             {
                 _appSettings.LastOpenDirectory = null;
@@ -807,6 +809,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             root.Check();
             result = await Task.Run(root.Push);
+        }
+        catch (PushPermissionException ex) when (OperatingSystem.IsWindows() && !Program.IsElevated())
+        {
+            Log.Warning(ex, "Link permission check failed before push.");
+            if (await RequestPushElevationInteraction.Handle(Unit.Default))
+                _appSettings.HostApp.Restart(elevate: true);
+            return;
         }
         catch (InvalidGamePathException)
         {

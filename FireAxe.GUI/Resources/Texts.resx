@@ -770,7 +770,7 @@ Try turning it off if tiles display or scroll incorrectly. Table view is unaffec
     <value>Refreshing...</value>
   </data>
   <data name="CrashReporterMessageHeader" xml:space="preserve">
-    <value>FireAxe Next crashed due to an unhandled exception. The following is the details of the exception:</value>
+    <value>FireAxe Next closed unexpectedly.</value>
   </data>
   <data name="Find" xml:space="preserve">
     <value>Find</value>
@@ -1499,7 +1499,7 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
 "{0}"</value>
   </data>
   <data name="CrashReporterLogDirectoryNote" xml:space="preserve">
-    <value>Log directory: {0}</value>
+    <value>Crash log: {0}</value>
   </data>
   <data name="OpenSettings" xml:space="preserve">
     <value>Open Settings</value>
@@ -1691,5 +1691,17 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   </data>
   <data name="RecursivePartialUndo" xml:space="preserve">
     <value>Restored {0} item(s). Skipped {1} that changed afterwards.</value>
+  </data>
+  <data name="PushPermissionDenied" xml:space="preserve">
+    <value>Windows could not create a symbolic link in the game’s addons folder. Existing links and the list are unchanged. Check folder permissions or enable Developer Mode and retry. You can also restart as administrator. The current library will reopen. Click Push again to retry.</value>
+  </data>
+  <data name="RestartAsAdministrator" xml:space="preserve">
+    <value>Restart as administrator</value>
+  </data>
+  <data name="DeveloperModeHelp" xml:space="preserve">
+    <value>How to enable Developer Mode</value>
+  </data>
+  <data name="CrashLogUnavailable" xml:space="preserve">
+    <value>Could not write the crash log.</value>
   </data>
 </root>

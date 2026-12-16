@@ -29,7 +29,8 @@ FireAxe Next is a modern continuation of [FireAxe](https://github.com/ktxiaok/Fi
 
 ## System requirements
 
-- Use 64-bit Windows (x64). Version 0.8.4 requires administrator privileges at startup.
+- Windows 10 or Windows 11 (x64). We recommend a supported Windows 11 release. [Microsoft’s .NET 10 support](https://learn.microsoft.com/en-us/dotnet/core/install/windows) on Windows 10 covers only certain Enterprise and LTSC releases. [Avalonia](https://docs.avaloniaui.net/docs/supported-platforms) lists Windows 10 builds before 22H2 as Tier 3. We have not tested each of these builds.
+- The development build starts, browses, downloads and checks for updates as a standard user. The published v0.8.4 still requests administrator privileges at startup.
 - Push creates symbolic links in the game's `left4dead2/addons` folder. Make sure you can write to that folder and `left4dead2/addonlist.txt` and that the file system supports symbolic links. NTFS is recommended.
 
 ## Migrating from FireAxe
@@ -40,7 +41,7 @@ Next asks for confirmation before opening a library saved by a newer version. If
 
 | Common tasks when moving from FireAxe | What you can do in Next |
 | --- | --- |
-| Copy VPKs into the library and use File → Import | You can also drag VPKs or archives into the window. If drag and drop is blocked, use the menu to import VPKs |
+| Copy VPKs into the library and use File → Import | Start the development build normally to drag local VPKs or archives from Explorer. Extract virtual files to disk first. Elevated windows may block drops from Explorer. You can still import VPKs from the menu |
 | Download Workshop items automatically after adding them | Check first and download on demand by default, or enable automatic downloads in Settings |
 | Complete a multi-part map | Review dependencies declared by the author, reuse existing items and download only missing parts |
 | Switch setups | Toggle groups while preserving individual selections. Undo within 8 seconds from a notification or the status bar |
@@ -112,7 +113,7 @@ Get-FileHash .\FireAxe-Next-0.8.4-win-x64.zip -Algorithm SHA256
 
 Compare the full Hash value with the first field in the matching `.zip.sha256` file, ignoring letter case. If they differ or you are unsure of the source, do not run the app. The checksum verifies file contents only. It cannot establish publisher identity.
 
-Version 0.8.4 requests administrator privileges at startup, even when you only browse mods or have Windows Developer Mode enabled.
+Version 0.8.4 always requests administrator privileges at startup. The development build inherits the privileges of the launching process. When Push needs new symbolic links, it tests link creation before moving existing links. If access is denied, check folder permissions, follow [Microsoft’s guide](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) to enable Developer Mode and retry, or select **Restart as administrator**. Declining UAC keeps the original window open. Restarting reopens your library without restoring the selection. Click **Push** again.
 
 </details>
 

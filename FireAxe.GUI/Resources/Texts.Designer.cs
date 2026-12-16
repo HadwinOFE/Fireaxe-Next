@@ -4133,6 +4133,11 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string PushPermissionDenied => ResourceManager.GetString("PushPermissionDenied", resourceCulture);
+        public static string RestartAsAdministrator => ResourceManager.GetString("RestartAsAdministrator", resourceCulture);
+        public static string DeveloperModeHelp => ResourceManager.GetString("DeveloperModeHelp", resourceCulture);
+        public static string CrashLogUnavailable => ResourceManager.GetString("CrashLogUnavailable", resourceCulture);
+
         public static string SymlinkPrivilegeExceptionMessage {
             get {
                 return ResourceManager.GetString("SymlinkPrivilegeExceptionMessage", resourceCulture);

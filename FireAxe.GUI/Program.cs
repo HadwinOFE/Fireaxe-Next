@@ -2,9 +2,10 @@
 using ReactiveUI.Avalonia;
 using Serilog;
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,37 +15,44 @@ internal sealed class Program
 {
     internal const long MaxLogFileSizeBytes = 10 * 1024 * 1024;
 
-    private static volatile bool s_restartRequested = false;
-    private static int s_exited = 0;
+    private static bool s_restartOnExit;
+    internal static EventWaitHandle? RestartCancellation { get; set; }
+    internal static string? RestartDirectory { get; private set; }
 
-    internal static void RequestRestart() => s_restartRequested = true;
-    // Initialization code. Don't use any Avalonia, third-party APIs or any
-    // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
-    // yet and stuff might break.
     [STAThread]
     public static int Main(string[] args)
     {
-        CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
-        SetupLogger();
-        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
-        Log.Information("FireAxe Next Start (Version: {Version})", AppGlobal.VersionString);
-        PerformanceLog.Begin("app-init");
-
         try
         {
-            RegisterObjectExplanations();
+            string? restartId = args is ["--restart", var id, _] && Guid.TryParseExact(id, "N", out _)
+                ? id : null;
+            if (!AppMutex.TryEnter(restartId)) return 0;
+            if (restartId != null) RestartDirectory = args[2];
 
+            CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
+            SetupLogger();
+            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+            Log.Information("FireAxe Next Start (Version: {Version})", AppGlobal.VersionString);
+            PerformanceLog.Begin("app-init");
+            RegisterObjectExplanations();
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
         {
             Log.Fatal(ex, "Unhandled Exception");
             CrashReporter.Run(ex);
-            throw;
+            return 1;
         }
         finally
         {
-            OnExit();
+            Log.CloseAndFlush();
+            AppMutex.Release();
+            RestartCancellation?.Dispose();
+            if (s_restartOnExit)
+            {
+                try { StartNewInstance(false, null, null); }
+                catch (Exception ex) { Console.Error.WriteLine(ex); }
+            }
         }
     }
 
@@ -56,85 +64,44 @@ internal sealed class Program
             .LogToTrace()
             .UseReactiveUI(_ => { });
 
-    internal static void OnExit()
+    internal static bool IsElevated()
     {
-        if (Interlocked.Exchange(ref s_exited, 1) != 0)
-        {
-            return;
-        }
-        Log.CloseAndFlush();
-        AppMutex.Release();
-        if (s_restartRequested)
-        {
-            StartNewInstance();
-        }
+        if (!OperatingSystem.IsWindows()) return false;
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    private static void StartNewInstance()
+    internal static void RestartOnExit() => s_restartOnExit = true;
+
+    // The replacement waits on the original mutex before it opens logs or settings.
+    // Only the explicit administrator action may request a UAC prompt.
+    internal static bool StartNewInstance(bool elevate, string? restartId, string? directory)
     {
-        string? processPath = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(processPath))
-        {
-            return;
-        }
-        string[] cmdArgs = Environment.GetCommandLineArgs();
         try
         {
-            bool isDotnetHost = string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase);
-            if (isDotnetHost)
+            string path = Environment.ProcessPath ?? throw new InvalidOperationException();
+            var start = new ProcessStartInfo
             {
-                var psi = new ProcessStartInfo
-                {
-                    FileName = processPath,
-                    WorkingDirectory = AppContext.BaseDirectory,
-                    UseShellExecute = false,
-                };
-                foreach (var arg in cmdArgs.Skip(1))
-                {
-                    psi.ArgumentList.Add(arg);
-                }
-                Process.Start(psi);
-            }
-            else if (OperatingSystem.IsWindows())
+                FileName = path,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = OperatingSystem.IsWindows(),
+            };
+            if (elevate) start.Verb = "runas";
+            if (string.Equals(Path.GetFileNameWithoutExtension(path), "dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+            if (restartId != null)
             {
-                // UseShellExecute keeps UAC manifest (requireAdministrator) working cleanly.
-                var psi = new ProcessStartInfo
-                {
-                    FileName = processPath,
-                    WorkingDirectory = AppContext.BaseDirectory,
-                    UseShellExecute = true,
-                    Arguments = cmdArgs.Length > 1 ? string.Join(" ", cmdArgs.Skip(1).Select(QuoteCmdArg)) : "",
-                };
-                Process.Start(psi);
+                start.ArgumentList.Add("--restart");
+                start.ArgumentList.Add(restartId);
+                start.ArgumentList.Add(directory ?? "");
             }
-            else
-            {
-                var psi = new ProcessStartInfo
-                {
-                    FileName = processPath,
-                    WorkingDirectory = AppContext.BaseDirectory,
-                    UseShellExecute = false,
-                };
-                foreach (var arg in cmdArgs.Skip(1))
-                {
-                    psi.ArgumentList.Add(arg);
-                }
-                Process.Start(psi);
-            }
+            using var child = Process.Start(start) ?? throw new InvalidOperationException();
+            return true;
         }
-        catch
+        catch (Win32Exception ex) when (elevate && ex.NativeErrorCode == 1223)
         {
-            // Best-effort relaunch after mutex and logger shutdown.
+            return false; // The user declined UAC. No shutdown work has started.
         }
-    }
-
-    private static string QuoteCmdArg(string arg)
-    {
-        if (arg.Length == 0 || arg.IndexOfAny([' ', '\t', '"']) >= 0)
-        {
-            return "\"" + arg.Replace("\"", "\\\"") + "\"";
-        }
-        return arg;
     }
 
     private static void SetupLogger()

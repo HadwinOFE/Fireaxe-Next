@@ -5,10 +5,14 @@
 
 ## 中文
 
+- Windows 10/11 x64 开发版普通启动无需管理员权限。推送会在移动旧链接前检查建链权限，若权限不足，可查看开发者模式指南或以管理员身份重启后再次推送。重启会重新打开当前库。
+- 再次启动时会唤醒已有窗口。Windows 崩溃提示会显示日志路径，程序不再生成临时脚本。
 - 可通过 GitHub 私密报告安全漏洞。提交前请先移除日志中的敏感信息。
 
 ## English
 
+- On Windows 10/11 x64, the development build starts without requesting elevation. Push checks permission before moving old links. If needed, open the Developer Mode guide or restart as administrator and retry Push in the reopened library.
+- Launching again requests activation of the existing window. Windows crash messages show the log path. Crash reporting no longer generates temporary scripts.
 - You can now report vulnerabilities privately on GitHub. Remove sensitive information from logs before submitting a report.
 
 # v0.8.4
