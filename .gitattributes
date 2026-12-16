@@ -66,3 +66,7 @@
 *.exe filter=lfs diff=lfs merge=lfs -text
 *.dll filter=lfs diff=lfs merge=lfs -text
 *.so filter=lfs diff=lfs merge=lfs -text
+
+# README demo GIFs are stored directly; other GIFs remain in Git LFS.
+/Images/vpk-import-zh.gif -filter -diff -merge -text
+/Images/vpk-import.gif -filter -diff -merge -text
