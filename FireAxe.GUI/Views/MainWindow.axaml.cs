@@ -180,28 +180,28 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         viewModel.ShowPushSuccessInteraction.RegisterHandler(async (context) =>
         {
             var result = context.Input;
-            if (!result.HasFailures)
+            static string PushText(string key) => Texts.ResourceManager.GetString(key, Texts.Culture)!;
+            if (result.Status == AddonRoot.PushStatus.Cleared)
+            {
+                resultStatus.Enqueue(PushText("PushCleared"));
+            }
+            else if (!result.HasFailures)
             {
                 resultStatus.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else
             {
                 var lines = new System.Collections.Generic.List<string>();
-                int limit = Math.Min(10, result.FailedItems.Count);
-                for (int i = 0; i < limit; i++)
+                foreach (var item in result.FailedItems)
                 {
-                    var item = result.FailedItems[i];
-                    lines.Add($"• {item.AddonName}: {item.ErrorMessage}");
+                    string reason = item.Reason == AddonRoot.PushFailureReason.LinkError
+                        ? item.ErrorMessage : PushText("PushSkip" + item.Reason);
+                    lines.Add($"• {item.AddonName}: {reason}");
                 }
-                if (result.FailedItems.Count > limit)
-                {
-                    lines.Add($"… ({result.FailedItems.Count})");
-                }
-                string message = Texts.PushPartialFailureMessage.FormatNoThrow(
-                    result.LinkedFileCount,
-                    Utils.GetReadableBytes(result.TotalFileSize),
-                    result.FailedItems.Count,
-                    string.Join('\n', lines));
+                string message = result.Status == AddonRoot.PushStatus.NotReady
+                    ? PushText("PushNotReady").FormatNoThrow(result.FailedItems.Count, string.Join('\n', lines))
+                    : Texts.PushPartialFailureMessage.FormatNoThrow(result.LinkedFileCount,
+                        Utils.GetReadableBytes(result.TotalFileSize), result.FailedItems.Count, string.Join('\n', lines));
                 await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
             }
             context.SetOutput(Unit.Default);
@@ -212,7 +212,15 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
+            if (context.Input is PushRecoveryException recovery)
+            {
+                var message = Texts.ResourceManager.GetString("PushRecoveryPaused", Texts.Culture)!;
+                await CommonMessageBoxes.ShowError(this, message.FormatNoThrow(recovery.Journal), Texts.Warning);
+            }
+            else
+            {
+                await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
+            }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowInvalidGamePathInteraction.RegisterHandler(async (context) =>

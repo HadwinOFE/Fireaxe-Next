@@ -957,7 +957,9 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         });
     }
 
-    public Task DestroyAsync()
+    public Task DestroyAsync() => DestroyCoreAsync(notifyStart: true);
+
+    private Task DestroyCoreAsync(bool notifyStart)
     {
         Task resultTask = null!;
         Root.RunUnstable(() =>
@@ -988,7 +990,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
             var rootTaskScheduler = root.TaskScheduler;
 
-            root.NotifyDescendantNodeDestructionStarted(this);
+            if (notifyStart) root.NotifyDescendantNodeDestructionStarted(this);
 
             resultTask = Task.WhenAll(tasks);
             resultTask.ContinueWith(_ =>
@@ -1007,48 +1009,70 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
     public Task DestroyPermanentlyAsync() => DestroyWithFileAsync(permanent: true);
 
-    internal async Task DestroyWithFileAsync(bool permanent, Func<string, bool>? stillCurrent = null)
+    internal async Task DestroyWithFileAsync(bool permanent, Func<string, bool>? stillCurrent = null,
+        Func<bool>? sameNode = null)
     {
         if (!IsValid)
         {
             return;
         }
 
-        ClearCacheFiles();
-
-        string? pathToDelete = null;
-        if (RequireFile && Name != NullName)
+        if (!RequireFile || Name == NullName)
         {
-            pathToDelete = FullFilePath;
+            await DestroyAsync();
+            return;
         }
 
-        await DestroyAsync().ConfigureAwait(false);
-        if (pathToDelete != null)
+        var root = Root;
+        var path = FullFilePath;
+        FileSystemUtils.EnsurePathUnderDirectory(path, root.DirectoryPath);
+        root.NotifyDescendantNodeDestructionStarted(this);
+
+        // Stop active writers without invalidating the subtree or unregistering IDs.
+        var writers = new List<Task>();
+        foreach (var workshop in this.GetSelfAndDescendantsByDfsPreorder().OfType<WorkshopVpkAddon>())
         {
-            try
+            workshop.DownloadItem?.Cancel();
+            if (workshop.DownloadCheckTask is { IsCompleted: false } task) writers.Add(task);
+        }
+        if (writers.Count > 0) await TaskUtils.WhenAllIgnoreCanceled(writers);
+
+        lock (root.Deletions.SyncRoot) CheckNode();
+        try
+        {
+            await Task.Run(() =>
             {
-                await Task.Run(() =>
-                {
-                    if (FileSystemUtils.Exists(pathToDelete))
-                    {
-                        if (stillCurrent != null && !stillCurrent(pathToDelete))
-                            throw new IOException($"The file changed during deletion: {pathToDelete}");
-                        if (permanent)
-                        {
-                            FileSystemUtils.Delete(pathToDelete);
-                        }
-                        else
-                        {
-                            FileSystemUtils.MoveToRecycleBin(pathToDelete);
-                        }
-                    }
-                }).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, permanent ? "Exception occurred during permanently deleting file: {FilePath}" : "Exception occurred during moving file to recycle bin: {FilePath}", pathToDelete);
-                throw;
-            }
+                if (stillCurrent != null && !stillCurrent(path))
+                    throw new IOException($"The file changed during deletion: {path}");
+                if (permanent) FileSystemUtils.Delete(path);
+                else if (FileSystemUtils.Exists(path)) FileSystemUtils.MoveToRecycleBin(path);
+
+                // Exists also returns false for access errors. Only absence is success.
+                try { File.GetAttributes(path); }
+                catch (FileNotFoundException) { return; }
+                catch (DirectoryNotFoundException) { return; }
+                throw new IOException($"The file still exists after deletion: {path}");
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not delete {FilePath} (permanent: {Permanent}).", path, permanent);
+            throw;
+        }
+
+        Task destroy;
+        lock (root.Deletions.SyncRoot)
+        {
+            CheckNode();
+            ClearCacheFiles();
+            destroy = DestroyCoreAsync(notifyStart: false);
+        }
+        await destroy;
+
+        void CheckNode()
+        {
+            if (!root.IsValid || !IsValid || FullFilePath != path || sameNode?.Invoke() == false)
+                throw new IOException($"The node changed during deletion: {path}");
         }
     }
 
