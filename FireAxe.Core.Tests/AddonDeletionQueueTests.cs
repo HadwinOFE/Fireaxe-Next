@@ -181,7 +181,7 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PermanentDeletionRechecksFileAfterNodeDetach()
+    public async Task PermanentDeletionRechecksFileBeforeNodeDetach()
     {
         var addon = Add<LocalVpkAddon>();
         var path = addon.FullFilePath;
@@ -192,6 +192,55 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
         var result = await batch.Completion;
         Assert.Single(result.Failures);
         Assert.Equal(0, result.Deleted);
+        Assert.True(addon.IsValid);
+        Assert.False(addon.IsPendingDeletion);
         Assert.Equal("replacement", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task LockedFileKeepsGroupStateAndReferenceAcrossReloadWhileSiblingIsDeleted()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var group = Add<AddonGroup>();
+        group.IsEnabled = false;
+        var locked = Add<LocalVpkAddon>(group);
+        locked.IsEnabled = true;
+        var sibling = Add<LocalVpkAddon>(group);
+        var link = Add<RefAddonNode>();
+        link.SourceAddonId = locked.Id;
+        var siblingId = sibling.Id;
+        var siblingPath = sibling.FullFilePath;
+        File.WriteAllText(locked.FullFilePath, "locked");
+        File.WriteAllText(siblingPath, "delete");
+        using (File.Open(locked.FullFilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var batch = _root.Deletions.Begin([locked, sibling], DeletionMode.Permanent)!;
+            batch.Commit();
+            var result = await batch.Completion;
+            Assert.Single(result.Failures);
+            Assert.Equal(1, result.Deleted);
+            Assert.False(locked.IsPendingDeletion);
+            Assert.Same(locked, link.ActualSourceAddon);
+            Assert.False(File.Exists(siblingPath));
+            _root.Save();
+        }
+
+        await using var reopened = new AddonRoot
+        {
+            TaskScheduler = TaskScheduler.Default,
+            DirectoryPath = _dir.Path,
+            DownloadService = new FakeDownloadService(),
+            HttpClient = _root.HttpClient
+        };
+        using var block = reopened.BlockAutoCheck();
+        reopened.LoadFile();
+        Assert.False(reopened.TryGetNodeById(siblingId, out _));
+        Assert.True(reopened.TryGetNodeById(locked.Id, out var kept));
+        Assert.Equal(group.Id, kept.Group!.Id);
+        Assert.True(kept.IsEnabled);
+        Assert.False(kept.IsEnabledInHierarchy);
+        Assert.True(reopened.TryGetNodeById(link.Id, out var reference));
+        Assert.Same(kept, Assert.IsType<RefAddonNode>(reference).ActualSourceAddon);
+        Assert.Equal("locked", File.ReadAllText(kept.FullFilePath));
     }
 }

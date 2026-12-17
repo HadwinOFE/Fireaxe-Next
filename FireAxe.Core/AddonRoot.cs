@@ -89,8 +89,6 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
-    private static readonly Regex s_pushedLinkVpkFileNameNoExtRegex = new(@"^fireaxe_link_[0-9A-Fa-f]+$");
-
     private static readonly Regex s_backupFileNameRegex = new(@"^backup_(\d+)-(\d+)-(\d+)_(\d+)-(\d+)\.addonroot$");
 
     private bool _disposed = false;
@@ -904,7 +902,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return new ImportResult(resultItems);
     }
 
-    public sealed record PushFailedItem(string AddonName, string TargetPath, string ErrorMessage);
+    public enum PushStatus { Complete, Cleared, NotReady, Partial }
+    public enum PushFailureReason { LinkError, MissingFile, UnresolvedReference, PendingDeletion, NoCurrentVpk }
+
+    public sealed record PushFailedItem(string AddonName, string TargetPath, string ErrorMessage)
+    {
+        public PushFailureReason Reason { get; init; }
+    }
 
     public class PushResult
     {
@@ -922,6 +926,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         public IReadOnlyList<PushFailedItem> FailedItems { get; }
 
         public bool HasFailures => FailedItems.Count > 0;
+
+        public PushStatus Status => (LinkedFileCount == 0, HasFailures) switch
+        {
+            (true, true) => PushStatus.NotReady,
+            (true, false) => PushStatus.Cleared,
+            (false, true) => PushStatus.Partial,
+            _ => PushStatus.Complete
+        };
     }
 
     public PushResult Push() => Push(
@@ -934,21 +946,56 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         var gamePath = EnsureValidGamePath();
         string addonsPath = GamePathUtils.GetAddonsPath(gamePath);
+        var failedItems = new List<PushFailedItem>();
+        var plan = new List<(string Name, string Target, int Priority)>();
+        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
+        {
+            if (addon is not (VpkAddon or RefAddonNode)) continue;
+            var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
+            if (addon.IsPendingDeletion || source?.IsPendingDeletion == true)
+                Skip(PushFailureReason.PendingDeletion, "Pending deletion.");
+            else if (source is not VpkAddon vpk)
+                Skip(PushFailureReason.UnresolvedReference, "No VPK source for this reference.");
+            else if (vpk.VpkFilePath is not { } target)
+                Skip(PushFailureReason.NoCurrentVpk, "No current VPK. Check the download.");
+            else if (!CanReadVpk(target))
+                Skip(PushFailureReason.MissingFile, "VPK missing or inaccessible.", target);
+            else
+                plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
+
+            void Skip(PushFailureReason reason, string message, string path = "") =>
+                failedItems.Add(new PushFailedItem(addon.NodePath, path, message) { Reason = reason });
+        }
+
+        static bool CanReadVpk(string path)
+        {
+            try
+            {
+                using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        bool unavailable = plan.Count == 0 && failedItems.Count != 0;
+        if (unavailable && !PushRecovery.HasJournal(gamePath))
+            return new PushResult(0, 0, failedItems);
+        using var pushLock = PushRecovery.Acquire(gamePath);
+        PushRecovery.Recover(gamePath);
+        if (unavailable)
+            return new PushResult(0, 0, failedItems);
 
         // Read addonlist.txt before touching any existing symbolic links: if the user's
         // addonlist is corrupted, back it up and abort without losing custom entries.
         string addonListPath = GamePathUtils.GetAddonListPath(gamePath);
         KVObject? addonList = null;
         var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
-        string? existingText;
-        try
-        {
-            existingText = File.ReadAllText(addonListPath);
-        }
-        catch (FileNotFoundException)
-        {
-            existingText = null;
-        }
+        byte[]? previous = PushRecovery.ReadRegular(addonListPath);
+        using var input = new StreamReader(new MemoryStream(previous ?? []), Encoding.UTF8, true);
+        string existingText = input.ReadToEnd();
         if (!string.IsNullOrWhiteSpace(existingText))
         {
             try
@@ -967,35 +1014,15 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        bool IsManagedName(string name)
-        {
-            if (!name.EndsWith(".vpk", StringComparison.Ordinal) || name.Contains('/') || name.Contains('\\'))
-            {
-                return false;
-            }
-            string stem = Path.GetFileNameWithoutExtension(name);
-            return TryParseLinkVpkFileNameNoExt(stem)
-                || TryParseLegacyLocalVpkFileNameNoExt(stem, out _)
-                || TryParseLegacyWorkshopVpkFileNameNoExt(stem, out _);
-        }
-
-        // Validate the complete plan before changing anything in the game directory.
-        var oldLinks = new List<string>();
-        var regularFiles = new HashSet<string>();
-        foreach (var path in Directory.EnumerateFiles(addonsPath))
+        var oldLinks = new Dictionary<string, string>();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in Directory.EnumerateFileSystemEntries(addonsPath))
         {
             string name = Path.GetFileName(path);
-            if (IsManagedName(name))
-            {
-                if (new FileInfo(path).LinkTarget != null)
-                {
-                    oldLinks.Add(path);
-                }
-                else
-                {
-                    regularFiles.Add(name);
-                }
-            }
+            if (PushRecovery.IsManaged(name) && !Directory.Exists(path) && new FileInfo(path).LinkTarget is { } target)
+                oldLinks.Add(name, target);
+            else
+                reserved.Add(name);
         }
 
         var addonEntries = new Dictionary<string, (string IsEnabled, int Priority)>();
@@ -1003,22 +1030,18 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             foreach (var (name, value) in addonList)
             {
-                if (!IsManagedName(name) || regularFiles.Contains(name))
-                {
+                if (!PushRecovery.IsManaged(name) || reserved.Contains(name))
                     addonEntries[name] = ((string)value, 0);
-                }
             }
         }
 
-        var plan = new List<(string Name, string Target, int Priority)>();
-        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
+        int nextId = 1;
+        var links = new Dictionary<string, (string Name, string Target, int Priority)>();
+        foreach (var item in plan)
         {
-            if (addon.IsPendingDeletion) continue;
-            var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
-            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target))
-            {
-                plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
-            }
+            string name;
+            do { name = $"fireaxe_link_{nextId++:x}.vpk"; } while (!reserved.Add(name));
+            links.Add(name, item);
         }
 
         // Test the actual directory. A token or Developer Mode alone cannot prove
@@ -1042,29 +1065,17 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             File.Delete(probe);
         }
 
-        var staged = new List<(string Original, string Temporary)>();
-        var created = new List<(string Path, string Target)>();
-        var failedItems = new List<PushFailedItem>();
+        var transaction = PushRecovery.Start(gamePath, previous, oldLinks,
+            links.ToDictionary(pair => pair.Key, pair => pair.Value.Target));
+        int skipped = failedItems.Count;
+        var created = new Dictionary<string, string>();
         long totalFileSize = 0;
         try
         {
-            // Moving the links themselves preserves relative/broken targets and lets
-            // rollback work even if symlink creation is no longer permitted.
-            foreach (string original in oldLinks)
+            transaction.Stage();
+            foreach (var (name, item) in links)
             {
-                string temporary = original + $".{Guid.NewGuid():N}.tmp";
-                File.Move(original, temporary);
-                staged.Add((original, temporary));
-                if (new FileInfo(temporary).LinkTarget is null)
-                {
-                    throw new IOException($"The link at {original} was replaced during push.");
-                }
-            }
-
-            int nextId = 1;
-            foreach (var item in plan)
-            {
-                string link = BuildLinkVpkFilePath(addonsPath, ref nextId);
+                string link = Path.Join(addonsPath, name);
                 try
                 {
                     createLink(link, item.Target);
@@ -1073,13 +1084,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 {
                     Log.Error(ex, "Could not create symbolic link {LinkPath} -> {TargetPath}.", link, item.Target);
                     failedItems.Add(new PushFailedItem(item.Name, item.Target, ex.Message));
-                    if (failedItems.Count == plan.Count)
+                    if (failedItems.Count == plan.Count + skipped)
                     {
                         throw;
                     }
                     continue;
                 }
-                created.Add((link, item.Target));
+                created.Add(name, item.Target);
                 totalFileSize += AddonNode.ScanFileSize(item.Target) ?? 0;
                 addonEntries[Path.GetFileName(link)] = ("1", item.Priority);
             }
@@ -1093,121 +1104,28 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             kv.Serialize(ms, output, "AddonList");
             ms.Position = 0;
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            writeList(addonListPath, reader.ReadToEnd());
+            transaction.Prepare(created, reader.ReadToEnd(), writeList);
+            transaction.Commit();
         }
         catch (Exception ex)
         {
-            bool restored = true;
-            foreach (var (path, target) in created)
+            bool restored = false;
+            try { restored = !transaction.Finish(); }
+            catch (Exception recoveryError)
             {
-                try
-                {
-                    // Never remove a regular file or a replacement link during recovery.
-                    if (new FileInfo(path).LinkTarget != target)
-                    {
-                        throw new IOException("Link changed during push.");
-                    }
-                    File.Delete(path);
-                }
-                catch (Exception cleanupError)
-                {
-                    restored = false;
-                    Log.Error(cleanupError, "Failed to undo new link {LinkPath}.", path);
-                }
-            }
-            foreach (var (original, temporary) in staged)
-            {
-                try
-                {
-                    File.Move(temporary, original);
-                }
-                catch (Exception restoreError)
-                {
-                    restored = false;
-                    Log.Error(restoreError, "Failed to restore {Original} from {Temporary}.", original, temporary);
-                }
+                Log.Error(recoveryError, "Push rollback stopped in {GamePath}.", gamePath);
             }
             throw new PushRollbackException(restored, ex);
         }
 
-        // The atomic list replacement is the commit point. Cleanup and event
-        // handlers must never roll back a successfully published list.
-        foreach (var (_, temporary) in staged)
+        // The atomic list replacement is the commit point. Never roll it back on cleanup failure.
+        try { transaction.Finish(); }
+        catch (Exception ex)
         {
-            try
-            {
-                File.Delete(temporary);
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Could not remove staged link {Temporary}.", temporary);
-            }
+            throw new PushRecoveryException(PushRecovery.JournalPath(gamePath), ex);
         }
         Pushed?.Invoke();
         return new PushResult(created.Count, totalFileSize, failedItems);
-
-        // File name format-related functions
-        string BuildLinkVpkFilePath(string addonsPath, ref int nextId)
-        {
-            while (true)
-            {
-                var path = Path.Join(addonsPath, $"fireaxe_link_{nextId:x}.vpk");
-                checked { nextId++; }
-                if (!FileSystemUtils.Exists(path))
-                {
-                    return path;
-                }
-            }
-        }
-
-        bool TryParseLinkVpkFileNameNoExt(string nameNoExt)
-        {
-            return s_pushedLinkVpkFileNameNoExtRegex.IsMatch(nameNoExt);
-        }
-
-        // Legacy Formats
-        bool TryParseLegacyLocalVpkFileNameNoExt(string nameNoExt, out Guid guid)
-        {
-            const int GuidLength = 32;
-            const string Prefix = "local_";
-
-            guid = default;
-            if (nameNoExt.Length == (Prefix.Length + GuidLength) && nameNoExt.StartsWith(Prefix))
-            {
-                var guidStr = nameNoExt.AsSpan().Slice(Prefix.Length);
-                if (Guid.TryParse(guidStr, out guid))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        bool TryParseLegacyWorkshopVpkFileNameNoExt(string nameNoExt, out ulong publishedFileId)
-        {
-            const string Prefix = "workshop_";
-
-            publishedFileId = 0;
-            if (nameNoExt.Length > Prefix.Length && nameNoExt.StartsWith(Prefix))
-            {
-                var idStr = nameNoExt.AsSpan().Slice(Prefix.Length);
-                if (ulong.TryParse(idStr, out publishedFileId))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        //string BuildLocalVpkFileName(Guid guid)
-        //{
-        //    return $"local_{guid:N}.vpk";
-        //}
-
-        //string BuildWorkshopVpkFileName(ulong publishedFileId)
-        //{
-        //    return $"workshop_{publishedFileId}.vpk";
-        //}
     }
 
     public bool BackUpIfNeed(int maxRetainedFileCount, int backupIntervalMinutes, DateTime? overrideCurrentDateTime = null)

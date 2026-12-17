@@ -1485,8 +1485,31 @@
     <value>无法解析“{0}”（已备份至“{1}”）。为防止丢失手动配置的模组条目，本次推送已中止。</value>
   </data>
   <data name="PushPartialFailureMessage" xml:space="preserve">
-    <value>推送已完成但存在错误：成功链接 {0} 个文件（共 {1}），{2} 个失败：
+    <value>推送部分完成。已链接 {0} 个文件（共 {1}），跳过 {2} 项。
 {3}</value>
+  </data>
+  <data name="PushCleared" xml:space="preserve">
+    <value>已全部停用，已清除 FireAxe 管理的链接。</value>
+  </data>
+  <data name="PushNotReady" xml:space="preserve">
+    <value>启用的 {0} 个模组均未就绪，已跳过推送。原有链接和 addonlist.txt 已保留。
+{1}</value>
+  </data>
+  <data name="PushSkipMissingFile" xml:space="preserve">
+    <value>VPK 文件缺失或无法访问。</value>
+  </data>
+  <data name="PushSkipUnresolvedReference" xml:space="preserve">
+    <value>引用未指向可用的 VPK 模组。</value>
+  </data>
+  <data name="PushSkipPendingDeletion" xml:space="preserve">
+    <value>模组或其引用源正在等待删除。</value>
+  </data>
+  <data name="PushSkipNoCurrentVpk" xml:space="preserve">
+    <value>没有可用的 VPK，请检查下载状态。</value>
+  </data>
+  <data name="PushRecoveryPaused" xml:space="preserve">
+    <value>推送已暂停。无法确认上次推送的状态或安全完成恢复。启动游戏前请检查 addonlist.txt、addons 目录和日志。请保留临时文件及以下恢复清单。
+{0}</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
