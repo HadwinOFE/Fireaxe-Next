@@ -1197,7 +1197,7 @@
     <value>以下条目路径不安全，已跳过：{0}</value>
   </data>
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
-    <value>以下文件解压失败：{0}</value>
+    <value>以下文件复制或解压失败：{0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
     <value>正在解压 {0}（{1}/{2}）…</value>

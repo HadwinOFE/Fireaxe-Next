@@ -1197,7 +1197,7 @@ After entering a key, select “Test API Key”. The key takes effect once the t
     <value>Skipped entries with unsafe paths: {0}</value>
   </data>
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
-    <value>These files could not be extracted: {0}</value>
+    <value>Could not copy or extract these files: {0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
     <value>Extracting {0} ({1}/{2})…</value>

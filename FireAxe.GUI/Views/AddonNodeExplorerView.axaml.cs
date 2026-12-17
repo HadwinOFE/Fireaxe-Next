@@ -1004,7 +1004,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             Notices?.RefreshPlacement();
         }
         _fileDragGeneration++;
-        if (!IsFileDropImportEnabled || ViewModel is null)
+        if (!IsFileDropImportEnabled || ViewModel is null || ViewModel.Imports.IsBlocked)
         {
             SetFileDropOverlayVisible(false);
             return;
@@ -1046,7 +1046,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         _fileDragGeneration++;
         Notices?.RefreshPlacement();
         SetFileDropOverlayVisible(false);
-        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel)
+        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel || viewModel.Imports.IsBlocked)
         {
             return;
         }
@@ -1075,12 +1075,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private static bool IsImportableFilePath(string filePath)
     {
-        var extension = Path.GetExtension(filePath);
-        return (string.Equals(extension, ".vpk", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".rar", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".7z", StringComparison.OrdinalIgnoreCase))
-            && File.Exists(filePath);
+        return AddonImportQueue.IsSupportedFile(filePath) && File.Exists(filePath);
     }
     
     private void AddonNodeExplorerView_DoubleTapped(TappedEventArgs e)
