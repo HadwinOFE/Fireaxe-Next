@@ -734,9 +734,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return false;
         }
         _leavingDirectory = true;
+        var imports = AddonNodeExplorerViewModel?.Imports;
+        using var blockImports = imports?.BlockNew();
         using var blockDeletion = _addonRoot?.Deletions.BlockNew();
         try
         {
+            if (imports != null) await imports.DrainAsync();
             // Keep the current library alive until links are committed or restored.
             if (!_pushTask.IsCompleted)
             {
@@ -772,16 +775,15 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async Task ImportAsync()
     {
-        if (_addonRoot is null)
+        if (AddonNodeExplorerViewModel is not { } explorer)
         {
             return;
         }
 
-        using var blockAutoCheck = _addonRoot.BlockAutoCheck();
-        AddonRoot.ImportResult result;
+        AddonRoot.ImportResult? result;
         try
         {
-            result = await _addonRoot.ImportAsync();
+            result = await explorer.Imports.ScanAsync();
         }
         catch (Exception ex)
         {
@@ -789,7 +791,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowImportErrorInteraction.Handle(ex);
             return;
         }
-        _addonRoot.Check();
+        if (result == null || !explorer.IsValid) return;
+        explorer.AddonRoot.Check();
         await ShowImportResultInteraction.Handle(result);
     }
 

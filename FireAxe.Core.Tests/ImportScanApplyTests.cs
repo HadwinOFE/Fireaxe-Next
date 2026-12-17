@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Xunit;
 
 namespace FireAxe.Core.Tests;
@@ -27,6 +28,253 @@ public class ImportScanApplyTests
             Path.Join(dirPath, WorkshopVpkAddon.MetaInfoFileName),
             $$"""{"PublishedFileId":{{publishedFileId}},"TimeUpdated":1,"CurrentFile":"mod.vpk"}""");
         await WriteFileAsync(Path.Join(dirPath, "mod.vpk"));
+    }
+
+    private static string CreateZip(string directory, string name, params string[] entries)
+    {
+        string path = Path.Join(directory, name);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (string entry in entries)
+        {
+            using var stream = archive.CreateEntry(entry).Open();
+            stream.WriteByte(42);
+        }
+        return path;
+    }
+
+    [Theory]
+    [InlineData(".vpk")]
+    [InlineData(".VPK")]
+    [InlineData(".Vpk")]
+    [InlineData(".vPk")]
+    public async Task VpkExtension_AllEntryPointsRegisterOnce(string extension)
+    {
+        using var source = new TempDirectory();
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        var imports = new AddonImportQueue(root);
+        string direct = Path.Join(source.Path, "direct" + extension);
+        await WriteFileAsync(direct);
+        Assert.True(AddonImportQueue.IsSupportedFile(direct));
+        Assert.False(AddonImportQueue.IsSupportedFile(direct + ".txt"));
+        string zip = CreateZip(source.Path, "mods.ZIP", "wrapper/packed" + extension, "wrapper/readme");
+
+        await WriteFileAsync(Path.Join(library.Path, "manual" + extension));
+        var drop = await imports.DropAsync(null, [direct, zip]);
+        Assert.Equal(2, drop!.Import!.SuccessCount);
+        Assert.Null(root.TryGetNodeByName("manual"));
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByName("direct"));
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("mods/packed"));
+
+        var scan = await imports.ScanAsync();
+        Assert.Equal("manual", Assert.Single(scan!.Items).Addon.Name);
+        Assert.All(root.GetDescendants().OfType<LocalVpkAddon>(), node => Assert.True(File.Exists(node.FullFilePath)));
+        Assert.Empty((await root.ImportAsync()).Items);
+        Assert.Empty((await imports.ScanAsync())!.Items);
+    }
+
+    [Fact]
+    public async Task Drop_MixedFailuresDuplicatesAndMissingNode_OnlyRegistersNewFiles()
+    {
+        using var source = new TempDirectory();
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        var imports = new AddonImportQueue(root);
+        var known = AddonNode.Create<LocalVpkAddon>(root);
+        known.Name = "restore";
+        string[] paths = new[] { "first.vpk", "blocked.vpk", "restore.vpk", "last.vpk", "bad.zip", "note.txt" }
+            .Select(name => Path.Join(source.Path, name)).ToArray();
+        foreach (string path in paths) await WriteFileAsync(path);
+        Directory.CreateDirectory(Path.Join(library.Path, "blocked.vpk"));
+        var result = await imports.DropAsync(null, [.. paths, paths[0]]);
+        Assert.Equal(["first.vpk", "last.vpk"], result!.Import!.Items.Select(item => item.RelativeFilePath));
+        Assert.Equal(["blocked.vpk"], result.FailedFileNames);
+        Assert.Equal(["first.vpk"], result.SkippedFileNames);
+        Assert.Equal(["bad.zip"], result.FailedArchiveNames);
+        Assert.Equal(1, result.IgnoredFileCount);
+        Assert.True(File.Exists(known.FullFilePath));
+        Assert.Same(known, root.TryGetNodeByName("restore"));
+        Assert.Equal(3, root.Nodes.Count);
+        Assert.Empty(Directory.EnumerateFiles(library.Path, "*.copying"));
+        await WriteFileAsync(paths[0], 16);
+        var repeated = await imports.DropAsync(null, [paths[0]]);
+        Assert.Null(repeated!.Import);
+        Assert.Equal(4, new FileInfo(Path.Join(library.Path, "first.vpk")).Length);
+        Assert.Empty((await imports.ScanAsync())!.Items);
+    }
+
+    [Fact]
+    public async Task Drop_SharedArchiveAndAddonName_ReservesFolderBeforeNamingAddon()
+    {
+        using var source = new TempDirectory();
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        string zip = CreateZip(source.Path, "pack.zip", "inside.vpk");
+        string file = Path.Join(source.Path, "pack.vpk");
+        await WriteFileAsync(file);
+        var imports = new AddonImportQueue(root);
+        var drop = await imports.DropAsync(null, [file, zip]);
+        Assert.Equal(2, drop!.Import!.SuccessCount);
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("pack/inside"));
+        var renamed = Assert.IsType<LocalVpkAddon>(root.TryGetNodeByName("pack(1)"));
+        Assert.True(File.Exists(renamed.FullFilePath));
+        Assert.Empty((await imports.ScanAsync())!.Items);
+    }
+
+    [Fact]
+    public async Task Scan_GroupNameConflict_DoesNotPreventOtherRegistrations()
+    {
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        var known = AddonNode.Create<LocalVpkAddon>(root);
+        known.Name = "Taken";
+        await WriteFileAsync(known.FullFilePath);
+        await WriteFileAsync(Path.Join(library.Path, "Taken", "one.vpk"));
+        await WriteFileAsync(Path.Join(library.Path, "OK", "two.vpk"));
+        var imports = new AddonImportQueue(root);
+        var result = await imports.ScanAsync();
+        Assert.Equal(1, result!.FailureCount);
+        Assert.Equal(1, result.SuccessCount);
+        Assert.Same(known, root.TryGetNodeByName("Taken"));
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("OK/two"));
+        Assert.Equal(2, root.Nodes.Count);
+    }
+
+    [Fact]
+    public async Task Drop_ArchiveDirectoryCreationFailureAndDuplicate_KeepSurroundingSuccesses()
+    {
+        using var source = new TempDirectory();
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        string zip = CreateZip(source.Path, "pack.zip", "one.vpk", "blocked/file.vpk", "one.vpk", "sub/two.vpk");
+        await WriteFileAsync(Path.Join(library.Path, "pack", "blocked"));
+
+        var drop = await new AddonImportQueue(root).DropAsync(null, [zip]);
+        Assert.Equal(2, drop!.Import!.SuccessCount);
+        Assert.Equal([Path.Join("pack", "blocked", "file.vpk")], drop.FailedFileNames);
+        Assert.Equal([Path.Join("pack", "one.vpk")], drop.SkippedFileNames);
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("pack/one"));
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("pack/sub/two"));
+        Assert.Equal(2, root.GetDescendants().OfType<LocalVpkAddon>().Count());
+    }
+
+    [Fact]
+    public async Task Drop_ArchiveAbortsAfterFirstMove_RegistersLandedItem()
+    {
+        using var source = new TempDirectory();
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        string zip = CreateZip(source.Path, "pack.zip", "one.vpk", "two.vpk");
+        var drop = await new AddonImportQueue(root).DropAsync(null, [zip], (_, _, _, done, _) =>
+        {
+            if (done == 1) throw new IOException("Interrupted archive");
+        });
+        Assert.Equal(["pack.zip"], drop!.FailedArchiveNames);
+        Assert.Equal(1, drop.Import!.SuccessCount);
+        Assert.IsType<LocalVpkAddon>(root.TryGetNodeByPath("pack/one"));
+        Assert.Null(root.TryGetNodeByPath("pack/two"));
+    }
+
+    [Fact]
+    public async Task Drop_StaleGroupFromAnotherLibrary_RejectsBeforeCopyAndQueueRemainsUsable()
+    {
+        using var source = new TempDirectory();
+        using var libraryA = new TempDirectory();
+        using var libraryB = new TempDirectory();
+        await using var a = CreateRoot(libraryA.Path);
+        await using var b = CreateRoot(libraryB.Path);
+        using var blockA = a.BlockAutoCheck();
+        using var blockB = b.BlockAutoCheck();
+        var groupA = AddonNode.Create<AddonGroup>(a);
+        groupA.Name = "Original";
+        var importsB = new AddonImportQueue(b);
+        string file = Path.Join(source.Path, "addon.vpk");
+        await WriteFileAsync(file);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => importsB.DropAsync(groupA, [file]));
+        Assert.Empty(Directory.EnumerateFiles(libraryA.Path, "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(libraryB.Path, "*", SearchOption.AllDirectories));
+        Assert.Empty(groupA.Children);
+        Assert.Equal(1, (await importsB.DropAsync(null, [file]))!.Import!.SuccessCount);
+        Assert.IsType<LocalVpkAddon>(Assert.Single(b.Nodes));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeaveDuringDrop_DrainsOriginalGroupAndQueuedScanBeforeSaving(bool shutdown)
+    {
+        using var source = new TempDirectory();
+        using var libraryA = new TempDirectory();
+        using var libraryB = new TempDirectory();
+        await using var a = CreateRoot(libraryA.Path);
+        await using var b = CreateRoot(libraryB.Path);
+        using var blockA = a.BlockAutoCheck();
+        using var blockB = b.BlockAutoCheck();
+        a.LoadFile();
+        var group = AddonNode.Create<AddonGroup>(a);
+        group.Name = "Target";
+        var other = AddonNode.Create<AddonGroup>(a);
+        other.Name = "Other";
+        var imports = new AddonImportQueue(a);
+        var landed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        string zip = CreateZip(source.Path, "pack.zip", "one.vpk", "two.vpk");
+        var current = group;
+        var drop = imports.DropAsync(current, [zip], (_, _, _, done, _) =>
+        {
+            if (done != 1) return;
+            landed.SetResult();
+            if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        });
+        await landed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        current = other;
+        var scan = imports.ScanAsync();
+        using (imports.BlockNew())
+        {
+            var draining = imports.DrainAsync();
+            try
+            {
+                Assert.False(draining.IsCompleted);
+                Assert.Throws<AddonNodeMoveDeniedException>(() => group.Name = "Changed");
+                Assert.Null(await imports.DropAsync(current, [zip]));
+                Assert.Null(await imports.ScanAsync(current));
+            }
+            finally
+            {
+                resume.Set();
+            }
+            await draining;
+            a.Save();
+        }
+        Assert.Equal(2, (await drop)!.Import!.SuccessCount);
+        Assert.Empty((await scan)!.Items);
+        Assert.Empty(other.Children);
+        Assert.False(imports.IsBlocked);
+        await a.DisposeAsync();
+        if (!shutdown)
+        {
+            b.LoadFile();
+            Assert.Empty((await new AddonImportQueue(b).ScanAsync())!.Items);
+            Assert.Empty(b.Nodes);
+            Assert.Empty(Directory.EnumerateFiles(libraryB.Path, "*.vpk", SearchOption.AllDirectories));
+        }
+
+        await using var reopened = CreateRoot(libraryA.Path);
+        using var blocked = reopened.BlockAutoCheck();
+        reopened.LoadFile();
+        Assert.Equal(2, reopened.GetDescendants().OfType<LocalVpkAddon>().Count());
+        foreach (string name in new[] { "one", "two" })
+        {
+            var node = Assert.IsType<LocalVpkAddon>(reopened.TryGetNodeByPath($"Target/pack/{name}"));
+            Assert.True(File.Exists(node.FullFilePath));
+        }
     }
 
     [Fact]

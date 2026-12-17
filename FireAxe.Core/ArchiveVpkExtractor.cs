@@ -144,6 +144,14 @@ public static class ArchiveVpkExtractor
         string targetDirectoryPath,
         Action<int, int>? onProgress = null,
         ArchiveVpkExtractionLimits? limits = null)
+        => ExtractVpkFilesCore(archiveFilePath, targetDirectoryPath, onProgress, limits, null);
+
+    internal static ArchiveVpkExtractionOutcome ExtractVpkFilesCore(
+        string archiveFilePath,
+        string targetDirectoryPath,
+        Action<int, int>? onProgress,
+        ArchiveVpkExtractionLimits? limits,
+        Action<string>? onExtracted)
     {
         ArgumentException.ThrowIfNullOrEmpty(archiveFilePath);
         ArgumentException.ThrowIfNullOrEmpty(targetDirectoryPath);
@@ -181,8 +189,7 @@ public static class ArchiveVpkExtractor
             }
 
             string? entryKey = entry.Key;
-            if (string.IsNullOrEmpty(entryKey)
-                || !string.Equals(Path.GetExtension(entryKey), ".vpk", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(entryKey) || !ImportScanner.IsVpk(entryKey))
             {
                 continue;
             }
@@ -249,15 +256,11 @@ public static class ArchiveVpkExtractor
                 continue;
             }
 
-            string? targetFileDirectoryPath = Path.GetDirectoryName(targetFilePath);
-            if (targetFileDirectoryPath is not null)
-            {
-                Directory.CreateDirectory(targetFileDirectoryPath);
-            }
-
-            string tempFilePath = targetFilePath + ".extracting";
+            string? tempFilePath = null;
             try
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(targetFilePath)!);
+                tempFilePath = targetFilePath + ".extracting";
                 long entryBytes = 0;
                 using (var entryStream = entry.OpenEntryStream())
                 using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -288,9 +291,11 @@ public static class ArchiveVpkExtractor
             catch (Exception ex)
             {
                 Log.Error(ex, "Exception occurred during extracting the archive entry: {EntryKey}", pendingEntry.EntryKey);
-                TryDeleteTempFile(tempFilePath);
+                if (tempFilePath != null) TryDeleteTempFile(tempFilePath);
                 outcome.FailedEntryNames.Add(relativePath);
+                continue;
             }
+            onExtracted?.Invoke(targetFilePath);
         }
 
         if (vpkEntries.Count > 0)
