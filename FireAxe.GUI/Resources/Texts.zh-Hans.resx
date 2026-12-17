@@ -1788,4 +1788,7 @@
   <data name="ProxyTestResult" xml:space="preserve">
     <value>{0} · {1} 毫秒</value>
   </data>
+  <data name="PreviewInvalid" xml:space="preserve"><value>图片损坏或格式不支持。请更换图片或重新打开视图重试。</value></data>
+  <data name="PreviewDisk" xml:space="preserve"><value>无法保存预览图。请检查磁盘空间和写入权限，再重新打开视图。</value></data>
+  <data name="PreviewNetwork" xml:space="preserve"><value>无法获取预览图。请检查网络连接，再重新打开视图重试。</value></data>
 </root>

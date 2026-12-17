@@ -6,7 +6,7 @@
              mc:Ignorable="d" d:DesignWidth="100" d:DesignHeight="100"
              x:Class="FireAxe.Views.AddonIconView"
              x:DataType="vm:AddonNodeSimpleViewModel">
-  <Panel Name="rootPanel">
+  <Panel Name="rootPanel" ToolTip.Tip="{Binding ImageError}">
     <Border
       Name="loadingPlaceholder"
       CornerRadius="8"

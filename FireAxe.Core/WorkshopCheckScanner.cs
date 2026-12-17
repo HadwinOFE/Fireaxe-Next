@@ -232,65 +232,6 @@ internal static class WorkshopCheckScanner
         // incompatible downloads just because the directory was checked.
         if (pfd is not null)
         {
-            byte[]? image = null;
-            string imageUrl = pfd.PreviewUrl;
-            bool aborted = false;
-            try
-            {
-                if (hooks.ReleaseMoveBlockAsync is not null && await hooks.ReleaseMoveBlockAsync().ConfigureAwait(false))
-                {
-                    aborted = true;
-                }
-                else if (!File.Exists(snapshot.ImageCacheFilePath))
-                {
-                    // NOTE: Only download the preview image when the local cache
-                    // file is missing. Refetching it on every check wastes
-                    // bandwidth for large libraries (DoGetImageAsync is
-                    // cache-first as well).
-                    using var lease = routes?.Acquire();
-                    image = await PublishedFileUtils.DownloadImageBytesAsync(lease?.Http ?? httpClient!, imageUrl, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Log.Warning("Workshop image failed ({Error})", NetworkFailure.Classify(ex).Reason);
-            }
-            finally
-            {
-                if (!aborted && hooks.AcquireMoveBlockAsync is not null)
-                {
-                    string? currentDirPath = await hooks.AcquireMoveBlockAsync().ConfigureAwait(false);
-                    if (currentDirPath is null)
-                    {
-                        aborted = true;
-                    }
-                    else
-                    {
-                        dirPath = currentDirPath;
-                        metaInfoPath = Path.Join(dirPath, WorkshopVpkAddon.MetaInfoFileName);
-                    }
-                }
-            }
-            if (aborted)
-            {
-                return null;
-            }
-            if (image is not null)
-            {
-                try
-                {
-                    await File.WriteAllBytesAsync(snapshot.ImageCacheFilePath, image).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during writing the image cache file: {FilePath}", snapshot.ImageCacheFilePath);
-                }
-            }
-
             bool currentFileExists = metaInfo?.CurrentFile is { } currentFile
                 && WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFile)
                 && FileSystemUtils.IsPathUnderDirectory(Path.Join(dirPath, currentFile), dirPath)

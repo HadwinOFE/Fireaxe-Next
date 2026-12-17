@@ -1788,4 +1788,7 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   <data name="ProxyTestResult" xml:space="preserve">
     <value>{0} · {1} ms</value>
   </data>
+  <data name="PreviewInvalid" xml:space="preserve"><value>Invalid or unsupported image. Replace it or reopen the view to retry.</value></data>
+  <data name="PreviewDisk" xml:space="preserve"><value>Cannot save preview. Check free space and permissions, then reopen the view.</value></data>
+  <data name="PreviewNetwork" xml:space="preserve"><value>Preview unavailable. Check the connection and reopen the view to retry.</value></data>
 </root>

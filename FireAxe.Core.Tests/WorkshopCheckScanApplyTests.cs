@@ -205,13 +205,12 @@ public class WorkshopCheckScannerTests
         using var temp = new TempDirectory();
         string dir = Path.Join(temp.Path, "Mod.workshop");
         var downloadService = new StubDownloadService(DownloadStatus.Succeeded);
-        // Preview cache present so the scan does no image HTTP.
         Directory.CreateDirectory(dir);
-        File.WriteAllBytes(Path.Join(dir, "image-cache"), [9]);
+        var handler = new StubHttpMessageHandler().Map("preview.jpg", System.Net.HttpStatusCode.OK, "unused");
 
         var outcome = await WorkshopCheckScanner.ScanAsync(
             Snapshot(dir),
-            NoHttp(),
+            new HttpClient(handler),
             downloadService,
             Hooks(new GetPublishedFileDetailsResult(Details(), GetPublishedFileDetailsResultStatus.Succeeded)),
             CancellationToken.None);
@@ -219,6 +218,7 @@ public class WorkshopCheckScannerTests
         Assert.NotNull(outcome);
         Assert.Equal(WorkshopDownloadProblemAction.CheckOnly, outcome.DownloadProblemAction);
         Assert.True(outcome.Decision!.FileMissing);
+        Assert.Equal(0, handler.Hits("preview.jpg"));
         Assert.Equal(0, downloadService.DownloadCount);
         Assert.Null(outcome.MetaInfo);
         Assert.NotNull(outcome.FreshDetails);

@@ -89,6 +89,8 @@ public class WorkshopVpkAddon : VpkAddon
             // to a dependency repair started for the new ID.
             _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
+            PreviewSource = null;
+            NotifyImageChanged();
             NotifyChanged();
 
             // An ignored version belongs to the previous published file;
@@ -160,6 +162,8 @@ public class WorkshopVpkAddon : VpkAddon
         }
     }
 
+    public string? PreviewSource { get; private set; }
+
     public PublishedFileDetails? PublishedFileDetailsCache
     {
         get
@@ -173,6 +177,12 @@ public class WorkshopVpkAddon : VpkAddon
         private set
         {
             _publishedFileDetailsCache.SetTarget(value);
+            if (value?.PreviewUrl is { } url && url != PreviewSource)
+            {
+                bool changed = PreviewSource != null || File.Exists(GetImageCacheFilePath());
+                PreviewSource = url;
+                if (changed) NotifyImageChanged();
+            }
             NotifyChanged();
         }
     }
@@ -318,6 +328,7 @@ public class WorkshopVpkAddon : VpkAddon
             if (File.Exists(imagePath))
             {
                 File.Delete(imagePath);
+                File.Delete(imagePath + ".source");
             }
         }
         catch (Exception ex)
@@ -601,7 +612,7 @@ public class WorkshopVpkAddon : VpkAddon
             try
             {
                 string imageCacheFilePath = GetImageCacheFilePath();
-                if (File.Exists(imageCacheFilePath) && TryGetLinkedImageFilePath() is null)
+                if (PreviewFiles.Matches(imageCacheFilePath, PreviewSource) && TryGetLinkedImageFilePath() is null)
                 {
                     string? extension = DetectLinkedImageExtension(imageCacheFilePath);
                     if (extension is not null)
@@ -1103,62 +1114,7 @@ public class WorkshopVpkAddon : VpkAddon
         public required IDisposable Current { get; set; }
     }
 
-    protected override async Task<byte[]?> DoGetImageAsync(CancellationToken cancellationToken)
-    {
-        byte[]? image = null;
-
-        string imageCacheFilePath = GetImageCacheFilePath();
-        try
-        {
-            var imageCacheInfo = new FileInfo(imageCacheFilePath);
-            if (imageCacheInfo.Exists)
-            {
-                if (imageCacheInfo.Length > PublishedFileUtils.MaxImageDownloadBytes)
-                {
-                    Log.Warning("Skipped reading oversized cached workshop image ({Size} bytes): {FilePath}", imageCacheInfo.Length, imageCacheFilePath);
-                }
-                else
-                {
-                    image = await File.ReadAllBytesAsync(imageCacheFilePath, cancellationToken).ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during reading the image cache file: {FilePath}", imageCacheFilePath);
-        }
-        if (image != null)
-        {
-            return image;
-        }
-
-        var publishedFileDetails = await GetPublishedFileDetailsAllowCacheAsync(cancellationToken).ConfigureAwait(false);
-        if (publishedFileDetails != null)
-        {
-            string imageUrl = publishedFileDetails.PreviewUrl;
-            using var lease = Root.ProxyGenerations?.Acquire();
-            image = await PublishedFileUtils.DownloadImageBytesAsync(lease?.Http ?? Root.HttpClient, imageUrl, cancellationToken).ConfigureAwait(false);
-            if (image != null)
-            {
-                try
-                {
-                    await File.WriteAllBytesAsync(imageCacheFilePath, image).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during writing the image cache file: {FilePath}", imageCacheFilePath);
-                }
-            }
-        }
-
-        return image;
-    }
-
-    private string GetImageCacheFilePath()
+    public string GetImageCacheFilePath()
     {
         return Path.Join(Root.CacheDirectoryPath, GetImageCacheFileName());
     }

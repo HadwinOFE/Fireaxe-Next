@@ -29,7 +29,7 @@
               <DataTemplate x:DataType="vm:WorkshopDependencyViewModel+Row">
                 <Grid ColumnDefinitions="Auto,52,*,Auto" RowDefinitions="Auto,Auto" Margin="12,10" ColumnSpacing="10">
                   <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center"/>
-                  <Border Grid.Column="1" Height="52" CornerRadius="6" Background="{DynamicResource color_surface_3}" ClipToBounds="True">
+                  <Border Grid.Column="1" Height="52" ToolTip.Tip="{Binding ImageError}" CornerRadius="6" Background="{DynamicResource color_surface_3}" ClipToBounds="True">
                     <Image Source="{Binding Image}" Stretch="UniformToFill"/>
                   </Border>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">

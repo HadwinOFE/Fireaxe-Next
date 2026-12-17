@@ -14,7 +14,6 @@ public static class PublishedFileUtils
     private static readonly Regex s_publishedFileIdLinkRegex = new(@"steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/\?.*id=(\d+)");
 
     public const int MaxDetailsBatchSize = 50;
-    public const int MaxImageDownloadBytes = 32 * 1024 * 1024;
     private const int WorkshopPageProbeMaxBytes = 64 * 1024;
 
     private static readonly SemaphoreSlim s_steamApiGate = new(4, 4);
@@ -489,67 +488,6 @@ public static class PublishedFileUtils
         finally
         {
             s_workshopPageGate.Release();
-        }
-    }
-
-    public static async Task<byte[]?> DownloadImageBytesAsync(
-        HttpClient httpClient,
-        string? imageUrl,
-        CancellationToken cancellationToken,
-        int maxBytes = MaxImageDownloadBytes)
-    {
-        if (string.IsNullOrWhiteSpace(imageUrl)
-            || !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var response = await httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-            long? contentLength = response.Content.Headers.ContentLength;
-            if (contentLength is > 0 && contentLength.Value > maxBytes)
-            {
-                Log.Warning("Skipped downloading oversized image ({ContentLength} bytes > {MaxBytes} bytes)", contentLength.Value, maxBytes);
-                return null;
-            }
-
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var ms = contentLength is > 0 && contentLength.Value <= maxBytes
-                ? new MemoryStream((int)contentLength.Value)
-                : new MemoryStream();
-            var buffer = new byte[16 * 1024];
-            long totalRead = 0;
-            while (true)
-            {
-                int read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
-                totalRead += read;
-                if (totalRead > maxBytes)
-                {
-                    Log.Warning("Aborted downloading oversized image (exceeded {MaxBytes} bytes)", maxBytes);
-                    return null;
-                }
-                ms.Write(buffer, 0, read);
-            }
-            return ms.ToArray();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Log.Warning("Image download failed ({Error})", NetworkFailure.Classify(ex).Reason);
-            return null;
         }
     }
 

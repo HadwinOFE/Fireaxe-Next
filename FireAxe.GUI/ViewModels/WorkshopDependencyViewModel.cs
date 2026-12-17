@@ -3,7 +3,6 @@ using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
@@ -132,12 +131,19 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
             await gate.WaitAsync(token);
             try
             {
-                using var lease = _root.ProxyGenerations!.Acquire();
-                var bytes = await PublishedFileUtils.DownloadImageBytesAsync(lease.Http, row.Entry.Item.Details.PreviewUrl, token, 2 * 1024 * 1024);
-                if (bytes is not null && !token.IsCancellationRequested)
-                    row.Image = Bitmap.DecodeToWidth(new MemoryStream(bytes), 96);
+                row.ImageError = null;
+                var bitmap = await PreviewLoader.RemoteAsync(_root, row.Entry.Item.Details.PreviewUrl, null, 96, token);
+                if (token.IsCancellationRequested) bitmap.Dispose();
+                else
+                {
+                    row.Image?.Dispose();
+                    row.Image = bitmap;
+                }
             }
-            catch (Exception) { /* Preview failures must not prevent selection. */ }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested) row.ImageError = PreviewLoader.Error(ex);
+            }
             finally { gate.Release(); }
         }));
     }
@@ -151,6 +157,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         public bool CanSelect => !main && entry.Item.Available;
         public bool Multiple => Matches.Count > 1;
         public IReadOnlyList<WorkshopVpkAddon> Matches => entry.Matches;
+        public string? ImageError { get; set => this.RaiseAndSetIfChanged(ref field, value); }
         public Bitmap? Image { get; set => this.RaiseAndSetIfChanged(ref field, value); }
 
         public WorkshopVpkAddon? Existing
