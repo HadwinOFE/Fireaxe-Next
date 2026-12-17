@@ -53,6 +53,7 @@ internal static class RouteDiagnosticsCli
                     ProxyMode.Direct,
                     directProvider,
                     options.SampleIds,
+                    options.IncludeThirdParty,
                     cts.Token).GetAwaiter().GetResult());
             }
 
@@ -80,6 +81,7 @@ internal static class RouteDiagnosticsCli
                     options.ProxyProfileMode,
                     proxyProvider,
                     options.SampleIds,
+                    options.IncludeThirdParty,
                     cts.Token).GetAwaiter().GetResult());
             }
 
@@ -142,6 +144,7 @@ internal static class RouteDiagnosticsCli
                                        指定自定义 HTTP 代理地址（自动启用 custom；勿带用户名密码）
                                        如需代理认证，请通过环境变量 FIREAXE_DIAG_PROXY_USER /
                                        FIREAXE_DIAG_PROXY_PASS 传入，不会写入日志或报告
+              --include-thirdparty     同时附带对比测试可选第三方元数据源（默认关闭）
               --out <文件路径>         将脱敏后的 Markdown 报告额外写入指定文件
               --help, -h               显示本帮助并退出
             """);

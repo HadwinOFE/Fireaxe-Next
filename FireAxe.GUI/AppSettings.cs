@@ -58,6 +58,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _isWorkshopUpdatePromptEnabled = true;
     private string? _suppressedUpdateRequestVersion = null;
     private bool _isAutoDetectWorkshopItemLinkInClipboard = true;
+    private bool _isThirdPartyWorkshopMetadataEnabled = false;
     private bool _isAutoRedownload = false;
     private bool _isCheckPrereleaseUpdateEnabled = false;
 
@@ -412,6 +413,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _isAutoDetectWorkshopItemLinkInClipboard, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsThirdPartyWorkshopMetadataEnabled
+    {
+        get => _isThirdPartyWorkshopMetadataEnabled;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isThirdPartyWorkshopMetadataEnabled, value))
             {
                 RequestSave = true;
             }

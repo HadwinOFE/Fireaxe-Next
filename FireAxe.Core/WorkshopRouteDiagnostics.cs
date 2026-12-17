@@ -11,7 +11,8 @@ public enum RouteProbeStage
     SteamApi,
     WorkshopPage,
     PreviewCdn,
-    VpkCdn
+    VpkCdn,
+    ThirdPartyApi
 }
 
 public enum RouteProbeOutcomeKind
@@ -42,7 +43,8 @@ public sealed record WorkshopItemRouteResult(
     StageProbeResult SteamApi,
     StageProbeResult WorkshopPage,
     StageProbeResult PreviewCdn,
-    StageProbeResult VpkCdn)
+    StageProbeResult VpkCdn,
+    StageProbeResult? ThirdPartyApi = null)
 {
     public StageProbeResult GetStage(RouteProbeStage stage) => stage switch
     {
@@ -50,6 +52,7 @@ public sealed record WorkshopItemRouteResult(
         RouteProbeStage.WorkshopPage => WorkshopPage,
         RouteProbeStage.PreviewCdn => PreviewCdn,
         RouteProbeStage.VpkCdn => VpkCdn,
+        RouteProbeStage.ThirdPartyApi => ThirdPartyApi ?? new StageProbeResult(RouteProbeStage.ThirdPartyApi, RouteProbeOutcomeKind.Skipped, 0),
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null)
     };
 }
@@ -71,7 +74,8 @@ public sealed record RouteDiagnosticsCliOptions(
     Uri? CustomProxyEndpoint,
     string? IspLabel,
     IReadOnlyList<ulong> SampleIds,
-    string? OutputPath);
+    string? OutputPath,
+    bool IncludeThirdParty = false);
 
 public static class RouteDiagnosticsCliParser
 {
@@ -92,6 +96,7 @@ public static class RouteDiagnosticsCliParser
         string? ispLabel = null;
         IReadOnlyList<ulong> sampleIds = WorkshopRouteDiagnostics.DefaultSampleIds;
         string? outputPath = null;
+        bool includeThirdParty = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -100,6 +105,11 @@ public static class RouteDiagnosticsCliParser
             {
                 showHelp = true;
                 return true;
+            }
+            if (string.Equals(arg, "--include-thirdparty", StringComparison.OrdinalIgnoreCase))
+            {
+                includeThirdParty = true;
+                continue;
             }
 
             if (!TryReadOptionValue(args, ref i, arg, out string? value, out error))
@@ -207,7 +217,8 @@ public static class RouteDiagnosticsCliParser
             customProxyEndpoint,
             ispLabel,
             sampleIds,
-            outputPath);
+            outputPath,
+            includeThirdParty);
         return true;
     }
 
@@ -275,11 +286,20 @@ public static class WorkshopRouteDiagnostics
             || uri.Host.Equals("steamuserimages-a.akamaihd.net", StringComparison.OrdinalIgnoreCase)
             || uri.Host.EndsWith(".steamstatic.com", StringComparison.OrdinalIgnoreCase));
 
-    public static async Task<RouteProfileResult> RunProfileAsync(
+    public static Task<RouteProfileResult> RunProfileAsync(
         string label,
         ProxyMode mode,
         IProxyGenerationProvider provider,
         IReadOnlyList<ulong>? sampleIds = null,
+        CancellationToken ct = default)
+        => RunProfileAsync(label, mode, provider, sampleIds, includeThirdParty: false, ct);
+
+    public static async Task<RouteProfileResult> RunProfileAsync(
+        string label,
+        ProxyMode mode,
+        IProxyGenerationProvider provider,
+        IReadOnlyList<ulong>? sampleIds,
+        bool includeThirdParty,
         CancellationToken ct = default)
     {
         using var transport = new DownloaderTransport(new());
@@ -293,7 +313,9 @@ public static class WorkshopRouteDiagnostics
             id => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}",
             IsSteamPreviewImage,
             ConnectionDiagnostics.IsSteamFile,
-            ct).ConfigureAwait(false);
+            ct,
+            includeThirdParty,
+            SteamWorkshopDownloaderMetadataSource.DefaultEndpoint).ConfigureAwait(false);
     }
 
     internal static async Task<RouteProfileResult> RunProfileAsync(
@@ -306,7 +328,9 @@ public static class WorkshopRouteDiagnostics
         Func<ulong, string> workshopPageUrlFactory,
         Func<Uri, bool> previewPolicy,
         Func<Uri, bool> vpkPolicy,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool includeThirdParty = false,
+        string? thirdPartyEndpoint = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentNullException.ThrowIfNull(provider);
@@ -325,6 +349,8 @@ public static class WorkshopRouteDiagnostics
                 workshopPageUrlFactory(id),
                 previewPolicy,
                 vpkPolicy,
+                includeThirdParty,
+                thirdPartyEndpoint ?? SteamWorkshopDownloaderMetadataSource.DefaultEndpoint,
                 ct).ConfigureAwait(false);
             items.Add(itemResult);
         }
@@ -339,6 +365,8 @@ public static class WorkshopRouteDiagnostics
         string workshopPageUrl,
         Func<Uri, bool> previewPolicy,
         Func<Uri, bool> vpkPolicy,
+        bool includeThirdParty,
+        string thirdPartyEndpoint,
         CancellationToken ct)
     {
         using var lease = provider.Acquire();
@@ -357,7 +385,11 @@ public static class WorkshopRouteDiagnostics
             ? new StageProbeResult(RouteProbeStage.VpkCdn, RouteProbeOutcomeKind.Skipped, 0)
             : await ProbeVpkCdnAsync(fileUrlRaw, lease, transport, vpkPolicy, ct).ConfigureAwait(false);
 
-        return new WorkshopItemRouteResult(publishedFileId, steamResult, pageResult, previewResult, vpkResult);
+        StageProbeResult? thirdPartyResult = includeThirdParty
+            ? await ProbeThirdPartyApiAsync(publishedFileId, lease, thirdPartyEndpoint, previewPolicy, ct).ConfigureAwait(false)
+            : null;
+
+        return new WorkshopItemRouteResult(publishedFileId, steamResult, pageResult, previewResult, vpkResult, thirdPartyResult);
     }
 
     private static async Task<(StageProbeResult Result, string? PreviewUrl, string? FileUrl)> ProbeSteamApiAsync(
@@ -535,6 +567,49 @@ public static class WorkshopRouteDiagnostics
         }
     }
 
+    private static async Task<StageProbeResult> ProbeThirdPartyApiAsync(
+        ulong publishedFileId,
+        IProxyLease lease,
+        string thirdPartyEndpoint,
+        Func<Uri, bool> previewPolicy,
+        CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(SteamApiBudget);
+        var token = timeout.Token;
+        try
+        {
+            string payload = string.Create(CultureInfo.InvariantCulture, $"[{publishedFileId}]");
+            using var request = new HttpRequestMessage(HttpMethod.Post, thirdPartyEndpoint)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+            using var response = await lease.Http.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+            {
+                return new(RouteProbeStage.ThirdPartyApi, RouteProbeOutcomeKind.Failed, clock.ElapsedMilliseconds, NetworkError.ProxyAuthentication, response.StatusCode);
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                return new(RouteProbeStage.ThirdPartyApi, RouteProbeOutcomeKind.Failed, clock.ElapsedMilliseconds, NetworkError.Service, response.StatusCode);
+            }
+
+            string jsonText = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            var parsed = SteamWorkshopDownloaderMetadataSource.ParseResponse(jsonText, publishedFileId, previewPolicy);
+            if (parsed.Status != OptionalMetadataFetchStatus.Succeeded)
+            {
+                return new(RouteProbeStage.ThirdPartyApi, RouteProbeOutcomeKind.Failed, clock.ElapsedMilliseconds, parsed.Error ?? NetworkError.InvalidContent);
+            }
+
+            return new(RouteProbeStage.ThirdPartyApi, RouteProbeOutcomeKind.Succeeded, clock.ElapsedMilliseconds, BytesRead: Encoding.UTF8.GetByteCount(jsonText));
+        }
+        catch (Exception ex)
+        {
+            return ClassifyFailure(RouteProbeStage.ThirdPartyApi, ex, clock.ElapsedMilliseconds, timeout.IsCancellationRequested, ct);
+        }
+    }
+
     private static async Task<(byte[] Buffer, int TotalRead)> ReadUpToAsync(Stream stream, int maxBytes, CancellationToken ct)
     {
         var buffer = new byte[maxBytes];
@@ -595,13 +670,21 @@ public static class WorkshopRouteDiagnostics
         sb.AppendLine("| 路线 | 阶段 | 成功 / 总数 | 跳过 | P50 耗时 (ms) | 平均耗时 (ms) | 失败原因分布 |");
         sb.AppendLine("|---|---|---:|---:|---:|---:|---|");
 
-        RouteProbeStage[] stages =
-        [
-            RouteProbeStage.SteamApi,
-            RouteProbeStage.WorkshopPage,
-            RouteProbeStage.PreviewCdn,
-            RouteProbeStage.VpkCdn
-        ];
+        bool hasThirdParty = report.Profiles.Any(p => p.Items.Any(i => i.ThirdPartyApi is not null));
+        RouteProbeStage[] stages = hasThirdParty
+            ? [
+                RouteProbeStage.SteamApi,
+                RouteProbeStage.WorkshopPage,
+                RouteProbeStage.PreviewCdn,
+                RouteProbeStage.VpkCdn,
+                RouteProbeStage.ThirdPartyApi
+              ]
+            : [
+                RouteProbeStage.SteamApi,
+                RouteProbeStage.WorkshopPage,
+                RouteProbeStage.PreviewCdn,
+                RouteProbeStage.VpkCdn
+              ];
 
         foreach (var profile in report.Profiles)
         {
@@ -644,15 +727,20 @@ public static class WorkshopRouteDiagnostics
         sb.AppendLine();
         sb.AppendLine("## 三、逐项探测明细");
         sb.AppendLine();
-        sb.AppendLine("| 路线 | 工坊 ID | Steam API | 工坊网页 | 封面 CDN | VPK CDN (64 KiB) |");
-        sb.AppendLine("|---|---|---|---|---|---|");
+        sb.AppendLine(hasThirdParty
+            ? "| 路线 | 工坊 ID | Steam API | 工坊网页 | 封面 CDN | VPK CDN (64 KiB) | 第三方 API |"
+            : "| 路线 | 工坊 ID | Steam API | 工坊网页 | 封面 CDN | VPK CDN (64 KiB) |");
+        sb.AppendLine(hasThirdParty
+            ? "|---|---|---|---|---|---|---|"
+            : "|---|---|---|---|---|---|");
 
         foreach (var profile in report.Profiles)
         {
             foreach (var item in profile.Items)
             {
-                sb.AppendLine(
-                    $"| {profile.Label} | `{item.PublishedFileId}` | {FormatCell(item.SteamApi)} | {FormatCell(item.WorkshopPage)} | {FormatCell(item.PreviewCdn)} | {FormatCell(item.VpkCdn)} |");
+                sb.AppendLine(hasThirdParty
+                    ? $"| {profile.Label} | `{item.PublishedFileId}` | {FormatCell(item.SteamApi)} | {FormatCell(item.WorkshopPage)} | {FormatCell(item.PreviewCdn)} | {FormatCell(item.VpkCdn)} | {FormatCell(item.GetStage(RouteProbeStage.ThirdPartyApi))} |"
+                    : $"| {profile.Label} | `{item.PublishedFileId}` | {FormatCell(item.SteamApi)} | {FormatCell(item.WorkshopPage)} | {FormatCell(item.PreviewCdn)} | {FormatCell(item.VpkCdn)} |");
             }
         }
 
@@ -704,6 +792,7 @@ public static class WorkshopRouteDiagnostics
         RouteProbeStage.WorkshopPage => "工坊网页",
         RouteProbeStage.PreviewCdn => "封面 CDN",
         RouteProbeStage.VpkCdn => "VPK CDN",
+        RouteProbeStage.ThirdPartyApi => "第三方 API",
         _ => stage.ToString()
     };
 

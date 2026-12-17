@@ -243,6 +243,20 @@
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
+
+          <!--optional third-party display metadata source-->
+          <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
+            AutomationProperties.HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsThirdPartyWorkshopMetadataEnabled}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
+                                   HelpTitle="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelpTitle}"
+                                   HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
         </u:FormGroup>
 
         <!--download-->

@@ -4466,5 +4466,65 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("WorkshopFailure_PreviewCdn", resourceCulture);
             }
         }
+
+        public static string ThirdPartyWorkshopMetadata {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadata", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataHelpTitle {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataHelpTitle", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataHelp {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataHelp", resourceCulture);
+            }
+        }
+
+        public static string FetchThirdPartyWorkshopMetadata {
+            get {
+                return ResourceManager.GetString("FetchThirdPartyWorkshopMetadata", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataFetching {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataFetching", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataLoaded {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataLoaded", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataUnavailable {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataUnavailable", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataFailed {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataFailed", resourceCulture);
+            }
+        }
+
+        public static string ThirdPartyWorkshopMetadataSourceNotice {
+            get {
+                return ResourceManager.GetString("ThirdPartyWorkshopMetadataSourceNotice", resourceCulture);
+            }
+        }
+
+        public static string CreatorIdColon {
+            get {
+                return ResourceManager.GetString("CreatorIdColon", resourceCulture);
+            }
+        }
     }
 }

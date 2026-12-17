@@ -1,4 +1,6 @@
-﻿using FireAxe.Resources;
+﻿using Avalonia;
+using FireAxe.Resources;
+using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
 using System;
 using System.Collections.Specialized;
@@ -20,6 +22,20 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
     private bool _hasPendingDownload = false;
 
+    private static readonly IOptionalWorkshopMetadataSource s_optionalMetadataSource = new SteamWorkshopDownloaderMetadataSource();
+
+    private OptionalWorkshopMetadata? _optionalMetadata = null;
+
+    private CancellationTokenSource? _thirdPartyCts = null;
+
+    private bool _isFetchingThirdPartyMetadata = false;
+
+    private string _thirdPartyMetadataStatusText = "";
+
+    private bool _isThirdPartySettingEnabled = false;
+
+    private bool _hasOfficialInvalidProblem = false;
+
     private readonly ObservableAsPropertyHelper<string> _displayItemId;
 
     private readonly ObservableAsPropertyHelper<string> _workshopTagsString;
@@ -37,17 +53,22 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             })
             .ToProperty(this, nameof(DisplayItemId));
 
-        _workshopTagsString = this.WhenAnyValue(x => x.PublishedFileDetails)
-            .Select(details =>
+        _workshopTagsString = this.WhenAnyValue(x => x.PublishedFileDetails, x => x.OptionalMetadata)
+            .Select(pair =>
             {
+                var (details, optional) = pair;
                 var tags = details?.Tags?.Where(tagObj => tagObj is not null).Select(tagObj => tagObj!.Tag);
-                if (tags is null)
+                if (tags is not null)
                 {
-                    return "";
+                    return string.Join(", ", tags);
                 }
-                return string.Join(", ", tags);
+                return optional is { Tags.Count: > 0 } ? string.Join(", ", optional.Tags) : "";
             })
             .ToProperty(this, nameof(WorkshopTagsString));
+
+        FetchThirdPartyMetadataCommand = ReactiveCommand.CreateFromTask(
+            FetchThirdPartyMetadataAsync,
+            this.WhenAnyValue(x => x.CanFetchThirdPartyMetadata));
 
         CheckDependenciesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -266,7 +287,158 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     public PublishedFileDetails? PublishedFileDetails
     {
         get => _publishedFileDetails;
-        private set => this.RaiseAndSetIfChanged(ref _publishedFileDetails, value);
+        private set
+        {
+            var previous = _publishedFileDetails;
+            this.RaiseAndSetIfChanged(ref _publishedFileDetails, value);
+            if (!ReferenceEquals(previous, _publishedFileDetails))
+            {
+                RaiseOptionalMetadataDisplayChanged();
+            }
+        }
+    }
+
+    public OptionalWorkshopMetadata? OptionalMetadata
+    {
+        get => _optionalMetadata;
+        private set
+        {
+            var previous = _optionalMetadata;
+            this.RaiseAndSetIfChanged(ref _optionalMetadata, value);
+            if (!ReferenceEquals(previous, _optionalMetadata))
+            {
+                RaiseOptionalMetadataDisplayChanged();
+            }
+        }
+    }
+
+    public bool IsThirdPartyMetadataVisible => _isThirdPartySettingEnabled && Addon?.PublishedFileId is not null;
+
+    public bool CanFetchThirdPartyMetadata => IsThirdPartyMetadataVisible && !_isFetchingThirdPartyMetadata && !_hasOfficialInvalidProblem;
+
+    public bool IsFetchingThirdPartyMetadata
+    {
+        get => _isFetchingThirdPartyMetadata;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _isFetchingThirdPartyMetadata, value);
+            this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
+        }
+    }
+
+    public string ThirdPartyMetadataStatusText
+    {
+        get => _thirdPartyMetadataStatusText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _thirdPartyMetadataStatusText, value ?? "");
+            this.RaisePropertyChanged(nameof(HasThirdPartyMetadataStatus));
+        }
+    }
+
+    public bool HasThirdPartyMetadataStatus => _thirdPartyMetadataStatusText.Length > 0;
+
+    public bool IsShowingThirdPartyMetadata => _optionalMetadata is not null && _publishedFileDetails is null;
+
+    public string DisplayWorkshopTitle => !string.IsNullOrEmpty(_publishedFileDetails?.Title)
+        ? _publishedFileDetails.Title
+        : _optionalMetadata?.Title ?? "";
+
+    public string DisplayWorkshopDescription => !string.IsNullOrEmpty(_publishedFileDetails?.Description)
+        ? _publishedFileDetails.Description
+        : _optionalMetadata?.Description ?? "";
+
+    public string DisplayWorkshopAuthor => _publishedFileDetails is null ? _optionalMetadata?.CreatorId ?? "" : "";
+
+    public bool HasDisplayWorkshopAuthor => DisplayWorkshopAuthor.Length > 0;
+
+    public ReactiveCommand<RxVoid, RxVoid> FetchThirdPartyMetadataCommand { get; }
+
+    private void RaiseOptionalMetadataDisplayChanged()
+    {
+        this.RaisePropertyChanged(nameof(IsShowingThirdPartyMetadata));
+        this.RaisePropertyChanged(nameof(DisplayWorkshopTitle));
+        this.RaisePropertyChanged(nameof(DisplayWorkshopDescription));
+        this.RaisePropertyChanged(nameof(DisplayWorkshopAuthor));
+        this.RaisePropertyChanged(nameof(HasDisplayWorkshopAuthor));
+    }
+
+    private static AppSettings? TryGetAppSettings()
+    {
+        if (Application.Current is App app)
+        {
+            try
+            {
+                return app.Services.GetService<AppSettings>();
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private async System.Threading.Tasks.Task FetchThirdPartyMetadataAsync()
+    {
+        var addon = Addon;
+        if (addon?.PublishedFileId is not { } id) return;
+        bool enabled = TryGetAppSettings()?.IsThirdPartyWorkshopMetadataEnabled == true;
+        bool invalid = addon.Problems.OfType<InvalidPublishedFileIdProblem>().Any();
+        var routes = addon.Root.ProxyGenerations;
+        if (!enabled || invalid || routes is null) return;
+
+        _thirdPartyCts?.Cancel();
+        _thirdPartyCts?.Dispose();
+        using var cts = new CancellationTokenSource();
+        _thirdPartyCts = cts;
+        IsFetchingThirdPartyMetadata = true;
+        ThirdPartyMetadataStatusText = Texts.ThirdPartyWorkshopMetadataFetching;
+        var parent = addon.Group;
+
+        try
+        {
+            var result = await s_optionalMetadataSource.FetchDisplayMetadataAsync(
+                id,
+                isEnabled: true,
+                officialConfirmedInvalidOrRestricted: false,
+                routes,
+                cts.Token);
+
+            if (_thirdPartyCts != cts || Addon != addon || !addon.IsValid || addon.PublishedFileId != id || addon.Group != parent)
+            {
+                return;
+            }
+
+            switch (result.Status)
+            {
+                case OptionalMetadataFetchStatus.Succeeded when result.Metadata is { } meta:
+                    OptionalMetadata = meta;
+                    addon.TrySetOptionalDisplayPreviewSource(meta.ValidatedSteamPreviewUrl);
+                    ThirdPartyMetadataStatusText = Texts.ThirdPartyWorkshopMetadataLoaded;
+                    break;
+                case OptionalMetadataFetchStatus.BypassBlocked:
+                case OptionalMetadataFetchStatus.NotFoundOrRestricted:
+                    ThirdPartyMetadataStatusText = Texts.ThirdPartyWorkshopMetadataUnavailable;
+                    break;
+                case OptionalMetadataFetchStatus.Cancelled:
+                case OptionalMetadataFetchStatus.Disabled:
+                    ThirdPartyMetadataStatusText = "";
+                    break;
+                default:
+                    ThirdPartyMetadataStatusText = Texts.ThirdPartyWorkshopMetadataFailed.FormatNoThrow(
+                        ProxyDraft.Explain(result.Error ?? NetworkError.Network, result.HttpStatus));
+                    break;
+            }
+        }
+        finally
+        {
+            if (_thirdPartyCts == cts)
+            {
+                _thirdPartyCts = null;
+                IsFetchingThirdPartyMetadata = false;
+            }
+        }
     }
 
     public ReactiveCommand<RxVoid, RxVoid> ApplyTagsFromWorkshopCommand { get; }
@@ -310,17 +482,49 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         base.OnNewAddon(addon0, disposables);
 
         var addon = (WorkshopVpkAddon)addon0;
+        _thirdPartyCts?.Cancel();
+        _thirdPartyCts?.Dispose();
+        _thirdPartyCts = null;
+        OptionalMetadata = null;
+        ThirdPartyMetadataStatusText = "";
+
+        if (TryGetAppSettings() is { } appSettings)
+        {
+            appSettings.WhenAnyValue(x => x.IsThirdPartyWorkshopMetadataEnabled)
+                .Subscribe(enabled =>
+                {
+                    _isThirdPartySettingEnabled = enabled;
+                    this.RaisePropertyChanged(nameof(IsThirdPartyMetadataVisible));
+                    this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
+                })
+                .DisposeWith(disposables);
+        }
+        else
+        {
+            _isThirdPartySettingEnabled = false;
+            this.RaisePropertyChanged(nameof(IsThirdPartyMetadataVisible));
+            this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
+        }
 
         addon.WhenAnyValue(x => x.PublishedFileId)
-            .Subscribe(_ => this.RaisePropertyChanged(nameof(ItemId)))
+            .Subscribe(_ =>
+            {
+                this.RaisePropertyChanged(nameof(ItemId));
+                OptionalMetadata = null;
+                ThirdPartyMetadataStatusText = "";
+                this.RaisePropertyChanged(nameof(IsThirdPartyMetadataVisible));
+                this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
+            })
             .DisposeWith(disposables);
 
-        void UpdateHasPendingDownload()
+        void UpdateProblemDerivedState()
         {
             HasPendingDownload = addon.CanRequestUpdate();
+            _hasOfficialInvalidProblem = addon.Problems.OfType<InvalidPublishedFileIdProblem>().Any();
+            this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
         }
         addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem)
-            .Subscribe(_ => UpdateHasPendingDownload())
+            .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
         // NOTE: Problems is a ReadOnlyObservableCollection, whose
         // CollectionChanged event is only accessible through the
@@ -328,7 +532,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                 handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged += handler,
                 handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged -= handler)
-            .Subscribe(_ => UpdateHasPendingDownload())
+            .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
 
         addon.WhenAnyValue(x => x.DownloadItem)
@@ -354,11 +558,19 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     protected override void OnNullAddon()
     {
         _review?.Cancel();
+        _thirdPartyCts?.Cancel();
+        _thirdPartyCts?.Dispose();
+        _thirdPartyCts = null;
         base.OnNullAddon();
 
         this.RaisePropertyChanged(nameof(ItemId));
         DownloadItemViewModel = null;
         HasPendingDownload = false;
+        OptionalMetadata = null;
+        ThirdPartyMetadataStatusText = "";
+        _hasOfficialInvalidProblem = false;
+        this.RaisePropertyChanged(nameof(IsThirdPartyMetadataVisible));
+        this.RaisePropertyChanged(nameof(CanFetchThirdPartyMetadata));
     }
 
     protected override void OnRefresh(CancellationToken cancellationToken)
@@ -400,5 +612,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         base.OnClearCaches();
 
         PublishedFileDetails = null;
+        OptionalMetadata = null;
+        ThirdPartyMetadataStatusText = "";
     }
 }

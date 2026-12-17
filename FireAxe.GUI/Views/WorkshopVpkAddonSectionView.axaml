@@ -52,6 +52,15 @@
             Content="{x:Static r:Texts.DownloadUpdateNow}"
             Command="{Binding DownloadCommand}"
             IsVisible="{Binding HasPendingDownload}"/>
+          <Border
+            Classes="ActionDivider"
+            IsVisible="{Binding IsThirdPartyMetadataVisible}"/>
+          <Button
+            Classes="GroupedAction"
+            Tag="{StaticResource icon_sync}"
+            Content="{x:Static r:Texts.FetchThirdPartyWorkshopMetadata}"
+            Command="{Binding FetchThirdPartyMetadataCommand}"
+            IsVisible="{Binding IsThirdPartyMetadataVisible}"/>
           <Border Classes="ActionDivider"/>
           <Button
             Classes="GroupedAction"
@@ -67,6 +76,11 @@
             Command="{Binding ConvertToLocalCommand}"/>
         </StackPanel>
       </Border>
+      <TextBlock
+        Classes="Caption"
+        Text="{Binding ThirdPartyMetadataStatusText}"
+        TextWrapping="Wrap"
+        IsVisible="{Binding HasThirdPartyMetadataStatus}"/>
     </StackPanel>
 
     <!--item id-->
@@ -107,11 +121,21 @@
       Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
       RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto"
       ColumnDefinitions="Auto, *">
-      <TextBlock
+      <StackPanel
         Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
-        Classes="Heading2"
-        Text="{x:Static r:Texts.PublishedFileDetails}"
-        Margin="0, 5, 0, 5"/>
+        Orientation="Vertical"
+        Margin="0, 5, 0, 5"
+        Spacing="4">
+        <TextBlock
+          Classes="Heading2"
+          Text="{x:Static r:Texts.PublishedFileDetails}"/>
+        <TextBlock
+          Classes="Caption"
+          Foreground="{DynamicResource color_text_secondary}"
+          Text="{x:Static r:Texts.ThirdPartyWorkshopMetadataSourceNotice}"
+          TextWrapping="Wrap"
+          IsVisible="{Binding IsShowingThirdPartyMetadata}"/>
+      </StackPanel>
 
       <SelectableTextBlock
         Grid.Row="1" Grid.Column="0"
@@ -120,7 +144,7 @@
       <SelectableTextBlock
         Grid.Row="1" Grid.Column="1"
         Classes="PropertyValue"
-        Text="{Binding PublishedFileDetails.Title}"/>
+        Text="{Binding DisplayWorkshopTitle}"/>
       
       <SelectableTextBlock
         Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
@@ -133,16 +157,33 @@
         Margin="0, 2, 0, 6"
         TextWrapping="Wrap"/>
 
-      <SelectableTextBlock
+      <StackPanel
         Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
-        Classes="PropertyName"
-        Text="{x:Static r:Texts.DescriptionColon}"/>
-      <SelectableTextBlock
+        Orientation="Horizontal"
+        Spacing="6"
+        Margin="0, 0, 0, 4"
+        IsVisible="{Binding HasDisplayWorkshopAuthor}">
+        <SelectableTextBlock
+          Classes="PropertyName"
+          Text="{x:Static r:Texts.CreatorIdColon}"/>
+        <SelectableTextBlock
+          Classes="PropertyValue"
+          Text="{Binding DisplayWorkshopAuthor}"/>
+      </StackPanel>
+
+      <StackPanel
         Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
-        Text="{Binding PublishedFileDetails.Description}"
-        Foreground="{DynamicResource color_text_secondary}"
+        Orientation="Vertical"
         Margin="0, 2, 0, 6"
-        TextWrapping="Wrap"/>
+        Spacing="4">
+        <SelectableTextBlock
+          Classes="PropertyName"
+          Text="{x:Static r:Texts.DescriptionColon}"/>
+        <SelectableTextBlock
+          Text="{Binding DisplayWorkshopDescription}"
+          Foreground="{DynamicResource color_text_secondary}"
+          TextWrapping="Wrap"/>
+      </StackPanel>
 
       <SelectableTextBlock
         Grid.Row="6" Grid.Column="0"
