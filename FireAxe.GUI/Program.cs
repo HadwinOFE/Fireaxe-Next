@@ -22,6 +22,11 @@ internal sealed class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], "--diagnose-routes", StringComparison.OrdinalIgnoreCase))
+        {
+            return RouteDiagnosticsCli.Run(args[1..]);
+        }
+
         try
         {
             string? restartId = args is ["--restart", var id, _] && Guid.TryParseExact(id, "N", out _)

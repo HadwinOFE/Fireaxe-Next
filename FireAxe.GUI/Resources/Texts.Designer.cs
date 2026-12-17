@@ -4442,5 +4442,29 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("RecursivePartialUndo", resourceCulture);
             }
         }
+
+        public static string WorkshopFailure_DetailsApi {
+            get {
+                return ResourceManager.GetString("WorkshopFailure_DetailsApi", resourceCulture);
+            }
+        }
+
+        public static string WorkshopFailure_WorkshopPage {
+            get {
+                return ResourceManager.GetString("WorkshopFailure_WorkshopPage", resourceCulture);
+            }
+        }
+
+        public static string WorkshopFailure_VpkCdn {
+            get {
+                return ResourceManager.GetString("WorkshopFailure_VpkCdn", resourceCulture);
+            }
+        }
+
+        public static string WorkshopFailure_PreviewCdn {
+            get {
+                return ResourceManager.GetString("WorkshopFailure_PreviewCdn", resourceCulture);
+            }
+        }
     }
 }

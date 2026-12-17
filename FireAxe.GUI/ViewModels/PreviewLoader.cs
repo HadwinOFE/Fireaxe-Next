@@ -16,14 +16,20 @@ internal static class PreviewLoader
 
     internal static string Error(Exception error)
     {
-        string key = error switch
+        if (error is InvalidDataException)
         {
-            InvalidDataException => "PreviewInvalid",
-            UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) }
-                => "PreviewDisk",
-            _ => "PreviewNetwork"
-        };
-        return Texts.ResourceManager.GetString(key, Texts.Culture) ?? key;
+            return Texts.ResourceManager.GetString("PreviewInvalid", Texts.Culture) ?? "PreviewInvalid";
+        }
+        if (error is UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) })
+        {
+            return Texts.ResourceManager.GetString("PreviewDisk", Texts.Culture) ?? "PreviewDisk";
+        }
+        if (error is NetworkFailure or System.Net.Http.HttpRequestException or TimeoutException or OperationCanceledException or System.Security.Authentication.AuthenticationException)
+        {
+            var nf = NetworkFailure.Classify(error);
+            return Texts.WorkshopFailure_PreviewCdn.FormatNoThrow(ProxyDraft.Explain(nf.Reason, nf.Status));
+        }
+        return Texts.ResourceManager.GetString("PreviewNetwork", Texts.Culture) ?? "PreviewNetwork";
     }
 
     internal static async Task<Bitmap?> LoadAsync(AddonRoot root, AddonNode addon, int edge, CancellationToken token)

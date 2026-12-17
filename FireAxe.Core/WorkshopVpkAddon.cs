@@ -1003,7 +1003,12 @@ public class WorkshopVpkAddon : VpkAddon
             // some existing items as not found (see PublishedFileUtils), and
             // those items stay in this state until their details become
             // available.
-            SetProblem(new AddonDetailsUnavailableProblem(this));
+            SetProblem(new AddonDetailsUnavailableProblem(this)
+            {
+                FailureReason = outcome.DetailsFailureReason,
+                FailureStatus = outcome.DetailsFailureStatus,
+                FailureStage = outcome.DetailsFailureStage
+            });
         }
 
         switch (outcome.DownloadProblemAction)

@@ -1791,4 +1791,16 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   <data name="PreviewInvalid" xml:space="preserve"><value>Invalid or unsupported image. Replace it or reopen the view to retry.</value></data>
   <data name="PreviewDisk" xml:space="preserve"><value>Cannot save preview. Check free space and permissions, then reopen the view.</value></data>
   <data name="PreviewNetwork" xml:space="preserve"><value>Preview unavailable. Check the connection and reopen the view to retry.</value></data>
+  <data name="WorkshopFailure_DetailsApi" xml:space="preserve">
+    <value>Steam API details lookup failed ({0}). Updates cannot be checked and downloads cannot start; check your network or proxy settings and retry.</value>
+  </data>
+  <data name="WorkshopFailure_WorkshopPage" xml:space="preserve">
+    <value>Workshop page verification failed ({0}); this item's status could not be confirmed. Configuring a Steam API Key avoids page verification for misreported items.</value>
+  </data>
+  <data name="WorkshopFailure_VpkCdn" xml:space="preserve">
+    <value>Workshop details were retrieved, but the VPK download failed ({0}).</value>
+  </data>
+  <data name="WorkshopFailure_PreviewCdn" xml:space="preserve">
+    <value>Preview CDN download failed ({0}). Check your network or proxy settings and reopen the view to retry.</value>
+  </data>
 </root>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Net;
 
 namespace FireAxe;
 
@@ -8,4 +9,10 @@ public class AddonDetailsUnavailableProblem : AddonProblem
     {
 
     }
+
+    public NetworkError? FailureReason { get; init; }
+
+    public HttpStatusCode? FailureStatus { get; init; }
+
+    public WorkshopFailureStage? FailureStage { get; init; }
 }

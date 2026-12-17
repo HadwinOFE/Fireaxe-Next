@@ -206,10 +206,16 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warning("Workshop batch failed ({Error})", NetworkFailure.Classify(ex).Reason);
+            var nf = NetworkFailure.Classify(ex);
+            Log.Warning("Workshop batch failed ({Error})", nf.Reason);
             foreach (var tcs in batch.Values)
             {
-                tcs.TrySetResult(new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed));
+                tcs.TrySetResult(new GetPublishedFileDetailsResult(
+                    null,
+                    GetPublishedFileDetailsResultStatus.Failed,
+                    nf.Reason,
+                    nf.Status,
+                    WorkshopFailureStage.DetailsApi));
             }
         }
     }

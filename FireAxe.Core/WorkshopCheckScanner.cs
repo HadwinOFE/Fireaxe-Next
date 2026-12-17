@@ -3,6 +3,7 @@ using Serilog;
 using SteamDatabase.ValvePak;
 using System;
 using System.IO;
+using System.Net;
 
 namespace FireAxe;
 
@@ -63,7 +64,10 @@ internal sealed record WorkshopCheckOutcome(
     WorkshopDownloadProblemAction DownloadProblemAction,
     string? FailedDownloadUrl,
     string? FailedDownloadFilePath,
-    Exception? FailedDownloadException);
+    Exception? FailedDownloadException,
+    NetworkError? DetailsFailureReason = null,
+    HttpStatusCode? DetailsFailureStatus = null,
+    WorkshopFailureStage? DetailsFailureStage = null);
 
 internal sealed class WorkshopCheckScanHooks
 {
@@ -175,6 +179,9 @@ internal static class WorkshopCheckScanner
         var pfd = snapshot.CachedDetails;
         PublishedFileDetails? freshDetails = null;
         bool invalidPublishedFileId = false;
+        NetworkError? detailsFailureReason = null;
+        HttpStatusCode? detailsFailureStatus = null;
+        WorkshopFailureStage? detailsFailureStage = null;
         var downloadProblemAction = WorkshopDownloadProblemAction.None;
         WorkshopCheckDecision? decision = null;
         string? failedDownloadUrl = null;
@@ -226,6 +233,12 @@ internal static class WorkshopCheckScanner
         {
             pfd = null;
             invalidPublishedFileId = true;
+        }
+        else
+        {
+            detailsFailureReason = result.FailureReason;
+            detailsFailureStatus = result.FailureStatus;
+            detailsFailureStage = result.FailureStage;
         }
 
         // A transfer owns its exact temporary files. Never prune other, possibly
@@ -351,7 +364,10 @@ internal static class WorkshopCheckScanner
             downloadProblemAction,
             failedDownloadUrl,
             failedDownloadFilePath,
-            failedDownloadException);
+            failedDownloadException,
+            detailsFailureReason,
+            detailsFailureStatus,
+            detailsFailureStage);
     }
 
     internal static Exception? ValidateDownloadedVpkFile(string filePath, ulong? expectedFileSize)

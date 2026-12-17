@@ -158,6 +158,9 @@ public sealed class ProxyDraft : ViewModelBase
         await Task.WhenAll(Rows.Select(row => row.RunAsync(isolated, _settings.IsCheckPrereleaseUpdateEnabled)));
     }
 
+    internal static string Explain(NetworkError error, System.Net.HttpStatusCode? status) =>
+        status is { } code ? $"{Explain(error)} (HTTP {(int)code})" : Explain(error);
+
     internal static string Explain(NetworkError error) => error switch
     {
         NetworkError.Configuration => Texts.ProxyInvalid,
