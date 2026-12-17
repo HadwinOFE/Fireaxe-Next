@@ -28,6 +28,16 @@ namespace FireAxe.Resources {
         
         private static global::System.Globalization.CultureInfo resourceCulture;
 
+        public static string PreviewDisk => ResourceManager.GetString("PreviewDisk", resourceCulture);
+        public static string PreviewInvalid => ResourceManager.GetString("PreviewInvalid", resourceCulture);
+        public static string PreviewNetwork => ResourceManager.GetString("PreviewNetwork", resourceCulture);
+        public static string PushCleared => ResourceManager.GetString("PushCleared", resourceCulture);
+        public static string PushNotReady => ResourceManager.GetString("PushNotReady", resourceCulture);
+        public static string PushRecoveryPaused => ResourceManager.GetString("PushRecoveryPaused", resourceCulture);
+        public static string PushSkipMissingFile => ResourceManager.GetString("PushSkipMissingFile", resourceCulture);
+        public static string PushSkipNoCurrentVpk => ResourceManager.GetString("PushSkipNoCurrentVpk", resourceCulture);
+        public static string PushSkipPendingDeletion => ResourceManager.GetString("PushSkipPendingDeletion", resourceCulture);
+        public static string PushSkipUnresolvedReference => ResourceManager.GetString("PushSkipUnresolvedReference", resourceCulture);
         public static string ProxyModeLabel => ResourceManager.GetString("ProxyModeLabel", resourceCulture);
         public static string ProxySystem => ResourceManager.GetString("ProxySystem", resourceCulture);
         public static string ProxyDirect => ResourceManager.GetString("ProxyDirect", resourceCulture);

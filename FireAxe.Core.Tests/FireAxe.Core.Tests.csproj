@@ -23,6 +23,7 @@
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
     <Compile Include="..\FireAxe.GUI\ViewModels\PreviewPresentation.cs" Link="PreviewPresentation.cs" />
     <Compile Include="..\FireAxe.GUI\ViewModels\WindowsThumbnail.cs" Link="WindowsThumbnail.cs" />
+    <Compile Include="..\FireAxe.GUI\Views\WindowLayout.cs" Link="WindowLayout.cs" />
     <Compile Include="..\FireAxe.GUI\Views\ResultNoticeQueue.cs" Link="ResultNoticeQueue.cs" />
     <Compile Include="..\FireAxe.GUI\ViewModels\AppUpdateSession.cs" Link="AppUpdateSession.cs" />
   </ItemGroup>

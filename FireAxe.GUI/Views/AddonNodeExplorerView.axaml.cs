@@ -195,22 +195,20 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             .Subscribe(selectionMode => ExpectedSelectionMode = selectionMode);
 
         this.WhenAnyValue(x => x.IsAddonNodeViewEnabled)
-            .Subscribe(isAddonNodeViewEnabled =>
-            {
-                if (isAddonNodeViewEnabled)
-                {
-                    rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex].MaxWidth = double.PositiveInfinity;
-                }
-                else
-                {
-                    rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex].MaxWidth = 0;
-                }
-            });
-
-        this.WhenActivated((MultipleDisposable disposables) =>
+            .Subscribe(_ => ArrangeDetails());
+        SizeChanged += (_, _) =>
         {
-            
-        });
+            ArrangeDetails();
+            ArrangeToolbar(listToolbar.Bounds.Width);
+        };
+        detailsToggle.Click += (_, _) =>
+        {
+            ViewModel?.ToggleDetails();
+            ArrangeDetails();
+        };
+        listToolbar.SizeChanged += (_, e) => ArrangeToolbar(e.NewSize.Width);
+        nodesContainerBorder.SizeChanged += (_, e) =>
+            movingScroll.MaxHeight = Math.Clamp(e.NewSize.Height / 3, 36, 150);
 
         this.RegisterViewModelConnection(ConnectViewModel); 
 
@@ -218,6 +216,54 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             searchOptionsControl.IsVisible = !searchOptionsControl.IsVisible;
         };
+    }
+
+    private void ArrangeDetails()
+    {
+        ViewModel?.ResizeExplorer(Bounds.Width);
+        var placement = IsAddonNodeViewEnabled
+            ? (ViewModel?.Layout ?? new ExplorerLayout(false, true).Resize(Bounds.Width)).Placement
+            : DetailsPlacement.Hidden;
+        var side = placement == DetailsPlacement.Side;
+        var below = placement == DetailsPlacement.Below;
+        detailsToggle.IsVisible = IsAddonNodeViewEnabled;
+        detailsToggle.IsChecked = placement != DetailsPlacement.Hidden;
+        detailsPane.IsVisible = placement != DetailsPlacement.Hidden;
+        detailsSplitter.IsVisible = side;
+
+        // Clamp the actual column without discarding the user's dragged Width.
+        var column = rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex];
+        rootGrid.ColumnDefinitions[0].MinWidth = side ? ExplorerLayout.ListMinimum : 0;
+        column.MinWidth = side ? ExplorerLayout.DetailsMinimum : 0;
+        column.MaxWidth = side ? Bounds.Width - ExplorerLayout.ListMinimum - ExplorerLayout.SplitterWidth : 0;
+        rootGrid.RowDefinitions[3].Height = below ? new GridLength(0.85, GridUnitType.Star) : new GridLength(0);
+        Grid.SetRow(detailsPane, below ? 3 : 0);
+        Grid.SetColumn(detailsPane, below ? 0 : 2);
+        Grid.SetRowSpan(detailsPane, below ? 1 : 3);
+        detailsPane.Margin = below ? new Thickness(0, 6, 0, 0) : default;
+    }
+
+    private void ArrangeToolbar(double width)
+    {
+        bool compact = ExplorerLayout.UseMore(Bounds.Width, width);
+        searchTextBox.Width = compact ? 220 : Math.Clamp(160 + width - ExplorerLayout.ToolbarWidth, 160, 220);
+        if (moreButton.IsVisible == compact || moreButton.Flyout is not Flyout flyout) return;
+
+        if (compact)
+        {
+            inlineSort.Content = null;
+            sortPanel.Orientation = Avalonia.Layout.Orientation.Vertical;
+            flyout.Content = sortPanel;
+        }
+        else
+        {
+            flyout.Hide();
+            flyout.Content = null;
+            sortPanel.Orientation = Avalonia.Layout.Orientation.Horizontal;
+            inlineSort.Content = sortPanel;
+        }
+        inlineSort.IsVisible = !compact;
+        moreButton.IsVisible = compact;
     }
 
     public bool IsSingleSelectionEnabled
@@ -264,6 +310,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
     {
+        ArrangeDetails();
+        Disposable.Create(() => _tileAnchor = default).DisposeWith(disposables);
         Observable.Merge<RecursiveEnableChange>(viewModel.EnableGroupsRecursivelyCommand,
             viewModel.DisableGroupsRecursivelyCommand, viewModel.EnableRecursivelyCommand,
             viewModel.DisableRecursivelyCommand)
@@ -761,6 +809,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             _ => (0.0, 0.0),
         };
         UpdateConcavePatches(listBox, selectedIndexes, columns, cellWidth, cellHeight);
+        if (listBox == tileListBox && tileListBox.IsVisible && tileListBox.IsArrangeValid)
+            PreserveTilePosition(columns, cellHeight);
 
         // Guard over everything the result depends on: columns, item
         // count, the selected index set and the realized container->index
@@ -947,6 +997,34 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             _tileScrollViewer.ScrollChanged += OnTileScrollChanged;
         }
+    }
+
+    private (object? Items, int Count, int Columns, double Height, int Index, double Offset) _tileAnchor;
+
+    // A pixel offset alone jumps to different mods when the number of tiles per row changes.
+    // Keep the same anchor through successive resizes to avoid cumulative row rounding.
+    private void PreserveTilePosition(int columns, double height)
+    {
+        if (_tileScrollViewer is not { } viewer || height <= 0 || columns <= 0) return;
+        var previous = _tileAnchor;
+        var offset = viewer.Offset.Y;
+        var index = (int)(offset / height) * columns;
+        if (previous.Items == tileListBox.ItemsSource && previous.Count == tileListBox.ItemCount
+            && previous.Height == height)
+        {
+            if (columns != previous.Columns)
+            {
+                index = previous.Index;
+                var target = index / columns * height + previous.Offset % height;
+                viewer.Offset = new Vector(viewer.Offset.X, target);
+                offset = viewer.Offset.Y;
+            }
+            else if (offset == previous.Offset)
+            {
+                return;
+            }
+        }
+        _tileAnchor = (tileListBox.ItemsSource, tileListBox.ItemCount, columns, height, index, offset);
     }
 
     private void OnTileScrollChanged(object? sender, ScrollChangedEventArgs e)
