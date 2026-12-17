@@ -288,6 +288,28 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    // Desktop pixel coordinates, unlike the logical client size.
+    [JsonProperty]
+    public int? MainWindowX
+    {
+        get;
+        set { if (NotifyAndSetIfChanged(ref field, value)) RequestSave = true; }
+    }
+
+    [JsonProperty]
+    public int? MainWindowY
+    {
+        get;
+        set { if (NotifyAndSetIfChanged(ref field, value)) RequestSave = true; }
+    }
+
+    [JsonProperty]
+    public bool ShowAddonDetails
+    {
+        get;
+        set { if (NotifyAndSetIfChanged(ref field, value)) RequestSave = true; }
+    } = true;
+
     [JsonProperty]
     public double? MainWindowWidth
     {

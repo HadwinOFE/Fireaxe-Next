@@ -1200,10 +1200,10 @@ After entering a key, select “Test API Key”. The key takes effect once the t
     <value>These files could not be extracted: {0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
-    <value>Extracting {0} ({1}/{2})…</value>
+    <value>Extracting ({1}/{2}) · {0}</value>
   </data>
   <data name="DropImportExtractingProgressMulti" xml:space="preserve">
-    <value>Extracting archive {0}/{1}: {2} ({3}/{4})…</value>
+    <value>Extracting archive {0}/{1} ({3}/{4}) · {2}</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>

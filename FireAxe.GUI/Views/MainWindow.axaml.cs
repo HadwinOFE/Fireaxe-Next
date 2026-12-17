@@ -1,9 +1,14 @@
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
 using ReactiveUI;
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Reactive.Disposables;
 using System.Reactive;
@@ -56,77 +61,105 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         debugCrashMenuItem.IsVisible = true;
 #endif
 
-        this.WhenAnyValue(x => x.ViewModel)
-            .Subscribe(viewModel =>
-            {
-                if (viewModel is null)
-                {
-                    return;
-                }
+        MinWidth = WindowLayout.MinimumWidth;
+        MinHeight = WindowLayout.MinimumHeight;
+        this.WhenAnyValue(x => x.ViewModel).Subscribe(vm =>
+        {
+            if (vm is null) return;
+            var settings = vm.AppSettings;
+            FitToScreen(SavedBounds(settings));
+            if (settings.IsMainWindowMaximized) WindowState = WindowState.Maximized;
+        });
 
-                var settings = viewModel.AppSettings;
-                if (settings.MainWindowWidth is { } width)
-                {
-                    Width = width;
-                }
-                if (settings.MainWindowHeight is { } height)
-                {
-                    Height = height;
-                }
-            });
-        this.WhenAnyValue(x => x.Width)
-            .Subscribe(width =>
-            {
-                if (ViewModel is { } viewModel)
-                {
-                    if (WindowState == WindowState.Normal)
-                    {
-                        viewModel.AppSettings.MainWindowWidth = width;
-                    }
-                }
-            });
-        this.WhenAnyValue(x => x.Height)
-            .Subscribe(height =>
-            {
-                if (ViewModel is { } viewModel)
-                {
-                    if (WindowState == WindowState.Normal)
-                    {
-                        viewModel.AppSettings.MainWindowHeight = height;
-                    }
-                }
-            });
-        this.WhenAnyValue(x => x.WindowState)
-            .Subscribe(windowState =>
-            {
-                if (windowState != WindowState.Minimized)
-                {
-                    ViewModel?.AppSettings.IsMainWindowMaximized = windowState == WindowState.Maximized;
-                }
-            });
+        Opened += (_, _) =>
+        {
+            Screens.Changed += OnScreensChanged;
+            ScalingChanged += (_, _) => QueueBoundsUpdate(refit: true);
+            PositionChanged += (_, _) => QueueBoundsUpdate();
+            Resized += (_, _) => QueueBoundsUpdate();
+            this.WhenAnyValue(x => x.WindowState).Subscribe(_ => QueueBoundsUpdate());
+        };
+        Closed += (_, _) => Screens.Changed -= OnScreensChanged;
+        SizeChanged += (_, e) =>
+        {
+            brand.IsVisible = e.NewSize.Width >= WindowLayout.HeaderWidth;
+            // Only scale the compact UI when even the minimum cannot fit this desktop.
+            var scale = Math.Min(e.NewSize.Width / WindowLayout.MinimumWidth, e.NewSize.Height / WindowLayout.MinimumHeight);
+            shell.LayoutTransform = scale is > 0 and < 1 ? new ScaleTransform(scale, scale) : null;
+        };
 
         // Opening the last directory can immediately report a read or backup failure.
         this.RegisterViewModelConnection(ConnectViewModel);
-        this.WhenActivated((MultipleDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) => ViewModel?.InitIfNot());
+    }
+
+    private WorkArea? _lastArea;
+    private bool _boundsUpdatePending;
+    private bool _refitPending;
+
+    private static WindowBounds SavedBounds(AppSettings settings) =>
+        new(settings.MainWindowX, settings.MainWindowY, settings.MainWindowWidth, settings.MainWindowHeight);
+
+    private void OnScreensChanged(object? sender, EventArgs args) => QueueBoundsUpdate(refit: true);
+
+    // Native resize/position notifications can precede the state change on maximize.
+    // Read the final state once, after the platform event has finished.
+    private void QueueBoundsUpdate(bool refit = false)
+    {
+        _refitPending |= refit;
+        if (_boundsUpdatePending) return;
+        _boundsUpdatePending = true;
+        Dispatcher.UIThread.Post(() =>
         {
-            this.WhenAnyValue(x => x.ViewModel)
-                .Subscribe(viewModel =>
-                {
-                    if (viewModel is null)
-                    {
-                        return;
-                    }
-
-                    var settings = viewModel.AppSettings;
-                    if (settings.IsMainWindowMaximized)
-                    {
-                        WindowState = WindowState.Maximized;
-                    }
-                })
-                .DisposeWith(disposables);
-
-            ViewModel?.InitIfNot();
+            _boundsUpdatePending = false;
+            if (!IsVisible || ViewModel is not { } vm || WindowState == WindowState.Minimized) return;
+            var settings = vm.AppSettings;
+            settings.IsMainWindowMaximized = WindowState == WindowState.Maximized;
+            var normal = WindowState == WindowState.Normal;
+            var bounds = WindowLayout.Remember(SavedBounds(settings),
+                new(Position.X, Position.Y, ClientSize.Width, ClientSize.Height), normal);
+            if (normal && Screens.ScreenFromWindow(this) is { } screen)
+            {
+                // Use the monitor containing most of the live window during a drag.
+                // Moving to another monitor at the same DPI need not raise ScalingChanged.
+                if (_refitPending || ToWorkArea(screen) != _lastArea)
+                    FitToScreen(bounds, screen);
+                _refitPending = false;
+            }
+            settings.MainWindowX = bounds.X;
+            settings.MainWindowY = bounds.Y;
+            settings.MainWindowWidth = bounds.Width;
+            settings.MainWindowHeight = bounds.Height;
         });
+    }
+
+    private static WorkArea ToWorkArea(Screen screen)
+    {
+        var area = screen.WorkingArea;
+        return new(area.X, area.Y, area.Width, area.Height, screen.Scaling);
+    }
+
+    private void FitToScreen(WindowBounds bounds, Screen? liveScreen = null)
+    {
+        var screen = liveScreen ?? Screens.All.FirstOrDefault(s => bounds.X is int x && bounds.Y is int y
+            && s.Bounds.Contains(new PixelPoint(x, y))) ?? Screens.Primary;
+        if (screen is null) return;
+
+        var area = ToWorkArea(screen);
+        _lastArea = area;
+        var frame = FrameSize ?? ClientSize;
+        var layout = WindowLayout.Restore(bounds, area,
+            Math.Max(0, frame.Width - ClientSize.Width), Math.Max(0, frame.Height - ClientSize.Height));
+        MinWidth = layout.MinWidth;
+        MinHeight = layout.MinHeight;
+        // Don't fight the pointer when crossing the seam between connected monitors.
+        if (liveScreen is null || !Screens.All.Any(s => s.Bounds.Contains(Position)))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(layout.X, layout.Y);
+        }
+        Width = layout.Width;
+        Height = layout.Height;
     }
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)

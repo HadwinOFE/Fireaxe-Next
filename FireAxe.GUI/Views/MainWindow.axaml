@@ -44,6 +44,7 @@
     </Style>
   </Window.Styles>
 
+  <LayoutTransformControl Name="shell">
   <DockPanel>
 
     <!-- ============ Header toolbar ============ -->
@@ -55,7 +56,7 @@
       Padding="12,8">
       <DockPanel LastChildFill="False">
         <!-- Brand -->
-        <StackPanel
+        <StackPanel Name="brand"
           DockPanel.Dock="Left"
           Orientation="Horizontal"
           VerticalAlignment="Center"
@@ -372,10 +373,10 @@
       BorderBrush="{DynamicResource color_border}"
       BorderThickness="0,1,0,0"
       Padding="12,6">
-      <DockPanel LastChildFill="True">
-        <!-- Reserve room for actions before measuring long import progress text. -->
-        <v:ResultNoticeHost Name="resultStatus" DockPanel.Dock="Right" MaxWidth="400" Margin="10,0,0,0"/>
-        <Panel DockPanel.Dock="Right" IsVisible="{Binding !#resultStatus.IsVisible}">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <!-- Reserve separate space for notices and long import progress text. -->
+        <v:ResultNoticeHost Name="resultStatus" Grid.Column="1" MaxWidth="400" Margin="10,0,0,0"/>
+        <Panel Grid.Column="1" IsVisible="{Binding !#resultStatus.IsVisible}">
           <TextBlock
             v:Motion.FadeOnShow="True"
             Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
@@ -383,9 +384,7 @@
             Foreground="{DynamicResource color_text_secondary}"
             HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Panel>
-        <StackPanel
-          ClipToBounds="True"
-          Orientation="Horizontal">
+        <WrapPanel MaxWidth="390" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Button
             Classes="Ghost"
             Command="{Binding CheckCommand}"
@@ -414,13 +413,6 @@
             Foreground="{DynamicResource color_text_secondary}"
             Margin="8,0,0,0"
             VerticalAlignment="Center"/>
-          <TextBlock
-            v:Motion.FadeOnShow="True"
-            Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
-            IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-            Foreground="{DynamicResource color_text_secondary}"
-            Margin="8,0,0,0"
-            VerticalAlignment="Center"/>
           <Button
             Classes="Ghost"
             v:Motion.FadeOnShow="True"
@@ -440,9 +432,16 @@
                 VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-        </StackPanel>
-
-      </DockPanel>
+        </WrapPanel>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" TextTrimming="CharacterEllipsis"
+          ToolTip.Tip="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
+          v:Motion.FadeOnShow="True"
+          Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
+          IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+          Foreground="{DynamicResource color_text_secondary}"
+          Margin="0,2,0,0"
+          VerticalAlignment="Center"/>
+      </Grid>
     </Border>
 
     <!-- ============ Content ============ -->
@@ -452,10 +451,10 @@
         IsFileDropImportEnabled="True"
         IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
 
+      <ScrollViewer IsVisible="{Binding IsEmptyDirectory}">
       <Border
         Classes="Card"
         CornerRadius="{StaticResource radius_xl}"
-        IsVisible="{Binding IsEmptyDirectory}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"
         MaxWidth="520"
@@ -516,6 +515,7 @@
           </StackPanel>
         </StackPanel>
       </Border>
+      </ScrollViewer>
 
       <v:BusyIndicator
         Text="{x:Static r:Texts.OpeningDirectory}"
@@ -527,4 +527,5 @@
         VerticalAlignment="Center"/>
     </Panel>
   </DockPanel>
+  </LayoutTransformControl>
 </Window>

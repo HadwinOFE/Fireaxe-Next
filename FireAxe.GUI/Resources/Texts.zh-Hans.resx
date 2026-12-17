@@ -1200,10 +1200,10 @@
     <value>以下文件解压失败：{0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
-    <value>正在解压 {0}（{1}/{2}）…</value>
+    <value>正在解压（{1}/{2}）· {0}</value>
   </data>
   <data name="DropImportExtractingProgressMulti" xml:space="preserve">
-    <value>正在解压（第 {0}/{1} 个压缩包）{2}（{3}/{4}）…</value>
+    <value>正在解压第 {0}/{1} 个压缩包（{3}/{4}）· {2}</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>

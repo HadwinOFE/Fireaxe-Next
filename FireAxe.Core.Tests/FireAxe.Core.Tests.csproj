@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
+    <Compile Include="..\FireAxe.GUI\Views\WindowLayout.cs" Link="WindowLayout.cs" />
     <Compile Include="..\FireAxe.GUI\Views\ResultNoticeQueue.cs" Link="ResultNoticeQueue.cs" />
     <Compile Include="..\FireAxe.GUI\ViewModels\AppUpdateSession.cs" Link="AppUpdateSession.cs" />
   </ItemGroup>
