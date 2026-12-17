@@ -179,6 +179,9 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
+    public IProxyGenerationProvider? ProxyGenerations { get; set; }
+
+    // Explicit client injection is retained for non-GUI callers.
     public HttpClient HttpClient
     {
         get

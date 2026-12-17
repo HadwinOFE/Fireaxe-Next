@@ -32,7 +32,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true)
                     .ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+            catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
                 foreach (ulong pending in level) items.Add(new(pending, null, false));
@@ -94,7 +94,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             int read = await stream.ReadAtLeastAsync(buffer, PageLimit, false, timeout.Token).ConfigureAwait(false);
             return ParsePage(Encoding.UTF8.GetString(buffer, 0, read));
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
+        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
         {
             token.ThrowIfCancellationRequested();
             return null;

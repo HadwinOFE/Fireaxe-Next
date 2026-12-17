@@ -25,7 +25,10 @@ internal static class AddonProblemExplanations
         manager.Register<VpkAddonConflictProblem>((problem, arg) => Texts.VpkAddonConflictProblemExplain);
         manager.Register<AddonDependencyProblem>((problem, arg) => Texts.AddonDependenciesProblemExplain);
         manager.Register<AddonCircularRefProblem>((problem, arg) => Texts.AddonCircularRefProblemExplain);
-        manager.Register<AddonDownloadFailedProblem>((problem, arg) => Texts.AddonDownloadFailedProblemExplain.FormatNoThrow(problem.Exception?.GetType().Name ?? "null", problem.FilePath, problem.Url));
+        manager.Register<AddonDownloadFailedProblem>((problem, arg) => problem.Exception is NetworkFailure error
+            ? ViewModels.ProxyDraft.Explain(error.Reason)
+            : Texts.AddonDownloadFailedProblemExplain.FormatNoThrow(problem.Exception?.GetType().Name ?? "null",
+                problem.FilePath, Uri.TryCreate(problem.Url, UriKind.Absolute, out var uri) ? uri.Host : ""));
         manager.Register<AddonDownloadRequiredProblem>((problem, arg) => Texts.AddonDownloadRequiredProblemExplain);
         manager.Register<AddonUpdateAvailableProblem>((problem, arg) => Texts.AddonUpdateAvailableProblemExplain);
         manager.Register<AddonDetailsUnavailableProblem>((problem, arg) => Texts.AddonDetailsUnavailableProblemExplain);

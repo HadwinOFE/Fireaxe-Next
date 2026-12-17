@@ -68,7 +68,17 @@ public static class PublishedFileUtils
                 // details (including file_url and time_updated) for items that
                 // the legacy keyless endpoint wrongly reports as not found
                 // (see ktxiaok/FireAxe issue #21).
-                var keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> keyResults;
+                try
+                {
+                    keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                }
+                catch (NetworkFailure)
+                {
+                    foreach (var id in uniqueIds)
+                        results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed));
+                    return results;
+                }
                 foreach (var (id, parsed) in keyResults)
                 {
                     parsedById[id] = parsed;
@@ -204,6 +214,7 @@ public static class PublishedFileUtils
                 () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
                 cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired) throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -233,12 +244,19 @@ public static class PublishedFileUtils
         {
             throw;
         }
+        catch (NetworkFailure) { throw; }
+        catch (HttpRequestException ex) when (NetworkFailure.Classify(ex).Reason is NetworkError.Tls or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
+        {
+            throw NetworkFailure.Classify(ex);
+        }
         catch (Exception ex)
         {
             Log.Warning("Steam keyed details request failed ({ErrorType}).", ex.GetType().Name);
             return [];
         }
     }
+
+    internal const string LegacyEndpoint = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/";
 
     private static async Task<Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>> FetchBatchDetailsLegacyAsync(
         IReadOnlyList<ulong> publishedFileIds,
@@ -257,7 +275,7 @@ public static class PublishedFileUtils
 
             using var response = await SendWithTransientRetryAsync(
                 httpClient,
-                () => new HttpRequestMessage(HttpMethod.Post, "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/")
+                () => new HttpRequestMessage(HttpMethod.Post, LegacyEndpoint)
                 {
                     Content = new StringContent(formBody, Encoding.UTF8, "application/x-www-form-urlencoded"),
                 },
@@ -273,7 +291,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(FetchBatchDetailsLegacyAsync)}.");
+            Log.Warning("Steam request failed ({Error})", NetworkFailure.Classify(ex).Reason);
             return [];
         }
     }
@@ -465,7 +483,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(CheckWorkshopPageExistsAsync)}.");
+            Log.Warning("Steam request failed ({Error})", NetworkFailure.Classify(ex).Reason);
             return null;
         }
         finally
@@ -497,7 +515,7 @@ public static class PublishedFileUtils
             long? contentLength = response.Content.Headers.ContentLength;
             if (contentLength is > 0 && contentLength.Value > maxBytes)
             {
-                Log.Warning("Skipped downloading oversized image ({ContentLength} bytes > {MaxBytes} bytes): {Url}", contentLength.Value, maxBytes, imageUrl);
+                Log.Warning("Skipped downloading oversized image ({ContentLength} bytes > {MaxBytes} bytes)", contentLength.Value, maxBytes);
                 return null;
             }
 
@@ -517,7 +535,7 @@ public static class PublishedFileUtils
                 totalRead += read;
                 if (totalRead > maxBytes)
                 {
-                    Log.Warning("Aborted downloading oversized image (exceeded {MaxBytes} bytes): {Url}", maxBytes, imageUrl);
+                    Log.Warning("Aborted downloading oversized image (exceeded {MaxBytes} bytes)", maxBytes);
                     return null;
                 }
                 ms.Write(buffer, 0, read);
@@ -530,7 +548,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
+            Log.Warning("Image download failed ({Error})", NetworkFailure.Classify(ex).Reason);
             return null;
         }
     }
@@ -568,7 +586,7 @@ public static class PublishedFileUtils
     // A workshop item used to probe whether a key actually works, chosen
     // because it is very unlikely to become unavailable; a valid key
     // returns its full details.
-    private const ulong SteamApiKeyTestPublishedFileId = 2121557118;
+    internal const ulong SteamApiKeyTestPublishedFileId = 2121557118;
 
     public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
     {

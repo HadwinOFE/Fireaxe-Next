@@ -148,7 +148,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
                 else if (route.Mode is not (ProxyMode.System or ProxyMode.Direct) || route.Endpoint != null)
                     throw new ArgumentException("Invalid proxy mode.");
 
-                return new SocketsHttpHandler
+                var sockets = new SocketsHttpHandler
                 {
                     UseProxy = route.Mode != ProxyMode.Direct,
                     Proxy = proxy,
@@ -159,6 +159,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
                     PooledConnectionLifetime = TimeSpan.FromMinutes(10),
                     MaxResponseDrainSize = file ? 0 : 1024 * 1024
                 };
+                return proxy == null ? sockets : new CustomProxyHandler(sockets);
             }
 
             Http = new HttpClient(new SteamRequestHandler(Create(true), Create(false)))
@@ -180,6 +181,20 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
             if (Interlocked.Decrement(ref _references) != 0) return;
             Http.Dispose();
             Files.Dispose();
+        }
+    }
+
+    private sealed class CustomProxyHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            try { return await base.SendAsync(request, ct).ConfigureAwait(false); }
+            catch (HttpRequestException ex) when (ex.HttpRequestError is HttpRequestError.ConnectionError
+                or HttpRequestError.NameResolutionError && ex.StatusCode == null)
+            {
+                // This route has no bypass list: the first hop is always the custom proxy.
+                throw new NetworkFailure(NetworkError.ProxyConnection);
+            }
         }
     }
 

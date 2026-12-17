@@ -25,6 +25,7 @@ public class WorkshopVpkAddon : VpkAddon
     private ulong? _ignoredUpdateTimeUpdated = null;
 
     private readonly WeakReference<PublishedFileDetails?> _publishedFileDetailsCache = new(null);
+    private ProxyGenerationId? _detailsGeneration;
     private Task<GetPublishedFileDetailsResult>? _getPublishedFileDetailsTask = null;
 
     private string? _currentVpkFileName = null;
@@ -264,9 +265,11 @@ public class WorkshopVpkAddon : VpkAddon
     // is applied.
     private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask()
     {
+        using var lease = Root.ProxyGenerations?.Acquire();
         var task = _getPublishedFileDetailsTask;
-        if (task == null)
+        if (task == null || _detailsGeneration != lease?.GenerationId)
         {
+            _detailsGeneration = lease?.GenerationId;
             var addonTaskCreator = this.GetValidTaskCreator();
             task = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
             _getPublishedFileDetailsTask = task;
@@ -881,7 +884,8 @@ public class WorkshopVpkAddon : VpkAddon
                 mode == DownloadMode.Force,
                 RequestAutoSetName,
                 RequestApplyTagsFromWorkshop);
-            var httpClient = Root.HttpClient;
+            var routes = Root.ProxyGenerations;
+            var httpClient = routes == null ? Root.HttpClient : null;
             var downloadService = Root.DownloadService;
             var cancellationToken = DestructionCancellationToken;
             // Start the details fetch on the calling thread, as before the
@@ -906,7 +910,7 @@ public class WorkshopVpkAddon : VpkAddon
                 SetDownloadItemAsync = item => addonTaskCreator.StartNew(self => self.DownloadItem = item),
             };
 
-            var outcome = await WorkshopCheckScanner.ScanAsync(snapshot, httpClient, downloadService, hooks, cancellationToken)
+            var outcome = await WorkshopCheckScanner.ScanAsync(snapshot, httpClient, downloadService, hooks, cancellationToken, routes)
                 .ConfigureAwait(false);
             if (outcome is null)
             {
@@ -1102,7 +1106,6 @@ public class WorkshopVpkAddon : VpkAddon
     protected override async Task<byte[]?> DoGetImageAsync(CancellationToken cancellationToken)
     {
         byte[]? image = null;
-        var httpClient = Root.HttpClient;
 
         string imageCacheFilePath = GetImageCacheFilePath();
         try
@@ -1137,7 +1140,8 @@ public class WorkshopVpkAddon : VpkAddon
         if (publishedFileDetails != null)
         {
             string imageUrl = publishedFileDetails.PreviewUrl;
-            image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
+            using var lease = Root.ProxyGenerations?.Acquire();
+            image = await PublishedFileUtils.DownloadImageBytesAsync(lease?.Http ?? Root.HttpClient, imageUrl, cancellationToken).ConfigureAwait(false);
             if (image != null)
             {
                 try

@@ -159,13 +159,14 @@ internal static class WorkshopCheckScanner
     // nothing, matching the old early returns.
     internal static async Task<WorkshopCheckOutcome?> ScanAsync(
         WorkshopCheckSnapshot snapshot,
-        HttpClient httpClient,
+        HttpClient? httpClient,
         IDownloadService downloadService,
         WorkshopCheckScanHooks hooks,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProxyGenerationProvider? routes = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        if (routes == null) ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(downloadService);
         ArgumentNullException.ThrowIfNull(hooks);
 
@@ -227,49 +228,8 @@ internal static class WorkshopCheckScanner
             invalidPublishedFileId = true;
         }
 
-        void DeleteDownloadTempFiles(bool all)
-        {
-            IEnumerable<string> targetDownloadingFiles;
-            var downloadingFiles = Directory.EnumerateFiles(dirPath, $"*{IDownloadService.DownloadingFileExtension}");
-            if (all)
-            {
-                targetDownloadingFiles = downloadingFiles;
-            }
-            else
-            {
-                var downloadingFileList = new List<string>(downloadingFiles);
-                int latestIndex = -1;
-                long maxTicks = 0;
-                for (int i = 0, len = downloadingFileList.Count; i < len; i++)
-                {
-                    long ticks = File.GetCreationTimeUtc(downloadingFileList[i]).Ticks;
-                    if (latestIndex < 0 || ticks > maxTicks)
-                    {
-                        latestIndex = i;
-                        maxTicks = ticks;
-                    }
-                }
-                if (latestIndex >= 0)
-                {
-                    downloadingFileList.RemoveAt(latestIndex);
-                }
-                targetDownloadingFiles = downloadingFileList;
-            }
-
-            foreach (string downloadingFile in targetDownloadingFiles)
-            {
-                string downloadInfoFile = downloadingFile.Substring(0, downloadingFile.Length - IDownloadService.DownloadingFileExtension.Length) + IDownloadService.DownloadInfoFileExtension;
-                if (File.Exists(downloadingFile))
-                {
-                    File.Delete(downloadingFile);
-                }
-                if (File.Exists(downloadInfoFile))
-                {
-                    File.Delete(downloadInfoFile);
-                }
-            }
-        }
-
+        // A transfer owns its exact temporary files. Never prune other, possibly
+        // incompatible downloads just because the directory was checked.
         if (pfd is not null)
         {
             byte[]? image = null;
@@ -287,7 +247,8 @@ internal static class WorkshopCheckScanner
                     // file is missing. Refetching it on every check wastes
                     // bandwidth for large libraries (DoGetImageAsync is
                     // cache-first as well).
-                    image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
+                    using var lease = routes?.Acquire();
+                    image = await PublishedFileUtils.DownloadImageBytesAsync(lease?.Http ?? httpClient!, imageUrl, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -296,7 +257,7 @@ internal static class WorkshopCheckScanner
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
+                Log.Warning("Workshop image failed ({Error})", NetworkFailure.Classify(ex).Reason);
             }
             finally
             {
@@ -395,7 +356,7 @@ internal static class WorkshopCheckScanner
                                 CurrentFile = downloadFileName
                             };
                             FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
-                            DeleteDownloadTempFiles(true);
+
                             downloadProblemAction = WorkshopDownloadProblemAction.Clear;
                         }
                         else
@@ -434,12 +395,10 @@ internal static class WorkshopCheckScanner
             }
             else
             {
-                DeleteDownloadTempFiles(true);
+
                 downloadProblemAction = WorkshopDownloadProblemAction.Clear;
             }
         }
-
-        DeleteDownloadTempFiles(false);
 
         return new WorkshopCheckOutcome(
             dirPath,

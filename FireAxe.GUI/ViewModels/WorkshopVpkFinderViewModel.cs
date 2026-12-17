@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Net.Http;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -63,9 +62,10 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
         {
             try
             {
+                using var lease = _finder._routes.Acquire();
                 var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(
                     PublishedFileId,
-                    _finder._httpClient,
+                    lease.Http,
                     _finder._mainWindowViewModel.AppSettings.EffectiveSteamApiKey,
                     _cancellationTokenSource.Token);
                 if (result.IsSucceeded)
@@ -93,20 +93,20 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
     private bool _disposed = false;
 
     private readonly MainWindowViewModel _mainWindowViewModel;
-    private readonly HttpClient _httpClient;
+    private readonly IProxyGenerationProvider _routes;
 
     private readonly ObservableCollection<StagedItem> _stagedItems = new();
     private readonly ReadOnlyObservableCollection<StagedItem> _stagedItemsReadOnly;
 
     private bool _isAddonRootPresent = false;
 
-    public WorkshopVpkFinderViewModel(MainWindowViewModel mainWindowViewModel, HttpClient httpClient)
+    public WorkshopVpkFinderViewModel(MainWindowViewModel mainWindowViewModel, IProxyGenerationProvider routes)
     {
         ArgumentNullException.ThrowIfNull(mainWindowViewModel);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(routes);
 
         _mainWindowViewModel = mainWindowViewModel;
-        _httpClient = httpClient;
+        _routes = routes;
 
         _stagedItemsReadOnly = new(_stagedItems);
 

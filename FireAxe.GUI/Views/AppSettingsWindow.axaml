@@ -312,79 +312,42 @@
         </u:FormGroup>
 
         <!--web proxy-->
-        <u:FormGroup>
-          <u:FormGroup.Header>
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="{x:Static r:Texts.WebProxy}"/>
-              <TextBlock
-                Classes="Caption"
-                Text="{x:Static r:Texts.NeedRestartHint}"
-                Margin="2.5, 0, 0, 0"
-                VerticalAlignment="Center"/>
-            </StackPanel>
-          </u:FormGroup.Header>
-          <!--web proxy address-->
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}"
-            Value="{Binding Settings.WebProxyAddress}"
-            Display="{Binding Settings.WebProxyAddress, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            HorizontalAlignment="Left"/>
-
-          <!--web proxy credential user name-->
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}"
-            Value="{Binding Settings.WebProxyCredentialUserName}"
-            Display="{Binding Settings.WebProxyCredentialUserName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            HorizontalAlignment="Left"/>
-
-          <!--web proxy credential password: never populated into the box-->
-          <Grid
-            u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}"
-            ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox
-              PasswordChar="●"
-              Text="{Binding WebProxyCredentialPasswordInput}"
-              PlaceholderText="{Binding WebProxyCredentialPasswordPlaceholder}"
-              LostFocus="WebProxyPasswordTextBox_LostFocus"
-              KeyDown="WebProxyPasswordTextBox_KeyDown"/>
-            <Button Grid.Column="1"
-              Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}"
-              Command="{Binding ClearWebProxyCredentialPasswordCommand}"
-              IsVisible="{Binding HasStoredWebProxyCredentialPassword}"/>
+        <u:FormGroup Header="{x:Static r:Texts.WebProxy}">
+          <ComboBox u:FormItem.Label="{x:Static r:Texts.ProxyModeLabel}" SelectedIndex="{Binding Proxy.Mode, Mode=TwoWay}">
+            <ComboBoxItem Content="{x:Static r:Texts.ProxySystem}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.ProxyDirect}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.ProxyCustom}"/>
+          </ComboBox>
+          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ProxyHelp}"/>
+          <TextBox u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}" IsVisible="{Binding Proxy.Custom}"
+                   Text="{Binding Proxy.Address}" PlaceholderText="http://127.0.0.1:7890"/>
+          <TextBox u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}" IsVisible="{Binding Proxy.Custom}"
+                   Text="{Binding Proxy.User}"/>
+          <Grid u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}" IsVisible="{Binding Proxy.Custom}"
+                ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox PasswordChar="●" Text="{Binding Proxy.Password}" PlaceholderText="{Binding Proxy.Placeholder}"
+                     KeyDown="WebProxyPasswordTextBox_KeyDown"/>
+            <Button Grid.Column="1" Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}" Command="{Binding Proxy.ClearCommand}"/>
           </Grid>
-          <TextBlock
-            u:FormItem.NoLabel="True"
-            Text="{x:Static r:Texts.WebProxyCredentialPasswordDecryptFailed}"
-            Foreground="{DynamicResource color_danger}"
-            FontSize="{DynamicResource font_caption}"
-            TextWrapping="Wrap"
-            IsVisible="{Binding Settings.HasUndecryptableWebProxyCredentialPassword}"/>
-
-          <Border
-            u:FormItem.NoLabel="True"
-            v:Motion.FadeOnShow="True"
-            IsVisible="{Binding IsWebProxyRestartNoticeVisible}"
-            Background="{DynamicResource color_warning_subtle}"
-            BorderBrush="{DynamicResource color_warning}"
-            BorderThickness="1"
-            CornerRadius="8"
-            Padding="12, 8"
-            Margin="0, 6, 0, 0">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock
-                Grid.Column="0"
-                Text="{x:Static r:Texts.WebProxyChangedRestartMessage}"
-                TextWrapping="Wrap"
-                VerticalAlignment="Center"/>
-              <Button
-                Grid.Column="1"
-                Classes="Primary"
-                Content="{x:Static r:Texts.RestartNow}"
-                Command="{Binding RestartApplicationCommand}"
-                Margin="12, 0, 0, 0"
-                VerticalAlignment="Center"/>
-            </Grid>
-          </Border>
+          <WrapPanel u:FormItem.NoLabel="True">
+            <Button Classes="Primary" Content="{x:Static r:Texts.ProxyApply}" Command="{Binding Proxy.ApplyCommand}" Margin="0,0,8,4"/>
+            <Button Content="{x:Static r:Texts.ProxyReset}" Command="{Binding Proxy.ResetCommand}" Margin="0,0,8,4"/>
+            <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding Proxy.TestCommand}" Margin="0,0,0,4"/>
+          </WrapPanel>
+          <TextBlock u:FormItem.NoLabel="True" Text="{Binding Proxy.Message}" TextWrapping="Wrap"
+                     IsVisible="{Binding Proxy.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ProxyNote}"/>
+          <ItemsControl u:FormItem.NoLabel="True" ItemsSource="{Binding Proxy.Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProxyTestRow">
+                <Grid ColumnDefinitions="155,*,Auto" ColumnSpacing="8" Margin="0,4">
+                  <TextBlock Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Result}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <Button Grid.Column="2" Content="{x:Static r:Texts.Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding Running}"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </u:FormGroup>
 
         <!--file backup-->

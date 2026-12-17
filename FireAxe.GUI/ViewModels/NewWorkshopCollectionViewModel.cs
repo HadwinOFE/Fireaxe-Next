@@ -140,11 +140,13 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
 
             ulong[]? itemIds = null;
             PublishedFileDetails? collectionDetails = null;
-            var httpClient = _addonRoot.HttpClient;
             try
             {
+                using var lease = _addonRoot.ProxyGenerations!.Acquire();
+                var httpClient = lease.Http;
                 var itemIdsTask = WorkshopCollectionUtils.GetWorkshopCollectionContentAsync(collectionId, _includeLinkedCollections, httpClient, _createCts.Token);
                 var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _addonRoot.SteamApiKey, _createCts.Token);
+                await System.Threading.Tasks.Task.WhenAll(itemIdsTask, collectionDetailsTask);
                 itemIds = await itemIdsTask;
                 var getCollectionDetailsResult = await collectionDetailsTask;
                 if (getCollectionDetailsResult.IsSucceeded)

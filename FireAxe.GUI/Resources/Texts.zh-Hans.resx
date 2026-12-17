@@ -1704,4 +1704,88 @@
   <data name="CrashLogUnavailable" xml:space="preserve">
     <value>无法写入崩溃日志。</value>
   </data>
+  <data name="ProxyModeLabel" xml:space="preserve">
+    <value>代理模式</value>
+  </data>
+  <data name="ProxySystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="ProxyDirect" xml:space="preserve">
+    <value>直连</value>
+  </data>
+  <data name="ProxyCustom" xml:space="preserve">
+    <value>自定义 HTTP 代理</value>
+  </data>
+  <data name="ProxyHelp" xml:space="preserve">
+    <value>跟随系统使用 .NET 默认代理及绕过规则。直连只关闭应用层代理，仍可能经过 VPN/TUN。</value>
+  </data>
+  <data name="ProxyApply" xml:space="preserve">
+    <value>保存并应用</value>
+  </data>
+  <data name="ProxyReset" xml:space="preserve">
+    <value>放弃修改</value>
+  </data>
+  <data name="ProxyApplied" xml:space="preserve">
+    <value>已保存。新请求使用新配置，进行中的下载沿用原配置。</value>
+  </data>
+  <data name="ProxySaveFailed" xml:space="preserve">
+    <value>保存失败，仍使用原配置。</value>
+  </data>
+  <data name="ProxyInvalid" xml:space="preserve">
+    <value>请检查 HTTP 代理地址和凭据。格式为 http://主机:端口，地址中请勿包含凭据或路径。</value>
+  </data>
+  <data name="ProxyChanged" xml:space="preserve">
+    <value>服务器或用户名已改变。请输入新密码，或明确清除原密码。</value>
+  </data>
+  <data name="ProxyCleared" xml:space="preserve">
+    <value>保存后清除密码</value>
+  </data>
+  <data name="ProxyTest" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="ProxyTesting" xml:space="preserve">
+    <value>测试中…</value>
+  </data>
+  <data name="ProxyCancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="ProxyNote" xml:space="preserve">
+    <value>测试使用当前未保存的表单。Steam API 可达不代表密钥有效。</value>
+  </data>
+  <data name="ProxyWorkshop" xml:space="preserve">
+    <value>工坊文件（64 KiB）</value>
+  </data>
+  <data name="ProxyGithub" xml:space="preserve">
+    <value>GitHub 更新</value>
+  </data>
+  <data name="ProxyAuth" xml:space="preserve">
+    <value>代理认证失败（407）</value>
+  </data>
+  <data name="ProxyConnection" xml:space="preserve">
+    <value>代理连接失败</value>
+  </data>
+  <data name="ProxyTls" xml:space="preserve">
+    <value>TLS 握手或证书验证失败</value>
+  </data>
+  <data name="ProxyTimeout" xml:space="preserve">
+    <value>请求超时</value>
+  </data>
+  <data name="ProxyService" xml:space="preserve">
+    <value>服务错误</value>
+  </data>
+  <data name="ProxyInvalidContent" xml:space="preserve">
+    <value>响应异常或样本不可用</value>
+  </data>
+  <data name="ProxyNetwork" xml:space="preserve">
+    <value>网络错误</value>
+  </data>
+  <data name="ResumeIncompatible" xml:space="preserve">
+    <value>此下载的续传记录不兼容，需要重新下载。已完成的模组会保留。</value>
+  </data>
+  <data name="ResumeAgain" xml:space="preserve">
+    <value>重新下载</value>
+  </data>
+  <data name="ProxyTestResult" xml:space="preserve">
+    <value>{0} · {1} 毫秒</value>
+  </data>
 </root>

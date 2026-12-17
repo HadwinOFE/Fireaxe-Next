@@ -44,7 +44,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private readonly App _app;
 
     private readonly string _settingsFilePath;
-    private readonly object _saveIoLock = new();
+    private readonly SettingsWriteQueue _writes = new();
     private string? _lastSavedContent = null;
 
     private AddonNodeSortMethod _addonNodeSortMethod = AddonNodeSortMethod.None;
@@ -78,16 +78,10 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         DpapiProtect,
         DpapiUnprotect,
         trimPlainText: true);
-    private readonly ProtectedSecretStore _webProxyPasswordSecret = new(
-        "web proxy password",
-        DpapiProtect,
-        DpapiUnprotect,
-        trimPlainText: false);
-    private Uri? _webProxyUri = null;
-    private string _initialWebProxyAddress = "";
-    private string _initialWebProxyCredentialUserName = "";
-    private string _initialWebProxyCredentialPassword = "";
-    private string? _initialUndecryptableWebProxyPassword = null;
+    private static ProtectedSecretStore NewProxySecret() => new("web proxy password", DpapiProtect, DpapiUnprotect);
+    public ProxySettings Proxy { get; private set; } = ProxySettings.Extract(new JObject(), NewProxySecret);
+    public ProxyGenerationProvider Routes { get; }
+
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
     private int _fileBackupIntervalMinutes = 30;
@@ -113,25 +107,11 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         LoadCustomVpkAddonConflictIgnoringFilesCommand = ReactiveCommand.CreateFromTask(LoadCustomVpkAddonConflictIgnoringFilesAsync);
 
         LoadFile();
-        CaptureInitialWebProxySnapshot();
+        Routes = Proxy.Open(AppSettingsExtensions.UserAgent);
         LoadCustomVpkAddonConflictIgnoringFilesCommand.Execute().Subscribe();
     }
 
     internal App HostApp => _app;
-
-    private void CaptureInitialWebProxySnapshot()
-    {
-        _initialWebProxyAddress = WebProxyAddress;
-        _initialWebProxyCredentialUserName = WebProxyCredentialUserName;
-        _initialWebProxyCredentialPassword = _webProxyPasswordSecret.PlainText;
-        _initialUndecryptableWebProxyPassword = _webProxyPasswordSecret.UndecryptableSerialized;
-    }
-
-    public bool IsWebProxyRestartRequired =>
-        WebProxyAddress != _initialWebProxyAddress
-        || WebProxyCredentialUserName != _initialWebProxyCredentialUserName
-        || _webProxyPasswordSecret.PlainText != _initialWebProxyCredentialPassword
-        || _webProxyPasswordSecret.UndecryptableSerialized != _initialUndecryptableWebProxyPassword;
 
     public bool CanSave { get; private set; }
 
@@ -340,7 +320,6 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         {
             if (NotifyAndSetIfChanged(ref field, value))
             {
-                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }
@@ -565,7 +544,6 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             }
             if (changed || hadUndecryptable)
             {
-                NotifyChanged(nameof(IsWebProxyRestartRequired));
                 RequestSave = true;
             }
         }
@@ -623,100 +601,17 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     [JsonProperty("SteamApiKey")]
     private string SteamApiKeySerialized
     {
-        get => _steamApiKeySecret.Serialize();
+        get => _steamApiKeySecret.TrySerialize(out var value) ? value : throw new CryptographicException("Cannot protect Steam key.");
         set => _steamApiKeySecret.LoadSerialized(value);
     }
 
     private static byte[] DpapiProtect(byte[] plainBytes)
-        => ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
+        => OperatingSystem.IsWindows() ? ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser)
+            : throw new PlatformNotSupportedException();
 
     private static byte[] DpapiUnprotect(byte[] cipherBytes)
-        => ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser);
-
-    [AllowNull]
-    [JsonProperty]
-    public string WebProxyAddress
-    {
-        get => _webProxyUri?.OriginalString ?? "";
-        set
-        {
-            value ??= "";
-            if (value == WebProxyAddress)
-            {
-                return;
-            }
-
-            Uri? uri = null;
-            if (value.Length > 0)
-            {
-                try
-                {
-                    uri = new Uri(value);
-                }
-                catch (UriFormatException)
-                {
-                    throw new ArgumentException(Texts.InvalidUri);
-                }
-            }
-
-            _webProxyUri = uri;
-            NotifyChanged();
-            NotifyChanged(nameof(IsWebProxyRestartRequired));
-
-            RequestSave = true;
-        }
-    }
-
-    [AllowNull]
-    [JsonProperty]
-    public string WebProxyCredentialUserName
-    {
-        get;
-        set
-        {
-            value ??= "";
-            if (NotifyAndSetIfChanged(ref field, value))
-            {
-                NotifyChanged(nameof(IsWebProxyRestartRequired));
-                RequestSave = true;
-            }
-        }
-    } = "";
-
-    [AllowNull]
-    public string WebProxyCredentialPassword
-    {
-        get => _webProxyPasswordSecret.PlainText;
-        set
-        {
-            var (changed, hadUndecryptable) = _webProxyPasswordSecret.SetPlainText(value);
-            if (changed)
-            {
-                NotifyChanged();
-            }
-            if (hadUndecryptable)
-            {
-                NotifyChanged(nameof(HasUndecryptableWebProxyCredentialPassword));
-            }
-            if (changed || hadUndecryptable)
-            {
-                NotifyChanged(nameof(IsWebProxyRestartRequired));
-                RequestSave = true;
-            }
-        }
-    }
-
-    // Same preservation contract as HasUndecryptableSteamApiKey, for the
-    // web proxy password.
-    public bool HasUndecryptableWebProxyCredentialPassword
-        => _webProxyPasswordSecret.HasUndecryptable;
-
-    [JsonProperty("WebProxyCredentialPassword")]
-    private string WebProxyCredentialPasswordSerialized
-    {
-        get => _webProxyPasswordSecret.Serialize();
-        set => _webProxyPasswordSecret.LoadSerialized(value);
-    }
+        => OperatingSystem.IsWindows() ? ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser)
+            : throw new PlatformNotSupportedException();
 
     [JsonProperty]
     public bool IsFileBackupEnabled
@@ -950,6 +845,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             var jobj = JObject.Parse(rawText);
             needsSecretMigration = IsLegacyPlainSecret(jobj["SteamApiKey"]) || IsLegacyPlainSecret(jobj["WebProxyCredentialPassword"]);
 
+            Proxy = ProxySettings.Extract(jobj, NewProxySecret);
             var populateSettings = new JsonSerializerSettings
             {
                 Formatting = s_jsonSettings.Formatting,
@@ -957,16 +853,16 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
                 Error = (_, args) =>
                 {
                     failed = true;
-                    Log.Error(args.ErrorContext.Error, "Error populating AppSettings member {Member}", args.ErrorContext.Member);
+                    Log.Error("Error populating AppSettings member {Member}", args.ErrorContext.Member);
                     args.ErrorContext.Handled = true;
                 }
             };
-            JsonConvert.PopulateObject(rawText, this, populateSettings);
+            JsonConvert.PopulateObject(jobj.ToString(Formatting.None), this, populateSettings);
         }
         catch (Exception ex)
         {
             failed = true;
-            Log.Error(ex, "Exception occurred during AppSettings.LoadFile.");
+            Log.Error("Could not load settings ({ErrorType})", ex.GetType().Name);
         }
 
         if (failed)
@@ -998,21 +894,39 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         => token is JValue { Type: JTokenType.String } value
             && ProtectedSecretStore.IsLegacyPlainSecret(value.Value as string);
 
+    private string Snapshot(ProxySettings proxy)
+    {
+        var json = JObject.FromObject(this, JsonSerializer.Create(s_jsonSettings));
+        proxy.WriteTo(json);
+        return json.ToString(Formatting.Indented);
+    }
+
+    // Like Save and CaptureAsyncSaveAction, capture on the UI thread. A stale
+    // background snapshot cannot overwrite this commit, even if dispatched later.
+    public void SaveProxy(ProxySettings next)
+    {
+        EnsureCanSave();
+        var revision = _writes.Capture();
+        var json = Snapshot(next);
+        if (!_writes.Write(revision, () => next.Publish(Routes, () => WriteSettingsJsonCore(json, false))))
+            throw new InvalidOperationException("A newer settings snapshot was already saved.");
+        Proxy = next;
+    }
+
     public void Save()
     {
         EnsureCanSave();
-        string json = JsonConvert.SerializeObject(this, s_jsonSettings);
-        WriteSettingsJsonCore(json, skipIfUnchanged: false);
+        var revision = _writes.Capture();
+        string json = Snapshot(Proxy);
+        _writes.Write(revision, () => WriteSettingsJsonCore(json, false));
     }
 
     public Func<CancellationToken, Task>? CaptureAsyncSaveAction()
     {
-        if (_disposed || !CanSave)
-        {
-            return null;
-        }
-        string json = JsonConvert.SerializeObject(this, s_jsonSettings);
-        return cancellationToken => Task.Run(() => WriteSettingsJsonCore(json, skipIfUnchanged: true), cancellationToken);
+        if (_disposed || !CanSave) return null;
+        long revision = _writes.Capture();
+        string json = Snapshot(Proxy);
+        return token => Task.Run(() => _writes.Write(revision, () => WriteSettingsJsonCore(json, true)), token);
     }
 
     private void EnsureCanSave()
@@ -1025,19 +939,16 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     private void WriteSettingsJsonCore(string json, bool skipIfUnchanged)
     {
-        lock (_saveIoLock)
+        EnsureCanSave();
+        if (skipIfUnchanged
+            && _lastSavedContent is not null
+            && string.Equals(json, _lastSavedContent, StringComparison.Ordinal)
+            && File.Exists(_settingsFilePath))
         {
-            EnsureCanSave();
-            if (skipIfUnchanged
-                && _lastSavedContent is not null
-                && string.Equals(json, _lastSavedContent, StringComparison.Ordinal)
-                && File.Exists(_settingsFilePath))
-            {
-                return;
-            }
-            FileSystemUtils.AtomicWriteAllText(_settingsFilePath, json);
-            _lastSavedContent = json;
+            return;
         }
+        FileSystemUtils.AtomicWriteAllText(_settingsFilePath, json);
+        _lastSavedContent = json;
     }
 
     public bool TrySave()
@@ -1068,6 +979,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         _disposed = true;
 
+        Routes.Dispose();
         _disposables.Dispose();
     }
 }

@@ -27,6 +27,35 @@ namespace FireAxe.Resources {
         private static global::System.Resources.ResourceManager resourceMan;
         
         private static global::System.Globalization.CultureInfo resourceCulture;
+
+        public static string ProxyModeLabel => ResourceManager.GetString("ProxyModeLabel", resourceCulture);
+        public static string ProxySystem => ResourceManager.GetString("ProxySystem", resourceCulture);
+        public static string ProxyDirect => ResourceManager.GetString("ProxyDirect", resourceCulture);
+        public static string ProxyCustom => ResourceManager.GetString("ProxyCustom", resourceCulture);
+        public static string ProxyHelp => ResourceManager.GetString("ProxyHelp", resourceCulture);
+        public static string ProxyApply => ResourceManager.GetString("ProxyApply", resourceCulture);
+        public static string ProxyReset => ResourceManager.GetString("ProxyReset", resourceCulture);
+        public static string ProxyApplied => ResourceManager.GetString("ProxyApplied", resourceCulture);
+        public static string ProxySaveFailed => ResourceManager.GetString("ProxySaveFailed", resourceCulture);
+        public static string ProxyInvalid => ResourceManager.GetString("ProxyInvalid", resourceCulture);
+        public static string ProxyChanged => ResourceManager.GetString("ProxyChanged", resourceCulture);
+        public static string ProxyCleared => ResourceManager.GetString("ProxyCleared", resourceCulture);
+        public static string ProxyTest => ResourceManager.GetString("ProxyTest", resourceCulture);
+        public static string ProxyTesting => ResourceManager.GetString("ProxyTesting", resourceCulture);
+        public static string ProxyCancelled => ResourceManager.GetString("ProxyCancelled", resourceCulture);
+        public static string ProxyNote => ResourceManager.GetString("ProxyNote", resourceCulture);
+        public static string ProxyWorkshop => ResourceManager.GetString("ProxyWorkshop", resourceCulture);
+        public static string ProxyGithub => ResourceManager.GetString("ProxyGithub", resourceCulture);
+        public static string ProxyAuth => ResourceManager.GetString("ProxyAuth", resourceCulture);
+        public static string ProxyConnection => ResourceManager.GetString("ProxyConnection", resourceCulture);
+        public static string ProxyTls => ResourceManager.GetString("ProxyTls", resourceCulture);
+        public static string ProxyTimeout => ResourceManager.GetString("ProxyTimeout", resourceCulture);
+        public static string ProxyService => ResourceManager.GetString("ProxyService", resourceCulture);
+        public static string ProxyInvalidContent => ResourceManager.GetString("ProxyInvalidContent", resourceCulture);
+        public static string ProxyNetwork => ResourceManager.GetString("ProxyNetwork", resourceCulture);
+        public static string ResumeIncompatible => ResourceManager.GetString("ResumeIncompatible", resourceCulture);
+        public static string ResumeAgain => ResourceManager.GetString("ResumeAgain", resourceCulture);
+        public static string ProxyTestResult => ResourceManager.GetString("ProxyTestResult", resourceCulture);
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         internal Texts() {

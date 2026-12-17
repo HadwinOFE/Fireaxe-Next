@@ -1,7 +1,6 @@
-using System.Net;
 using Xunit;
 
-namespace FireAxe.Tests;
+namespace FireAxe.Core.Tests;
 
 public class ProxyGenerationTests
 {

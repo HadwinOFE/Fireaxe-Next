@@ -36,7 +36,8 @@ public sealed class WorkshopReview
             {
                 try
                 {
-                    var result = await WorkshopDependencies.ResolveAsync(id, root.HttpClient, root.SteamApiKey, request.Token);
+                    using var lease = root.ProxyGenerations!.Acquire();
+                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, request.Token);
                     if (!Active() || request.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
@@ -131,7 +132,8 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
             await gate.WaitAsync(token);
             try
             {
-                var bytes = await PublishedFileUtils.DownloadImageBytesAsync(_root.HttpClient, row.Entry.Item.Details.PreviewUrl, token, 2 * 1024 * 1024);
+                using var lease = _root.ProxyGenerations!.Acquire();
+                var bytes = await PublishedFileUtils.DownloadImageBytesAsync(lease.Http, row.Entry.Item.Details.PreviewUrl, token, 2 * 1024 * 1024);
                 if (bytes is not null && !token.IsCancellationRequested)
                     row.Image = Bitmap.DecodeToWidth(new MemoryStream(bytes), 96);
             }

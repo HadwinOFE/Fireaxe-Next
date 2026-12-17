@@ -6,7 +6,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -38,7 +37,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => _mainWindowViewModel._vpkAddonConflictCheckSettings;
     }
 
-    public HttpClient HttpClient => _httpClient;
 
     private static readonly TimeSpan CheckClipboardInterval = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan AutoRedownloadInterval = TimeSpan.FromSeconds(5);
@@ -55,7 +53,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly AppSettings _appSettings;
     private readonly IAppWindowManager _windowManager;
     private readonly IDownloadService _downloadService;
-    private readonly HttpClient _httpClient;
+    private readonly IProxyGenerationProvider _routes;
     private readonly DownloadItemListViewModel _downloadItemListViewModel;
 
     private AddonRoot? _addonRoot = null;
@@ -96,19 +94,19 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private IDisposable _backupTimer;
 
-    public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, HttpClient httpClient, DownloadItemListViewModel downloadItemListViewModel)
+    public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel)
     {
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(windowManager);
         ArgumentNullException.ThrowIfNull(downloadService);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(downloadItemListViewModel);
         _saveManager = saveManager;
         _appSettings = appSettings;
         _appUpdate = new(visible => IsAppUpdateProgressVisible = visible);
         _windowManager = windowManager;
         _downloadService = downloadService;
-        _httpClient = httpClient;
+        _routes = routes;
         _downloadItemListViewModel = downloadItemListViewModel;
 
         _addonRootNotNullObservable = this.WhenAnyValue(x => x.AddonRoot).Select(root => root != null);
@@ -444,7 +442,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             root.ParentSettings = _addonRootParentSettings;
             root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
             root.DownloadService = _downloadService;
-            root.HttpClient = _httpClient;
+            root.ProxyGenerations = _routes;
             root.LoadFile(higherVersion);
         }
         catch
@@ -986,8 +984,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         AppUpdateCheckResult checkResult;
         try
         {
+            using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
-                AppGlobal.CheckUpdateAsync(_httpClient, _appSettings.IsCheckPrereleaseUpdateEnabled, token));
+                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled, token), lease.GenerationId);
             if (outcome is null || _disposed) return;
             (checkResult, silenced) = outcome.Value;
         }
@@ -1146,6 +1145,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 _autoRedownloadBackoff.Remove(workshopVpkAddon);
                 continue;
             }
+
+            if (workshopVpkAddon.Problems.OfType<AddonDownloadFailedProblem>().Any(p =>
+                p.Exception is NetworkFailure { Reason: NetworkError.ProxyAuthentication or NetworkError.Tls
+                    or NetworkError.Configuration or NetworkError.Resume })) continue;
 
             int attempts = 1;
             if (_autoRedownloadBackoff.TryGetValue(workshopVpkAddon, out var state))
