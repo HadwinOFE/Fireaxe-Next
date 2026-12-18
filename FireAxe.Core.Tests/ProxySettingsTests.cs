@@ -10,6 +10,40 @@ public class ProxySettingsTests
     private static ProtectedSecretStore Secret() => new("test", bytes => bytes, bytes => bytes);
 
     [Theory]
+    [InlineData(ProxyMode.System, "")]
+    [InlineData(ProxyMode.Direct, "")]
+    [InlineData(ProxyMode.Custom, "http://localhost:7890")]
+    [InlineData(ProxyMode.Custom, "http://user:secret@localhost:7890?token")]
+    public void DraftTracksEditsAndInvalidatesTests(ProxyMode mode, string address)
+    {
+        var saved = ProxySettings.Extract(new JObject { ["WebProxyMode"] = mode.ToString(), ["WebProxyAddress"] = address }, Secret);
+        var draft = new ProxyDraftState();
+        var displayed = ProxyDraftState.DisplayAddress(saved);
+        if (address.Contains('@')) Assert.Empty(displayed);
+        void Reset() => draft.Update(saved, saved.Mode, displayed, saved.User, "", false);
+
+        Reset();
+        Assert.False(draft.HasChanges);
+        Assert.False(draft.HasTestResults);
+        draft.StartTests();
+        Assert.True(draft.HasTestResults);
+        draft.Update(saved, ProxyMode.Custom, "http://other", "", "", false);
+        Assert.True(draft.HasChanges);
+        Assert.False(draft.HasTestResults);
+        draft.Update(saved, mode, displayed, "edited", "", false);
+        Assert.Equal(mode == ProxyMode.Custom, draft.HasChanges);
+        draft.Update(saved, mode, displayed, saved.User, "new", false);
+        Assert.Equal(mode == ProxyMode.Custom, draft.HasChanges);
+        draft.Update(saved, mode, displayed, saved.User, "", true);
+        Assert.Equal(mode == ProxyMode.Custom, draft.HasChanges);
+        Reset();
+        Assert.False(draft.HasChanges);
+        draft.StartTests();
+        draft.CancelTests();
+        Assert.False(draft.HasTestResults);
+    }
+
+    [Theory]
     [InlineData("", ProxyMode.System, false)]
     [InlineData("http://[::1]:3128", ProxyMode.Custom, false)]
     [InlineData("socks5://localhost:1080", ProxyMode.Custom, true)]

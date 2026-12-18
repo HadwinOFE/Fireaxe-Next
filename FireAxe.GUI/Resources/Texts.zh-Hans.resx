@@ -1739,8 +1739,13 @@
   <data name="ProxyCustom" xml:space="preserve">
     <value>自定义 HTTP 代理</value>
   </data>
+  <data name="ProxyHelpTitle" xml:space="preserve">
+    <value>如何设置网络代理？</value>
+  </data>
   <data name="ProxyHelp" xml:space="preserve">
-    <value>跟随系统使用 .NET 默认代理及绕过规则。直连只关闭应用层代理，仍可能经过 VPN/TUN。</value>
+    <value>跟随系统使用系统代理及绕过规则。直连仅关闭应用层代理，仍可能经过 VPN/TUN。测试使用当前表单，Steam API 可达不代表密钥有效。
+
+部分代理软件在规则模式下会直连 steamusercontent.com。无需开启全局代理，可将 FireAxeNext.exe 进程或 steamusercontent.com 域名的代理规则置顶，或在 FireAxe 中填写代理的专用入站端口来下载工坊 VPK。</value>
   </data>
   <data name="ProxyApply" xml:space="preserve">
     <value>保存并应用</value>
@@ -1771,9 +1776,6 @@
   </data>
   <data name="ProxyCancelled" xml:space="preserve">
     <value>已取消</value>
-  </data>
-  <data name="ProxyNote" xml:space="preserve">
-    <value>测试使用当前未保存的表单。Steam API 可达不代表密钥有效。</value>
   </data>
   <data name="ProxyWorkshop" xml:space="preserve">
     <value>工坊文件（64 KiB）</value>
@@ -1827,33 +1829,14 @@
     <value>封面图片下载失败（{0}）。请检查网络或代理设置后重新打开视图重试。</value>
   </data>
   <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>可选第三方工坊资料来源（实验性）</value>
+    <value>使用第三方工坊数据源</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
-    <value>什么是可选第三方工坊资料来源？</value>
+    <value>什么是第三方工坊数据源？</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
-    <value>默认关闭。开启后，工坊详情面板将显示一个纯手动按钮，用于为单个公开物品补充展示用的标题、标签、简介与校验后的 Steam 封面；仅发送当前选中的公开物品 ID（绝不发送 Steam API 密钥、Cookie 或模组库清单），不覆盖手动名称和已有封面，绝不用于下载 VPK 或触发更新/删除，不绕过不存在或无权限判定，失败时不自动重试。</value>
-  </data>
-  <data name="FetchThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>从第三方源补全展示资料</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataFetching" xml:space="preserve">
-    <value>正在从可选第三方源查询展示资料…</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataLoaded" xml:space="preserve">
-    <value>已从可选第三方源加载展示资料（仅作展示参考，不会用于下载或更新）。</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataUnavailable" xml:space="preserve">
-    <value>第三方源未返回可用的公开《求生之路 2》模组资料，已保留原有资料。</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataFailed" xml:space="preserve">
-    <value>第三方查询失败（{0}），已保留原有资料。</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataSourceNotice" xml:space="preserve">
-    <value>当前显示由可选第三方源补充的展示资料（Steam 官方接口返回后会自动覆盖显示）。</value>
-  </data>
-  <data name="CreatorIdColon" xml:space="preserve">
-    <value>创作者 ID：</value>
+    <value>开启后，将优先通过第三方接口（steamworkshopdownloader.io）获取工坊模组详情与更新信息；失败或缺失时自动回退到 Steam 官方接口。无需配置 Steam API 密钥，部分国内网络环境下可能更稳定。
+
+仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
   </data>
 </root>

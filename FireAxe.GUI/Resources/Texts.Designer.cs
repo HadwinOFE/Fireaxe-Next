@@ -42,6 +42,7 @@ namespace FireAxe.Resources {
         public static string ProxySystem => ResourceManager.GetString("ProxySystem", resourceCulture);
         public static string ProxyDirect => ResourceManager.GetString("ProxyDirect", resourceCulture);
         public static string ProxyCustom => ResourceManager.GetString("ProxyCustom", resourceCulture);
+        public static string ProxyHelpTitle => ResourceManager.GetString("ProxyHelpTitle", resourceCulture);
         public static string ProxyHelp => ResourceManager.GetString("ProxyHelp", resourceCulture);
         public static string ProxyApply => ResourceManager.GetString("ProxyApply", resourceCulture);
         public static string ProxyReset => ResourceManager.GetString("ProxyReset", resourceCulture);
@@ -53,7 +54,6 @@ namespace FireAxe.Resources {
         public static string ProxyTest => ResourceManager.GetString("ProxyTest", resourceCulture);
         public static string ProxyTesting => ResourceManager.GetString("ProxyTesting", resourceCulture);
         public static string ProxyCancelled => ResourceManager.GetString("ProxyCancelled", resourceCulture);
-        public static string ProxyNote => ResourceManager.GetString("ProxyNote", resourceCulture);
         public static string ProxyWorkshop => ResourceManager.GetString("ProxyWorkshop", resourceCulture);
         public static string ProxyGithub => ResourceManager.GetString("ProxyGithub", resourceCulture);
         public static string ProxyAuth => ResourceManager.GetString("ProxyAuth", resourceCulture);
@@ -4495,46 +4495,5 @@ namespace FireAxe.Resources {
             }
         }
 
-        public static string FetchThirdPartyWorkshopMetadata {
-            get {
-                return ResourceManager.GetString("FetchThirdPartyWorkshopMetadata", resourceCulture);
-            }
-        }
-
-        public static string ThirdPartyWorkshopMetadataFetching {
-            get {
-                return ResourceManager.GetString("ThirdPartyWorkshopMetadataFetching", resourceCulture);
-            }
-        }
-
-        public static string ThirdPartyWorkshopMetadataLoaded {
-            get {
-                return ResourceManager.GetString("ThirdPartyWorkshopMetadataLoaded", resourceCulture);
-            }
-        }
-
-        public static string ThirdPartyWorkshopMetadataUnavailable {
-            get {
-                return ResourceManager.GetString("ThirdPartyWorkshopMetadataUnavailable", resourceCulture);
-            }
-        }
-
-        public static string ThirdPartyWorkshopMetadataFailed {
-            get {
-                return ResourceManager.GetString("ThirdPartyWorkshopMetadataFailed", resourceCulture);
-            }
-        }
-
-        public static string ThirdPartyWorkshopMetadataSourceNotice {
-            get {
-                return ResourceManager.GetString("ThirdPartyWorkshopMetadataSourceNotice", resourceCulture);
-            }
-        }
-
-        public static string CreatorIdColon {
-            get {
-                return ResourceManager.GetString("CreatorIdColon", resourceCulture);
-            }
-        }
     }
 }

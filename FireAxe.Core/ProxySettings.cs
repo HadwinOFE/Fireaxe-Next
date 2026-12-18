@@ -3,6 +3,26 @@ using Newtonsoft.Json.Linq;
 
 namespace FireAxe;
 
+public sealed class ProxyDraftState
+{
+    public bool HasChanges { get; private set; }
+    public bool HasTestResults { get; private set; }
+
+    // Never display embedded credentials or query values from malformed legacy addresses.
+    public static string DisplayAddress(ProxySettings saved) =>
+        saved.Address.IndexOfAny(['@', '?', '#']) >= 0 ? "" : saved.Address;
+
+    public void Update(ProxySettings saved, ProxyMode mode, string address, string user, string password, bool clear)
+    {
+        HasChanges = mode != saved.Mode || mode == ProxyMode.Custom &&
+            (address != DisplayAddress(saved) || user != saved.User || password.Length != 0 || clear);
+        CancelTests();
+    }
+
+    public void StartTests() => HasTestResults = true;
+    public void CancelTests() => HasTestResults = false;
+}
+
 public sealed class ProxySettings
 {
     private const string ModeKey = "WebProxyMode";

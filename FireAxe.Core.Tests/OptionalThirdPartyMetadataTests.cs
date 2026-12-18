@@ -6,9 +6,11 @@ namespace FireAxe.Core.Tests;
 
 public sealed class OptionalThirdPartyMetadataTests
 {
-    private sealed class RecordingRoutes(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    private sealed class RecordingRoutes(Func<HttpRequestMessage, string?, HttpResponseMessage> respond)
         : HttpMessageHandler, IProxyGenerationProvider
     {
+        public RecordingRoutes(Func<HttpRequestMessage, HttpResponseMessage> respond) : this((request, _) => respond(request)) { }
+
         public int Hits;
         public string? LastBody;
         public bool SawApiKeyHeader;
@@ -23,7 +25,7 @@ public sealed class OptionalThirdPartyMetadataTests
             {
                 LastBody = await request.Content.ReadAsStringAsync(ct);
             }
-            return respond(request);
+            return respond(request, request.Content is null ? null : LastBody);
         }
 
         public IProxyLease Acquire() => new Lease(this);
@@ -149,47 +151,113 @@ public sealed class OptionalThirdPartyMetadataTests
         Assert.Null(res.Metadata!.ValidatedSteamPreviewUrl);
     }
 
+    private static string Item(ulong id) => $$"""
+        {"publishedfileid":"{{id}}","result":1,"consumer_appid":550,"visibility":0,"banned":false,
+         "file_url":"https://cdn.steamusercontent.com/mod.vpk","preview_url":"https://images.steamusercontent.com/a.jpg",
+         "file_size":"456","time_updated":123,"file_description":"description","tags":[{"tag":"map"}]}
+        """;
+
     [Fact]
-    public async Task WorkshopVpkAddon_TrySetOptionalDisplayPreviewSource_NeverOverridesExistingOrTriggersSave()
+    public async Task ThirdPartyBatchesCompleteDetailsWithoutCredentials()
     {
-        using var temp = new TempDirectory();
-        var root = new AddonRoot
+        var bodies = new List<string>();
+        using var handler = new RecordingRoutes((request, body) =>
         {
-            TaskScheduler = TaskScheduler.Default,
-            DirectoryPath = temp.Path,
-        };
-        using var block = root.BlockAutoCheck();
-        var addon = AddonNode.Create<WorkshopVpkAddon>(root);
-        addon.Name = "MyMod";
-        addon.PublishedFileId = 2121557118;
-        root.RequestSave = false;
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal(SteamWorkshopDownloaderMetadataSource.DefaultEndpoint, request.RequestUri!.AbsoluteUri);
+            Assert.NotNull(body);
+            bodies.Add(body);
+            var ids = System.Text.Json.JsonSerializer.Deserialize<ulong[]>(body)!;
+            return new(HttpStatusCode.OK) { Content = new StringContent("[" + string.Join(",", ids.Select(Item)) + "]") };
+        });
+        using var client = new HttpClient(handler);
+        var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+            Enumerable.Range(1, 51).Select(i => (ulong)i), client, "secret", default, useThirdParty: true);
+        Assert.Equal(2, bodies.Count);
+        Assert.Equal("[51]", bodies[1]);
+        Assert.False(handler.SawApiKeyHeader);
+        Assert.False(handler.SawCookieHeader);
+        Assert.Equal(51, results.Count);
+        Assert.All(results.Values, result =>
+        {
+            var details = Assert.IsType<PublishedFileDetails>(result.Content);
+            Assert.Equal("https://cdn.steamusercontent.com/mod.vpk", details.FileUrl);
+            Assert.Equal("https://images.steamusercontent.com/a.jpg", details.PreviewUrl);
+            Assert.Equal(456UL, details.FileSize);
+            Assert.Equal(123UL, details.TimeUpdated);
+            Assert.Equal("description", details.Description);
+            Assert.Equal("map", Assert.Single(details.Tags!)!.Tag);
+        });
+    }
 
-        // Untrusted URL rejected.
-        Assert.False(addon.TrySetOptionalDisplayPreviewSource("https://evil.invalid/a.jpg"));
-        Assert.Null(addon.PreviewSource);
-        Assert.False(root.RequestSave);
+    [Fact]
+    public async Task KeyedFallbackOnlySendsKeyAndMissingIdToSteam()
+    {
+        using var handler = new RecordingRoutes(request =>
+        {
+            if (request.RequestUri!.Host == "steamworkshopdownloader.io")
+            {
+                Assert.False(request.Headers.Contains("x-webapi-key"));
+                return new(HttpStatusCode.OK) { Content = new StringContent("[" + Item(1) + "]") };
+            }
+            Assert.Equal("api.steampowered.com", request.RequestUri.Host);
+            Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("x-webapi-key")));
+            Assert.EndsWith("publishedfileids[0]=2", Uri.UnescapeDataString(request.RequestUri.Query));
+            return new(HttpStatusCode.OK) { Content = new StringContent(
+                "{\"response\":{\"publishedfiledetails\":[" + Item(2) + "]}}") };
+        });
+        using var client = new HttpClient(handler);
+        var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+            [1UL, 2UL], client, "test-key", default, useThirdParty: true);
+        Assert.Equal(2, handler.Hits);
+        Assert.All(results.Values, result => Assert.True(result.IsSucceeded));
+    }
 
-        // Trusted Steam URL applied when no cover exists, without dirtying save or details cache.
-        const string steamCover = "https://images.steamusercontent.com/ugc/2/cover.jpg";
-        Assert.True(addon.TrySetOptionalDisplayPreviewSource(steamCover));
-        Assert.Equal(steamCover, addon.PreviewSource);
-        Assert.Null(addon.PublishedFileDetailsCache);
-        Assert.False(root.RequestSave);
-
-        // Does not overwrite existing PreviewSource.
-        Assert.False(addon.TrySetOptionalDisplayPreviewSource("https://images.steamusercontent.com/ugc/3/other.jpg"));
-        Assert.Equal(steamCover, addon.PreviewSource);
-
-        // Does not override linked local image or CustomImagePath.
-        var addon2 = AddonNode.Create<WorkshopVpkAddon>(root);
-        addon2.Name = "WithCustom";
-        addon2.PublishedFileId = 2121557119;
-        File.WriteAllBytes(Path.Join(temp.Path, "local.png"), [1, 2, 3]);
-        addon2.CustomImagePath = "local.png";
-        Assert.False(addon2.TrySetOptionalDisplayPreviewSource(steamCover));
-        Assert.Null(addon2.PreviewSource);
-
-        await root.DisposeAsync();
+    [Theory]
+    [InlineData("disabled")]
+    [InlineData("failure")]
+    [InlineData("not-array")]
+    [InlineData("missing")]
+    [InlineData("cdn.steamusercontent.com")]
+    [InlineData("images.steamusercontent.com")]
+    [InlineData("banned")]
+    [InlineData("visibility")]
+    [InlineData("wrong-game")]
+    [InlineData("not-found")]
+    public async Task OnlyMissesFallBackToSteam(string scenario)
+    {
+        bool partial = scenario is not ("disabled" or "failure" or "not-array");
+        int thirdParty = 0;
+        using var handler = new RecordingRoutes((request, body) =>
+        {
+            if (request.RequestUri!.Host == "steamworkshopdownloader.io")
+            {
+                thirdParty++;
+                if (scenario == "failure") throw new HttpRequestException();
+                string second = scenario switch
+                {
+                    "missing" => "",
+                    "banned" => "," + Item(2).Replace("false", "true"),
+                    "visibility" => "," + Item(2).Replace(":0,", ":1,"),
+                    "wrong-game" => "," + Item(2).Replace("550", "730"),
+                    "not-found" => "," + Item(2).Replace(":1,", ":9,"),
+                    _ => "," + Item(2).Replace(scenario, "evil.invalid")
+                };
+                return new(HttpStatusCode.OK) { Content = new StringContent(scenario == "not-array" ? "{}" : "[" + Item(1) + second + "]") };
+            }
+            Assert.Equal("api.steampowered.com", request.RequestUri.Host);
+            Assert.NotNull(body);
+            Assert.Contains(partial ? "itemcount=1" : "itemcount=2", body);
+            var items = (partial ? "" : Item(1) + ",") + Item(2);
+            return new(HttpStatusCode.OK) { Content = new StringContent(
+                "{\"response\":{\"publishedfiledetails\":[" + items.Replace("\"description\"", "\"official\"") + "]}}") };
+        });
+        using var client = new HttpClient(handler);
+        var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+            [1UL, 2UL], client, null, default, useThirdParty: scenario != "disabled");
+        Assert.Equal(scenario == "disabled" ? 0 : 1, thirdParty);
+        Assert.Equal(partial ? "description" : "official", results[1].Content?.Description);
+        Assert.Equal("official", results[2].Content?.Description);
     }
 
     [Fact]

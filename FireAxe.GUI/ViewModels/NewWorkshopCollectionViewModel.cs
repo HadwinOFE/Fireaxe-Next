@@ -145,7 +145,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
                 using var lease = _addonRoot.ProxyGenerations!.Acquire();
                 var httpClient = lease.Http;
                 var itemIdsTask = WorkshopCollectionUtils.GetWorkshopCollectionContentAsync(collectionId, _includeLinkedCollections, httpClient, _createCts.Token);
-                var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _addonRoot.SteamApiKey, _createCts.Token);
+                var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _addonRoot.SteamApiKey, _createCts.Token, _addonRoot.UseThirdPartyWorkshopApi);
                 await System.Threading.Tasks.Task.WhenAll(itemIdsTask, collectionDetailsTask);
                 itemIds = await itemIdsTask;
                 var getCollectionDetailsResult = await collectionDetailsTask;

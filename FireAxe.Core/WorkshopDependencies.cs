@@ -17,7 +17,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     private static readonly SemaphoreSlim PageGate = new(3);
     public bool Incomplete => Truncated || Items.Any(item => !item.Verified || !item.Available);
 
-    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token)
+    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
@@ -29,7 +29,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true)
+                results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)

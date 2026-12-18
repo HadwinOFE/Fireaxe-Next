@@ -21,23 +21,24 @@ public static class PublishedFileUtils
 
     internal static TimeSpan TransientRetryBaseDelay { get; set; } = TimeSpan.FromMilliseconds(200);
 
-    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken, bool useThirdParty = false)
     {
-        return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken).ConfigureAwait(false);
+        return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken, useThirdParty).ConfigureAwait(false);
     }
 
-    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken)
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken, bool useThirdParty = false)
     {
-        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken).ConfigureAwait(false);
+        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken, useThirdParty: useThirdParty).ConfigureAwait(false);
         return results[publishedFileId];
     }
 
     public static Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
         IEnumerable<ulong> publishedFileIds,
         HttpClient httpClient,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool useThirdParty = false)
     {
-        return GetPublishedFileDetailsAsync(publishedFileIds, httpClient, null, cancellationToken);
+        return GetPublishedFileDetailsAsync(publishedFileIds, httpClient, null, cancellationToken, useThirdParty: useThirdParty);
     }
 
     public static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
@@ -45,7 +46,8 @@ public static class PublishedFileUtils
         HttpClient httpClient,
         string? steamApiKey,
         CancellationToken cancellationToken,
-        bool includeChildren = false)
+        bool includeChildren = false,
+        bool useThirdParty = false)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -57,8 +59,16 @@ public static class PublishedFileUtils
             return results;
         }
 
-        foreach (var chunk in uniqueIds.Chunk(MaxDetailsBatchSize))
+        foreach (var batch in uniqueIds.Chunk(MaxDetailsBatchSize))
         {
+            var chunk = batch;
+            if (useThirdParty)
+            {
+                await FetchThirdPartyAsync(batch, httpClient, results, cancellationToken).ConfigureAwait(false);
+                chunk = batch.Where(id => !results.ContainsKey(id)).ToArray();
+                if (chunk.Length == 0) continue;
+            }
+
             var parsedById = new Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>(chunk.Length);
 
             if (!string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
@@ -74,8 +84,9 @@ public static class PublishedFileUtils
                 }
                 catch (NetworkFailure nf)
                 {
-                    foreach (var id in uniqueIds)
+                    foreach (var id in useThirdParty ? chunk : uniqueIds)
                         results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed, nf.Reason, nf.Status, WorkshopFailureStage.DetailsApi));
+                    if (useThirdParty) continue;
                     return results;
                 }
                 foreach (var (id, parsed) in keyResults)
@@ -157,6 +168,61 @@ public static class PublishedFileUtils
         }
 
         return results;
+    }
+
+    private static async Task FetchThirdPartyAsync(ulong[] ids, HttpClient client,
+        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token)
+    {
+        // The application handler disables cookies. Never inherit credentials from a caller's defaults.
+        var headers = client.DefaultRequestHeaders;
+        if (headers.Contains("x-webapi-key") || headers.Contains("Cookie") || headers.Authorization != null) return;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        JArray items;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, SteamWorkshopDownloaderMetadataSource.DefaultEndpoint)
+            {
+                Content = new StringContent(JsonConvert.SerializeObject(ids), Encoding.UTF8, "application/json")
+            };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return;
+            await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
+            items = JArray.Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException
+            or JsonException or InvalidOperationException)
+        {
+            token.ThrowIfCancellationRequested();
+            return;
+        }
+
+        foreach (var item in items.OfType<JObject>())
+        {
+            token.ThrowIfCancellationRequested();
+            if (!ulong.TryParse(item["publishedfileid"]?.ToString(), out var id) || !ids.Contains(id)
+                || item["consumer_appid"]?.ToString() != "550" || item["visibility"]?.ToString() != "0"
+                || item["banned"] is { } banned && (banned.Type != JTokenType.Boolean || (bool)banned))
+                continue;
+
+            try
+            {
+                var (details, _) = ParseDetailsElement(item);
+                if (details is null) continue;
+                if (!details.IsCollection && (!Uri.TryCreate(details.FileUrl, UriKind.Absolute, out var file)
+                    || !ConnectionDiagnostics.IsSteamFile(file))) continue;
+                if (details.PreviewUrl.Length != 0 && (!Uri.TryCreate(details.PreviewUrl, UriKind.Absolute, out var preview)
+                    || !WorkshopRouteDiagnostics.IsSteamPreviewImage(preview))) continue;
+
+                results.TryAdd(id, new(details, GetPublishedFileDetailsResultStatus.Succeeded));
+            }
+            catch (Exception ex) when (ex is JsonException or OverflowException or FormatException or ArgumentException or InvalidCastException)
+            {
+                // Leave just this malformed entry for Steam to resolve.
+            }
+        }
     }
 
     private static async Task<HttpResponseMessage> SendWithTransientRetryAsync(
@@ -414,6 +480,8 @@ public static class PublishedFileUtils
                 var consumerAppIdToken = element.GetValue("consumer_app_id") ?? element.GetValue("consumer_appid");
                 if (consumerAppIdToken is null || (consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550))
                 {
+                    if (element["description"] is null && element["file_description"] is { Type: JTokenType.String } description)
+                        element["description"] = description;
                     content = element.ToObject<PublishedFileDetails>();
                     if (content is { IsCollection: true })
                     {

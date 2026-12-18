@@ -272,6 +272,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 this.RaisePropertyChanged(nameof(GamePathBannerMessage));
             })
             .DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.IsThirdPartyWorkshopMetadataEnabled)
+            .Subscribe(enabled =>
+            {
+                if (_addonRoot is { } root) root.UseThirdPartyWorkshopApi = enabled;
+            })
+            .DisposeWith(_disposables);
         _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts)
             .Subscribe(_ =>
             {
@@ -440,6 +446,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             root.DirectoryPath = path;
             root.ParentSettings = _addonRootParentSettings;
+            root.UseThirdPartyWorkshopApi = _appSettings.IsThirdPartyWorkshopMetadataEnabled;
             root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
             root.DownloadService = _downloadService;
             root.ProxyGenerations = _routes;

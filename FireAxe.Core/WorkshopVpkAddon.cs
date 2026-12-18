@@ -164,29 +164,6 @@ public class WorkshopVpkAddon : VpkAddon
 
     public string? PreviewSource { get; private set; }
 
-    public bool TrySetOptionalDisplayPreviewSource(string? validatedSteamPreviewUrl)
-    {
-        this.ThrowIfInvalid();
-        if (string.IsNullOrWhiteSpace(validatedSteamPreviewUrl)
-            || !Uri.TryCreate(validatedSteamPreviewUrl, UriKind.Absolute, out var uri)
-            || !WorkshopRouteDiagnostics.IsSteamPreviewImage(uri))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(CustomImagePath)
-            || TryGetLinkedImageFilePath() is not null
-            || File.Exists(GetImageCacheFilePath())
-            || !string.IsNullOrWhiteSpace(PreviewSource))
-        {
-            return false;
-        }
-
-        PreviewSource = uri.AbsoluteUri;
-        NotifyImageChanged();
-        return true;
-    }
-
     public PublishedFileDetails? PublishedFileDetailsCache
     {
         get
