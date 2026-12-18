@@ -46,7 +46,7 @@
 发布包未做代码签名，Windows 可能显示 SmartScreen 提醒。先确认下载来自本项目的 GitHub Releases，再在下载目录打开 PowerShell，将下面的文件名换成实际下载的 ZIP：
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
 ```
 
 将输出的 Hash 与同版本 `.zip.sha256` 文件开头的校验值对比，忽略大小写。对不上就不要运行。校验值只能确认下载包与发布方公布的哈希一致，不等同于代码签名。
@@ -122,7 +122,7 @@ FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找
 <details>
 <summary>Steam API 密钥必须填写吗？会上传日志吗？</summary>
 
-密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能访问 Steam，检查程序更新访问 GitHub。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在「文档」下的 `FireAxe/Logs`。
+密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能默认访问 Steam，检查程序更新访问 GitHub；设置中可按需开启第三方公开工坊信息源（默认关闭，不发送 Steam API 密钥，模组文件仍仅从官方 Steam CDN 下载）。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在「文档」下的 `FireAxe/Logs`。
 
 </details>
 

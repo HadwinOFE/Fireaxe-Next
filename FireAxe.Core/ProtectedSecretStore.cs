@@ -87,31 +87,33 @@ public sealed class ProtectedSecretStore
         {
             // Preserve the original ciphertext: it may still decrypt on the
             // machine/user it came from, and autosave must not destroy it.
-            Log.Error(
-                ex,
-                "Failed to unprotect the {Description}; keeping the stored value unchanged and treating it as not set.",
-                _description);
+            Log.Error("Failed to unprotect {Description} ({ErrorType})", _description, ex.GetType().Name);
             PlainText = "";
             UndecryptableSerialized = serializedValue;
         }
     }
 
-    public string Serialize()
+    public string Serialize() => TrySerialize(out var value) ? value : "";
+
+    public bool TrySerialize(out string value)
     {
         if (PlainText.Length == 0)
         {
-            return UndecryptableSerialized ?? "";
+            value = UndecryptableSerialized ?? "";
+            return true;
         }
 
         try
         {
             byte[] protectedBytes = _protect(Encoding.UTF8.GetBytes(PlainText));
-            return ProtectedPrefix + Convert.ToBase64String(protectedBytes);
+            value = ProtectedPrefix + Convert.ToBase64String(protectedBytes);
+            return true;
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to protect the {Description}; it will not be saved.", _description);
-            return UndecryptableSerialized ?? "";
+            Log.Error("Failed to protect {Description} ({ErrorType})", _description, ex.GetType().Name);
+            value = "";
+            return false;
         }
     }
 }

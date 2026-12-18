@@ -107,11 +107,15 @@
       Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
       RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto"
       ColumnDefinitions="Auto, *">
-      <TextBlock
+      <StackPanel
         Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
-        Classes="Heading2"
-        Text="{x:Static r:Texts.PublishedFileDetails}"
-        Margin="0, 5, 0, 5"/>
+        Orientation="Vertical"
+        Margin="0, 5, 0, 5"
+        Spacing="4">
+        <TextBlock
+          Classes="Heading2"
+          Text="{x:Static r:Texts.PublishedFileDetails}"/>
+      </StackPanel>
 
       <SelectableTextBlock
         Grid.Row="1" Grid.Column="0"
@@ -133,59 +137,62 @@
         Margin="0, 2, 0, 6"
         TextWrapping="Wrap"/>
 
-      <SelectableTextBlock
+      <StackPanel
         Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
-        Classes="PropertyName"
-        Text="{x:Static r:Texts.DescriptionColon}"/>
-      <SelectableTextBlock
-        Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
-        Text="{Binding PublishedFileDetails.Description}"
-        Foreground="{DynamicResource color_text_secondary}"
+        Orientation="Vertical"
         Margin="0, 2, 0, 6"
-        TextWrapping="Wrap"/>
+        Spacing="4">
+        <SelectableTextBlock
+          Classes="PropertyName"
+          Text="{x:Static r:Texts.DescriptionColon}"/>
+        <SelectableTextBlock
+          Text="{Binding PublishedFileDetails.Description}"
+          Foreground="{DynamicResource color_text_secondary}"
+          TextWrapping="Wrap"/>
+      </StackPanel>
 
       <SelectableTextBlock
-        Grid.Row="6" Grid.Column="0"
+        Grid.Row="5" Grid.Column="0"
         Classes="PropertyName"
         Text="{x:Static r:Texts.ViewsColon}"/>
       <SelectableTextBlock
-        Grid.Row="6" Grid.Column="1"
+        Grid.Row="5" Grid.Column="1"
         Classes="PropertyValue"
         Text="{Binding PublishedFileDetails.Views}"/>
 
       <SelectableTextBlock
-        Grid.Row="7" Grid.Column="0"
+        Grid.Row="6" Grid.Column="0"
         Classes="PropertyName"
         Text="{x:Static r:Texts.SubscriptionsColon}"/>
       <SelectableTextBlock
-        Grid.Row="7" Grid.Column="1"
+        Grid.Row="6" Grid.Column="1"
         Classes="PropertyValue"
         Text="{Binding PublishedFileDetails.Subscriptions}"/>
 
       <SelectableTextBlock
-        Grid.Row="8" Grid.Column="0"
+        Grid.Row="7" Grid.Column="0"
         Classes="PropertyName"
         Text="{x:Static r:Texts.FavoritesColon}"/>
       <SelectableTextBlock
-        Grid.Row="8" Grid.Column="1"
+        Grid.Row="7" Grid.Column="1"
         Classes="PropertyValue"
         Text="{Binding PublishedFileDetails.Favorited}"/>
 
       <SelectableTextBlock
-        Grid.Row="9" Grid.Column="0"
+        Grid.Row="8" Grid.Column="0"
         Classes="PropertyName"
         Text="{x:Static r:Texts.LifetimeSubscriptionsColon}"/>
       <SelectableTextBlock
-        Grid.Row="9" Grid.Column="1"
+        Grid.Row="8" Grid.Column="1"
         Classes="PropertyValue"
         Text="{Binding PublishedFileDetails.LifetimeSubscriptions}"/>
 
       <SelectableTextBlock
-        Grid.Row="10" Grid.Column="0"
+        Grid.Row="9" Grid.Column="0"
         Classes="PropertyName"
         Text="{x:Static r:Texts.LifetimeFavoritesColon}"/>
       <SelectableTextBlock
-        Grid.Row="10" Grid.Column="1"
+        Grid.Row="9" Grid.Column="1"
         Classes="PropertyValue"
         Text="{Binding PublishedFileDetails.LifetimeFavorited}"/>
     </Grid>

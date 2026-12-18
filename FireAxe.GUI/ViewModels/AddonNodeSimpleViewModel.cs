@@ -1,8 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using ReactiveUI;
-using Serilog;
 using System;
-using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -33,7 +31,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private ObservableAsPropertyHelper<bool>? _showGroupBadge = null;
 
     private static readonly SemaphoreSlim s_imageLoadGate = new(4);
-    private static readonly SemaphoreSlim s_thumbLoadGate = new(8);
+    public string? ImageError { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
 
     private object? _currentRefreshId = null;
     private CancellationTokenSource? _refreshCts = null;
@@ -347,18 +345,24 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             .ToProperty(this, nameof(EnableState));
         this.RaisePropertyChanged(nameof(EnableState));
         
-        addon.WhenAnyValue(x => x.CustomImagePath)
-            .Skip(1)
-            .Throttle(TimeSpan.FromSeconds(0.5), new System.Reactive.Concurrency.SynchronizationContextScheduler(System.Threading.SynchronizationContext.Current!))
-            .Subscribe(_ => Refresh())
-            .DisposeWith(disposables);
-        void OnImageChanged()
+        void ObserveImage(AddonNode node, CompositeDisposable subscriptions)
         {
-            Refresh();
+            node.WhenAnyValue(x => x.CustomImagePath).Skip(1)
+                .Subscribe(_ => Refresh()).DisposeWith(subscriptions);
+            node.ImageChanged += Refresh;
+            Disposable.Create(() => node.ImageChanged -= Refresh).DisposeWith(subscriptions);
         }
-        addon.ImageChanged += OnImageChanged;
-        Disposable.Create(() => addon.ImageChanged -= OnImageChanged)
-            .DisposeWith(disposables);
+        ObserveImage(addon, disposables);
+        if (addon is RefAddonNode reference)
+        {
+            var sourceSubscriptions = new CompositeDisposable().DisposeWith(disposables);
+            reference.WhenAnyValue(x => x.SourceAddonId).Subscribe(_ =>
+            {
+                sourceSubscriptions.Clear();
+                if (reference.ActualSourceAddon is { } source)
+                    ObserveImage(source, sourceSubscriptions);
+            }).DisposeWith(disposables);
+        }
 
         Disposable.Create(() =>
         {
@@ -380,6 +384,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
 
         async void RefreshImage()
         {
+            ImageError = null;
             if (addon == null)
             {
                 IsImageLoading = false;
@@ -399,148 +404,22 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             IsImageLoading = true;
             Image = null;
 
-            byte[]? imageData = null;
             bool gateEntered = false;
-
             try
             {
-                // Fast path: a cached thumbnail needs neither the decode gate
-                // nor opening the VPK / reading the original image.
-                string? thumbKey = ThumbnailCache.ComputeKey(
-                    addon, addon.ActualImageFilePath, ImageDecodingWidth);
-                if (thumbKey is not null)
-                {
-                    Bitmap? cached = null;
-                    await s_thumbLoadGate.WaitAsync(cancellationToken);
-                    try
-                    {
-                        if (refreshId != CurrentRefreshId)
-                        {
-                            return;
-                        }
-                        cached = await Task.Run(
-                            () => ThumbnailCache.TryLoad(_addonRoot, thumbKey),
-                            cancellationToken);
-                    }
-                    finally
-                    {
-                        s_thumbLoadGate.Release();
-                    }
-
-                    if (cached is not null)
-                    {
-                        if (refreshId != CurrentRefreshId)
-                        {
-                            cached.Dispose();
-                            return;
-                        }
-                        Image = cached;
-                        return;
-                    }
-                }
-
                 await s_imageLoadGate.WaitAsync(cancellationToken);
                 gateEntered = true;
-                if (refreshId != CurrentRefreshId)
-                {
-                    return;
-                }
-
-                var customImagePath = addon.ActualImageFilePath;
-                if (customImagePath != null)
-                {
-                    try
-                    {
-                        var customImageInfo = new FileInfo(customImagePath);
-                        if (customImageInfo.Exists)
-                        {
-                            if (customImageInfo.Length > PublishedFileUtils.MaxImageDownloadBytes)
-                            {
-                                Log.Warning("Skipped reading oversized custom image ({Size} bytes): {FilePath}", customImageInfo.Length, customImagePath);
-                            }
-                            else
-                            {
-                                imageData = await File.ReadAllBytesAsync(customImagePath, cancellationToken);
-                                if (refreshId != CurrentRefreshId)
-                                {
-                                    return;
-                                }
-                            }
-                        }
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during reading custom image: {FilePath}", customImagePath);
-                    }
-                }
-
-                if (imageData == null)
-                {
-                    imageData = await addon.GetImageAllowCacheAsync(cancellationToken);
-                    if (refreshId != CurrentRefreshId)
-                    {
-                        return;
-                    }
-                }
-
-                if (imageData != null)
-                {
-                    var data = imageData;
-                    int decodingWidth = ImageDecodingWidth;
-                    Bitmap? bitmap = null;
-                    try
-                    {
-                        bitmap = await Task.Run(
-                            () => Bitmap.DecodeToWidth(new MemoryStream(data), decodingWidth),
-                            cancellationToken);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        bitmap?.Dispose();
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during Bitmap.DecodeToWidth at AddonNodeSimpleViewModel.OnRefresh.");
-                    }
-
-                    // Release the decode gate before encoding/writing the PNG thumbnail
-                    // so queued cards do not wait behind disk persistence.
-                    s_imageLoadGate.Release();
-                    gateEntered = false;
-
-                    if (bitmap != null)
-                    {
-                        if (refreshId != CurrentRefreshId)
-                        {
-                            bitmap.Dispose();
-                            return;
-                        }
-
-                        // Recompute: a workshop original may only exist after the fetch above.
-                        string? storeKey = ThumbnailCache.ComputeKey(
-                            addon, addon.ActualImageFilePath, decodingWidth);
-                        if (storeKey is not null)
-                        {
-                            await Task.Run(() => ThumbnailCache.Store(_addonRoot, storeKey, bitmap), cancellationToken);
-                        }
-
-                        if (refreshId != CurrentRefreshId)
-                        {
-                            bitmap.Dispose();
-                            return;
-                        }
-                        Image = bitmap;
-                    }
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                await PreviewPresentation.PublishAsync(
+                    PreviewLoader.LoadAsync(_addonRoot, addon, ImageDecodingWidth, cancellationToken),
+                    () => refreshId == CurrentRefreshId && Addon == addon,
+                    bitmap => Image = bitmap, cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+            catch (Exception ex)
             {
-                return;
+                if (refreshId == CurrentRefreshId && !cancellationToken.IsCancellationRequested)
+                    ImageError = PreviewLoader.Error(ex);
             }
             finally
             {

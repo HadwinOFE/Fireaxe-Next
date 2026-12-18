@@ -1,9 +1,14 @@
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
 using ReactiveUI;
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Reactive.Disposables;
 using System.Reactive;
@@ -13,8 +18,10 @@ using System.Reactive.Disposables.Fluent;
 
 namespace FireAxe.Views;
 
-public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
+public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IMotionAware
 {
+    private readonly ResultNoticeHost _notices;
+
     internal void RestoreAndActivate()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -47,90 +54,141 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     [DllImport("user32.dll")]
     private static extern bool FlashWindowEx(ref FlashInfo info);
 
+    public void OnMotionSettingChanged(bool enabled) => UpdatePushMotion();
+
+    private void UpdatePushMotion()
+    {
+        bool pushing = ViewModel?.IsPushing == true;
+        bool showSpinner = pushing && Motion.IsEnabled;
+        pushSpinner.IsVisible = showSpinner;
+        pushSpinner.Classes.Set("motion-on",
+            showSpinner && IsVisible && WindowState != WindowState.Minimized);
+        pushContentWithIcon.Opacity = pushing && !Motion.IsEnabled ? 0 : 1;
+        pushTextOnly.IsVisible = pushing && !Motion.IsEnabled;
+    }
+
     public MainWindow()
     {
         InitializeComponent();
-        resultStatus.Initialize(this, explorer);
+        Motion.TrackMotionAware(this);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
+        };
+        UpdatePushMotion();
+        explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
         debugCrashMenuItem.IsVisible = true;
 #endif
 
-        this.WhenAnyValue(x => x.ViewModel)
-            .Subscribe(viewModel =>
-            {
-                if (viewModel is null)
-                {
-                    return;
-                }
+        MinWidth = WindowLayout.MinimumWidth;
+        MinHeight = WindowLayout.MinimumHeight;
+        this.WhenAnyValue(x => x.ViewModel).Subscribe(vm =>
+        {
+            if (vm is null) return;
+            var settings = vm.AppSettings;
+            FitToScreen(SavedBounds(settings));
+            if (settings.IsMainWindowMaximized) WindowState = WindowState.Maximized;
+        });
 
-                var settings = viewModel.AppSettings;
-                if (settings.MainWindowWidth is { } width)
-                {
-                    Width = width;
-                }
-                if (settings.MainWindowHeight is { } height)
-                {
-                    Height = height;
-                }
-            });
-        this.WhenAnyValue(x => x.Width)
-            .Subscribe(width =>
-            {
-                if (ViewModel is { } viewModel)
-                {
-                    if (WindowState == WindowState.Normal)
-                    {
-                        viewModel.AppSettings.MainWindowWidth = width;
-                    }
-                }
-            });
-        this.WhenAnyValue(x => x.Height)
-            .Subscribe(height =>
-            {
-                if (ViewModel is { } viewModel)
-                {
-                    if (WindowState == WindowState.Normal)
-                    {
-                        viewModel.AppSettings.MainWindowHeight = height;
-                    }
-                }
-            });
-        this.WhenAnyValue(x => x.WindowState)
-            .Subscribe(windowState =>
-            {
-                if (windowState != WindowState.Minimized)
-                {
-                    ViewModel?.AppSettings.IsMainWindowMaximized = windowState == WindowState.Maximized;
-                }
-            });
+        Opened += (_, _) =>
+        {
+            Screens.Changed += OnScreensChanged;
+            ScalingChanged += (_, _) => QueueBoundsUpdate(refit: true);
+            PositionChanged += (_, _) => QueueBoundsUpdate();
+            Resized += (_, _) => QueueBoundsUpdate();
+            this.WhenAnyValue(x => x.WindowState).Subscribe(_ => QueueBoundsUpdate());
+        };
+        Closed += (_, _) => Screens.Changed -= OnScreensChanged;
+        SizeChanged += (_, e) =>
+        {
+            // Only scale the compact UI when even the minimum cannot fit this desktop.
+            var scale = Math.Min(e.NewSize.Width / WindowLayout.MinimumWidth, e.NewSize.Height / WindowLayout.MinimumHeight);
+            shell.LayoutTransform = scale is > 0 and < 1 ? new ScaleTransform(scale, scale) : null;
+        };
 
         // Opening the last directory can immediately report a read or backup failure.
         this.RegisterViewModelConnection(ConnectViewModel);
-        this.WhenActivated((MultipleDisposable disposables) =>
+        this.WhenActivated((MultipleDisposable disposables) => ViewModel?.InitIfNot());
+    }
+
+    private WorkArea? _lastArea;
+    private bool _boundsUpdatePending;
+    private bool _refitPending;
+
+    private static WindowBounds SavedBounds(AppSettings settings) =>
+        new(settings.MainWindowX, settings.MainWindowY, settings.MainWindowWidth, settings.MainWindowHeight);
+
+    private void OnScreensChanged(object? sender, EventArgs args) => QueueBoundsUpdate(refit: true);
+
+    // Native resize/position notifications can precede the state change on maximize.
+    // Read the final state once, after the platform event has finished.
+    private void QueueBoundsUpdate(bool refit = false)
+    {
+        _refitPending |= refit;
+        if (_boundsUpdatePending) return;
+        _boundsUpdatePending = true;
+        Dispatcher.UIThread.Post(() =>
         {
-            this.WhenAnyValue(x => x.ViewModel)
-                .Subscribe(viewModel =>
-                {
-                    if (viewModel is null)
-                    {
-                        return;
-                    }
-
-                    var settings = viewModel.AppSettings;
-                    if (settings.IsMainWindowMaximized)
-                    {
-                        WindowState = WindowState.Maximized;
-                    }
-                })
-                .DisposeWith(disposables);
-
-            ViewModel?.InitIfNot();
+            _boundsUpdatePending = false;
+            if (!IsVisible || ViewModel is not { } vm || WindowState == WindowState.Minimized) return;
+            var settings = vm.AppSettings;
+            settings.IsMainWindowMaximized = WindowState == WindowState.Maximized;
+            var normal = WindowState == WindowState.Normal;
+            var bounds = WindowLayout.Remember(SavedBounds(settings),
+                new(Position.X, Position.Y, ClientSize.Width, ClientSize.Height), normal);
+            if (normal && Screens.ScreenFromWindow(this) is { } screen)
+            {
+                // Use the monitor containing most of the live window during a drag.
+                // Moving to another monitor at the same DPI need not raise ScalingChanged.
+                if (_refitPending || ToWorkArea(screen) != _lastArea)
+                    FitToScreen(bounds, screen);
+                _refitPending = false;
+            }
+            settings.MainWindowX = bounds.X;
+            settings.MainWindowY = bounds.Y;
+            settings.MainWindowWidth = bounds.Width;
+            settings.MainWindowHeight = bounds.Height;
         });
+    }
+
+    private static WorkArea ToWorkArea(Screen screen)
+    {
+        var area = screen.WorkingArea;
+        return new(area.X, area.Y, area.Width, area.Height, screen.Scaling);
+    }
+
+    private void FitToScreen(WindowBounds bounds, Screen? liveScreen = null)
+    {
+        var screen = liveScreen ?? Screens.All.FirstOrDefault(s => bounds.X is int x && bounds.Y is int y
+            && s.Bounds.Contains(new PixelPoint(x, y))) ?? Screens.Primary;
+        if (screen is null) return;
+
+        var area = ToWorkArea(screen);
+        _lastArea = area;
+        var frame = FrameSize ?? ClientSize;
+        var layout = WindowLayout.Restore(bounds, area,
+            Math.Max(0, frame.Width - ClientSize.Width), Math.Max(0, frame.Height - ClientSize.Height));
+        MinWidth = layout.MinWidth;
+        MinHeight = layout.MinHeight;
+        // Don't fight the pointer when crossing the seam between connected monitors.
+        if (liveScreen is null || !Screens.All.Any(s => s.Bounds.Contains(Position)))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(layout.X, layout.Y);
+        }
+        Width = layout.Width;
+        Height = layout.Height;
     }
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)
     {
+        viewModel.WhenAnyValue(x => x.IsPushing)
+            .Subscribe(_ => UpdatePushMotion())
+            .DisposeWith(disposables);
+        Disposable.Create(UpdatePushMotion).DisposeWith(disposables);
+
         viewModel.SaveFailureInteraction.RegisterHandler(async context =>
         {
             var (settings, error) = context.Input;
@@ -142,7 +200,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ChooseAddonRootFileToImportInteraction.RegisterHandler(async context =>
         {
-            resultStatus.ClearOperation(NoticeOperation.Import);
+            _notices.ClearOperation(NoticeOperation.Import);
             context.SetOutput(await CommonMessageBoxes.ChooseFile(this, new ChooseFileOptions
             {
                 Title = Texts.ImportAddonRootFile,
@@ -151,7 +209,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.SaveAddonRootFileInteraction.RegisterHandler(async context =>
         {
-            resultStatus.ClearOperation(NoticeOperation.Export);
+            _notices.ClearOperation(NoticeOperation.Export);
             context.SetOutput(await CommonMessageBoxes.SaveFile(this, new SaveFileOptions
             {
                 Title = Texts.SaveAddonRootFile,
@@ -168,7 +226,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
         viewModel.ShowImportResultInteraction.RegisterHandler(context =>
         {
-            resultStatus.ShowImport(context.Input);
+            _notices.ShowImport(context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportErrorInteraction.RegisterHandler(async (context) =>
@@ -182,7 +240,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             var result = context.Input;
             if (!result.HasFailures)
             {
-                resultStatus.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
+                _notices.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else
             {
@@ -212,7 +270,15 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
+            if (context.Input is PushRecoveryException recovery)
+            {
+                var message = Texts.ResourceManager.GetString("PushRecoveryPaused", Texts.Culture)!;
+                await CommonMessageBoxes.ShowError(this, message.FormatNoThrow(recovery.Journal), Texts.Warning);
+            }
+            else
+            {
+                await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
+            }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowInvalidGamePathInteraction.RegisterHandler(async (context) =>
@@ -226,7 +292,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         viewModel.ShowScanFailureInteraction.RegisterHandler(context =>
         {
             var (error, selected) = context.Input;
-            resultStatus.ShowFailure(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll,
+            _notices.ShowFailure(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll,
                 selected ? Texts.VpkSelectionScanFailed : Texts.VpkLibraryScanFailed,
                 ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice),
                 selected ? viewModel.DeleteRedundantVpkFilesForSelectedItemsCommand : viewModel.DeleteRedundantVpkFilesCommand);
@@ -235,12 +301,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         viewModel.ConfirmDeleteRedundantVpkFilesInteraction.RegisterHandler(async context =>
         {
             var (report, selected) = context.Input;
-            resultStatus.ClearOperation(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll);
-            context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this, resultStatus, report));
+            _notices.ClearOperation(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll);
+            context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this, _notices, report));
         }).DisposeWith(disposables);
         viewModel.ShowDeleteRedundantVpkFilesSuccessInteraction.RegisterHandler(async context =>
         {
-            await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this, resultStatus, context.Input);
+            await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this, _notices, context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -250,7 +316,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        void ClearUpdate() => resultStatus.ClearOperation(NoticeOperation.Update);
+        void ClearUpdate() => _notices.ClearOperation(NoticeOperation.Update);
         viewModel.ManualUpdateRequested += ClearUpdate;
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
             .DisposeWith(disposables);
@@ -266,7 +332,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
                 AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
                 _ => Texts.UpdateCheckUnexpected,
             };
-            resultStatus.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
+            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
@@ -276,7 +342,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>
         {
-            resultStatus.ShowOperation(NoticeOperation.Update, Texts.CurrentVersionLatestMessage);
+            _notices.ShowOperation(NoticeOperation.Update, Texts.CurrentVersionLatestMessage);
             context.SetOutput(Unit.Default);
         })
         .DisposeWith(disposables);
@@ -311,7 +377,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
         viewModel.ShowFileImportedInteraction.RegisterHandler(context =>
         {
-            resultStatus.Enqueue(Texts.ImportCompletedSuccessfullyWithCount.FormatNoThrow(context.Input));
+            _notices.Enqueue(Texts.ImportCompletedSuccessfullyWithCount.FormatNoThrow(context.Input));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportFileFailureInteraction.RegisterHandler(context =>
@@ -319,7 +385,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             var (filePath, error) = context.Input;
             var reason = error is AddonRootDeserializationException
                 ? Texts.InvalidImportFile : ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice);
-            resultStatus.ShowFailure(NoticeOperation.Import, Texts.ImportErrorMessage,
+            _notices.ShowFailure(NoticeOperation.Import, Texts.ImportErrorMessage,
                 $"{filePath}\n{reason}", viewModel.ImportAddonRootFileCommand);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -328,9 +394,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         {
             var (filePath, error, canRetry) = context.Input;
             if (error is null)
-                resultStatus.ShowExport(filePath);
+                _notices.ShowExport(filePath);
             else
-                resultStatus.ShowFailure(NoticeOperation.Export, Texts.ExportFailed,
+                _notices.ShowFailure(NoticeOperation.Export, Texts.ExportFailed,
                     $"{filePath}\n{ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice)}",
                     canRetry ? viewModel.ExportSelectedItemsAsAddonRootFile : null);
             context.SetOutput(Unit.Default);
@@ -341,11 +407,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             int count = context.Input;
             if (count == 0)
             {
-                resultStatus.Enqueue(Texts.NoItemRandomSelected, NoticeKind.Info);
+                _notices.Enqueue(Texts.NoItemRandomSelected, NoticeKind.Info);
             }
             else
             {
-                resultStatus.Enqueue(Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
+                _notices.Enqueue(Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
             }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -358,7 +424,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }).DisposeWith(disposables);
         viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(context =>
         {
-            resultStatus.Enqueue(Texts.AddonsWithMissingFilesNotFound, NoticeKind.Info);
+            _notices.Enqueue(Texts.AddonsWithMissingFilesNotFound, NoticeKind.Info);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -386,7 +452,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             {
                 string message = i % 2 == 0 ? Texts.PushSuccessMessage.FormatNoThrow(12, "45 MB")
                                              : Texts.CurrentVersionLatestMessage;
-                resultStatus.Enqueue($"[Debug {i}/4] {message}");
+                _notices.Enqueue($"[Debug {i}/4] {message}");
             }
             return;
         }

@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia;
-using Avalonia.Media;
 using FireAxe.Resources;
 using FireAxe.ViewModels;
 using System;
@@ -11,54 +10,27 @@ using System.Windows.Input;
 
 namespace FireAxe.Views;
 
-// Lives in the window's status area. Cards are mounted in the explorer only
-// while there is free space; both presentations use the same queue and clock.
-public partial class ResultNoticeHost : UserControl, Motion.IMotionAware
+internal sealed class ResultNoticeHost : Motion.IMotionAware
 {
     private readonly ResultNoticeQueue _results = new();
     private readonly Dictionary<ResultNoticeQueue.Entry, ResultNoticeCard> _cards = new();
-    private readonly ScaleTransform _statusBar = new();
     private readonly Action<TimeSpan> _frame;
-    private Window _owner = null!;
-    private AddonNodeExplorerView _explorer = null!;
-    private TimeSpan _enter, _exit;
+    private readonly Window _owner;
+    private readonly Canvas _layer;
+    private readonly TimeSpan _enter, _exit;
     private TimeSpan? _lastFrame;
     private bool _pendingFrame;
     private int _slots;
 
-    public ResultNoticeHost()
-    {
-        InitializeComponent();
-        _frame = OnFrame;
-        PropertyChanged += OnPauseChanged;
-        statusTime.RenderTransform = _statusBar;
-        dismissStatus.Click += (_, _) =>
-        {
-            if (_results.Shown > 0) Dismiss(_results[0]);
-        };
-        undoStatus.Click += (_, _) =>
-        {
-            if (_results.Shown > 0) Undo(_results[0]);
-        };
-        retryStatus.Click += (_, _) =>
-        {
-            if (_results.Shown > 0) Retry(_results[0]);
-        };
-        detailsStatus.Click += (_, _) =>
-        {
-            if (_results.Shown > 0) ShowDetails(_results[0]);
-        };
-    }
-
-    internal void Initialize(Window owner, AddonNodeExplorerView explorer)
+    internal ResultNoticeHost(Window owner, Canvas layer)
     {
         _owner = owner;
-        _explorer = explorer;
-        explorer.Notices = this;
+        _layer = layer;
+        _frame = OnFrame;
         _enter = (TimeSpan)owner.FindResource("duration_slow")!;
         _exit = (TimeSpan)owner.FindResource("duration_normal")!;
         Motion.TrackMotionAware(this);
-        explorer.ResultHost.LayoutUpdated += (_, _) => RefreshPlacement();
+        layer.SizeChanged += (_, _) => RefreshPlacement();
         owner.Activated += (_, _) => ScheduleFrame();
         owner.Deactivated += (_, _) => _lastFrame = null;
     }
@@ -217,16 +189,16 @@ public partial class ResultNoticeHost : UserControl, Motion.IMotionAware
         if (!enabled && _results.Count != 0) Present(snap: true);
     }
 
-    internal void RefreshPlacement()
+    private void RefreshPlacement()
     {
         if (_results.Count == 0) return;
-        int slots = _explorer.ResultSlots();
+        int slots = ResultNoticeQueue.Slots(_layer.Bounds.Height);
         if (_slots != slots) Present(slots < _slots, slots);
     }
 
     private void Present(bool snap = false, int? slots = null)
     {
-        _slots = slots ?? _explorer.ResultSlots();
+        _slots = slots ?? ResultNoticeQueue.Slots(_layer.Bounds.Height);
         _results.Advance(0, _slots, _owner.IsActive, Motion.IsEnabled,
             _enter.TotalMilliseconds, _exit.TotalMilliseconds);
         SyncControls(snap);
@@ -242,7 +214,7 @@ public partial class ResultNoticeHost : UserControl, Motion.IMotionAware
 
     private void OnPauseChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == IsPointerOverProperty || e.Property == IsKeyboardFocusWithinProperty)
+        if (e.Property == Control.IsPointerOverProperty || e.Property == Control.IsKeyboardFocusWithinProperty)
             ScheduleFrame();
     }
 
@@ -255,7 +227,7 @@ public partial class ResultNoticeHost : UserControl, Motion.IMotionAware
         for (int i = 0; i < _results.Shown; i++)
         {
             var entry = _results[i];
-            Control surface = _slots == 0 ? this : _cards[entry];
+            Control surface = _cards[entry];
             entry.Paused = surface.IsPointerOver || surface.IsKeyboardFocusWithin;
         }
         if (_results.Advance(elapsed, _slots, true, Motion.IsEnabled,
@@ -269,58 +241,39 @@ public partial class ResultNoticeHost : UserControl, Motion.IMotionAware
 
     private void SyncControls(bool snap)
     {
-        var host = _explorer.ResultHost;
         foreach (var (entry, card) in _cards)
         {
-            if (_slots == 0 || !_results.IsShown(entry))
+            if (!_results.IsShown(entry))
             {
-                host.Children.Remove(card);
+                _layer.Children.Remove(card);
                 card.PropertyChanged -= OnPauseChanged;
                 _cards.Remove(entry);
             }
         }
 
-        IsVisible = _slots == 0 && _results.Shown > 0;
         if (_results.Count == 0)
         {
             _lastFrame = null;
             return;
         }
-        if (IsVisible)
+        for (int i = 0; i < _results.Shown; i++)
         {
-            statusMessage.Text = _results[0].Text;
-            undoStatus.IsVisible = _results[0].Undo != null;
-            retryStatus.IsVisible = _results[0].Retry != null;
-            ResultNoticeCard.SetDetailsButton(detailsStatus, _results[0]);
-            ResultNoticeCard.ApplyKind(statusContent, _results[0].Kind);
-        }
-        else
-        {
-            for (int i = 0; i < _results.Shown; i++)
+            var entry = _results[i];
+            if (!_cards.TryGetValue(entry, out var card))
             {
-                var entry = _results[i];
-                if (!_cards.TryGetValue(entry, out var card))
-                {
-                    card = new ResultNoticeCard(entry, this);
-                    card.PropertyChanged += OnPauseChanged;
-                    _cards.Add(entry, card);
-                    host.Children.Add(card);
-                }
-                if (!entry.Closing) card.SetRetryVisible(entry.Retry != null);
-                card.Place(i, entry.Closing, snap, _enter, _exit);
+                card = new ResultNoticeCard(entry, this);
+                card.PropertyChanged += OnPauseChanged;
+                _cards.Add(entry, card);
+                _layer.Children.Add(card);
             }
+            if (!entry.Closing) card.SetRetryVisible(entry.Retry != null);
+            card.Place(i, entry.Closing, snap, _enter, _exit);
         }
         UpdateTime();
     }
 
     private void UpdateTime()
     {
-        if (IsVisible)
-        {
-            var entry = _results[0];
-            _statusBar.ScaleX = entry.Remaining / entry.Duration;
-        }
-        else
-            foreach (var (entry, card) in _cards) card.UpdateTime(entry);
+        foreach (var (entry, card) in _cards) card.UpdateTime(entry);
     }
 }

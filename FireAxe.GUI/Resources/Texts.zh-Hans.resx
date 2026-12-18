@@ -1197,13 +1197,13 @@
     <value>以下条目路径不安全，已跳过：{0}</value>
   </data>
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
-    <value>以下文件解压失败：{0}</value>
+    <value>以下文件复制或解压失败：{0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
-    <value>正在解压 {0}（{1}/{2}）…</value>
+    <value>正在解压（{1}/{2}）· {0}</value>
   </data>
   <data name="DropImportExtractingProgressMulti" xml:space="preserve">
-    <value>正在解压（第 {0}/{1} 个压缩包）{2}（{3}/{4}）…</value>
+    <value>正在解压第 {0}/{1} 个压缩包（{3}/{4}）· {2}</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>立即下载更新</value>
@@ -1485,8 +1485,12 @@
     <value>无法解析“{0}”（已备份至“{1}”）。为防止丢失手动配置的模组条目，本次推送已中止。</value>
   </data>
   <data name="PushPartialFailureMessage" xml:space="preserve">
-    <value>推送已完成但存在错误：成功链接 {0} 个文件（共 {1}），{2} 个失败：
+    <value>推送部分完成。已链接 {0} 个文件（共 {1}），跳过 {2} 项。
 {3}</value>
+  </data>
+  <data name="PushRecoveryPaused" xml:space="preserve">
+    <value>推送已暂停。无法确认上次推送的状态或安全完成恢复。启动游戏前请检查 addonlist.txt、addons 目录和日志。请保留临时文件及以下恢复清单。
+{0}</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
@@ -1703,5 +1707,117 @@
   </data>
   <data name="CrashLogUnavailable" xml:space="preserve">
     <value>无法写入崩溃日志。</value>
+  </data>
+  <data name="ProxyModeLabel" xml:space="preserve">
+    <value>代理模式</value>
+  </data>
+  <data name="ProxySystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="ProxyDirect" xml:space="preserve">
+    <value>直连</value>
+  </data>
+  <data name="ProxyCustom" xml:space="preserve">
+    <value>自定义 HTTP 代理</value>
+  </data>
+  <data name="ProxyHelpTitle" xml:space="preserve">
+    <value>如何设置网络代理？</value>
+  </data>
+  <data name="ProxyHelp" xml:space="preserve">
+    <value>跟随系统使用系统代理及绕过规则。直连仅关闭应用层代理，仍可能经过 VPN/TUN。测试使用当前表单，Steam API 可达不代表密钥有效。
+
+部分代理软件在规则模式下会直连 steamusercontent.com。无需开启全局代理，可将 FireAxeNext.exe 进程或 steamusercontent.com 域名的代理规则置顶，或在 FireAxe 中填写代理的专用入站端口来下载工坊 VPK。</value>
+  </data>
+  <data name="ProxyApply" xml:space="preserve">
+    <value>保存并应用</value>
+  </data>
+  <data name="ProxyReset" xml:space="preserve">
+    <value>放弃修改</value>
+  </data>
+  <data name="ProxyApplied" xml:space="preserve">
+    <value>已保存。新请求使用新配置，进行中的下载沿用原配置。</value>
+  </data>
+  <data name="ProxySaveFailed" xml:space="preserve">
+    <value>保存失败，仍使用原配置。</value>
+  </data>
+  <data name="ProxyInvalid" xml:space="preserve">
+    <value>请检查 HTTP 代理地址和凭据。格式为 http://主机:端口，地址中请勿包含凭据或路径。</value>
+  </data>
+  <data name="ProxyChanged" xml:space="preserve">
+    <value>服务器或用户名已改变。请输入新密码，或明确清除原密码。</value>
+  </data>
+  <data name="ProxyCleared" xml:space="preserve">
+    <value>保存后清除密码</value>
+  </data>
+  <data name="ProxyTest" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="ProxyTesting" xml:space="preserve">
+    <value>测试中…</value>
+  </data>
+  <data name="ProxyCancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="ProxyWorkshop" xml:space="preserve">
+    <value>工坊文件（64 KiB）</value>
+  </data>
+  <data name="ProxyGithub" xml:space="preserve">
+    <value>GitHub 更新</value>
+  </data>
+  <data name="ProxyAuth" xml:space="preserve">
+    <value>代理认证失败（407）</value>
+  </data>
+  <data name="ProxyConnection" xml:space="preserve">
+    <value>代理连接失败</value>
+  </data>
+  <data name="ProxyTls" xml:space="preserve">
+    <value>TLS 握手或证书验证失败</value>
+  </data>
+  <data name="ProxyTimeout" xml:space="preserve">
+    <value>请求超时</value>
+  </data>
+  <data name="ProxyService" xml:space="preserve">
+    <value>服务错误</value>
+  </data>
+  <data name="ProxyInvalidContent" xml:space="preserve">
+    <value>响应异常或样本不可用</value>
+  </data>
+  <data name="ProxyNetwork" xml:space="preserve">
+    <value>网络错误</value>
+  </data>
+  <data name="ResumeIncompatible" xml:space="preserve">
+    <value>此下载的续传记录不兼容，需要重新下载。已完成的模组会保留。</value>
+  </data>
+  <data name="ResumeAgain" xml:space="preserve">
+    <value>重新下载</value>
+  </data>
+  <data name="ProxyTestResult" xml:space="preserve">
+    <value>{0} · {1} 毫秒</value>
+  </data>
+  <data name="PreviewInvalid" xml:space="preserve"><value>图片损坏或格式不支持。请更换图片或重新打开视图重试。</value></data>
+  <data name="PreviewDisk" xml:space="preserve"><value>无法保存预览图。请检查磁盘空间和写入权限，再重新打开视图。</value></data>
+  <data name="PreviewNetwork" xml:space="preserve"><value>无法获取预览图。请检查网络连接，再重新打开视图重试。</value></data>
+  <data name="WorkshopFailure_DetailsApi" xml:space="preserve">
+    <value>Steam API 详情查询失败（{0}）。暂时无法检测更新或下载，请检查网络或代理设置后重试。</value>
+  </data>
+  <data name="WorkshopFailure_WorkshopPage" xml:space="preserve">
+    <value>工坊网页核验失败（{0}），暂时无法确认该物品状态。如为公开接口误报物品，配置 Steam API Key 可跳过网页核验。</value>
+  </data>
+  <data name="WorkshopFailure_VpkCdn" xml:space="preserve">
+    <value>已查到工坊详情，但 VPK 下载失败（{0}）。</value>
+  </data>
+  <data name="WorkshopFailure_PreviewCdn" xml:space="preserve">
+    <value>封面图片下载失败（{0}）。请检查网络或代理设置后重新打开视图重试。</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
+    <value>使用第三方工坊数据源</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
+    <value>什么是第三方工坊数据源？</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
+    <value>开启后，将优先通过第三方接口（steamworkshopdownloader.io）获取工坊模组详情与更新信息；失败或缺失时自动回退到 Steam 官方接口。无需配置 Steam API 密钥，部分国内网络环境下可能更稳定。
+
+仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
   </data>
 </root>

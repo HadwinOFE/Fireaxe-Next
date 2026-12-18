@@ -1,3 +1,33 @@
+# v0.8.6
+
+2026-12-18
+
+## 中文
+
+- **切换代理无需重启。** 直连、跟随系统和自定义 HTTP 代理（支持认证）可即时切换。连接测试分三行显示 Steam API、预览图 CDN 和模组文件 CDN 的结果，方便找出哪一路连不上。使用规则代理时，可参考分流说明，或运行 `--diagnose-routes` 诊断路由。
+- **断点续传更可靠。** 下载内核升级至 Downloader 7.1.0，改进了分块续传和文件保存保护。取消下载时会自动清理临时文件。
+- **工坊信息多了一个可选来源。** Steam API 访问受限时，可在设置中开启第三方公开工坊信息查询。此选项默认关闭，绝不会向第三方发送你的 Steam API 密钥。数据缺失或请求失败时会自动回退到官方 API。模组文件仍仅从官方 Steam CDN 下载。
+- **属性面板能看动图，转本地也能留住封面。** GIF 和动态 WebP 在关闭界面动画后仍可播放。切换条目、窗口失焦或最小化时，当前动图会自动暂停。主列表和依赖窗口仍显示静态图。
+  预览图按需流式下载，由 Windows WIC 缩放。200 MiB 的缓存上限只针对缩略图，清理时保留原图，刷新失败时继续显示旧图。
+  工坊模组转本地会保留封面（`.jpg`、`.png`、`.webp`、`.gif`、`.bmp`），不会覆盖已有联动图。以前转为本地的模组找不到封面时，也能从旧缓存中读取。
+- **推送状态一目了然。** 推送按钮变蓝表示已同步，橙色表示待推送，灰色加载环表示正在推送，红色表示失败。每次推送前都会写入恢复记录。若程序被强制关闭，下次推送会先校验，能恢复时自动恢复，否则安全暂停。
+- **导入依次处理，删除失败保留条目。** 每个库按顺序处理拖放导入、分组扫描和全库扫描，三者都不区分 `.vpk` 扩展名的大小写。切库或退出前会先完成队列中的任务再保存。只有文件删除成功才移除条目，文件被占用时仍会保留。已忽略的工坊更新不再计入问题列表。
+- **通知集中在右上角，小窗口也更好用。** 主窗口和选择窗口的通知都堆叠在推送按钮下方。检查和加载统一使用圆角旋转环。检查工坊依赖时，「放入新分组」和「关联到主项目」默认均不勾选。
+  窗口最小可缩至 900×560 DIP，栏宽不足时部分操作会自动收进「更多」菜单。列表能更好地保持滚动位置，在不同 DPI 的显示器间切换或断开显示器后，窗口位置恢复也更准确。
+
+## English
+
+- **Switch proxies without restarting.** Switch instantly between a direct connection, system settings and a custom HTTP proxy with optional authentication. Three test rows show which connections work for the Steam API, preview CDN and mod file CDN. For rule-based proxies, see the routing guide or run `--diagnose-routes` to check your routes.
+- **Resume downloads more reliably.** Downloader 7.1.0 improves how the app resumes chunked downloads and protects files during saves. Canceling a download automatically removes its temporary files.
+- **Choose another source for Workshop details.** If Steam API access is limited, you can enable a third-party source for public Workshop information in Settings. It is off by default and never receives your Steam API key. Missing data or failed requests automatically fall back to the official API. Mod files still download exclusively from official Steam CDNs.
+- **Play animated previews and keep Workshop artwork when converting to local.** The properties panel plays GIF and animated WebP even with interface animations off. Playback pauses automatically when you switch items or the window loses focus or is minimized. The main list and dependency window still show static images.
+  Previews stream on demand and Windows WIC resizes them. The 200 MiB cache limit applies only to thumbnails. Cache cleanup keeps originals, and the previous image stays visible if a refresh fails.
+  Converting a Workshop mod to local keeps its artwork (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`) without overwriting an existing companion image. Mods converted in earlier versions can fall back to cached artwork if the image is missing.
+- **See Push status at a glance.** The Push button turns blue when synced, orange for pending changes and red on failure. A gray spinner shows that a Push is in progress. The app writes a recovery record before each Push. After a forced exit, the next Push checks the files and either recovers automatically or pauses safely.
+- **Imports run in order, and failed deletions keep their entries.** Each library queues drag-and-drop imports, group scans and full library scans in order. All three accept any capitalization of `.vpk`. Before switching libraries or exiting, the app finishes queued tasks and saves. Entries are removed only after deletion succeeds, so files in use keep their entries. Ignored Workshop updates no longer count as problems.
+- **Find notifications at the top right and work in smaller windows.** Notifications stack below Push in both the main and selection windows. Checks and loading use rounded spinners. When reviewing Workshop dependencies, creating a new group and linking dependencies to the main item are both unchecked by default.
+  Windows can shrink to 900×560 DIP. Narrow columns automatically move some actions into the More menu. Lists retain their scroll position more reliably, and windows restore their position more accurately when you switch between monitors with different DPI settings or disconnect a display.
+
 # v0.8.5
 
 2026-12-16

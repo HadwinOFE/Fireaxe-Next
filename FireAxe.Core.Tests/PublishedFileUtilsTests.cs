@@ -8,6 +8,15 @@ public class PublishedFileUtilsTests
     // ---- ParseDetailsResponse: the two Steam dialects ----
 
     [Fact]
+    public void DescriptionAcceptsFileDescriptionWithoutOverridingDescription()
+    {
+        const string fields = "\"result\":1,\"file_description\":\"alternate\"";
+        Assert.Equal("alternate", PublishedFileUtils.ParseDetailsResponse(Fixtures.DetailsJson(fields)).Content?.Description);
+        Assert.Equal("primary", PublishedFileUtils.ParseDetailsResponse(
+            Fixtures.DetailsJson(fields + ",\"description\":\"primary\"")).Content?.Description);
+    }
+
+    [Fact]
     public void Parse_LegacyDialect_Succeeds()
     {
         var (content, invalid) = PublishedFileUtils.ParseDetailsResponse(Fixtures.LegacyOk);

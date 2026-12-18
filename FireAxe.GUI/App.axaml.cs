@@ -9,9 +9,6 @@ using Serilog;
 using System;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Threading;
 
 namespace FireAxe;
@@ -62,27 +59,8 @@ public partial class App : Application
                 .AddSingleton<DownloadItemListViewModel>()
                 .AddSingleton<SaveManager>()
                 .AddSingleton<IAppWindowManager, AppWindowManager>()
-                .AddSingleton<IDownloadService, DownloadService>(
-                    services => new DownloadService(services.GetRequiredService<AppSettings>().GetDownloadServiceSettings()))
-                .AddSingleton<HttpClient>(services =>
-                {
-                    var appSettings = services.GetRequiredService<AppSettings>();
-                    SocketsHttpHandler CreateHandler(bool redirect) => new()
-                    {
-                        AllowAutoRedirect = redirect,
-                        Proxy = appSettings.GetWebProxy(),
-                        AutomaticDecompression = DecompressionMethods.All,
-                        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-                        MaxConnectionsPerServer = 16,
-                    };
-                    var httpClient = new HttpClient(new SteamRequestHandler(CreateHandler(true), CreateHandler(false)))
-                    {
-                        Timeout = TimeSpan.FromSeconds(30),
-                    };
-                    httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FireAxe-Next", AppGlobal.VersionString));
-                    httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(".NET", null));
-                    return httpClient;
-                })
+                .AddSingleton<IProxyGenerationProvider>(services => services.GetRequiredService<AppSettings>().Routes)
+                .AddSingleton<IDownloadService>(services => services.GetRequiredService<AppSettings>().CreateDownloadService())
                 .BuildServiceProvider();
 
             _services = services;
@@ -143,6 +121,12 @@ public partial class App : Application
             if (!appSettings.CanSave)
             {
                 _ = CommonMessageBoxes.ShowError(mainWindow, FireAxe.Resources.Texts.SettingsWriteProtected);
+            }
+            else if (appSettings.Proxy.Invalid)
+            {
+                _ = CommonMessageBoxes.ShowError(mainWindow, appSettings.Proxy.DecryptionFailed
+                    ? FireAxe.Resources.Texts.WebProxyCredentialPasswordDecryptFailed
+                    : FireAxe.Resources.Texts.ProxyInvalid);
             }
             PerformanceLog.End("app-init");
             saveManager.Run();

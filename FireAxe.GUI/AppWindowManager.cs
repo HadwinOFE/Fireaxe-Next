@@ -2,7 +2,6 @@
 using FireAxe.ViewModels;
 using FireAxe.Views;
 using System;
-using System.Net.Http;
 
 namespace FireAxe;
 
@@ -10,7 +9,7 @@ public class AppWindowManager : IAppWindowManager
 {
     private readonly AppSettings _settings;
     private readonly DownloadItemListViewModel _downloadItemListViewModel;
-    private readonly HttpClient _httpClient;
+    private readonly IProxyGenerationProvider _routes;
 
     private MainWindow? _mainWindow = null;
     private MainWindowViewModel? _mainWindowViewModel = null;
@@ -22,14 +21,14 @@ public class AppWindowManager : IAppWindowManager
     private WindowReference<IgnoredWorkshopUpdatesWindow>? _ignoredWorkshopUpdatesWindowRef = null;
     private WindowReference<VpkAddonConflictListWindow>? _vpkConflictListWindowRef = null;
 
-    public AppWindowManager(AppSettings settings, DownloadItemListViewModel downloadItemListViewModel, HttpClient httpClient)
+    public AppWindowManager(AppSettings settings, DownloadItemListViewModel downloadItemListViewModel, IProxyGenerationProvider routes)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(downloadItemListViewModel);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(routes);
         _settings = settings;
         _downloadItemListViewModel = downloadItemListViewModel;
-        _httpClient = httpClient;
+        _routes = routes;
     }
 
     public MainWindow? MainWindow => _mainWindow;
@@ -143,7 +142,7 @@ public class AppWindowManager : IAppWindowManager
         }
         var window = new WorkshopVpkFinderWindow
         {
-            DataContext = new WorkshopVpkFinderViewModel(mainWindowViewModel, _httpClient)
+            DataContext = new WorkshopVpkFinderViewModel(mainWindowViewModel, _routes)
         };
         window.Show();
     }

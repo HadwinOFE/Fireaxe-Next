@@ -40,6 +40,145 @@ public class PushTests
     }
 
     [Fact]
+    public async Task SignatureTracksEffectiveHierarchyPriorityReferencesAndFileAvailability()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), CreateGamePath(temp.Path));
+        using var block = root.BlockAutoCheck();
+        var a = CreateLocalAddon(root, "A", 4, false);
+        var b = CreateLocalAddon(root, "B", 5, false);
+        var group = AddonNode.Create<AddonGroup>(root);
+        group.Name = "Group";
+        group.IsEnabled = true;
+        var link = AddonNode.Create<RefAddonNode>(root, group);
+        link.Name = "Link";
+        link.SourceAddonId = a.Id;
+        link.IsEnabled = true;
+        string Signature() => root.ComputeEffectivePushPlanSignature();
+        var baseline = Signature();
+        group.IsEnabled = false;
+        var empty = Signature();
+        Assert.NotEqual(baseline, empty);
+        group.IsEnabled = true;
+        link.IsEnabled = false;
+        Assert.Equal(empty, Signature());
+        link.IsEnabled = true;
+        Assert.Equal(baseline, Signature());
+        link.SourceAddonId = b.Id;
+        Assert.NotEqual(baseline, Signature());
+        link.SourceAddonId = a.Id;
+        group.Name = "Renamed";
+        Directory.CreateDirectory(group.FullFilePath);
+        link.Name = "Alias";
+        group.Priority = 5;
+        Assert.Equal(baseline, Signature());
+        link.Priority = -5;
+        Assert.Equal(baseline, Signature());
+        b.IsEnabled = true;
+        var both = Signature();
+        b.Priority = -10;
+        Assert.NotEqual(both, Signature());
+        b.IsEnabled = false;
+        Assert.Equal(baseline, Signature());
+        File.Delete(a.FullFilePath);
+        Assert.Equal(empty, Signature());
+        File.WriteAllBytes(a.FullFilePath, new byte[4]);
+        Assert.Equal(baseline, Signature());
+    }
+
+    [Fact]
+    public async Task WorkshopPlanSurvivesReloadUntilConvertedToLocal()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        string dir = Path.Join(temp.Path, "root");
+        await using (var setup = CreateRoot(dir, game))
+        {
+            using var block = setup.BlockAutoCheck();
+            var addon = AddonNode.Create<WorkshopVpkAddon>(setup);
+            addon.Name = "A";
+            addon.PublishedFileId = 1;
+            addon.IsEnabled = true;
+            Directory.CreateDirectory(addon.FullFilePath);
+            File.WriteAllText(Path.Join(addon.FullFilePath, WorkshopVpkAddon.MetaInfoFileName),
+                """{"PublishedFileId":1,"CurrentFile":"mod.vpk","TimeUpdated":1}""");
+            File.WriteAllBytes(Path.Join(addon.FullFilePath, "mod.vpk"), [1]);
+            setup.Save();
+        }
+        await using (var first = CreateRoot(dir, game))
+        {
+            using var block = first.BlockAutoCheck();
+            first.LoadFile();
+            Assert.Equal(1, (await first.PushAsync()).Result.LinkedFileCount);
+        }
+        await using var root = CreateRoot(dir, game);
+        using var hold = root.BlockAutoCheck();
+        root.LoadFile();
+        var workshop = Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes));
+        Assert.Equal(Path.Join(workshop.FullFilePath, "mod.vpk"), workshop.VpkFilePath);
+        var installed = root.TryComputeInstalledGamePushPlanSignature();
+        Assert.Equal(root.ComputeEffectivePushPlanSignature(), installed);
+        root.Check();
+        await root.CheckTask!;
+        Assert.Equal(installed, root.ComputeEffectivePushPlanSignature());
+        Assert.True((await workshop.ConvertToLocalAsync()).IsSucceeded);
+        Assert.NotEqual(installed, root.ComputeEffectivePushPlanSignature());
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+    }
+
+    [Fact]
+    public async Task InstalledPlanChecksOrderRelativePathsAndUnlistedLinks()
+    {
+        using var temp = new TempDirectory();
+        var game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var a = CreateLocalAddon(root, "A", 4, true);
+        var b = CreateLocalAddon(root, "B", 5, true);
+        b.Priority = 1;
+        var (_, signature) = await root.PushAsync();
+        Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
+        b.Priority = -1;
+        Assert.NotEqual(root.ComputeEffectivePushPlanSignature(), root.TryComputeInstalledGamePushPlanSignature());
+        b.Priority = 1;
+        var dir = GetAddonsPath(game);
+        var link = Path.Join(dir, "fireaxe_link_1.vpk");
+        File.Delete(link);
+        var relative = Path.GetRelativePath(dir, a.FullFilePath);
+        File.CreateSymbolicLink(link, OperatingSystem.IsWindows() ? relative.ToUpperInvariant() : relative);
+        Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
+        var list = GamePathUtils.GetAddonListPath(game);
+        File.WriteAllText(list, "broken {");
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+        File.WriteAllText(list, "\"AddonList\" {}");
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+        root.GamePath = "";
+        Assert.Null(root.TryComputeInstalledGamePushPlanSignature());
+    }
+
+    [Fact]
+    public async Task PushAsyncPublishesCapturedPlanDespiteLaterChanges()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var addon = CreateLocalAddon(root, "Original", 7, true);
+        string original = root.ComputeEffectivePushPlanSignature();
+        var push = root.PushAsync();
+        addon.IsEnabled = false;
+        var (result, signature) = await push;
+        Assert.Equal(1, result.LinkedFileCount);
+        Assert.False(result.HasFailures);
+        Assert.Equal(original, signature);
+        Assert.NotEqual(signature, root.ComputeEffectivePushPlanSignature());
+        addon.IsEnabled = true;
+        Assert.Equal(signature, root.ComputeEffectivePushPlanSignature());
+        root.GamePath = Path.Join(temp.Path, "different");
+        Assert.NotEqual(signature, root.ComputeEffectivePushPlanSignature());
+    }
+
+    [Fact]
     public async Task Push_TwoEnabledFiles_CountsLinksAndTotalSize()
     {
         using var temp = new TempDirectory();
@@ -52,6 +191,7 @@ public class PushTests
 
             var result = root.Push();
 
+            Assert.False(result.HasFailures);
             Assert.Equal(2, result.LinkedFileCount);
             Assert.Equal(350, result.TotalFileSize);
             Assert.Equal(2,
@@ -74,12 +214,70 @@ public class PushTests
 
             var result = root.Push();
 
+            Assert.Empty(result.FailedItems);
             Assert.Equal(1, result.LinkedFileCount);
             Assert.Equal(10, result.TotalFileSize);
             Assert.Single(
                 Directory.GetFiles(GetAddonsPath(gamePath), "fireaxe_link_*.vpk"));
         }
         await root.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Push_UnavailableSelectionClearsManagedLinks()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var list = GamePathUtils.GetAddonListPath(game);
+        var dir = GetAddonsPath(game);
+        var manual = Path.Join(dir, "fireaxe_link_1.vpk");
+        File.WriteAllText(manual, "manual");
+        File.WriteAllText(list, "\"AddonList\"\n{\n\"fireaxe_link_1.vpk\" \"0\"\n}");
+        var old = CreateLocalAddon(root, "Old", 3, true);
+        root.Push();
+        string link = Path.Join(dir, "fireaxe_link_2.vpk");
+        old.IsEnabled = false;
+        CreateLocalAddon(root, "Missing", null, true);
+        var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
+        workshop.Name = "Workshop";
+        workshop.IsEnabled = true;
+        var reference = AddonNode.Create<RefAddonNode>(root);
+        reference.Name = "Ref";
+        reference.IsEnabled = true;
+        int pushed = 0;
+        root.Pushed += () => pushed++;
+        var result = root.Push();
+        Assert.False(result.HasFailures);
+        Assert.Equal(0, result.LinkedFileCount);
+        Assert.False(File.Exists(link));
+        Assert.Equal(1, pushed);
+        Assert.Equal(manual, Assert.Single(Directory.GetFiles(dir)));
+        Assert.Equal("manual", File.ReadAllText(manual));
+        Assert.Matches(@"""fireaxe_link_1\.vpk""\s+""0""", File.ReadAllText(list));
+        Assert.DoesNotContain("fireaxe_link_2", File.ReadAllText(list));
+    }
+
+    [Fact]
+    public async Task Push_PendingSourceIsExcluded()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var source = CreateLocalAddon(root, "Source", 3, false);
+        var reference = AddonNode.Create<RefAddonNode>(root);
+        reference.Name = "Ref";
+        reference.SourceAddonId = source.Id;
+        reference.IsEnabled = true;
+        root.Push();
+        var batch = root.Deletions.Begin([source], DeletionMode.Permanent)!;
+        var result = root.Push();
+        Assert.True(batch.Undo());
+        await batch.Completion;
+        Assert.False(result.HasFailures);
+        Assert.Empty(Directory.GetFiles(GetAddonsPath(game)));
     }
 
     [Fact]
@@ -332,6 +530,129 @@ public class PushTests
         await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
         void Deny(string path, string target) => throw new UnauthorizedAccessException();
         Assert.Equal(0, root.Push(Deny, FileSystemUtils.AtomicWriteAllText, Deny).LinkedFileCount);
+    }
+
+    [Fact]
+    public async Task Push_NewRootRecoversInterruptedStagingBeforeProcessingUnavailablePlan()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        var dir = GetAddonsPath(game);
+        var old = new Dictionary<string, string>
+        {
+            ["fireaxe_link_1.vpk"] = Path.Join(temp.Path, "old1"),
+            ["fireaxe_link_2.vpk"] = Path.Join(temp.Path, "old2")
+        };
+        foreach (var pair in old) File.CreateSymbolicLink(Path.Join(dir, pair.Key), pair.Value);
+        var transaction = PushRecovery.Start(game, null, old, []);
+        var first = old.Keys.First();
+        File.Move(Path.Join(dir, first), transaction.Backup(first));
+
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        CreateLocalAddon(root, "Missing", null, true);
+        Assert.False(root.Push().HasFailures);
+        Assert.Empty(Directory.GetFiles(dir));
+        Assert.True(File.Exists(GamePathUtils.GetAddonListPath(game)));
+        Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData("linking", false)]
+    [InlineData("ready", false)]
+    [InlineData("committed", true)]
+    [InlineData("cleanup", true)]
+    public void Recovery_UsesAtomicCommitEvenWithIdenticalListsAndIsIdempotent(string stop, bool committed)
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        var dir = GetAddonsPath(game);
+        var list = GamePathUtils.GetAddonListPath(game);
+        const string text = "\"AddonList\"\n{\n\"manual.vpk\" \"0\"\n}";
+        File.WriteAllText(list, text);
+        var manual = Path.Join(dir, "manual.vpk");
+        File.WriteAllText(manual, "manual content");
+        var foreign = Path.Join(dir, "other.tmp");
+        File.CreateSymbolicLink(foreign, manual);
+        var old = new Dictionary<string, string>();
+        var next = new Dictionary<string, string>();
+        for (int i = 1; i <= 2; i++)
+        {
+            var name = $"fireaxe_link_{i}.vpk";
+            old[name] = Path.Join(temp.Path, $"old{i}.vpk");
+            next[name] = Path.Join(temp.Path, $"new{i}.vpk");
+            File.CreateSymbolicLink(Path.Join(dir, name), old[name]);
+        }
+        var transaction = PushRecovery.Start(game, File.ReadAllBytes(list), old, next);
+        transaction.Stage();
+        foreach (var pair in next)
+        {
+            File.CreateSymbolicLink(Path.Join(dir, pair.Key), pair.Value);
+            if (stop == "linking") break;
+        }
+        if (stop != "linking") transaction.Prepare(next, text, FileSystemUtils.AtomicWriteAllText);
+        if (committed) transaction.Commit();
+        if (stop == "cleanup") File.Delete(transaction.Backup(old.Keys.First()));
+
+        Assert.Equal(committed, PushRecovery.Recover(game));
+        Assert.False(PushRecovery.Recover(game));
+        foreach (var pair in committed ? next : old)
+            Assert.Equal(pair.Value, new FileInfo(Path.Join(dir, pair.Key)).LinkTarget);
+        Assert.Equal(text, File.ReadAllText(list));
+        Assert.Equal("manual content", File.ReadAllText(manual));
+        Assert.Equal(manual, new FileInfo(foreign).LinkTarget);
+        Assert.Equal(foreign, Assert.Single(Directory.GetFiles(dir, "*.tmp")));
+        Assert.Equal(list, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(list)!)));
+    }
+
+    [Theory]
+    [InlineData("journal")]
+    [InlineData("list")]
+    [InlineData("link")]
+    [InlineData("backup")]
+    [InlineData("candidate")]
+    [InlineData("committed")]
+    public async Task Push_UnknownOrExternallyModifiedStateStopsBeforeAnyCleanup(string change)
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        var dir = GetAddonsPath(game);
+        var list = GamePathUtils.GetAddonListPath(game);
+        var journal = Path.Join(Path.GetDirectoryName(list), PushRecovery.JournalName);
+        const string name = "fireaxe_link_1.vpk";
+        string path = Path.Join(dir, name);
+        string manual = Path.Join(dir, "manual.vpk");
+        File.WriteAllText(manual, "manual");
+        File.CreateSymbolicLink(path, manual);
+        var next = new Dictionary<string, string> { [name] = Path.Join(temp.Path, "new.vpk") };
+        var transaction = PushRecovery.Start(game, null, new() { [name] = manual }, next);
+        transaction.Stage();
+        File.CreateSymbolicLink(path, next[name]);
+        transaction.Prepare(next, "\"AddonList\"\n{\n}", FileSystemUtils.AtomicWriteAllText);
+        var backup = transaction.Backup(name);
+        switch (change)
+        {
+            case "journal": File.WriteAllText(journal, "{}"); break;
+            case "list": File.WriteAllText(list, "external"); break;
+            case "link": File.Delete(path); File.WriteAllText(path, "replacement"); break;
+            case "backup": File.Delete(backup); File.WriteAllText(backup, "foreign"); break;
+            case "candidate": File.Delete(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(list)!, "*.tmp"))); break;
+            case "committed":
+                transaction.Commit();
+                File.Delete(path);
+                File.CreateSymbolicLink(path, manual);
+                break;
+        }
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        Assert.Throws<PushRecoveryException>(() => root.Push());
+        Assert.Throws<PushRecoveryException>(() => root.Push());
+        Assert.True(File.Exists(journal));
+        Assert.Equal("manual", File.ReadAllText(manual));
+        if (change == "list") Assert.Equal("external", File.ReadAllText(list));
+        if (change == "link") Assert.Equal("replacement", File.ReadAllText(path));
+        else Assert.Equal(change == "committed" ? manual : next[name], new FileInfo(path).LinkTarget);
+        if (change == "backup") Assert.Equal("foreign", File.ReadAllText(backup));
+        else Assert.Equal(manual, new FileInfo(backup).LinkTarget);
     }
 
     [Fact]

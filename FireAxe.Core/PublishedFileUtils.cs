@@ -14,7 +14,6 @@ public static class PublishedFileUtils
     private static readonly Regex s_publishedFileIdLinkRegex = new(@"steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/\?.*id=(\d+)");
 
     public const int MaxDetailsBatchSize = 50;
-    public const int MaxImageDownloadBytes = 32 * 1024 * 1024;
     private const int WorkshopPageProbeMaxBytes = 64 * 1024;
 
     private static readonly SemaphoreSlim s_steamApiGate = new(4, 4);
@@ -22,23 +21,24 @@ public static class PublishedFileUtils
 
     internal static TimeSpan TransientRetryBaseDelay { get; set; } = TimeSpan.FromMilliseconds(200);
 
-    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken, bool useThirdParty = false)
     {
-        return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken).ConfigureAwait(false);
+        return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken, useThirdParty).ConfigureAwait(false);
     }
 
-    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken)
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken, bool useThirdParty = false)
     {
-        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken).ConfigureAwait(false);
+        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken, useThirdParty: useThirdParty).ConfigureAwait(false);
         return results[publishedFileId];
     }
 
     public static Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
         IEnumerable<ulong> publishedFileIds,
         HttpClient httpClient,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool useThirdParty = false)
     {
-        return GetPublishedFileDetailsAsync(publishedFileIds, httpClient, null, cancellationToken);
+        return GetPublishedFileDetailsAsync(publishedFileIds, httpClient, null, cancellationToken, useThirdParty: useThirdParty);
     }
 
     public static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
@@ -46,7 +46,8 @@ public static class PublishedFileUtils
         HttpClient httpClient,
         string? steamApiKey,
         CancellationToken cancellationToken,
-        bool includeChildren = false)
+        bool includeChildren = false,
+        bool useThirdParty = false)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -58,8 +59,16 @@ public static class PublishedFileUtils
             return results;
         }
 
-        foreach (var chunk in uniqueIds.Chunk(MaxDetailsBatchSize))
+        foreach (var batch in uniqueIds.Chunk(MaxDetailsBatchSize))
         {
+            var chunk = batch;
+            if (useThirdParty)
+            {
+                await FetchThirdPartyAsync(batch, httpClient, results, cancellationToken).ConfigureAwait(false);
+                chunk = batch.Where(id => !results.ContainsKey(id)).ToArray();
+                if (chunk.Length == 0) continue;
+            }
+
             var parsedById = new Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>(chunk.Length);
 
             if (!string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
@@ -68,7 +77,18 @@ public static class PublishedFileUtils
                 // details (including file_url and time_updated) for items that
                 // the legacy keyless endpoint wrongly reports as not found
                 // (see ktxiaok/FireAxe issue #21).
-                var keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> keyResults;
+                try
+                {
+                    keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                }
+                catch (NetworkFailure nf)
+                {
+                    foreach (var id in useThirdParty ? chunk : uniqueIds)
+                        results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed, nf.Reason, nf.Status, WorkshopFailureStage.DetailsApi));
+                    if (useThirdParty) continue;
+                    return results;
+                }
                 foreach (var (id, parsed) in keyResults)
                 {
                     parsedById[id] = parsed;
@@ -84,11 +104,13 @@ public static class PublishedFileUtils
                 }
             }
 
+            NetworkFailure? legacyFailure = null;
             if (fallbackIds.Count > 0)
             {
                 // The key route produced nothing usable for these items: fall back
                 // to the legacy endpoint, whose verdict then decides.
-                var legacyResults = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken).ConfigureAwait(false);
+                Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> legacyResults;
+                (legacyResults, legacyFailure) = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken).ConfigureAwait(false);
                 foreach (var (id, parsed) in legacyResults)
                 {
                     parsedById[id] = parsed;
@@ -107,17 +129,33 @@ public static class PublishedFileUtils
                     status = GetPublishedFileDetailsResultStatus.InvalidPublishedFileId;
                 }
 
+                NetworkError? failureReason = null;
+                HttpStatusCode? failureStatus = null;
+                WorkshopFailureStage? failureStage = null;
+
                 if (content is null && apiSaysInvalid)
                 {
                     // NOTE: The Steam Web API reports some existing workshop items as
                     // result 9 (not found); see ktxiaok/FireAxe issue #21. Verify the
                     // item against its workshop page before calling the ID invalid.
-                    var exists = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
+                    var (exists, pageFailure) = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                     if (exists is not false)
                     {
                         status = GetPublishedFileDetailsResultStatus.Failed;
+                        if (pageFailure is not null)
+                        {
+                            failureReason = pageFailure.Reason;
+                            failureStatus = pageFailure.Status;
+                            failureStage = WorkshopFailureStage.WorkshopPage;
+                        }
                         Log.Information("The Steam Web API reported published file {PublishedFileId} as invalid, but the workshop page check did not confirm it (exists: {Exists}); treating the result as a failure instead.", id, exists);
                     }
+                }
+                else if (content is null && !apiSaysInvalid && legacyFailure is not null)
+                {
+                    failureReason = legacyFailure.Reason;
+                    failureStatus = legacyFailure.Status;
+                    failureStage = WorkshopFailureStage.DetailsApi;
                 }
 
                 if (content is not null)
@@ -125,11 +163,66 @@ public static class PublishedFileUtils
                     status = GetPublishedFileDetailsResultStatus.Succeeded;
                 }
 
-                results[id] = new GetPublishedFileDetailsResult(content, status);
+                results[id] = new GetPublishedFileDetailsResult(content, status, failureReason, failureStatus, failureStage);
             }
         }
 
         return results;
+    }
+
+    private static async Task FetchThirdPartyAsync(ulong[] ids, HttpClient client,
+        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token)
+    {
+        // The application handler disables cookies. Never inherit credentials from a caller's defaults.
+        var headers = client.DefaultRequestHeaders;
+        if (headers.Contains("x-webapi-key") || headers.Contains("Cookie") || headers.Authorization != null) return;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        JArray items;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, SteamWorkshopDownloaderMetadataSource.DefaultEndpoint)
+            {
+                Content = new StringContent(JsonConvert.SerializeObject(ids), Encoding.UTF8, "application/json")
+            };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return;
+            await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
+            items = JArray.Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException
+            or JsonException or InvalidOperationException)
+        {
+            token.ThrowIfCancellationRequested();
+            return;
+        }
+
+        foreach (var item in items.OfType<JObject>())
+        {
+            token.ThrowIfCancellationRequested();
+            if (!ulong.TryParse(item["publishedfileid"]?.ToString(), out var id) || !ids.Contains(id)
+                || item["consumer_appid"]?.ToString() != "550" || item["visibility"]?.ToString() != "0"
+                || item["banned"] is { } banned && (banned.Type != JTokenType.Boolean || (bool)banned))
+                continue;
+
+            try
+            {
+                var (details, _) = ParseDetailsElement(item);
+                if (details is null) continue;
+                if (!details.IsCollection && (!Uri.TryCreate(details.FileUrl, UriKind.Absolute, out var file)
+                    || !ConnectionDiagnostics.IsSteamFile(file))) continue;
+                if (details.PreviewUrl.Length != 0 && (!Uri.TryCreate(details.PreviewUrl, UriKind.Absolute, out var preview)
+                    || !WorkshopRouteDiagnostics.IsSteamPreviewImage(preview))) continue;
+
+                results.TryAdd(id, new(details, GetPublishedFileDetailsResultStatus.Succeeded));
+            }
+            catch (Exception ex) when (ex is JsonException or OverflowException or FormatException or ArgumentException or InvalidCastException)
+            {
+                // Leave just this malformed entry for Steam to resolve.
+            }
+        }
     }
 
     private static async Task<HttpResponseMessage> SendWithTransientRetryAsync(
@@ -204,6 +297,7 @@ public static class PublishedFileUtils
                 () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
                 cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired) throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -233,6 +327,11 @@ public static class PublishedFileUtils
         {
             throw;
         }
+        catch (NetworkFailure) { throw; }
+        catch (HttpRequestException ex) when (NetworkFailure.Classify(ex).Reason is NetworkError.Tls or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
+        {
+            throw NetworkFailure.Classify(ex);
+        }
         catch (Exception ex)
         {
             Log.Warning("Steam keyed details request failed ({ErrorType}).", ex.GetType().Name);
@@ -240,7 +339,9 @@ public static class PublishedFileUtils
         }
     }
 
-    private static async Task<Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>> FetchBatchDetailsLegacyAsync(
+    internal const string LegacyEndpoint = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/";
+
+    private static async Task<(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> Parsed, NetworkFailure? Failure)> FetchBatchDetailsLegacyAsync(
         IReadOnlyList<ulong> publishedFileIds,
         HttpClient httpClient,
         CancellationToken cancellationToken)
@@ -257,24 +358,45 @@ public static class PublishedFileUtils
 
             using var response = await SendWithTransientRetryAsync(
                 httpClient,
-                () => new HttpRequestMessage(HttpMethod.Post, "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/")
+                () => new HttpRequestMessage(HttpMethod.Post, LegacyEndpoint)
                 {
                     Content = new StringContent(formBody, Encoding.UTF8, "application/x-www-form-urlencoded"),
                 },
                 HttpCompletionOption.ResponseContentRead,
                 cancellationToken).ConfigureAwait(false);
 
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+            {
+                return ([], new NetworkFailure(NetworkError.ProxyAuthentication));
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning("Steam legacy details request returned HTTP status {StatusCode}.", (int)response.StatusCode);
+                return ([], new NetworkFailure(NetworkError.Service, response.StatusCode));
+            }
+
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return ParseBatchDetailsResponse(responseContentStr, publishedFileIds);
+            return (ParseBatchDetailsResponse(responseContentStr, publishedFileIds), null);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
+        catch (OperationCanceledException)
+        {
+            Log.Warning("Steam request failed ({Error})", NetworkError.Timeout);
+            return ([], new NetworkFailure(NetworkError.Timeout));
+        }
+        catch (JsonException)
+        {
+            Log.Warning("Steam request failed ({Error})", NetworkError.InvalidContent);
+            return ([], new NetworkFailure(NetworkError.InvalidContent));
+        }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(FetchBatchDetailsLegacyAsync)}.");
-            return [];
+            var nf = NetworkFailure.Classify(ex);
+            Log.Warning("Steam request failed ({Error})", nf.Reason);
+            return ([], nf);
         }
     }
 
@@ -358,6 +480,8 @@ public static class PublishedFileUtils
                 var consumerAppIdToken = element.GetValue("consumer_app_id") ?? element.GetValue("consumer_appid");
                 if (consumerAppIdToken is null || (consumerAppIdToken.Type == JTokenType.Integer && (int)consumerAppIdToken == 550))
                 {
+                    if (element["description"] is null && element["file_description"] is { Type: JTokenType.String } description)
+                        element["description"] = description;
                     content = element.ToObject<PublishedFileDetails>();
                     if (content is { IsCollection: true })
                     {
@@ -418,7 +542,7 @@ public static class PublishedFileUtils
         return (content, apiSaysInvalid);
     }
 
-    private static async Task<bool?> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    private static async Task<(bool? Exists, NetworkFailure? Failure)> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
     {
         await s_workshopPageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -428,11 +552,15 @@ public static class PublishedFileUtils
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return false;
+                return (false, null);
+            }
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+            {
+                return (null, new NetworkFailure(NetworkError.ProxyAuthentication));
             }
             if (!response.IsSuccessStatusCode)
             {
-                return null;
+                return (null, new NetworkFailure(NetworkError.Service, response.StatusCode));
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -451,87 +579,32 @@ public static class PublishedFileUtils
             var html = Encoding.UTF8.GetString(buffer, 0, totalRead);
             if (html.Contains("error_ctn", StringComparison.Ordinal))
             {
-                return false;
+                return (false, null);
             }
             if (html.Contains($"sharedfiles/filedetails/?id={publishedFileId}", StringComparison.Ordinal))
             {
-                return true;
+                return (true, null);
             }
-            return null;
+            return (null, new NetworkFailure(NetworkError.InvalidContent));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
+        catch (OperationCanceledException)
+        {
+            Log.Warning("Steam request failed ({Error})", NetworkError.Timeout);
+            return (null, new NetworkFailure(NetworkError.Timeout));
+        }
         catch (Exception ex)
         {
-            Log.Warning(ex, $"Exception occurred during {nameof(PublishedFileUtils)}.{nameof(CheckWorkshopPageExistsAsync)}.");
-            return null;
+            var nf = NetworkFailure.Classify(ex);
+            Log.Warning("Steam request failed ({Error})", nf.Reason);
+            return (null, nf);
         }
         finally
         {
             s_workshopPageGate.Release();
-        }
-    }
-
-    public static async Task<byte[]?> DownloadImageBytesAsync(
-        HttpClient httpClient,
-        string? imageUrl,
-        CancellationToken cancellationToken,
-        int maxBytes = MaxImageDownloadBytes)
-    {
-        if (string.IsNullOrWhiteSpace(imageUrl)
-            || !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var response = await httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-            long? contentLength = response.Content.Headers.ContentLength;
-            if (contentLength is > 0 && contentLength.Value > maxBytes)
-            {
-                Log.Warning("Skipped downloading oversized image ({ContentLength} bytes > {MaxBytes} bytes): {Url}", contentLength.Value, maxBytes, imageUrl);
-                return null;
-            }
-
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var ms = contentLength is > 0 && contentLength.Value <= maxBytes
-                ? new MemoryStream((int)contentLength.Value)
-                : new MemoryStream();
-            var buffer = new byte[16 * 1024];
-            long totalRead = 0;
-            while (true)
-            {
-                int read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
-                totalRead += read;
-                if (totalRead > maxBytes)
-                {
-                    Log.Warning("Aborted downloading oversized image (exceeded {MaxBytes} bytes): {Url}", maxBytes, imageUrl);
-                    return null;
-                }
-                ms.Write(buffer, 0, read);
-            }
-            return ms.ToArray();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
-            return null;
         }
     }
 
@@ -568,7 +641,7 @@ public static class PublishedFileUtils
     // A workshop item used to probe whether a key actually works, chosen
     // because it is very unlikely to become unavailable; a valid key
     // returns its full details.
-    private const ulong SteamApiKeyTestPublishedFileId = 2121557118;
+    internal const ulong SteamApiKeyTestPublishedFileId = 2121557118;
 
     public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
     {
@@ -656,7 +729,12 @@ public class GetPublishedFileDetailsResult
     private PublishedFileDetails? _content;
     private GetPublishedFileDetailsResultStatus _status;
 
-    internal GetPublishedFileDetailsResult(PublishedFileDetails? content, GetPublishedFileDetailsResultStatus status)
+    internal GetPublishedFileDetailsResult(
+        PublishedFileDetails? content,
+        GetPublishedFileDetailsResultStatus status,
+        NetworkError? failureReason = null,
+        HttpStatusCode? failureStatus = null,
+        WorkshopFailureStage? failureStage = null)
     {
         if (status == GetPublishedFileDetailsResultStatus.Succeeded && content == null)
         {
@@ -665,6 +743,9 @@ public class GetPublishedFileDetailsResult
 
         _content = content;
         _status = status;
+        FailureReason = failureReason;
+        FailureStatus = failureStatus;
+        FailureStage = failureStage;
     }
 
     public PublishedFileDetails Content
@@ -682,6 +763,12 @@ public class GetPublishedFileDetailsResult
     public GetPublishedFileDetailsResultStatus Status => _status;
 
     public bool IsSucceeded => _status == GetPublishedFileDetailsResultStatus.Succeeded;
+
+    public NetworkError? FailureReason { get; }
+
+    public HttpStatusCode? FailureStatus { get; }
+
+    public WorkshopFailureStage? FailureStage { get; }
 }
 
 public enum GetPublishedFileDetailsResultStatus

@@ -42,8 +42,50 @@
     <Style Selector="Button.HeaderButton:pointerover > StackPanel > PathIcon, Button.HeaderButton:pressed > StackPanel > PathIcon, Button.HeaderButton:flyout-open > StackPanel > PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
+    <Style Selector="Button.Primary.push-dirty /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-dirty:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button_hover}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-dirty:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button_active}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button_hover}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button_active}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_pushing_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_pushing_button}"/>
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing:disabled">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Arc#pushSpinner.motion-on">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+          <KeyFrame Cue="0%">
+            <Setter Property="StartAngle" Value="0"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="StartAngle" Value="360"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Window.Styles>
 
+  <LayoutTransformControl Name="shell">
   <DockPanel>
 
     <!-- ============ Header toolbar ============ -->
@@ -55,7 +97,7 @@
       Padding="12,8">
       <DockPanel LastChildFill="False">
         <!-- Brand -->
-        <StackPanel
+        <StackPanel Name="brand"
           DockPanel.Dock="Left"
           Orientation="Horizontal"
           VerticalAlignment="Center"
@@ -309,15 +351,33 @@
         <Button
           DockPanel.Dock="Right"
           Classes="Primary"
+          Classes.push-dirty="{Binding IsPushDirty}"
+          Classes.push-error="{Binding IsPushError}"
+          Classes.push-pushing="{Binding IsPushing}"
+          IsEnabled="{Binding !IsPushing}"
           Command="{Binding PushCommand}"
           ToolTip.Tip="{x:Static r:Texts.PushTip}"
           VerticalAlignment="Center"
           Padding="16,6">
-          <StackPanel Orientation="Horizontal">
-            <PathIcon Data="{StaticResource icon_arrow_up_circle}" Foreground="{DynamicResource color_text_on_accent}"/>
-            <Control Width="6"/>
-            <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
-          </StackPanel>
+          <Panel>
+            <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
+              <Panel Width="20" Height="20" VerticalAlignment="Center">
+                <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
+                          Foreground="{DynamicResource color_text_on_accent}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
+                     Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     RenderTransformOrigin="50%,50%" IsVisible="False"/>
+              </Panel>
+              <Control Width="6"/>
+              <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+            </StackPanel>
+            <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource color_text_on_accent}"
+                       IsVisible="False" IsHitTestVisible="False"/>
+          </Panel>
         </Button>
         <v:AppUpdateProgress DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,12,0"
                              IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}"/>
@@ -372,20 +432,14 @@
       BorderBrush="{DynamicResource color_border}"
       BorderThickness="0,1,0,0"
       Padding="12,6">
-      <DockPanel LastChildFill="True">
-        <!-- Reserve room for actions before measuring long import progress text. -->
-        <v:ResultNoticeHost Name="resultStatus" DockPanel.Dock="Right" MaxWidth="400" Margin="10,0,0,0"/>
-        <Panel DockPanel.Dock="Right" IsVisible="{Binding !#resultStatus.IsVisible}">
-          <TextBlock
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <TextBlock Grid.Column="1"
             v:Motion.FadeOnShow="True"
             Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
             IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
             Foreground="{DynamicResource color_text_secondary}"
             HorizontalAlignment="Right" VerticalAlignment="Center"/>
-        </Panel>
-        <StackPanel
-          ClipToBounds="True"
-          Orientation="Horizontal">
+        <WrapPanel MaxWidth="390" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Button
             Classes="Ghost"
             Command="{Binding CheckCommand}"
@@ -414,13 +468,6 @@
             Foreground="{DynamicResource color_text_secondary}"
             Margin="8,0,0,0"
             VerticalAlignment="Center"/>
-          <TextBlock
-            v:Motion.FadeOnShow="True"
-            Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
-            IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-            Foreground="{DynamicResource color_text_secondary}"
-            Margin="8,0,0,0"
-            VerticalAlignment="Center"/>
           <Button
             Classes="Ghost"
             v:Motion.FadeOnShow="True"
@@ -440,22 +487,29 @@
                 VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-        </StackPanel>
-
-      </DockPanel>
+        </WrapPanel>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" TextTrimming="CharacterEllipsis"
+          ToolTip.Tip="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
+          v:Motion.FadeOnShow="True"
+          Text="{Binding AddonNodeExplorerViewModel.DropImportStatusText}"
+          IsVisible="{Binding AddonNodeExplorerViewModel.DropImportStatusText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+          Foreground="{DynamicResource color_text_secondary}"
+          Margin="0,2,0,0"
+          VerticalAlignment="Center"/>
+      </Grid>
     </Border>
 
     <!-- ============ Content ============ -->
-    <Panel Margin="12">
-      <v:AddonNodeExplorerView Name="explorer"
+    <Panel>
+      <v:AddonNodeExplorerView Name="explorer" Margin="12"
         DataContext="{Binding AddonNodeExplorerViewModel}"
         IsFileDropImportEnabled="True"
         IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
 
+      <ScrollViewer Margin="12" IsVisible="{Binding IsEmptyDirectory}">
       <Border
         Classes="Card"
         CornerRadius="{StaticResource radius_xl}"
-        IsVisible="{Binding IsEmptyDirectory}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"
         MaxWidth="520"
@@ -516,8 +570,9 @@
           </StackPanel>
         </StackPanel>
       </Border>
+      </ScrollViewer>
 
-      <v:BusyIndicator
+      <v:BusyIndicator Margin="12"
         Text="{x:Static r:Texts.OpeningDirectory}"
         v:Motion.FadeOnShow="True"
         IsVisible="{Binding IsOpeningDirectory, FallbackValue=False}"
@@ -525,6 +580,8 @@
         Foreground="{DynamicResource color_text_secondary}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"/>
+      <Canvas Name="noticeLayer" ZIndex="50" ClipToBounds="True"/>
     </Panel>
   </DockPanel>
+  </LayoutTransformControl>
 </Window>

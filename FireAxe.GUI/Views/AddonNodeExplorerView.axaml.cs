@@ -96,57 +96,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private Point? _concavePatchContentOrigin;
     private int _fileDragGeneration;
     private bool _isFileDropOverlayVisible;
-    private bool _dragOver;
-
-    internal Canvas ResultHost => resultHost;
-
-    internal int ResultSlots()
-    {
-        if (!tileListBox.IsEffectivelyVisible || _boxActive || _dragOver)
-            return 0;
-
-        var size = resultHost.Bounds.Size;
-        double left = size.Width - ResultNoticeQueue.Width - 2 * ResultNoticeQueue.Inset;
-        double bottom = 0;
-        void Reserve(Control control)
-        {
-            if (!control.IsVisible) return;
-            var origin = control.TranslatePoint(default, resultHost);
-            if (origin is not { } p || control.Bounds.Height <= 0)
-                bottom = size.Height;
-            else if (p.X + control.Bounds.Width > left)
-                bottom = Math.Max(bottom, p.Y + control.Bounds.Height);
-        }
-
-        // Empty-group and search prompts are real content too.
-        foreach (var child in currentNodesContainerControl.Children)
-            if (child is not (ListBox or Canvas)) Reserve(child);
-
-        if (tileListBox.ItemCount > 0)
-        {
-            if (tileListBox.ItemsPanelRoot is VirtualizingTilePanel panel)
-            {
-                // Use the same geometry as box selection, including unrealized rows.
-                if (panel.TranslatePoint(default, resultHost) is not { } origin) return 0;
-                bottom = Math.Max(bottom, ResultNoticeQueue.TileBottom(tileListBox.ItemCount,
-                    panel.Columns, panel.CellWidth, panel.CellHeight, origin.X, origin.Y, left));
-            }
-            else if (tileListBox.ItemsPanelRoot is WrapPanel wrap && wrap.Children.Count == tileListBox.ItemCount)
-            {
-                // With more rows below the viewport, conservatively use the status bar.
-                for (int i = wrap.Children.Count - 1; i >= 0; --i)
-                {
-                    var child = wrap.Children[i];
-                    if (child.TranslatePoint(default, resultHost) is not { } origin) return 0;
-                    if (origin.Y >= size.Height) return 0;
-                    if (origin.Y + child.Bounds.Height <= bottom) break;
-                    Reserve(child);
-                }
-            }
-            else return 0;
-        }
-        return ResultNoticeQueue.Slots(size.Width, size.Height - bottom);
-    }
 
     internal ResultNoticeHost? Notices { get; set; }
 
@@ -195,29 +144,82 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             .Subscribe(selectionMode => ExpectedSelectionMode = selectionMode);
 
         this.WhenAnyValue(x => x.IsAddonNodeViewEnabled)
-            .Subscribe(isAddonNodeViewEnabled =>
-            {
-                if (isAddonNodeViewEnabled)
-                {
-                    rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex].MaxWidth = double.PositiveInfinity;
-                }
-                else
-                {
-                    rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex].MaxWidth = 0;
-                }
-            });
-
-        this.WhenActivated((MultipleDisposable disposables) =>
+            .Subscribe(_ => ArrangeDetails());
+        SizeChanged += (_, _) =>
         {
-            
-        });
+            ArrangeDetails();
+            ArrangeToolbar(listToolbar.Bounds.Width);
+        };
+        listToolbar.SizeChanged += (_, e) => ArrangeToolbar(e.NewSize.Width);
+        nodesContainerBorder.SizeChanged += (_, e) =>
+        {
+            ArrangeFilter(e.NewSize.Width);
+            movingScroll.MaxHeight = Math.Clamp(e.NewSize.Height / 3, 36, 150);
+        };
 
         this.RegisterViewModelConnection(ConnectViewModel); 
 
         searchOptionsButton.Click += (sender, e) =>
         {
             searchOptionsControl.IsVisible = !searchOptionsControl.IsVisible;
+            ArrangeFilter(nodesContainerBorder.Bounds.Width);
         };
+    }
+
+    private double _detailsWidth = 400;
+
+    private void ArrangeDetails()
+    {
+        var side = IsAddonNodeViewEnabled;
+        var column = rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex];
+        if (column.Width.Value > 0 && column.Width.Value != Math.Min(_detailsWidth, column.MaxWidth))
+            _detailsWidth = column.Width.Value;
+
+        detailsPane.IsVisible = detailsSplitter.IsVisible = side;
+        rootGrid.ColumnDefinitions[0].MinWidth = side ? ExplorerLayout.ListMinimum : 0;
+        column.MinWidth = side ? ExplorerLayout.DetailsMinimum : 0;
+        column.MaxWidth = side ? ExplorerLayout.DetailsMaximum(Bounds.Width) : 0;
+        column.Width = new GridLength(Math.Clamp(_detailsWidth, column.MinWidth, column.MaxWidth));
+    }
+
+    private void ArrangeFilter(double width)
+    {
+        bool overlay = searchOptionsControl.IsVisible && width < ExplorerLayout.FilterOverlayWidth;
+        if (overlay == (searchOptionsControl.Parent == filterLayer)) return;
+        searchOptionsControl.Classes.Set("overlay", overlay);
+        if (overlay)
+        {
+            listDock.Children.Remove(searchOptionsControl);
+            filterLayer.Children.Add(searchOptionsControl);
+        }
+        else
+        {
+            filterLayer.Children.Remove(searchOptionsControl);
+            listDock.Children.Insert(0, searchOptionsControl);
+        }
+    }
+
+    private void ArrangeToolbar(double width)
+    {
+        bool compact = ExplorerLayout.UseMore(width);
+        searchTextBox.Width = compact ? 220 : Math.Clamp(160 + width - ExplorerLayout.ToolbarWidth, 160, 220);
+        if (moreButton.IsVisible == compact || moreButton.Flyout is not Flyout flyout) return;
+
+        if (compact)
+        {
+            inlineSort.Content = null;
+            sortPanel.Orientation = Avalonia.Layout.Orientation.Vertical;
+            flyout.Content = sortPanel;
+        }
+        else
+        {
+            flyout.Hide();
+            flyout.Content = null;
+            sortPanel.Orientation = Avalonia.Layout.Orientation.Horizontal;
+            inlineSort.Content = sortPanel;
+        }
+        inlineSort.IsVisible = !compact;
+        moreButton.IsVisible = compact;
     }
 
     public bool IsSingleSelectionEnabled
@@ -264,6 +266,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
     {
+        ArrangeDetails();
+        Disposable.Create(() => _tileAnchor = default).DisposeWith(disposables);
         Observable.Merge<RecursiveEnableChange>(viewModel.EnableGroupsRecursivelyCommand,
             viewModel.DisableGroupsRecursivelyCommand, viewModel.EnableRecursivelyCommand,
             viewModel.DisableRecursivelyCommand)
@@ -498,7 +502,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 return;
             }
             _boxActive = true;
-            Notices?.RefreshPlacement();
             currentNodesContainerControl.Classes.Set("box-selecting", true);
             Focus();
             _boxAutoScrollTimer.Start();
@@ -595,7 +598,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         _boxScrollViewer = null;
         _boxActive = false;
         _boxUnion = false;
-        Notices?.RefreshPlacement();
         _boxSnapshot = new HashSet<int>();
         _boxContainerBounds.Clear();
         _boxAutoScrollTimer.Stop();
@@ -761,6 +763,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             _ => (0.0, 0.0),
         };
         UpdateConcavePatches(listBox, selectedIndexes, columns, cellWidth, cellHeight);
+        if (listBox == tileListBox && tileListBox.IsVisible && tileListBox.IsArrangeValid)
+            PreserveTilePosition(columns, cellHeight);
 
         // Guard over everything the result depends on: columns, item
         // count, the selected index set and the realized container->index
@@ -949,6 +953,34 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         }
     }
 
+    private (object? Items, int Count, int Columns, double Height, int Index, double Offset) _tileAnchor;
+
+    // A pixel offset alone jumps to different mods when the number of tiles per row changes.
+    // Keep the same anchor through successive resizes to avoid cumulative row rounding.
+    private void PreserveTilePosition(int columns, double height)
+    {
+        if (_tileScrollViewer is not { } viewer || height <= 0 || columns <= 0) return;
+        var previous = _tileAnchor;
+        var offset = viewer.Offset.Y;
+        var index = (int)(offset / height) * columns;
+        if (previous.Items == tileListBox.ItemsSource && previous.Count == tileListBox.ItemCount
+            && previous.Height == height)
+        {
+            if (columns != previous.Columns)
+            {
+                index = previous.Index;
+                var target = index / columns * height + previous.Offset % height;
+                viewer.Offset = new Vector(viewer.Offset.X, target);
+                offset = viewer.Offset.Y;
+            }
+            else if (offset == previous.Offset)
+            {
+                return;
+            }
+        }
+        _tileAnchor = (tileListBox.ItemsSource, tileListBox.ItemCount, columns, height, index, offset);
+    }
+
     private void OnTileScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         // The items panel's visual position may not reflect the new
@@ -998,13 +1030,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
-        if (!_dragOver)
-        {
-            _dragOver = true;
-            Notices?.RefreshPlacement();
-        }
         _fileDragGeneration++;
-        if (!IsFileDropImportEnabled || ViewModel is null)
+        if (!IsFileDropImportEnabled || ViewModel is null || ViewModel.Imports.IsBlocked)
         {
             SetFileDropOverlayVisible(false);
             return;
@@ -1033,8 +1060,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             if (_fileDragGeneration == generationAtLeave)
             {
-                _dragOver = false;
-                Notices?.RefreshPlacement();
                 SetFileDropOverlayVisible(false);
             }
         }, DispatcherPriority.Background);
@@ -1042,11 +1067,9 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
-        _dragOver = false;
         _fileDragGeneration++;
-        Notices?.RefreshPlacement();
         SetFileDropOverlayVisible(false);
-        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel)
+        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel || viewModel.Imports.IsBlocked)
         {
             return;
         }
@@ -1075,12 +1098,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private static bool IsImportableFilePath(string filePath)
     {
-        var extension = Path.GetExtension(filePath);
-        return (string.Equals(extension, ".vpk", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".rar", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".7z", StringComparison.OrdinalIgnoreCase))
-            && File.Exists(filePath);
+        return AddonImportQueue.IsSupportedFile(filePath) && File.Exists(filePath);
     }
     
     private void AddonNodeExplorerView_DoubleTapped(TappedEventArgs e)

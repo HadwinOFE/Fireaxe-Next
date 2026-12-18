@@ -3,6 +3,7 @@ using Serilog;
 using SteamDatabase.ValvePak;
 using System;
 using System.IO;
+using System.Net;
 
 namespace FireAxe;
 
@@ -63,7 +64,10 @@ internal sealed record WorkshopCheckOutcome(
     WorkshopDownloadProblemAction DownloadProblemAction,
     string? FailedDownloadUrl,
     string? FailedDownloadFilePath,
-    Exception? FailedDownloadException);
+    Exception? FailedDownloadException,
+    NetworkError? DetailsFailureReason = null,
+    HttpStatusCode? DetailsFailureStatus = null,
+    WorkshopFailureStage? DetailsFailureStage = null);
 
 internal sealed class WorkshopCheckScanHooks
 {
@@ -159,13 +163,14 @@ internal static class WorkshopCheckScanner
     // nothing, matching the old early returns.
     internal static async Task<WorkshopCheckOutcome?> ScanAsync(
         WorkshopCheckSnapshot snapshot,
-        HttpClient httpClient,
+        HttpClient? httpClient,
         IDownloadService downloadService,
         WorkshopCheckScanHooks hooks,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProxyGenerationProvider? routes = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        if (routes == null) ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(downloadService);
         ArgumentNullException.ThrowIfNull(hooks);
 
@@ -174,6 +179,9 @@ internal static class WorkshopCheckScanner
         var pfd = snapshot.CachedDetails;
         PublishedFileDetails? freshDetails = null;
         bool invalidPublishedFileId = false;
+        NetworkError? detailsFailureReason = null;
+        HttpStatusCode? detailsFailureStatus = null;
+        WorkshopFailureStage? detailsFailureStage = null;
         var downloadProblemAction = WorkshopDownloadProblemAction.None;
         WorkshopCheckDecision? decision = null;
         string? failedDownloadUrl = null;
@@ -226,110 +234,17 @@ internal static class WorkshopCheckScanner
             pfd = null;
             invalidPublishedFileId = true;
         }
-
-        void DeleteDownloadTempFiles(bool all)
+        else
         {
-            IEnumerable<string> targetDownloadingFiles;
-            var downloadingFiles = Directory.EnumerateFiles(dirPath, $"*{IDownloadService.DownloadingFileExtension}");
-            if (all)
-            {
-                targetDownloadingFiles = downloadingFiles;
-            }
-            else
-            {
-                var downloadingFileList = new List<string>(downloadingFiles);
-                int latestIndex = -1;
-                long maxTicks = 0;
-                for (int i = 0, len = downloadingFileList.Count; i < len; i++)
-                {
-                    long ticks = File.GetCreationTimeUtc(downloadingFileList[i]).Ticks;
-                    if (latestIndex < 0 || ticks > maxTicks)
-                    {
-                        latestIndex = i;
-                        maxTicks = ticks;
-                    }
-                }
-                if (latestIndex >= 0)
-                {
-                    downloadingFileList.RemoveAt(latestIndex);
-                }
-                targetDownloadingFiles = downloadingFileList;
-            }
-
-            foreach (string downloadingFile in targetDownloadingFiles)
-            {
-                string downloadInfoFile = downloadingFile.Substring(0, downloadingFile.Length - IDownloadService.DownloadingFileExtension.Length) + IDownloadService.DownloadInfoFileExtension;
-                if (File.Exists(downloadingFile))
-                {
-                    File.Delete(downloadingFile);
-                }
-                if (File.Exists(downloadInfoFile))
-                {
-                    File.Delete(downloadInfoFile);
-                }
-            }
+            detailsFailureReason = result.FailureReason;
+            detailsFailureStatus = result.FailureStatus;
+            detailsFailureStage = result.FailureStage;
         }
 
+        // A transfer owns its exact temporary files. Never prune other, possibly
+        // incompatible downloads just because the directory was checked.
         if (pfd is not null)
         {
-            byte[]? image = null;
-            string imageUrl = pfd.PreviewUrl;
-            bool aborted = false;
-            try
-            {
-                if (hooks.ReleaseMoveBlockAsync is not null && await hooks.ReleaseMoveBlockAsync().ConfigureAwait(false))
-                {
-                    aborted = true;
-                }
-                else if (!File.Exists(snapshot.ImageCacheFilePath))
-                {
-                    // NOTE: Only download the preview image when the local cache
-                    // file is missing. Refetching it on every check wastes
-                    // bandwidth for large libraries (DoGetImageAsync is
-                    // cache-first as well).
-                    image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during downloading the image: {Url}", imageUrl);
-            }
-            finally
-            {
-                if (!aborted && hooks.AcquireMoveBlockAsync is not null)
-                {
-                    string? currentDirPath = await hooks.AcquireMoveBlockAsync().ConfigureAwait(false);
-                    if (currentDirPath is null)
-                    {
-                        aborted = true;
-                    }
-                    else
-                    {
-                        dirPath = currentDirPath;
-                        metaInfoPath = Path.Join(dirPath, WorkshopVpkAddon.MetaInfoFileName);
-                    }
-                }
-            }
-            if (aborted)
-            {
-                return null;
-            }
-            if (image is not null)
-            {
-                try
-                {
-                    await File.WriteAllBytesAsync(snapshot.ImageCacheFilePath, image).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during writing the image cache file: {FilePath}", snapshot.ImageCacheFilePath);
-                }
-            }
-
             bool currentFileExists = metaInfo?.CurrentFile is { } currentFile
                 && WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFile)
                 && FileSystemUtils.IsPathUnderDirectory(Path.Join(dirPath, currentFile), dirPath)
@@ -395,7 +310,7 @@ internal static class WorkshopCheckScanner
                                 CurrentFile = downloadFileName
                             };
                             FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
-                            DeleteDownloadTempFiles(true);
+
                             downloadProblemAction = WorkshopDownloadProblemAction.Clear;
                         }
                         else
@@ -434,12 +349,10 @@ internal static class WorkshopCheckScanner
             }
             else
             {
-                DeleteDownloadTempFiles(true);
+
                 downloadProblemAction = WorkshopDownloadProblemAction.Clear;
             }
         }
-
-        DeleteDownloadTempFiles(false);
 
         return new WorkshopCheckOutcome(
             dirPath,
@@ -451,7 +364,10 @@ internal static class WorkshopCheckScanner
             downloadProblemAction,
             failedDownloadUrl,
             failedDownloadFilePath,
-            failedDownloadException);
+            failedDownloadException,
+            detailsFailureReason,
+            detailsFailureStatus,
+            detailsFailureStage);
     }
 
     internal static Exception? ValidateDownloadedVpkFile(string filePath, ulong? expectedFileSize)

@@ -17,7 +17,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     private static readonly SemaphoreSlim PageGate = new(3);
     public bool Incomplete => Truncated || Items.Any(item => !item.Verified || !item.Available);
 
-    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token)
+    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
@@ -29,10 +29,10 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true)
+                results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
                     .ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+            catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
                 foreach (ulong pending in level) items.Add(new(pending, null, false));
@@ -94,7 +94,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             int read = await stream.ReadAtLeastAsync(buffer, PageLimit, false, timeout.Token).ConfigureAwait(false);
             return ParsePage(Encoding.UTF8.GetString(buffer, 0, read));
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
+        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
         {
             token.ThrowIfCancellationRequested();
             return null;

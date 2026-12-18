@@ -93,7 +93,7 @@ public static class WorkshopCollectionUtils
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "Exception occurred during WorkshopCollectionUtils.GetWorkshopCollectionContentAsync");
+                Log.Warning("Workshop collection failed ({Error})", NetworkFailure.Classify(ex).Reason);
             }
 
             return null;

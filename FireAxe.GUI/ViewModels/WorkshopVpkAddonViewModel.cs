@@ -1,4 +1,4 @@
-﻿using FireAxe.Resources;
+using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Collections.Specialized;
@@ -38,15 +38,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
             .ToProperty(this, nameof(DisplayItemId));
 
         _workshopTagsString = this.WhenAnyValue(x => x.PublishedFileDetails)
-            .Select(details =>
-            {
-                var tags = details?.Tags?.Where(tagObj => tagObj is not null).Select(tagObj => tagObj!.Tag);
-                if (tags is null)
-                {
-                    return "";
-                }
-                return string.Join(", ", tags);
-            })
+            .Select(details => string.Join(", ", details?.Tags?.OfType<PublishedFileDetails.TagObject>().Select(tag => tag.Tag) ?? []))
             .ToProperty(this, nameof(WorkshopTagsString));
 
         CheckDependenciesCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -68,8 +60,26 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         });
         DownloadCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (Addon is { } addon && addon.CanRequestUpdate())
-                await addon.UpdateIfNeededAsync();
+            if (Addon is not { } addon || !addon.CanRequestUpdate()) return;
+            var id = addon.PublishedFileId;
+            AddonDownloadFailedProblem? Incompatible() => addon.Problems.OfType<AddonDownloadFailedProblem>()
+                .FirstOrDefault(p => p.Exception is NetworkFailure { Reason: NetworkError.Resume });
+            if (Incompatible() == null) await addon.UpdateIfNeededAsync();
+            if (Addon != addon || !addon.IsValid || addon.PublishedFileId != id || Incompatible() is not { } problem) return;
+            if (!await ConfirmRedownload.Handle(Unit.Default) || Addon != addon || !addon.CanRequestUpdate()
+                || addon.PublishedFileId != id || Incompatible() != problem) return;
+            try
+            {
+                if (addon.Root.DownloadService is DownloadService service)
+                {
+                    service.PrepareRedownload(Path.Join(addon.FullFilePath, Path.GetFileName(problem.FilePath)));
+                    await addon.UpdateIfNeededAsync();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await ShowExceptionInteraction.Handle(ex);
+            }
         }, this.WhenAnyValue(x => x.HasPendingDownload));
         DeleteRedundantVpkFilesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -253,6 +263,8 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
     public ReactiveCommand<RxVoid, RxVoid> ApplyTagsFromWorkshopCommand { get; }
 
+    public Interaction<Unit, bool> ConfirmRedownload { get; } = new();
+
     public ReactiveCommand<RxVoid, RxVoid> DownloadCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> DeleteRedundantVpkFilesCommand { get; }
@@ -290,17 +302,16 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         base.OnNewAddon(addon0, disposables);
 
         var addon = (WorkshopVpkAddon)addon0;
-
         addon.WhenAnyValue(x => x.PublishedFileId)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(ItemId)))
             .DisposeWith(disposables);
 
-        void UpdateHasPendingDownload()
+        void UpdateProblemDerivedState()
         {
             HasPendingDownload = addon.CanRequestUpdate();
         }
-        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem)
-            .Subscribe(_ => UpdateHasPendingDownload())
+        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem, x => x.AvailableUpdateTimeUpdated)
+            .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
         // NOTE: Problems is a ReadOnlyObservableCollection, whose
         // CollectionChanged event is only accessible through the
@@ -308,7 +319,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                 handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged += handler,
                 handler => ((INotifyCollectionChanged)addon.Problems).CollectionChanged -= handler)
-            .Subscribe(_ => UpdateHasPendingDownload())
+            .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
 
         addon.WhenAnyValue(x => x.DownloadItem)
@@ -324,11 +335,6 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 }
             })
             .DisposeWith(disposables);
-
-        Disposable.Create(() =>
-        {
-            
-        }).DisposeWith(disposables);
     }
 
     protected override void OnNullAddon()

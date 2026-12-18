@@ -13,21 +13,10 @@ internal sealed class ResultNoticeQueue
     internal const int Lifetime = 5000, UndoLifetime = 8000, FeedbackLifetime = 4000;
     internal const int Limit = 3;
 
-    internal static int Slots(double width, double clearHeight)
-    {
-        if (width < Width + 2 * Inset) return 0;
-        return Math.Clamp((int)Math.Floor((clearHeight - 2 * Inset + Pitch - Height) / Pitch), 0, Limit);
-    }
+    internal static int RowOffset(int row) => row * Pitch;
 
-    // The incomplete last row only occupies the notification column if it reaches it.
-    internal static double TileBottom(int count, int columns, double cellWidth, double cellHeight,
-        double left, double top, double columnLeft)
-    {
-        int last = count - 1;
-        int rows = last / columns;
-        if (left + (last % columns + 1) * cellWidth > columnLeft) rows++;
-        return top + rows * cellHeight;
-    }
+    internal static int Slots(double height)
+        => Math.Clamp((int)Math.Floor((height - 2 * Inset + Pitch - Height) / Pitch), 1, Limit);
 
     internal sealed class Entry(string text, int duration, Action? undo = null)
     {
@@ -184,8 +173,7 @@ internal sealed class ResultNoticeQueue
     {
         bool changed = false;
         int capacity = Math.Max(1, Math.Min(slots, Limit));
-        bool animate = motion && slots > 0;
-        _reflowRemaining = animate && capacity >= Shown ? Math.Max(0, _reflowRemaining - elapsed) : 0;
+        _reflowRemaining = motion && capacity >= Shown ? Math.Max(0, _reflowRemaining - elapsed) : 0;
         for (int i = Shown - 1; i >= 0; i--)
         {
             var item = _items[i];
@@ -201,12 +189,12 @@ internal sealed class ResultNoticeQueue
                 }
             }
 
-            if (!item.Closing || (animate && i < slots && item.ExitElapsed < exitMs)) continue;
+            if (!item.Closing || (motion && i < capacity && item.ExitElapsed < exitMs)) continue;
             _items.RemoveAt(i);
             if (_recursive == item) _recursive = null;
             Shown--;
             changed = true;
-            if (animate && i < Shown) _reflowRemaining = enterMs;
+            if (motion && i < Shown) _reflowRemaining = enterMs;
         }
 
         if (Shown == 0) _reflowRemaining = 0;

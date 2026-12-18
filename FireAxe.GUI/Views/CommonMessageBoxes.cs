@@ -188,6 +188,17 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
+    internal static Task<bool> ConfirmRedownload(Window owner)
+    {
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(Texts.ResumeIncompatible, null,
+        [
+            CreateDialogButton(Texts.ResumeAgain, context, true),
+            CreateDialogButton(Texts.Later, context, false, isDefault: true)
+        ], context, false);
+        return ShowCustomDialogAsync(owner, Texts.Download, content, context);
+    }
+
     public static Task<SaveFailureChoice> GetSaveFailureChoice(Window owner, bool settings, Exception error)
     {
         var context = new CustomDialogContext<SaveFailureChoice>();

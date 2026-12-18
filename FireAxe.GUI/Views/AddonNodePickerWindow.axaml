@@ -26,10 +26,12 @@
         MinHeight="34"/>
     </Panel>
 
-    <v:ResultNoticeHost Name="resultStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0"/>
-    <v:AddonNodeExplorerView
-      Name="explorerView"
-      DataContext="{Binding ExplorerViewModel}"
-      IsAddonNodeViewEnabled="False"/>
+    <Panel>
+      <v:AddonNodeExplorerView
+        Name="explorerView"
+        DataContext="{Binding ExplorerViewModel}"
+        IsAddonNodeViewEnabled="False"/>
+      <Canvas Name="noticeLayer" ZIndex="50" ClipToBounds="True"/>
+    </Panel>
   </DockPanel>
 </Window>

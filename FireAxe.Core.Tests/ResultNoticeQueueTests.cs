@@ -20,23 +20,23 @@ public class ResultNoticeQueueTests
         int undo = 0, committed = 0;
         var first = queue.AddDeletion("first", () => undo++, () => committed++);
         var second = queue.AddDeletion("second", () => undo++, () => committed++);
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         queue.Undo(second);
         Assert.Equal(0, undo);
         queue.SetRecursive("recursive", () => undo++);
-        queue.Advance(0, 0, true, true);
-        queue.Advance(5000, 0, true, true);
+        queue.Advance(0, 1, true, false);
+        queue.Advance(5000, 1, true, false);
         queue.Undo(queue[0]);
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         Assert.Equal(8000, first.Remaining);
         queue.Undo(first);
         queue.Undo(first);
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         Assert.Equal(2, undo);
         Assert.Equal(0, committed);
         second.Dismiss();
         second.Dismiss();
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         Assert.Equal(1, committed);
         Assert.Equal(0, queue.Count);
     }
@@ -106,7 +106,7 @@ public class ResultNoticeQueueTests
                 case 5 when queue.Shown > 0: queue[0].Dismiss(); break;
                 case 6 when queue.Shown > 0: queue.Undo(queue[0]); break;
             }
-            int slots = random.Next(4);
+            int slots = random.Next(1, 4);
             queue.Advance(random.Next(2000), slots, step % 4 != 0, step % 5 != 0);
             Assert.InRange(queue.Shown, 0, Math.Min(Math.Max(slots, 1), queue.Count));
         }
@@ -155,13 +155,13 @@ public class ResultNoticeQueueTests
     }
 
     [Fact]
-    public void StatusBarDrainsOneAtATimeAndKeepsDisplacedEntries()
+    public void SmallLayerShowsOneCardAndKeepsDisplacedEntries()
     {
         var queue = Burst();
         queue.Advance(1000, 3, true, true);
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         Assert.Equal(1, queue.Shown);
-        queue.Advance(4000, 0, true, true);
+        queue.Advance(4000, 1, true, false);
         Assert.Equal("B", queue[0].Text);
         Assert.Equal(4000, queue[0].Remaining);
         queue.Advance(500, 3, true, true);
@@ -229,9 +229,9 @@ public class ResultNoticeQueueTests
         Assert.Equal(path, queue[0].Details);
         Assert.Equal(NoticeKind.Warning, queue[1].Kind);
         Assert.True(queue.ClearOperation(NoticeOperation.Update));
-        queue.Advance(0, 0, true, false);
+        queue.Advance(0, 1, true, false);
         Assert.Equal(path, queue[0].Details);
-        queue.Advance(ResultNoticeQueue.Lifetime, 0, true, false);
+        queue.Advance(ResultNoticeQueue.Lifetime, 1, true, false);
         Assert.Equal(NoticeKind.Warning, queue[0].Kind);
         Assert.Equal("access denied", queue[0].Details);
         Assert.Null(queue[0].Retry);
@@ -244,8 +244,8 @@ public class ResultNoticeQueueTests
         queue.SetRecursive("enabled", () => { });
         queue.Enqueue("no redundant files", NoticeKind.Info);
         queue.Enqueue("deleted");
-        queue.Advance(0, 0, true, false);
-        queue.Advance(ResultNoticeQueue.UndoLifetime, 0, true, false);
+        queue.Advance(0, 1, true, false);
+        queue.Advance(ResultNoticeQueue.UndoLifetime, 1, true, false);
         Assert.Equal(NoticeKind.Info, queue[0].Kind);
         Assert.Equal(ResultNoticeQueue.Lifetime, queue[0].Remaining);
         Assert.Null(queue[0].Details);
@@ -257,7 +257,7 @@ public class ResultNoticeQueueTests
     [Fact]
     public void NewCheckClearsQueuedFailureWithoutDiscardingOtherResults()
     {
-        var queue = Burst(0);
+        var queue = Burst(1);
         queue.SetOperation(NoticeOperation.Update, "failed", "HTTP 503", () => Assert.Fail("Stale retry"));
         Assert.True(queue.ClearOperation(NoticeOperation.Update));
         Assert.Equal(4, queue.Count);
@@ -267,16 +267,16 @@ public class ResultNoticeQueueTests
     }
 
     [Fact]
-    public void UpdateFailureSurvivesStatusFallbackAndExpiresWithNoRetry()
+    public void UpdateFailureSurvivesLayerResizeAndExpiresWithNoRetry()
     {
         var queue = new ResultNoticeQueue();
         queue.SetOperation(NoticeOperation.Update, "failed", "HTTP 500", () => { });
         queue.Advance(0, 3, true, true);
         var failure = queue[0];
-        queue.Advance(1000, 0, true, true);
+        queue.Advance(1000, 1, true, false);
         Assert.Equal("HTTP 500", failure.Details);
         Assert.NotNull(failure.Retry);
-        queue.Advance(4000, 0, true, true);
+        queue.Advance(4000, 1, true, false);
         Assert.Equal(0, queue.Count);
         Assert.True(failure.Closing);
         Assert.False(queue.ClearOperation(NoticeOperation.Update));
@@ -305,7 +305,7 @@ public class ResultNoticeQueueTests
         var queue = new ResultNoticeQueue();
         queue.Enqueue("other");
         queue.SetOperation(NoticeOperation.ScanAll, "scan", "old", () => Assert.Fail("Old scan"));
-        queue.Advance(0, 0, true, true);
+        queue.Advance(0, 1, true, false);
         var old = queue[1];
         Assert.Null(queue.TakeRetry(old));
         Assert.NotNull(old.Retry);
@@ -313,13 +313,13 @@ public class ResultNoticeQueueTests
         Assert.Null(old.Retry);
         Assert.Equal(2, queue.Count);
         Assert.Equal("other", queue[0].Text);
-        queue.Advance(ResultNoticeQueue.Lifetime, 0, true, true);
+        queue.Advance(ResultNoticeQueue.Lifetime, 1, true, false);
         Assert.Equal("new", queue[0].Details);
         Assert.NotNull(queue.TakeRetry(queue[0]));
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(1)]
     [InlineData(3)]
     public void TargetChangeKeepsDetailsButReleasesRetryWithoutAffectingUpdates(int slots)
     {
@@ -365,7 +365,7 @@ public class ResultNoticeQueueTests
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(2)]
     [InlineData(1)]
     [InlineData(3)]
     public void RecursiveNoticeTakesPriorityWithoutConsumingDisplacedTime(int slots)
@@ -434,15 +434,17 @@ public class ResultNoticeQueueTests
     }
 
     [Theory]
-    [InlineData(600, 500, 18, 0)] // Three full rows, no space below
-    [InlineData(600, 500, 14, 1)] // Partial final row ends left of the cards
-    [InlineData(600, 500, 15, 0)] // One more tile would overlap
-    [InlineData(600, 500, 6, 3)]
-    [InlineData(360, 500, 1, 0)]
-    public void OnlyUseClearBottomRightSpace(int width, int height, int count, int expected)
+    [InlineData(0, 1)]
+    [InlineData(201, 1)]
+    [InlineData(202, 2)]
+    [InlineData(292, 3)]
+    [InlineData(1000, 3)]
+    public void CardsStackDownFromTopRightWithinLayer(int height, int expected)
     {
-        double left = width - ResultNoticeQueue.Width - 2 * ResultNoticeQueue.Inset;
-        double bottom = ResultNoticeQueue.TileBottom(count, width / 100, 100, 160, 0, 0, left);
-        Assert.Equal(expected, ResultNoticeQueue.Slots(width, height - bottom));
+        Assert.Equal(16, ResultNoticeQueue.Inset);
+        Assert.Equal(expected, ResultNoticeQueue.Slots(height));
+        Assert.Equal(0, ResultNoticeQueue.RowOffset(0));
+        Assert.Equal(90, ResultNoticeQueue.RowOffset(1));
+        Assert.Equal(180, ResultNoticeQueue.RowOffset(2));
     }
 }

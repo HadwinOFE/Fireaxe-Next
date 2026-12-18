@@ -288,6 +288,9 @@ public static class AppUpdateChecker
         return null;
     }
 
+    internal static string Endpoint(string githubApiBaseUrl, bool includePrerelease)
+        => githubApiBaseUrl.TrimEnd('/') + (includePrerelease ? "/releases?per_page=20" : "/releases/latest");
+
     public static async Task<AppUpdateCheckResult> CheckAsync(
         HttpClient httpClient,
         string githubApiBaseUrl,
@@ -298,8 +301,7 @@ public static class AppUpdateChecker
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(githubApiBaseUrl);
 
-        string baseUrl = githubApiBaseUrl.TrimEnd('/');
-        string endpoint = includePrerelease ? $"{baseUrl}/releases?per_page=20" : $"{baseUrl}/releases/latest";
+        string endpoint = Endpoint(githubApiBaseUrl, includePrerelease);
         try
         {
             using var response = await httpClient.GetAsync(endpoint, cancellationToken).ConfigureAwait(false);
@@ -328,13 +330,13 @@ public static class AppUpdateChecker
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Exception occurred during AppUpdateChecker.CheckAsync");
+            Log.Warning("Update check failed ({Error})", NetworkFailure.Classify(ex).Reason);
             return new(AppUpdateCheckStatus.Failed)
             {
                 Failure = ex switch
                 {
                     OperationCanceledException or TimeoutException => AppUpdateFailure.Timeout,
-                    HttpRequestException or System.IO.IOException => AppUpdateFailure.Network,
+                    NetworkFailure or HttpRequestException or System.IO.IOException => AppUpdateFailure.Network,
                     _ => AppUpdateFailure.Unexpected,
                 },
             };

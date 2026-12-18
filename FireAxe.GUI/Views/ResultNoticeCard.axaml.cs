@@ -20,7 +20,7 @@ public partial class ResultNoticeCard : UserControl
         Height = ResultNoticeQueue.Height;
         remaining.RenderTransform = _bar;
         Canvas.SetRight(this, ResultNoticeQueue.Inset);
-        Canvas.SetBottom(this, ResultNoticeQueue.Inset);
+        Canvas.SetTop(this, ResultNoticeQueue.Inset);
     }
 
     internal ResultNoticeCard(ResultNoticeQueue.Entry entry, ResultNoticeHost host) : this()
@@ -39,13 +39,13 @@ public partial class ResultNoticeCard : UserControl
 
     internal void SetRetryVisible(bool visible) => retry.IsVisible = visible;
 
-    internal static void SetDetailsButton(Button button, ResultNoticeQueue.Entry entry)
+    private static void SetDetailsButton(Button button, ResultNoticeQueue.Entry entry)
     {
         button.Content = entry.ActionLabel ?? Texts.Details;
         button.IsVisible = entry.Details != null || entry.Open != null;
     }
 
-    internal static void ApplyKind(Grid content, NoticeKind kind)
+    private static void ApplyKind(Grid content, NoticeKind kind)
     {
         content.Classes.Set("warning", kind == NoticeKind.Warning);
         content.Classes.Set("info", kind == NoticeKind.Info);
@@ -56,7 +56,7 @@ public partial class ResultNoticeCard : UserControl
     internal void Place(int row, bool closing, bool snap, TimeSpan enter, TimeSpan exit)
     {
         if (_row == row && closing == _exiting && !snap) return;
-        int y = -row * ResultNoticeQueue.Pitch;
+        int y = ResultNoticeQueue.RowOffset(row);
         bool animate = Motion.IsEnabled && (!snap || _row < 0);
         if (_row < 0 && animate)
         {

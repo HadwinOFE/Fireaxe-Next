@@ -73,6 +73,9 @@ internal sealed class ImportScanSnapshot
 
 internal static class ImportScanner
 {
+    internal static bool IsVpk(string path)
+        => string.Equals(Path.GetExtension(path), ".vpk", StringComparison.OrdinalIgnoreCase);
+
     // Reads the live tree; must be called on the scheduler (calling) thread.
     // The returned snapshot is plain data and safe to scan in the background.
     public static ImportScanSnapshot CreateSnapshot(AddonRoot addonRoot, AddonGroup? group)
@@ -92,7 +95,8 @@ internal static class ImportScanner
 
     private static Dictionary<string, ExistingNodeSnapshot> SnapshotContainer(IAddonNodeContainer container)
     {
-        var dict = new Dictionary<string, ExistingNodeSnapshot>();
+        var dict = new Dictionary<string, ExistingNodeSnapshot>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var node in container.Nodes)
         {
             dict[node.FileName] = node is AddonGroup group
@@ -165,7 +169,7 @@ internal static class ImportScanner
                 {
                     continue;
                 }
-                if (fileExtension == ".vpk")
+                if (IsVpk(entryPath))
                 {
                     items.Add(new ImportPlanItem(
                         entryPath,

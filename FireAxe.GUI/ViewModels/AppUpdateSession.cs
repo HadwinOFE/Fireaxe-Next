@@ -11,6 +11,7 @@ internal sealed class AppUpdateSession(Action<bool> showProgress,
     private sealed class Request
     {
         public readonly CancellationTokenSource Cancellation = new();
+        public ProxyGenerationId Generation;
         public bool Manual;
         public bool Visible;
     }
@@ -18,8 +19,13 @@ internal sealed class AppUpdateSession(Action<bool> showProgress,
     private Request? _current;
 
     public async Task<(AppUpdateCheckResult Result, bool Silent)?> CheckAsync(
-        bool silent, Func<CancellationToken, Task<AppUpdateCheckResult>> check)
+        bool silent, Func<CancellationToken, Task<AppUpdateCheckResult>> check, ProxyGenerationId generation = default)
     {
+        if (_current is { } old && old.Generation != generation)
+        {
+            if (old.Visible) showProgress(false);
+            _current = null; // Old caller keeps its lease until the response finishes.
+        }
         if (_current is { } pending)
         {
             // A manual click adopts a silent startup check, including its final feedback.
@@ -27,7 +33,7 @@ internal sealed class AppUpdateSession(Action<bool> showProgress,
             return null;
         }
 
-        var request = _current = new Request();
+        var request = _current = new Request { Generation = generation };
         using var cancellation = request.Cancellation;
         try
         {

@@ -29,7 +29,7 @@ public static class WorkshopUpdatePromptPlanner
 
         return IsPromptCandidate(
             addon.IsValid,
-            GetUpdateAvailableProblem(addon)?.TimeUpdated,
+            addon.AvailableUpdateTimeUpdated ?? GetUpdateAvailableProblem(addon)?.TimeUpdated,
             addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem),
             addon.DownloadItem is not null || addon.DownloadCheckTask is { IsCompleted: false },
             addon.IgnoredUpdateTimeUpdated);
@@ -78,7 +78,7 @@ public static class WorkshopUpdatePromptPlanner
 
         return ClassifyIgnoredUpdate(
             addon.DownloadItem is not null || addon.DownloadCheckTask is { IsCompleted: false },
-            GetUpdateAvailableProblem(addon)?.TimeUpdated,
+            addon.AvailableUpdateTimeUpdated ?? GetUpdateAvailableProblem(addon)?.TimeUpdated,
             addon.IgnoredUpdateTimeUpdated,
             addon.Problems.Any(problem => problem is AddonDownloadRequiredProblem
                 or AddonDownloadFailedProblem

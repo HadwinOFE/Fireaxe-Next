@@ -4,9 +4,10 @@ using Serilog;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -38,7 +39,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => _mainWindowViewModel._vpkAddonConflictCheckSettings;
     }
 
-    public HttpClient HttpClient => _httpClient;
 
     private static readonly TimeSpan CheckClipboardInterval = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan AutoRedownloadInterval = TimeSpan.FromSeconds(5);
@@ -55,7 +55,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly AppSettings _appSettings;
     private readonly IAppWindowManager _windowManager;
     private readonly IDownloadService _downloadService;
-    private readonly HttpClient _httpClient;
+    private readonly IProxyGenerationProvider _routes;
     private readonly DownloadItemListViewModel _downloadItemListViewModel;
 
     private AddonRoot? _addonRoot = null;
@@ -96,19 +96,19 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private IDisposable _backupTimer;
 
-    public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, HttpClient httpClient, DownloadItemListViewModel downloadItemListViewModel)
+    public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel)
     {
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(windowManager);
         ArgumentNullException.ThrowIfNull(downloadService);
-        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(downloadItemListViewModel);
         _saveManager = saveManager;
         _appSettings = appSettings;
         _appUpdate = new(visible => IsAppUpdateProgressVisible = visible);
         _windowManager = windowManager;
         _downloadService = downloadService;
-        _httpClient = httpClient;
+        _routes = routes;
         _downloadItemListViewModel = downloadItemListViewModel;
 
         _addonRootNotNullObservable = this.WhenAnyValue(x => x.AddonRoot).Select(root => root != null);
@@ -267,11 +267,21 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 var (gamePath, addonRoot) = args;
                 if (addonRoot is not null)
                 {
-                    addonRoot.GamePath = gamePath;
+                    if (addonRoot.GamePath != gamePath)
+                    {
+                        addonRoot.GamePath = gamePath;
+                        QueuePlanRefresh();
+                    }
                 }
                 this.RaisePropertyChanged(nameof(IsGamePathValid));
                 this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
                 this.RaisePropertyChanged(nameof(GamePathBannerMessage));
+            })
+            .DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.IsThirdPartyWorkshopMetadataEnabled)
+            .Subscribe(enabled =>
+            {
+                if (_addonRoot is { } root) root.UseThirdPartyWorkshopApi = enabled;
             })
             .DisposeWith(_disposables);
         _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts)
@@ -417,7 +427,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
 
+        StopWatchingPlan();
         _addonRoot = root;
+        _pushedPlanSignature = null;
+        _errorPlanSignature = null;
+        SetPushState(PushState.Synced);
         AddonNodeExplorerViewModel = null;
         if (previous != null)
         {
@@ -430,6 +444,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             root.NewDownloadItem += OnAddonRootNewDownloadItem;
             root.Pushed += OnAddonRootPushed;
             AddonNodeExplorerViewModel = new(root);
+            root.GamePath = _appSettings.GamePath;
+            WatchPlan(root);
+            var current = root.ComputeEffectivePushPlanSignature();
+            _pushedPlanSignature = root.TryComputeInstalledGamePushPlanSignature() ?? current;
+            ReconcilePlan(current);
         }
         this.RaisePropertyChanged(nameof(AddonRoot));
     }
@@ -442,9 +461,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             root.DirectoryPath = path;
             root.ParentSettings = _addonRootParentSettings;
+            root.UseThirdPartyWorkshopApi = _appSettings.IsThirdPartyWorkshopMetadataEnabled;
             root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
             root.DownloadService = _downloadService;
-            root.HttpClient = _httpClient;
+            root.ProxyGenerations = _routes;
             root.LoadFile(higherVersion);
         }
         catch
@@ -734,9 +754,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return false;
         }
         _leavingDirectory = true;
+        var imports = AddonNodeExplorerViewModel?.Imports;
+        using var blockImports = imports?.BlockNew();
         using var blockDeletion = _addonRoot?.Deletions.BlockNew();
         try
         {
+            if (imports != null) await imports.DrainAsync();
             // Keep the current library alive until links are committed or restored.
             if (!_pushTask.IsCompleted)
             {
@@ -772,16 +795,15 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async Task ImportAsync()
     {
-        if (_addonRoot is null)
+        if (AddonNodeExplorerViewModel is not { } explorer)
         {
             return;
         }
 
-        using var blockAutoCheck = _addonRoot.BlockAutoCheck();
-        AddonRoot.ImportResult result;
+        AddonRoot.ImportResult? result;
         try
         {
-            result = await _addonRoot.ImportAsync();
+            result = await explorer.Imports.ScanAsync();
         }
         catch (Exception ex)
         {
@@ -789,8 +811,107 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowImportErrorInteraction.Handle(ex);
             return;
         }
-        _addonRoot.Check();
+        if (result == null || !explorer.IsValid) return;
+        explorer.AddonRoot.Check();
         await ShowImportResultInteraction.Handle(result);
+    }
+
+    private enum PushState { Synced, Dirty, Pushing, Error }
+
+    private PushState _pushState;
+    private string? _pushedPlanSignature;
+    private string? _errorPlanSignature;
+    private readonly List<AddonNode> _watchedNodes = [];
+    private readonly List<INotifyCollectionChanged> _watchedCollections = [];
+    private bool _planRefreshQueued;
+    private bool _treeChanged;
+
+    public bool IsPushDirty => _pushState == PushState.Dirty;
+    public bool IsPushing => _pushState == PushState.Pushing;
+    public bool IsPushError => _pushState == PushState.Error;
+
+    private void SetPushState(PushState state)
+    {
+        if (_pushState == state) return;
+        _pushState = state;
+        this.RaisePropertyChanged(nameof(IsPushDirty));
+        this.RaisePropertyChanged(nameof(IsPushing));
+        this.RaisePropertyChanged(nameof(IsPushError));
+    }
+
+    private AddonRoot? _watchedRoot;
+
+    private void WatchPlan(AddonRoot root)
+    {
+        _watchedRoot = root;
+        root.DescendantNodeCreated += OnPlanNodeChanged;
+        root.DescendantNodeDestroyed += OnPlanNodeChanged;
+        _watchedCollections.Add(root.Nodes);
+        foreach (var node in root.GetDescendants())
+        {
+            _watchedNodes.Add(node);
+            node.PropertyChanged += OnPlanPropertyChanged;
+            if (node is IAddonNodeContainer group) _watchedCollections.Add(group.Nodes);
+        }
+        foreach (var nodes in _watchedCollections) nodes.CollectionChanged += OnPlanTreeChanged;
+    }
+
+    private void StopWatchingPlan()
+    {
+        if (_watchedRoot is { } root)
+        {
+            root.DescendantNodeCreated -= OnPlanNodeChanged;
+            root.DescendantNodeDestroyed -= OnPlanNodeChanged;
+            _watchedRoot = null;
+        }
+        foreach (var node in _watchedNodes) node.PropertyChanged -= OnPlanPropertyChanged;
+        foreach (var nodes in _watchedCollections) nodes.CollectionChanged -= OnPlanTreeChanged;
+        _watchedCollections.Clear();
+        _watchedNodes.Clear();
+        _treeChanged = false;
+    }
+
+    private void OnPlanTreeChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnPlanNodeChanged(null);
+
+    private void OnPlanNodeChanged(AddonNode? node)
+    {
+        _treeChanged = true;
+        QueuePlanRefresh();
+    }
+
+    private void OnPlanPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AddonNode.IsEnabled) or nameof(AddonNode.IsEnabledInHierarchy)
+            or nameof(AddonNode.Priority) or nameof(AddonNode.FullFilePath)
+            or nameof(AddonNode.PriorityInHierarchy) or nameof(AddonNode.IsPendingDeletion)
+            or nameof(AddonNode.Name) or nameof(AddonNode.FileSize) or nameof(VpkAddon.VpkFilePath)
+            or nameof(RefAddonNode.SourceAddonId) or nameof(RefAddonNode.ActualSourceAddon))
+            QueuePlanRefresh();
+    }
+
+    // Coalesce cascading enable changes and collection moves into one traversal per UI batch.
+    private void QueuePlanRefresh()
+    {
+        if (_planRefreshQueued) return;
+        _planRefreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _planRefreshQueued = false;
+            if (_addonRoot is not { } root) return;
+            if (_treeChanged)
+            {
+                StopWatchingPlan();
+                WatchPlan(root);
+            }
+            if (!IsPushing) ReconcilePlan(root.ComputeEffectivePushPlanSignature());
+        }, DispatcherPriority.Background);
+    }
+
+    private void ReconcilePlan(string current)
+    {
+        if (current != _errorPlanSignature) _errorPlanSignature = null;
+        SetPushState(_errorPlanSignature != null ? PushState.Error :
+            current == _pushedPlanSignature ? PushState.Synced : PushState.Dirty);
     }
 
     private Task PushAsync()
@@ -802,13 +923,35 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         return _pushTask = PushAndReportAsync(_addonRoot);
     }
 
+    private async Task<AddonRoot.PushResult> PushAndReconcileAsync(AddonRoot root)
+    {
+        SetPushState(PushState.Pushing);
+        string? published = null;
+        try
+        {
+            root.Check();
+            var (result, signature) = await root.PushAsync();
+            if (!result.HasFailures) published = signature;
+            return result;
+        }
+        finally
+        {
+            if (root == _addonRoot)
+            {
+                var current = root.ComputeEffectivePushPlanSignature();
+                if (published != null) _pushedPlanSignature = published;
+                _errorPlanSignature = published == null ? current : null;
+                ReconcilePlan(current);
+            }
+        }
+    }
+
     private async Task PushAndReportAsync(AddonRoot root)
     {
         AddonRoot.PushResult result;
         try
         {
-            root.Check();
-            result = await Task.Run(root.Push);
+            result = await PushAndReconcileAsync(root);
         }
         catch (PushPermissionException ex) when (OperatingSystem.IsWindows() && !Program.IsElevated())
         {
@@ -986,8 +1129,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         AppUpdateCheckResult checkResult;
         try
         {
+            using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
-                AppGlobal.CheckUpdateAsync(_httpClient, _appSettings.IsCheckPrereleaseUpdateEnabled, token));
+                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled, token), lease.GenerationId);
             if (outcome is null || _disposed) return;
             (checkResult, silenced) = outcome.Value;
         }
@@ -1146,6 +1290,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 _autoRedownloadBackoff.Remove(workshopVpkAddon);
                 continue;
             }
+
+            if (workshopVpkAddon.Problems.OfType<AddonDownloadFailedProblem>().Any(p =>
+                p.Exception is NetworkFailure { Reason: NetworkError.ProxyAuthentication or NetworkError.Tls
+                    or NetworkError.Configuration or NetworkError.Resume })) continue;
 
             int attempts = 1;
             if (_autoRedownloadBackoff.TryGetValue(workshopVpkAddon, out var state))

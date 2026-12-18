@@ -68,23 +68,6 @@ public sealed class BugFixRegressionTests
         }
     }
 
-    private sealed class HeadStubHandler : HttpMessageHandler
-    {
-        private readonly long _contentLength;
-
-        public HeadStubHandler(long contentLength) => _contentLength = contentLength;
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent([]),
-            };
-            response.Content.Headers.ContentLength = _contentLength;
-            return Task.FromResult(response);
-        }
-    }
-
     [Fact]
     public async Task ConvertToLocalAsync_AfterWaitingBackgroundTask_CreatesLocalAddonOnRootTaskScheduler()
     {
@@ -158,20 +141,12 @@ public sealed class BugFixRegressionTests
     [Fact]
     public async Task DownloadService_GetContentLengthAsync_UsesConfiguredProxy()
     {
-        var proxy = new WebProxy("http://127.0.0.1:7890");
-        var settings = new DownloadServiceSettings { Proxy = proxy };
-        IWebProxy? observedProxy = null;
-
-        await using var service = new DownloadService(settings, s =>
-        {
-            observedProxy = s.Proxy;
-            return new HeadStubHandler(25 * 1024 * 1024);
-        });
-
-        long length = await service.GetContentLengthAsync("https://example.com/mod.vpk");
-
-        Assert.Same(proxy, observedProxy);
-        Assert.Equal(25L * 1024 * 1024, length);
+        await using var proxy = new NetworkTransportTests.Server();
+        using var routes = new ProxyGenerationProvider(proxy.Route, "Tests/1");
+        await using var service = new DownloadService(new(), routes);
+        long length = await service.GetContentLengthAsync("http://example.invalid/mod.vpk");
+        Assert.StartsWith("HEAD http://example.invalid/mod.vpk ", Assert.Single(proxy.Requests));
+        Assert.Equal(256L * 1024, length);
     }
 
     [Theory]

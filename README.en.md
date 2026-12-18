@@ -46,7 +46,7 @@ Upstream discussions: [VPK drag and drop #36](https://github.com/ktxiaok/FireAxe
 The release is not code-signed, so Windows may show a SmartScreen warning. Check that the download came from this project's GitHub Releases. In PowerShell, run the following in your download folder, replacing the filename with the one you downloaded:
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the full hash with the first value in the matching `.zip.sha256` file, ignoring case. Do not run the app if the values differ. A matching checksum verifies the download against the published hash; it does not establish publisher identity.
@@ -122,7 +122,7 @@ Regular deletion sends files to the Windows Recycle Bin. After confirming perman
 <details>
 <summary>Do I need a Steam API key? Are logs uploaded?</summary>
 
-A key is optional. The Steam API key and proxy password are encrypted locally using Windows DPAPI. Workshop features contact Steam, and the app checks GitHub for FireAxe Next releases. The app does not collect usage telemetry or upload logs automatically. Logs are stored under `FireAxe/Logs` in Documents.
+A key is optional. The Steam API key and proxy password are encrypted locally using Windows DPAPI. Workshop features contact Steam by default, and the app checks GitHub for FireAxe Next releases. An optional third-party source for public Workshop details is available in Settings (off by default, never receives your Steam API key, and mod files still download exclusively from official Steam CDNs). The app does not collect usage telemetry or upload logs automatically. Logs are stored under `FireAxe/Logs` in Documents.
 
 </details>
 

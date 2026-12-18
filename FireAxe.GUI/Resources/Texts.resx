@@ -1197,13 +1197,13 @@ After entering a key, select “Test API Key”. The key takes effect once the t
     <value>Skipped entries with unsafe paths: {0}</value>
   </data>
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
-    <value>These files could not be extracted: {0}</value>
+    <value>Could not copy or extract these files: {0}</value>
   </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
-    <value>Extracting {0} ({1}/{2})…</value>
+    <value>Extracting ({1}/{2}) · {0}</value>
   </data>
   <data name="DropImportExtractingProgressMulti" xml:space="preserve">
-    <value>Extracting archive {0}/{1}: {2} ({3}/{4})…</value>
+    <value>Extracting archive {0}/{1} ({3}/{4}) · {2}</value>
   </data>
   <data name="DownloadUpdateNow" xml:space="preserve">
     <value>Download update now</value>
@@ -1485,8 +1485,12 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>Failed to parse "{0}" (backed up to "{1}"). Push was aborted to avoid losing manually configured addon entries.</value>
   </data>
   <data name="PushPartialFailureMessage" xml:space="preserve">
-    <value>Push completed with errors: linked {0} file(s) ({1}), {2} failed:
+    <value>Partial push. Linked {0} file(s) ({1}). Skipped {2} item(s).
 {3}</value>
+  </data>
+  <data name="PushRecoveryPaused" xml:space="preserve">
+    <value>Push paused. The last push could not be verified or safely recovered. Check addonlist.txt, addons and the log before starting the game. Keep temporary files and this recovery journal:
+{0}</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
@@ -1703,5 +1707,117 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   </data>
   <data name="CrashLogUnavailable" xml:space="preserve">
     <value>Could not write the crash log.</value>
+  </data>
+  <data name="ProxyModeLabel" xml:space="preserve">
+    <value>Proxy mode</value>
+  </data>
+  <data name="ProxySystem" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="ProxyDirect" xml:space="preserve">
+    <value>Direct</value>
+  </data>
+  <data name="ProxyCustom" xml:space="preserve">
+    <value>Custom HTTP proxy</value>
+  </data>
+  <data name="ProxyHelpTitle" xml:space="preserve">
+    <value>How do I configure a proxy?</value>
+  </data>
+  <data name="ProxyHelp" xml:space="preserve">
+    <value>System mode follows system proxy and bypass rules. Direct mode disables only the app proxy, so a VPN or TUN may still apply. Tests use the current form and do not validate your Steam API key.
+
+Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs without global proxying, prioritize a proxy rule for the FireAxeNext.exe process or steamusercontent.com, or enter a dedicated proxy inbound port in FireAxe.</value>
+  </data>
+  <data name="ProxyApply" xml:space="preserve">
+    <value>Save and apply</value>
+  </data>
+  <data name="ProxyReset" xml:space="preserve">
+    <value>Revert edits</value>
+  </data>
+  <data name="ProxyApplied" xml:space="preserve">
+    <value>Saved. New requests use this route. Active downloads keep their original route.</value>
+  </data>
+  <data name="ProxySaveFailed" xml:space="preserve">
+    <value>Could not save. The previous settings are still active.</value>
+  </data>
+  <data name="ProxyInvalid" xml:space="preserve">
+    <value>Check the HTTP proxy address and credentials. Use http://host:port without credentials or a path.</value>
+  </data>
+  <data name="ProxyChanged" xml:space="preserve">
+    <value>The server or user changed. Enter a new password or explicitly clear the saved password.</value>
+  </data>
+  <data name="ProxyCleared" xml:space="preserve">
+    <value>Password will be cleared when saved</value>
+  </data>
+  <data name="ProxyTest" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="ProxyTesting" xml:space="preserve">
+    <value>Testing…</value>
+  </data>
+  <data name="ProxyCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="ProxyWorkshop" xml:space="preserve">
+    <value>Workshop file (64 KiB)</value>
+  </data>
+  <data name="ProxyGithub" xml:space="preserve">
+    <value>GitHub updates</value>
+  </data>
+  <data name="ProxyAuth" xml:space="preserve">
+    <value>Proxy authentication failed (407)</value>
+  </data>
+  <data name="ProxyConnection" xml:space="preserve">
+    <value>Proxy connection failed</value>
+  </data>
+  <data name="ProxyTls" xml:space="preserve">
+    <value>TLS handshake or certificate validation failed</value>
+  </data>
+  <data name="ProxyTimeout" xml:space="preserve">
+    <value>Timed out</value>
+  </data>
+  <data name="ProxyService" xml:space="preserve">
+    <value>Service error</value>
+  </data>
+  <data name="ProxyInvalidContent" xml:space="preserve">
+    <value>Unexpected response or unavailable sample</value>
+  </data>
+  <data name="ProxyNetwork" xml:space="preserve">
+    <value>Network error</value>
+  </data>
+  <data name="ResumeIncompatible" xml:space="preserve">
+    <value>This download cannot be resumed. Download it again. Completed mods will be kept.</value>
+  </data>
+  <data name="ResumeAgain" xml:space="preserve">
+    <value>Download again</value>
+  </data>
+  <data name="ProxyTestResult" xml:space="preserve">
+    <value>{0} · {1} ms</value>
+  </data>
+  <data name="PreviewInvalid" xml:space="preserve"><value>Invalid or unsupported image. Replace it or reopen the view to retry.</value></data>
+  <data name="PreviewDisk" xml:space="preserve"><value>Cannot save preview. Check free space and permissions, then reopen the view.</value></data>
+  <data name="PreviewNetwork" xml:space="preserve"><value>Preview unavailable. Check the connection and reopen the view to retry.</value></data>
+  <data name="WorkshopFailure_DetailsApi" xml:space="preserve">
+    <value>Steam API details lookup failed ({0}). Updates cannot be checked and downloads cannot start; check your network or proxy settings and retry.</value>
+  </data>
+  <data name="WorkshopFailure_WorkshopPage" xml:space="preserve">
+    <value>Workshop page verification failed ({0}); this item's status could not be confirmed. Configuring a Steam API Key avoids page verification for misreported items.</value>
+  </data>
+  <data name="WorkshopFailure_VpkCdn" xml:space="preserve">
+    <value>Workshop details were retrieved, but the VPK download failed ({0}).</value>
+  </data>
+  <data name="WorkshopFailure_PreviewCdn" xml:space="preserve">
+    <value>Preview CDN download failed ({0}). Check your network or proxy settings and reopen the view to retry.</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
+    <value>Use a third-party Workshop data source</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
+    <value>What is the third-party Workshop data source?</value>
+  </data>
+  <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
+    <value>FireAxe first requests Workshop mod details and updates from steamworkshopdownloader.io and falls back to the Steam API for failed or missing results. No Steam API key is required. This may be more reliable on some networks in China.
+
+Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
   </data>
 </root>

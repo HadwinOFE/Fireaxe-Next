@@ -27,6 +27,10 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
         this.RegisterViewModelConnection((viewModel, disposables) =>
         {
             ResultNoticeHost? Notices() => this.FindAncestorOfType<AddonNodeExplorerView>()?.Notices;
+            viewModel.ConfirmRedownload.RegisterHandler(async context =>
+            {
+                context.SetOutput(await CommonMessageBoxes.ConfirmRedownload(this.GetRootWindow()));
+            }).DisposeWith(disposables);
             viewModel.ShowScanFailureInteraction.RegisterHandler(async context =>
             {
                 if (Notices() is { } notices)

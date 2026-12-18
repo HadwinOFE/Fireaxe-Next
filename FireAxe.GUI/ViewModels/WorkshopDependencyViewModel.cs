@@ -3,7 +3,6 @@ using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
@@ -36,7 +35,8 @@ public sealed class WorkshopReview
             {
                 try
                 {
-                    var result = await WorkshopDependencies.ResolveAsync(id, root.HttpClient, root.SteamApiKey, request.Token);
+                    using var lease = root.ProxyGenerations!.Acquire();
+                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, request.Token, root.UseThirdPartyWorkshopApi);
                     if (!Active() || request.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
@@ -81,7 +81,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     public bool HasDependencies => Rows.Length > 1;
     public bool CanGroup => Rows.Any(row => row.Selected && row.Existing is null);
     public bool GroupNew { get; set => this.RaiseAndSetIfChanged(ref field, value); }
-    public bool Link { get; set; } = true;
+    public bool Link { get; set; } = false;
     public string GroupName { get; set; }
     public string Message { get; }
     public string Summary
@@ -103,7 +103,6 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         Incomplete = result.Incomplete;
         CanApply = Rows[0].Entry.Item.Available && HasDependencies;
         CanSingle = !recheck;
-        GroupNew = target is null && Rows[0].Existing is null && HasDependencies;
         string title = Rows[0].Title;
         string name = Regex.Replace(title, @"[\s\-–_:\[(]*\bpart\s*\d+(?:\s*(?:/|of)\s*\d+)?[\s\])]*$", "", RegexOptions.IgnoreCase);
         GroupName = string.IsNullOrWhiteSpace(name) ? title : name.Trim();
@@ -131,11 +130,19 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
             await gate.WaitAsync(token);
             try
             {
-                var bytes = await PublishedFileUtils.DownloadImageBytesAsync(_root.HttpClient, row.Entry.Item.Details.PreviewUrl, token, 2 * 1024 * 1024);
-                if (bytes is not null && !token.IsCancellationRequested)
-                    row.Image = Bitmap.DecodeToWidth(new MemoryStream(bytes), 96);
+                row.ImageError = null;
+                var bitmap = await PreviewLoader.RemoteAsync(_root, row.Entry.Item.Details.PreviewUrl, null, 96, token);
+                if (token.IsCancellationRequested) bitmap.Dispose();
+                else
+                {
+                    row.Image?.Dispose();
+                    row.Image = bitmap;
+                }
             }
-            catch (Exception) { /* Preview failures must not prevent selection. */ }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested) row.ImageError = PreviewLoader.Error(ex);
+            }
             finally { gate.Release(); }
         }));
     }
@@ -149,6 +156,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         public bool CanSelect => !main && entry.Item.Available;
         public bool Multiple => Matches.Count > 1;
         public IReadOnlyList<WorkshopVpkAddon> Matches => entry.Matches;
+        public string? ImageError { get; set => this.RaiseAndSetIfChanged(ref field, value); }
         public Bitmap? Image { get; set => this.RaiseAndSetIfChanged(ref field, value); }
 
         public WorkshopVpkAddon? Existing

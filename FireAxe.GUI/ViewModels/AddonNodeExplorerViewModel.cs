@@ -126,6 +126,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         ArgumentNullException.ThrowIfNull(addonRoot);
 
         _addonRoot = addonRoot;
+        Imports = new AddonImportQueue(addonRoot);
         ((INotifyCollectionChanged)_currentNodes).CollectionChanged += OnCurrentNodesCollectionChanged;
 
         _navBarItemViewModels = this.WhenAnyValue(x => x.CurrentGroup)
@@ -703,122 +704,26 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
 
-    // Copies dropped .vpk files into the current group (or the root) and
-    // imports them, mirroring the Import button's flow. Dropped archives
-    // (.zip/.rar/.7z) are extracted first: their .vpk entries keep the
-    // archive's folder hierarchy, so the import below recreates it as
-    // groups; when every .vpk entry sits under a single top-level folder,
-    // that one folder level is unwrapped. Files that are neither .vpk
-    // files nor archives are ignored, and a file that already exists at
-    // its target path is skipped instead of overwritten.
+    internal AddonImportQueue Imports { get; }
+
     public async Task ImportDroppedFilesAsync(IReadOnlyList<string> filePaths)
     {
         ArgumentNullException.ThrowIfNull(filePaths);
+        if (!IsValid || Imports.IsBlocked) return;
 
-        var vpkFilePaths = new List<string>();
-        var archiveFilePaths = new List<string>();
-        int ignoredFileCount = 0;
-        foreach (var filePath in filePaths)
-        {
-            var extension = Path.GetExtension(filePath);
-            if (!File.Exists(filePath))
-            {
-                ignoredFileCount++;
-            }
-            else if (string.Equals(extension, ".vpk", StringComparison.OrdinalIgnoreCase))
-            {
-                vpkFilePaths.Add(filePath);
-            }
-            else if (ArchiveVpkExtractor.IsSupportedArchiveExtension(extension))
-            {
-                archiveFilePaths.Add(filePath);
-            }
-            else
-            {
-                ignoredFileCount++;
-            }
-        }
-        if (vpkFilePaths.Count == 0 && archiveFilePaths.Count == 0)
-        {
-            if (ignoredFileCount > 0)
-            {
-                await ShowDropImportSummaryInteraction.Handle(Texts.DropImportNoVpkFilesMessage.FormatNoThrow(ignoredFileCount));
-            }
-            return;
-        }
-
-        string targetDirectoryPath = CurrentGroup?.FullFilePath ?? _addonRoot.DirectoryPath;
-        var skippedFileNames = new List<string>();
-        var failedArchiveNames = new List<string>();
-        var noVpkArchiveNames = new List<string>();
-        var unsafeEntryKeys = new List<string>();
-        var failedEntryNames = new List<string>();
-        int landedFileCount = 0;
-        var statusProgress = new Progress<string>(text => DropImportStatusText = text);
+        IProgress<string> progress = new Progress<string>(text => DropImportStatusText = text);
+        DropImportResult? drop;
         try
         {
-            landedFileCount = await Task.Run(() =>
-            {
-                int landed = 0;
-                foreach (var filePath in vpkFilePaths)
-                {
-                    string fileName = Path.GetFileName(filePath);
-                    string targetFilePath = Path.Join(targetDirectoryPath, fileName);
-                    if (File.Exists(targetFilePath))
-                    {
-                        skippedFileNames.Add(fileName);
-                        continue;
-                    }
-                    File.Copy(filePath, targetFilePath);
-                    landed++;
-                }
-                for (int archiveIndex = 0; archiveIndex < archiveFilePaths.Count; archiveIndex++)
-                {
-                    string archiveFilePath = archiveFilePaths[archiveIndex];
-                    string archiveFileName = Path.GetFileName(archiveFilePath);
-                    string archiveDirectoryName = Path.GetFileNameWithoutExtension(archiveFileName);
-                    if (string.IsNullOrWhiteSpace(archiveDirectoryName))
-                    {
-                        archiveDirectoryName = archiveFileName;
-                    }
-                    string archiveTargetDirectoryPath = Path.Join(targetDirectoryPath, archiveDirectoryName);
-                    ArchiveVpkExtractionOutcome outcome;
-                    try
-                    {
-                        IProgress<string> progressReporter = statusProgress;
-                        int totalArchives = archiveFilePaths.Count;
-                        outcome = ArchiveVpkExtractor.ExtractVpkFiles(
-                            archiveFilePath,
-                            archiveTargetDirectoryPath,
-                            (processedEntryCount, totalEntryCount) =>
-                            {
-                                progressReporter.Report(totalArchives > 1
-                                    ? Texts.DropImportExtractingProgressMulti.FormatNoThrow(archiveIndex + 1, totalArchives, archiveFileName, processedEntryCount, totalEntryCount)
-                                    : Texts.DropImportExtractingProgress.FormatNoThrow(archiveFileName, processedEntryCount, totalEntryCount));
-                            });
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Exception occurred during extracting the dropped archive: {FilePath}", archiveFilePath);
-                        failedArchiveNames.Add(archiveFileName);
-                        continue;
-                    }
-                    landed += outcome.ExtractedFileCount;
-                    skippedFileNames.AddRange(outcome.SkippedFileNames.Select(name => Path.Join(archiveDirectoryName, name)));
-                    unsafeEntryKeys.AddRange(outcome.UnsafeEntryKeys);
-                    failedEntryNames.AddRange(outcome.FailedEntryNames.Select(name => Path.Join(archiveDirectoryName, name)));
-                    if (!outcome.HasVpkEntries)
-                    {
-                        noVpkArchiveNames.Add(archiveFileName);
-                    }
-                }
-                return landed;
-            });
+            drop = await Imports.DropAsync(CurrentGroup, filePaths, (index, count, name, done, total) =>
+                progress.Report(count > 1
+                    ? Texts.DropImportExtractingProgressMulti.FormatNoThrow(index, count, name, done, total)
+                    : Texts.DropImportExtractingProgress.FormatNoThrow(name, done, total)));
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Exception occurred during copying dropped files into {DirectoryPath}.", targetDirectoryPath);
-            await ShowImportErrorInteraction.Handle(ex);
+            Log.Error(ex, "Exception occurred during the import of dropped files.");
+            if (IsValid) await ShowImportErrorInteraction.Handle(ex);
             return;
         }
         finally
@@ -826,51 +731,46 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             DropImportStatusText = null;
         }
 
-        if (landedFileCount > 0)
+        if (!IsValid || drop == null) return;
+        if (drop.Import is { } result)
         {
-            using var blockAutoCheck = _addonRoot.BlockAutoCheck();
-            AddonRoot.ImportResult result;
-            try
-            {
-                result = await _addonRoot.ImportAsync(CurrentGroup);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during the import of dropped files.");
-                await ShowImportErrorInteraction.Handle(ex);
-                return;
-            }
             _addonRoot.Check();
             await ShowImportResultInteraction.Handle(result);
         }
 
-        if (skippedFileNames.Count > 0 || failedArchiveNames.Count > 0 || noVpkArchiveNames.Count > 0
-            || unsafeEntryKeys.Count > 0 || failedEntryNames.Count > 0 || ignoredFileCount > 0)
+        if (drop.IgnoredFileCount > 0 && drop.IgnoredFileCount == filePaths.Count)
+        {
+            await ShowDropImportSummaryInteraction.Handle(Texts.DropImportNoVpkFilesMessage.FormatNoThrow(drop.IgnoredFileCount));
+            return;
+        }
+
+        if (drop.SkippedFileNames.Count > 0 || drop.FailedArchiveNames.Count > 0 || drop.NoVpkArchiveNames.Count > 0
+            || drop.UnsafeEntryKeys.Count > 0 || drop.FailedFileNames.Count > 0 || drop.IgnoredFileCount > 0)
         {
             var messages = new List<string>();
-            if (skippedFileNames.Count > 0)
+            if (drop.SkippedFileNames.Count > 0)
             {
-                messages.Add(Texts.DropImportSkippedExistingFilesMessage.FormatNoThrow(skippedFileNames.Count, string.Join(", ", skippedFileNames)));
+                messages.Add(Texts.DropImportSkippedExistingFilesMessage.FormatNoThrow(drop.SkippedFileNames.Count, string.Join(", ", drop.SkippedFileNames)));
             }
-            if (failedArchiveNames.Count > 0)
+            if (drop.FailedArchiveNames.Count > 0)
             {
-                messages.Add(Texts.DropImportArchiveFailedMessage.FormatNoThrow(string.Join(", ", failedArchiveNames)));
+                messages.Add(Texts.DropImportArchiveFailedMessage.FormatNoThrow(string.Join(", ", drop.FailedArchiveNames)));
             }
-            if (noVpkArchiveNames.Count > 0)
+            if (drop.NoVpkArchiveNames.Count > 0)
             {
-                messages.Add(Texts.DropImportArchiveNoVpkMessage.FormatNoThrow(string.Join(", ", noVpkArchiveNames)));
+                messages.Add(Texts.DropImportArchiveNoVpkMessage.FormatNoThrow(string.Join(", ", drop.NoVpkArchiveNames)));
             }
-            if (unsafeEntryKeys.Count > 0)
+            if (drop.UnsafeEntryKeys.Count > 0)
             {
-                messages.Add(Texts.DropImportUnsafeEntryMessage.FormatNoThrow(string.Join(", ", unsafeEntryKeys)));
+                messages.Add(Texts.DropImportUnsafeEntryMessage.FormatNoThrow(string.Join(", ", drop.UnsafeEntryKeys)));
             }
-            if (failedEntryNames.Count > 0)
+            if (drop.FailedFileNames.Count > 0)
             {
-                messages.Add(Texts.DropImportEntryExtractFailedMessage.FormatNoThrow(string.Join(", ", failedEntryNames)));
+                messages.Add(Texts.DropImportEntryExtractFailedMessage.FormatNoThrow(string.Join(", ", drop.FailedFileNames)));
             }
-            if (ignoredFileCount > 0)
+            if (drop.IgnoredFileCount > 0)
             {
-                messages.Add(Texts.DropImportIgnoredFilesMessage.FormatNoThrow(ignoredFileCount));
+                messages.Add(Texts.DropImportIgnoredFilesMessage.FormatNoThrow(drop.IgnoredFileCount));
             }
             await ShowDropImportSummaryInteraction.Handle(string.Join("\n", messages));
         }
@@ -1118,11 +1018,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
 
-        using var blockAutoCheck = _addonRoot.BlockAutoCheck();
-        AddonRoot.ImportResult result;
+        AddonRoot.ImportResult? result;
         try
         {
-            result = await _addonRoot.ImportAsync(CurrentGroup);
+            result = await Imports.ScanAsync(CurrentGroup);
         }
         catch (Exception ex)
         {
@@ -1130,6 +1029,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             await ShowImportErrorInteraction.Handle(ex);
             return;
         }
+        if (result == null || !IsValid) return;
         _addonRoot.Check();
         await ShowImportResultInteraction.Handle(result);
     }

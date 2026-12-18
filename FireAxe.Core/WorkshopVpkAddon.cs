@@ -25,6 +25,7 @@ public class WorkshopVpkAddon : VpkAddon
     private ulong? _ignoredUpdateTimeUpdated = null;
 
     private readonly WeakReference<PublishedFileDetails?> _publishedFileDetailsCache = new(null);
+    private ProxyGenerationId? _detailsGeneration;
     private Task<GetPublishedFileDetailsResult>? _getPublishedFileDetailsTask = null;
 
     private string? _currentVpkFileName = null;
@@ -88,6 +89,9 @@ public class WorkshopVpkAddon : VpkAddon
             // to a dependency repair started for the new ID.
             _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
+            AvailableUpdateTimeUpdated = null;
+            PreviewSource = null;
+            NotifyImageChanged();
             NotifyChanged();
 
             // An ignored version belongs to the previous published file;
@@ -136,9 +140,30 @@ public class WorkshopVpkAddon : VpkAddon
 
             if (NotifyAndSetIfChanged(ref _ignoredUpdateTimeUpdated, value))
             {
+                RefreshUpdateProblem();
                 Root.RequestSave = true;
             }
         }
+    }
+
+    public ulong? AvailableUpdateTimeUpdated
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            RefreshUpdateProblem();
+            NotifyChanged();
+        }
+    }
+
+    private void RefreshUpdateProblem()
+    {
+        if (AvailableUpdateTimeUpdated is { } version && IgnoredUpdateTimeUpdated != version)
+            SetProblem(new AddonUpdateAvailableProblem(this, version));
+        else
+            InvalidateProblem<AddonUpdateAvailableProblem>();
     }
 
     public bool IsAutoUpdateActually
@@ -159,6 +184,8 @@ public class WorkshopVpkAddon : VpkAddon
         }
     }
 
+    public string? PreviewSource { get; private set; }
+
     public PublishedFileDetails? PublishedFileDetailsCache
     {
         get
@@ -172,6 +199,12 @@ public class WorkshopVpkAddon : VpkAddon
         private set
         {
             _publishedFileDetailsCache.SetTarget(value);
+            if (value?.PreviewUrl is { } url && url != PreviewSource)
+            {
+                bool changed = PreviewSource != null || File.Exists(GetImageCacheFilePath());
+                PreviewSource = url;
+                if (changed) NotifyImageChanged();
+            }
             NotifyChanged();
         }
     }
@@ -180,7 +213,7 @@ public class WorkshopVpkAddon : VpkAddon
 
     public bool CanRequestUpdate() => IsValid && PublishedFileId.HasValue
         && DownloadItem is null && DownloadCheckTask is not { IsCompleted: false }
-        && Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
+        && (AvailableUpdateTimeUpdated.HasValue || Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem));
 
     public IDownloadItem? DownloadItem
     {
@@ -264,9 +297,11 @@ public class WorkshopVpkAddon : VpkAddon
     // is applied.
     private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask()
     {
+        using var lease = Root.ProxyGenerations?.Acquire();
         var task = _getPublishedFileDetailsTask;
-        if (task == null)
+        if (task == null || _detailsGeneration != lease?.GenerationId)
         {
+            _detailsGeneration = lease?.GenerationId;
             var addonTaskCreator = this.GetValidTaskCreator();
             task = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
             _getPublishedFileDetailsTask = task;
@@ -303,24 +338,6 @@ public class WorkshopVpkAddon : VpkAddon
         base.OnClearCaches();
 
         PublishedFileDetailsCache = null;
-    }
-
-    protected override void OnClearCacheFiles()
-    {
-        base.OnClearCacheFiles();
-
-        string imagePath = GetImageCacheFilePath();
-        try
-        {
-            if (File.Exists(imagePath))
-            {
-                File.Delete(imagePath);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during deleting the image cache file: {FilePath}", imagePath);
-        }
     }
 
     public class DeleteRedundantVpkFilesReport
@@ -604,7 +621,7 @@ public class WorkshopVpkAddon : VpkAddon
                     if (extension is not null)
                     {
                         string targetImagePath = Path.Join(parentPath, name + extension);
-                        File.Copy(imageCacheFilePath, targetImagePath);
+                        File.Copy(imageCacheFilePath, targetImagePath, overwrite: false);
                         copiedImagePath = targetImagePath;
                     }
                 }
@@ -715,25 +732,17 @@ public class WorkshopVpkAddon : VpkAddon
 
     private static string? DetectLinkedImageExtension(string filePath)
     {
-        // The linked-image lookup only accepts .jpg/.jpeg/.png, and the
-        // workshop preview cache carries no file extension, so sniff the
-        // format from the leading bytes.
         try
         {
             using var stream = File.OpenRead(filePath);
-            Span<byte> header = stackalloc byte[4];
-            if (stream.Read(header) < header.Length)
-            {
-                return null;
-            }
-            if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
-            {
-                return ".jpg";
-            }
-            if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
-            {
-                return ".png";
-            }
+            Span<byte> buffer = stackalloc byte[12];
+            int length = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            ReadOnlySpan<byte> header = buffer[..length];
+            if (header is [0xFF, 0xD8, 0xFF, ..]) return ".jpg";
+            if (header is [0x89, 0x50, 0x4E, 0x47, ..]) return ".png";
+            if (header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8)) return ".gif";
+            if (header.StartsWith("RIFF"u8) && length == 12 && header[8..].SequenceEqual("WEBP"u8)) return ".webp";
+            if (header.StartsWith("BM"u8)) return ".bmp";
         }
         catch (Exception ex)
         {
@@ -881,7 +890,8 @@ public class WorkshopVpkAddon : VpkAddon
                 mode == DownloadMode.Force,
                 RequestAutoSetName,
                 RequestApplyTagsFromWorkshop);
-            var httpClient = Root.HttpClient;
+            var routes = Root.ProxyGenerations;
+            var httpClient = routes == null ? Root.HttpClient : null;
             var downloadService = Root.DownloadService;
             var cancellationToken = DestructionCancellationToken;
             // Start the details fetch on the calling thread, as before the
@@ -906,7 +916,7 @@ public class WorkshopVpkAddon : VpkAddon
                 SetDownloadItemAsync = item => addonTaskCreator.StartNew(self => self.DownloadItem = item),
             };
 
-            var outcome = await WorkshopCheckScanner.ScanAsync(snapshot, httpClient, downloadService, hooks, cancellationToken)
+            var outcome = await WorkshopCheckScanner.ScanAsync(snapshot, httpClient, downloadService, hooks, cancellationToken, routes)
                 .ConfigureAwait(false);
             if (outcome is null)
             {
@@ -988,7 +998,12 @@ public class WorkshopVpkAddon : VpkAddon
             // some existing items as not found (see PublishedFileUtils), and
             // those items stay in this state until their details become
             // available.
-            SetProblem(new AddonDetailsUnavailableProblem(this));
+            SetProblem(new AddonDetailsUnavailableProblem(this)
+            {
+                FailureReason = outcome.DetailsFailureReason,
+                FailureStatus = outcome.DetailsFailureStatus,
+                FailureStage = outcome.DetailsFailureStage
+            });
         }
 
         switch (outcome.DownloadProblemAction)
@@ -1009,18 +1024,18 @@ public class WorkshopVpkAddon : VpkAddon
                 if (outcome.Decision is { FileMissing: true })
                 {
                     SetProblem(new AddonDownloadRequiredProblem(this));
-                    InvalidateProblem<AddonUpdateAvailableProblem>();
+                    AvailableUpdateTimeUpdated = null;
                 }
                 else
                 {
                     // Both check-only and transfer outcomes have details.
-                    SetProblem(new AddonUpdateAvailableProblem(this, pfd!.TimeUpdated));
+                    AvailableUpdateTimeUpdated = pfd!.TimeUpdated;
                     InvalidateProblem<AddonDownloadRequiredProblem>();
                 }
                 break;
             case WorkshopDownloadProblemAction.Clear:
                 InvalidateProblem<AddonDownloadRequiredProblem>();
-                InvalidateProblem<AddonUpdateAvailableProblem>();
+                AvailableUpdateTimeUpdated = null;
                 InvalidateProblem<AddonDownloadFailedProblem>();
                 // Confirmed up to date (nothing to download, or the download
                 // just landed): an ignored version that is not newer than
@@ -1082,12 +1097,8 @@ public class WorkshopVpkAddon : VpkAddon
             blockMove.Current = BlockMove();
         }
 
-        // CurrentVpkFileName was only backfilled above, after this check's
-        // OnPostCheck already snapshotted a null FileSizePath/VpkFilePath,
-        // so that pass computed no file size and skipped the VPK validity
-        // check (B3 timing regression: workshop mods showed no file size
-        // for the whole session). Re-run both now that the path is known;
-        // placed after the auto-rename so they see the final folder path.
+        // A check may discover or replace the preloaded VPK. Recheck its
+        // size and validity after auto-rename so both use the final path.
         CheckFiles();
         _ = CheckVpkValidity();
     }
@@ -1099,62 +1110,7 @@ public class WorkshopVpkAddon : VpkAddon
         public required IDisposable Current { get; set; }
     }
 
-    protected override async Task<byte[]?> DoGetImageAsync(CancellationToken cancellationToken)
-    {
-        byte[]? image = null;
-        var httpClient = Root.HttpClient;
-
-        string imageCacheFilePath = GetImageCacheFilePath();
-        try
-        {
-            var imageCacheInfo = new FileInfo(imageCacheFilePath);
-            if (imageCacheInfo.Exists)
-            {
-                if (imageCacheInfo.Length > PublishedFileUtils.MaxImageDownloadBytes)
-                {
-                    Log.Warning("Skipped reading oversized cached workshop image ({Size} bytes): {FilePath}", imageCacheInfo.Length, imageCacheFilePath);
-                }
-                else
-                {
-                    image = await File.ReadAllBytesAsync(imageCacheFilePath, cancellationToken).ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during reading the image cache file: {FilePath}", imageCacheFilePath);
-        }
-        if (image != null)
-        {
-            return image;
-        }
-
-        var publishedFileDetails = await GetPublishedFileDetailsAllowCacheAsync(cancellationToken).ConfigureAwait(false);
-        if (publishedFileDetails != null)
-        {
-            string imageUrl = publishedFileDetails.PreviewUrl;
-            image = await PublishedFileUtils.DownloadImageBytesAsync(httpClient, imageUrl, cancellationToken).ConfigureAwait(false);
-            if (image != null)
-            {
-                try
-                {
-                    await File.WriteAllBytesAsync(imageCacheFilePath, image).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Exception occurred during writing the image cache file: {FilePath}", imageCacheFilePath);
-                }
-            }
-        }
-
-        return image;
-    }
-
-    private string GetImageCacheFilePath()
+    public string GetImageCacheFilePath()
     {
         return Path.Join(Root.CacheDirectoryPath, GetImageCacheFileName());
     }
@@ -1197,6 +1153,26 @@ public class WorkshopVpkAddon : VpkAddon
         save.RequestApplyTagsFromWorkshop = RequestApplyTagsFromWorkshop;
     }
 
+    private void TryLoadLocalCurrentVpkFileName()
+    {
+        if (!Root.IsDirectoryPathSet) return;
+        var directory = FullFilePath;
+        var path = Path.Join(directory, MetaInfoFileName);
+        if (!File.Exists(path)) return;
+        try
+        {
+            var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(path), s_metaInfoJsonSettings);
+            if (meta?.CurrentFile is not { } name || !WorkshopVpkMetaInfo.IsValidCurrentFileName(name)) return;
+            var target = Path.Join(directory, name);
+            if (FileSystemUtils.IsPathUnderDirectory(target, directory) && File.Exists(target))
+                _currentVpkFileName = name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            Log.Debug(ex, "Unable to preload workshop metadata at {Path}", path);
+        }
+    }
+
     protected override void OnLoadSave(AddonNodeSave save0)
     {
         base.OnLoadSave(save0);
@@ -1205,6 +1181,7 @@ public class WorkshopVpkAddon : VpkAddon
         if (save.PublishedFileId.HasValue)
         {
             PublishedFileId = save.PublishedFileId;
+            TryLoadLocalCurrentVpkFileName();
         }
         IsAutoUpdate = save.IsAutoUpdate;
         // After PublishedFileId above: changing the id clears the ignored

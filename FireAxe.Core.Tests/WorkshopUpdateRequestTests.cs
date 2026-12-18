@@ -119,6 +119,32 @@ public class WorkshopUpdateRequestTests
     }
 
     [Fact]
+    public async Task IgnoringOnlyHidesTheMatchingProblemAndKeepsManualDownload()
+    {
+        await using var library = new Library();
+        library.Install(10);
+        var node = library.Node;
+        await node.CheckDownloadAsync();
+        Assert.Equal(20UL, node.AvailableUpdateTimeUpdated);
+        var count = library.Root.ProblemCount;
+        node.IgnoredUpdateTimeUpdated = 20;
+        Assert.Null(WorkshopUpdatePromptPlanner.GetUpdateAvailableProblem(node));
+        Assert.Equal(count - 1, library.Root.ProblemCount);
+        Assert.Equal(20UL, node.AvailableUpdateTimeUpdated);
+        Assert.True(node.CanRequestUpdate());
+        Assert.False(WorkshopUpdatePromptPlanner.IsPromptCandidate(node));
+        Assert.Equal(IgnoredWorkshopUpdateStatus.IgnoredVersionPending,
+            WorkshopUpdatePromptPlanner.ClassifyIgnoredUpdate(node));
+        node.IgnoredUpdateTimeUpdated = null;
+        Assert.Equal(count, library.Root.ProblemCount);
+        Assert.True(WorkshopUpdatePromptPlanner.IsPromptCandidate(node));
+        node.IgnoredUpdateTimeUpdated = 19;
+        Assert.NotNull(WorkshopUpdatePromptPlanner.GetUpdateAvailableProblem(node));
+        Assert.Equal(IgnoredWorkshopUpdateStatus.NewerVersionAvailable,
+            WorkshopUpdatePromptPlanner.ClassifyIgnoredUpdate(node));
+    }
+
+    [Fact]
     public async Task QueueTransferAndPauseShareOneRequestAndOneFile()
     {
         await using var library = new Library();

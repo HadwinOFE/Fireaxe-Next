@@ -8,6 +8,7 @@ public sealed class AddonDeletionQueue
 {
     private readonly AddonRoot _root;
     private readonly List<Batch> _batches = [];
+    internal object SyncRoot => _batches;
     internal AddonDeletionQueue(AddonRoot root) => _root = root;
     public event Action? Changed;
     private int _blocked;
@@ -105,8 +106,7 @@ public sealed class AddonDeletionQueue
                 int skipped = 0;
                 var failed = new List<(string, Exception)>();
                 var tasks = new List<(string Path, Task Work)>();
-                // DestroyAsync detaches nodes synchronously. Serialize that part even
-                // without a UI synchronization context. Never wait for I/O under the lock.
+                // File-backed targets take the same lock again to detach after I/O.
                 lock (_queue._batches)
                 {
                     foreach (var target in _targets)
@@ -160,14 +160,16 @@ public sealed class AddonDeletionQueue
 
             public Task DeleteAsync() => _stamp == null ? Node.DestroyAsync()
                 : Node.DestroyWithFileAsync(mode == DeletionMode.Permanent,
-                    path => StampPath(path) == _stamp && ContentsUnchanged(path));
+                    path => StampPath(path) == _stamp && ContentsUnchanged(path), IsSameNode);
 
             public bool IsCurrent()
             {
-                if (!Node.IsValid || Node.Id != _id || Node.Group != _parent || Node.NodePath != Path
-                    || !_tree.SequenceEqual(Node.GetSelfAndDescendantsByDfsPreorder())) return false;
+                if (!IsSameNode()) return false;
                 return Stamp(Node) == _stamp && (_contents == null || ContentsUnchanged(Node.FullFilePath));
             }
+
+            private bool IsSameNode() => Node.IsValid && Node.Id == _id && Node.Group == _parent &&
+                Node.NodePath == Path && _tree.SequenceEqual(Node.GetSelfAndDescendantsByDfsPreorder());
 
             private bool ContentsUnchanged(string path)
             {

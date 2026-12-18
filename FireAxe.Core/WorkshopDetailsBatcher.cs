@@ -178,11 +178,12 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
     {
         try
         {
+            using var lease = _root.ProxyGenerations?.Acquire();
             var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
                 batch.Keys,
-                _root.HttpClient,
+                lease?.Http ?? _root.HttpClient,
                 _root.SteamApiKey,
-                _disposeCts.Token).ConfigureAwait(false);
+                _disposeCts.Token, useThirdParty: _root.UseThirdPartyWorkshopApi).ConfigureAwait(false);
 
             foreach (var (id, tcs) in batch)
             {
@@ -205,10 +206,16 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Exception occurred during WorkshopDetailsBatcher.DispatchBatchAsync.");
+            var nf = NetworkFailure.Classify(ex);
+            Log.Warning("Workshop batch failed ({Error})", nf.Reason);
             foreach (var tcs in batch.Values)
             {
-                tcs.TrySetResult(new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed));
+                tcs.TrySetResult(new GetPublishedFileDetailsResult(
+                    null,
+                    GetPublishedFileDetailsResultStatus.Failed,
+                    nf.Reason,
+                    nf.Status,
+                    WorkshopFailureStage.DetailsApi));
             }
         }
     }
