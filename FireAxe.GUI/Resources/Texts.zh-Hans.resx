@@ -2123,6 +2123,24 @@
   <data name="DependencyCycle" xml:space="preserve">
     <value>循环依赖</value>
   </data>
+  <data name="DependencyLocateHint" xml:space="preserve">
+    <value>点击预览图定位此模组</value>
+  </data>
+  <data name="DependencySummary" xml:space="preserve">
+    <value>根项 {0} · 失效依赖 {1}</value>
+  </data>
+  <data name="DependencyLibraryEmpty" xml:space="preserve">
+    <value>全库暂无依赖关系</value>
+  </data>
+  <data name="DependencyLibraryHint" xml:space="preserve">
+    <value>在模组详情中设置依赖关系后，即可在这里查看。</value>
+  </data>
+  <data name="DependencyNoMatches" xml:space="preserve">
+    <value>没有匹配的依赖关系</value>
+  </data>
+  <data name="DependencyNoMatchesHint" xml:space="preserve">
+    <value>请更换搜索词或将筛选条件切换为「全部有关联」。</value>
+  </data>
   <data name="DependencyLocate" xml:space="preserve">
     <value>定位</value>
   </data>

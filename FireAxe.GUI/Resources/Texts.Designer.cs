@@ -4743,6 +4743,42 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string DependencyLocateHint {
+            get {
+                return ResourceManager.GetString("DependencyLocateHint", resourceCulture);
+            }
+        }
+
+        public static string DependencySummary {
+            get {
+                return ResourceManager.GetString("DependencySummary", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibraryEmpty {
+            get {
+                return ResourceManager.GetString("DependencyLibraryEmpty", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibraryHint {
+            get {
+                return ResourceManager.GetString("DependencyLibraryHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyNoMatches {
+            get {
+                return ResourceManager.GetString("DependencyNoMatches", resourceCulture);
+            }
+        }
+
+        public static string DependencyNoMatchesHint {
+            get {
+                return ResourceManager.GetString("DependencyNoMatchesHint", resourceCulture);
+            }
+        }
+
         public static string DependencyLocate {
             get {
                 return ResourceManager.GetString("DependencyLocate", resourceCulture);

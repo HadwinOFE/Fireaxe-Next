@@ -29,6 +29,12 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     public int MissingCount { get; private set; }
     public bool CanClean => MissingCount > 0;
     public IReadOnlyList<Row> Rows => _rows;
+    public bool IsEmpty => Rows.Count == 0;
+    public bool HasSearch => !string.IsNullOrEmpty(Search);
+    public bool HasActiveFilterOrSearch => Filter != 0 || !string.IsNullOrWhiteSpace(Search);
+    public string Summary => string.Format(Texts.DependencySummary, Rows.Count, MissingCount);
+    public void ClearSearch() => Search = string.Empty;
+
     public int Direction
     {
         get => _direction;
@@ -147,6 +153,10 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             .Select(b => new Row(this, graph, b, HasFocus ? 2 : 0,
                 reverse && graph.Node(b.Id) == null ? MissingChild : Include)).ToArray();
         this.RaisePropertyChanged(nameof(Rows));
+        this.RaisePropertyChanged(nameof(IsEmpty));
+        this.RaisePropertyChanged(nameof(HasSearch));
+        this.RaisePropertyChanged(nameof(HasActiveFilterOrSearch));
+        this.RaisePropertyChanged(nameof(Summary));
     }
 
     public sealed class Row
@@ -160,7 +170,18 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
         public bool HasLink => Link != null;
         public bool Expanded { get; set; }
         public string Name { get; }
-        public string Badge { get; }
+        private AddonNodeSimpleViewModel? _preview;
+        public AddonNodeSimpleViewModel? Preview => Addon == null ? null : _preview ??= new(Addon);
+        public string? PathText { get; }
+        public bool HasPathText => !string.IsNullOrEmpty(PathText);
+        public int ChildCount => Children.Count;
+        public bool HasChildren => ChildCount > 0;
+        public bool IsMissing => Addon == null;
+        public bool IsEnabledState => Addon is { IsEnabledInHierarchy: true };
+        public bool IsBlockedState => Addon is { IsEnabledInHierarchy: false, IsEnabled: true };
+        public bool IsDisabledState => Addon is { IsEnabled: false };
+        public bool IsSyncedFromSource => Link?.IsSyncedFromSource == true;
+        public bool IsCycle { get; }
         public string ToggleText => Addon?.IsEnabled == true ? Texts.Disable : Texts.Enable;
         public string? Hint => Link == null ? null : string.Format(Texts.DependencyEdge,
             Link.Dependent.Name, NameOf(Link.Dependency, Link.DependencyId));
@@ -171,9 +192,9 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             _owner = owner;
             Link = branch.Link;
             Addon = graph.Node(branch.Id);
-            Name = NameOf(Addon, branch.Id);
-            Badge = Status(Addon, Link?.IsSyncedFromSource == true)
-                + (branch.IsCycle ? " · " + Texts.DependencyCycle : "");
+            Name = Addon?.Name ?? Texts.DependencyMissing;
+            PathText = Addon == null ? $"ID: {branch.Id.ToString("N")[..8]}" : Addon.Group?.NodePath;
+            IsCycle = branch.IsCycle;
             Expanded = depth > 0 && !branch.IsCycle;
             _children = new(() => branch.Children.Where(include)
                 .Select(b => new Row(owner, graph, b, depth - 1, include)).ToArray());

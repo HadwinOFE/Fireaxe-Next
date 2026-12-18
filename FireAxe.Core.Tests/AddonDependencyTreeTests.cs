@@ -5,7 +5,11 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Loader;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using ReactiveUI;
+using JumpMessage = Gui::FireAxe.AddonNodeJumpMessage;
+using Row = Gui::FireAxe.ViewModels.AddonDependencyTreeViewModel.Row;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -282,6 +286,12 @@ public sealed class AddonDependencyTreeTests
             host.Close();
         }
 
+        foreach (var language in new[] { "zh-Hans", "en" })
+        {
+            Texts.Culture = CultureInfo.GetCultureInfo(language);
+            foreach (var width in new[] { 760, 940 }) CheckTreeLayout(width);
+        }
+
         a.IsEnabled = true;
         a.AddDependentAddon(b.Id);
         var tree = new Models.AddonDependencyTreeViewModel(root);
@@ -319,16 +329,105 @@ public sealed class AddonDependencyTreeTests
             var items = window.GetVisualDescendants().OfType<TreeViewItem>().ToArray();
             Assert.Contains(items, i => i.DataContext == child);
             var button = window.GetVisualDescendants().OfType<Button>()
-                .Single(x => x.DataContext == child && x.Content as string == Texts.DependencyUnlink);
+                .Single(x => x.DataContext == child && AutomationProperties.GetName(x) == Texts.DependencyUnlink);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(child.Link!.Dependent.ContainsDependentAddon(child.Link.DependencyId));
             if (direction == 0) Assert.True(b.ContainsDependentAddon(c.Id));
         }
         tree.ClearFocus();
+        Layout(window);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
+            x => x.IsEffectivelyVisible && x.Text == Texts.DependencyLibraryEmpty);
         Assert.False(tree.HasFocus);
         Assert.Empty(tree.Rows);
         window.Close();
         root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    private static void CheckTreeLayout(int width)
+    {
+        var root = Root();
+        using var block = root.BlockAutoCheck();
+        var a = Mod(root, "Alpha", true);
+        var b = Mod(root, "Beta");
+        var c = Mod(root, new string('W', 140), true, Mod(root, "Parent"));
+        a.AddDependentAddon(b.Id);
+        b.AddDependentAddon(c.Id);
+        b.AddDependentAddon(Guid.NewGuid());
+        c.AddDependentAddon(a.Id);
+        var tree = new Models.AddonDependencyTreeViewModel(root);
+        var window = new GuiViews.AddonDependencyTreeWindow
+        {
+            DataContext = tree, Width = width, Height = 660, ShowInTaskbar = false, ShowActivated = false, Opacity = 0
+        };
+        window.Show();
+        Layout(window);
+        var empty = window.FindControl<StackPanel>("EmptyState")!;
+        Assert.False(empty.IsVisible);
+        tree.Search = "no matches";
+        Layout(window);
+        Assert.True(empty.IsVisible);
+        Assert.Contains(empty.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text == Texts.DependencyNoMatches);
+        window.GetVisualDescendants().OfType<Button>().Single(x => AutomationProperties.GetName(x) == Texts.ClearSearch)
+            .Command!.Execute(null);
+        Layout(window);
+        Assert.True(string.IsNullOrEmpty(tree.Search));
+        Assert.NotEmpty(tree.Rows);
+        Assert.False(empty.IsVisible);
+
+        CheckBounds();
+        tree.Focus(a);
+        tree.Direction = 1;
+        var first = Assert.Single(tree.Rows);
+        var second = Assert.Single(first.Children);
+        var third = second.Children.Single(x => x.Addon == c);
+        third.Expanded = true;
+        Assert.True(Assert.Single(third.Children).IsCycle);
+        Assert.True(third.IsBlockedState);
+        Assert.Equal("Parent", third.PathText);
+        Layout(window);
+        Assert.Equal(width, window.Bounds.Width);
+        var controls = window.GetVisualDescendants().OfType<Control>().Where(x => x.IsEffectivelyVisible).ToArray();
+        var missing = second.Children.Single(x => x.IsMissing);
+        Assert.Null(missing.Preview);
+        Assert.Contains(controls, x => x.DataContext == missing && x.Classes.Contains("MissingPreview") && x.Bounds.Width == 44);
+        Assert.DoesNotContain(controls, x => x.DataContext == missing && x.Classes.Contains("PreviewLocateButton"));
+        Assert.Contains(controls, x => x is TextBlock t && t.Text == Texts.DependencyCycle);
+        var preview = controls.OfType<Button>().Single(x => x.DataContext == third && x.Classes.Contains("PreviewLocateButton"));
+        Assert.Same(third.Preview, Assert.Single(preview.GetVisualDescendants().OfType<GuiViews.AddonIconView>()).DataContext);
+        var name = controls.OfType<TextBlock>().Single(x => x.DataContext == third && x.Text == c.Name);
+        double Left(Control x) => x.TranslatePoint(default, window)!.Value.X;
+        Assert.True(name.Bounds.Width > 0 && Left(preview) + preview.Bounds.Width < Left(name));
+        var targets = new List<AddonNode>();
+        using var subscription = MessageBus.Current.Listen<JumpMessage>().Subscribe(m => targets.Add(m.Target));
+        preview.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Same(c, Assert.Single(targets));
+        CheckBounds();
+        controls.OfType<Button>().Single(x => x.DataContext == third && AutomationProperties.GetName(x) == Texts.Disable)
+            .Command!.Execute(null);
+        Assert.False(c.IsEnabled);
+        Layout(window);
+        window.GetVisualDescendants().OfType<Button>().Single(x => x.DataContext is Row row && row.Addon == c
+            && AutomationProperties.GetName(x) == Texts.Enable).Command!.Execute(null);
+        Assert.True(c.IsEnabled);
+        window.Close();
+        root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+        void CheckBounds()
+        {
+            var view = window.GetVisualDescendants().OfType<TreeView>().Single();
+            var rows = view.GetVisualDescendants().OfType<Control>()
+                .Where(x => x.IsEffectivelyVisible && x.DataContext is Row);
+            Assert.Contains(rows, x => x.Classes.Contains("Badge"));
+            foreach (var control in rows.Where(x => x is Button or TextBlock || x.Classes.Contains("Badge")))
+            {
+                Assert.True(Left(control) >= Left(view) && Left(control) + control.Bounds.Width <= Left(view) + view.Bounds.Width,
+                    $"{control} {(control as TextBlock)?.Text} at {Left(control)} + {control.Bounds.Width} / {width}");
+                if (control is TextBlock label && label.TextTrimming == Avalonia.Media.TextTrimming.None)
+                    Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+            }
+        }
     }
 
     private static void Layout(Window window)
