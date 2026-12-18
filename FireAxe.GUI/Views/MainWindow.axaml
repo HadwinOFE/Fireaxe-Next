@@ -359,15 +359,25 @@
           ToolTip.Tip="{x:Static r:Texts.PushTip}"
           VerticalAlignment="Center"
           Padding="16,6">
-          <StackPanel Orientation="Horizontal">
-            <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
-                      Foreground="{DynamicResource color_text_on_accent}"/>
-            <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
-                 Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
-                 VerticalAlignment="Center" RenderTransformOrigin="50%,50%" IsVisible="{Binding IsPushing}"/>
-            <Control Width="6"/>
-            <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
-          </StackPanel>
+          <Panel>
+            <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
+              <Panel Width="20" Height="20" VerticalAlignment="Center">
+                <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
+                          Foreground="{DynamicResource color_text_on_accent}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
+                     Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     RenderTransformOrigin="50%,50%" IsVisible="False"/>
+              </Panel>
+              <Control Width="6"/>
+              <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+            </StackPanel>
+            <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource color_text_on_accent}"
+                       IsVisible="False" IsHitTestVisible="False"/>
+          </Panel>
         </Button>
         <v:AppUpdateProgress DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,12,0"
                              IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}"/>

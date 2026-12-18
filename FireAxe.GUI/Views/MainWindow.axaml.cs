@@ -56,17 +56,21 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     public void OnMotionSettingChanged(bool enabled) => UpdatePushMotion();
 
-    private void UpdatePushMotion() => pushSpinner.Classes.Set("motion-on",
-        Motion.IsEnabled && pushSpinner.IsVisible && IsVisible && WindowState != WindowState.Minimized);
+    private void UpdatePushMotion()
+    {
+        bool pushing = ViewModel?.IsPushing == true;
+        bool showSpinner = pushing && Motion.IsEnabled;
+        pushSpinner.IsVisible = showSpinner;
+        pushSpinner.Classes.Set("motion-on",
+            showSpinner && IsVisible && WindowState != WindowState.Minimized);
+        pushContentWithIcon.Opacity = pushing && !Motion.IsEnabled ? 0 : 1;
+        pushTextOnly.IsVisible = pushing && !Motion.IsEnabled;
+    }
 
     public MainWindow()
     {
         InitializeComponent();
         Motion.TrackMotionAware(this);
-        pushSpinner.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty) UpdatePushMotion();
-        };
         PropertyChanged += (_, e) =>
         {
             if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
@@ -180,6 +184,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)
     {
+        viewModel.WhenAnyValue(x => x.IsPushing)
+            .Subscribe(_ => UpdatePushMotion())
+            .DisposeWith(disposables);
+        Disposable.Create(UpdatePushMotion).DisposeWith(disposables);
+
         viewModel.SaveFailureInteraction.RegisterHandler(async context =>
         {
             var (settings, error) = context.Input;

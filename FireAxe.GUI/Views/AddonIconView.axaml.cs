@@ -18,7 +18,7 @@ using ReactiveUI.Avalonia;
 
 namespace FireAxe.Views;
 
-public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewModel>, Motion.IMotionAware
+public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewModel>
 {
     public static readonly StyledProperty<bool> EnableAnimationProperty =
         AvaloniaProperty.Register<AddonIconView, bool>(nameof(EnableAnimation), false);
@@ -29,7 +29,6 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         set => SetValue(EnableAnimationProperty, value);
     }
 
-    private bool _tracked;
     private Window? _window;
     private Visual[] _ancestors = [];
     private AddonNodeSimpleViewModel? _model;
@@ -114,11 +113,6 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         UnbindAnimation();
         if (!EnableAnimation || TopLevel.GetTopLevel(this) is not Window window ||
             DataContext is not AddonNodeSimpleViewModel model) return;
-        if (!_tracked)
-        {
-            Motion.TrackMotionAware(this);
-            _tracked = true;
-        }
         _window = window;
         _model = model;
         model.PropertyChanged += ModelChanged;
@@ -155,8 +149,6 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
             RestartAnimation();
     }
 
-    public void OnMotionSettingChanged(bool enabled) => RestartAnimation();
-
     private static string? ResolvePath(AddonNode addon)
     {
         var actual = addon is RefAddonNode r ? r.ActualSourceAddon : addon;
@@ -185,7 +177,7 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
     private async void RestartAnimation()
     {
         StopAnimation();
-        if (!Motion.IsEnabled || _ancestors.Any(v => !v.IsVisible) ||
+        if (_ancestors.Any(v => !v.IsVisible) ||
             _window is not { IsActive: true, WindowState: not WindowState.Minimized } ||
             _model is not { IsImageLoading: false, Addon: { } addon } model) return;
 
