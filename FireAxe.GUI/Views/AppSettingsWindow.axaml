@@ -73,6 +73,21 @@
       </DockPanel>
 
       <u:Form LabelPosition="Left" LabelWidth="220">
+        <u:FormGroup Header="{x:Static r:Texts.DependencyGeneral}">
+          <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.DependencyAuto}"
+            AutomationProperties.HelpText="{x:Static r:Texts.DependencyAutoHelp}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoEnableDependenciesOnCheck}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.DependencyAuto}"
+                                   HelpTitle="{x:Static r:Texts.DependencyAuto}"
+                                   HelpText="{x:Static r:Texts.DependencyAutoHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
+        </u:FormGroup>
+
         <!--user interface-->
         <u:FormGroup Header="{x:Static r:Texts.UserInterface}">
           <!--language-->

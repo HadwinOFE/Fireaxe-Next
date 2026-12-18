@@ -24,6 +24,8 @@ public interface IAppWindowManager
 
     void OpenTagManagerWindow();
 
+    void OpenDependencyTreeWindow(AddonNode? focusAddon = null);
+
     void OpenVpkConflictIgnoreManager();
 
     void OpenVpkConflictListWindow();

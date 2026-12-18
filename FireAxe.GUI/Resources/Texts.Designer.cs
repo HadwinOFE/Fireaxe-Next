@@ -4563,5 +4563,196 @@ namespace FireAxe.Resources {
         public static string BatchPanelRecycle => ResourceManager.GetString("BatchPanelRecycle", resourceCulture);
         public static string BatchPanelDelete => ResourceManager.GetString("BatchPanelDelete", resourceCulture);
 
+        public static string DependencyGeneral {
+            get {
+                return ResourceManager.GetString("DependencyGeneral", resourceCulture);
+            }
+        }
+
+        public static string DependencyTree {
+            get {
+                return ResourceManager.GetString("DependencyTree", resourceCulture);
+            }
+        }
+
+        public static string DependencyAuto {
+            get {
+                return ResourceManager.GetString("DependencyAuto", resourceCulture);
+            }
+        }
+
+        public static string DependencyAutoHelp {
+            get {
+                return ResourceManager.GetString("DependencyAutoHelp", resourceCulture);
+            }
+        }
+
+        public static string DependencyCounts {
+            get {
+                return ResourceManager.GetString("DependencyCounts", resourceCulture);
+            }
+        }
+
+        public static string DependencyForward {
+            get {
+                return ResourceManager.GetString("DependencyForward", resourceCulture);
+            }
+        }
+
+        public static string DependencyReverse {
+            get {
+                return ResourceManager.GetString("DependencyReverse", resourceCulture);
+            }
+        }
+
+        public static string DependencyView {
+            get {
+                return ResourceManager.GetString("DependencyView", resourceCulture);
+            }
+        }
+
+        public static string DependencyEmpty {
+            get {
+                return ResourceManager.GetString("DependencyEmpty", resourceCulture);
+            }
+        }
+
+        public static string DependencyActiveHint {
+            get {
+                return ResourceManager.GetString("DependencyActiveHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyChainHint {
+            get {
+                return ResourceManager.GetString("DependencyChainHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyOn {
+            get {
+                return ResourceManager.GetString("DependencyOn", resourceCulture);
+            }
+        }
+
+        public static string DependencyOff {
+            get {
+                return ResourceManager.GetString("DependencyOff", resourceCulture);
+            }
+        }
+
+        public static string DependencyBlocked {
+            get {
+                return ResourceManager.GetString("DependencyBlocked", resourceCulture);
+            }
+        }
+
+        public static string DependencySync {
+            get {
+                return ResourceManager.GetString("DependencySync", resourceCulture);
+            }
+        }
+
+        public static string DependencyUnlink {
+            get {
+                return ResourceManager.GetString("DependencyUnlink", resourceCulture);
+            }
+        }
+
+        public static string DependencyEdge {
+            get {
+                return ResourceManager.GetString("DependencyEdge", resourceCulture);
+            }
+        }
+
+        public static string DependencyWarning {
+            get {
+                return ResourceManager.GetString("DependencyWarning", resourceCulture);
+            }
+        }
+
+        public static string DependencySource {
+            get {
+                return ResourceManager.GetString("DependencySource", resourceCulture);
+            }
+        }
+
+        public static string DependencyLocal {
+            get {
+                return ResourceManager.GetString("DependencyLocal", resourceCulture);
+            }
+        }
+
+        public static string DependencyAll {
+            get {
+                return ResourceManager.GetString("DependencyAll", resourceCulture);
+            }
+        }
+
+        public static string DependencyActive {
+            get {
+                return ResourceManager.GetString("DependencyActive", resourceCulture);
+            }
+        }
+
+        public static string DependencyIssues {
+            get {
+                return ResourceManager.GetString("DependencyIssues", resourceCulture);
+            }
+        }
+
+        public static string DependencyCleanup {
+            get {
+                return ResourceManager.GetString("DependencyCleanup", resourceCulture);
+            }
+        }
+
+        public static string DependencyConfirm {
+            get {
+                return ResourceManager.GetString("DependencyConfirm", resourceCulture);
+            }
+        }
+
+        public static string DependencyResult {
+            get {
+                return ResourceManager.GetString("DependencyResult", resourceCulture);
+            }
+        }
+
+        public static string DependencyFocus {
+            get {
+                return ResourceManager.GetString("DependencyFocus", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibrary {
+            get {
+                return ResourceManager.GetString("DependencyLibrary", resourceCulture);
+            }
+        }
+
+        public static string DependencyMissing {
+            get {
+                return ResourceManager.GetString("DependencyMissing", resourceCulture);
+            }
+        }
+
+        public static string DependencyCycle {
+            get {
+                return ResourceManager.GetString("DependencyCycle", resourceCulture);
+            }
+        }
+
+        public static string DependencyLocate {
+            get {
+                return ResourceManager.GetString("DependencyLocate", resourceCulture);
+            }
+        }
+
+        public static string DependencySearch {
+            get {
+                return ResourceManager.GetString("DependencySearch", resourceCulture);
+            }
+        }
     }
 }

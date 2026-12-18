@@ -30,6 +30,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             _mainWindowViewModel = mainWindowViewModel;
         }
 
+        public bool IsAutoEnableDependenciesOnCheck => _mainWindowViewModel._appSettings.IsAutoEnableDependenciesOnCheck;
+
         public bool IsAutoUpdateWorkshopItem => _mainWindowViewModel._appSettings.IsAutoUpdateWorkshopItem;
 
         public bool IsAutoDownloadOnCheck => _mainWindowViewModel._appSettings.IsAutoDownloadOnCheck;
@@ -208,6 +210,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
         OpenIgnoreManagerCommand = ReactiveCommand.Create(_windowManager.OpenVpkConflictIgnoreManager, _addonRootNotNullObservable);
         OpenVpkConflictListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkConflictListWindow(), _addonRootNotNullObservable);
         OpenWorkshopVpkFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenWorkshopVpkFinderWindow());
@@ -392,6 +395,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }, BackupInterval);
         this.WhenAnyValue(x => x.AddonRoot)
             .Subscribe(_ => BackUpIfNeed());
+
+        MessageBus.Current.Listen<OpenDependencyTreeMessage>()
+            .Subscribe(msg => _windowManager.OpenDependencyTreeWindow(msg.FocusAddon))
+            .DisposeWith(_disposables);
 
         MessageBus.Current.Listen<AddonNodeJumpMessage>()
             .Subscribe(msg =>
@@ -609,6 +616,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<RxVoid, RxVoid> OpenProblemListWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenDependencyTreeWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
 

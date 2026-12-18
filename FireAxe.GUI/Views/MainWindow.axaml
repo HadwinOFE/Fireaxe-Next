@@ -204,6 +204,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}"/>

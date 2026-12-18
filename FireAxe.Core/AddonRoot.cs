@@ -271,6 +271,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public IAddonRootParentSettings? ParentSettings { get; set; } = null;
 
+    public bool IsAutoEnableDependenciesOnCheck => ParentSettings?.IsAutoEnableDependenciesOnCheck ?? true;
+
     public bool IsAutoUpdateWorkshopItem => ParentSettings?.IsAutoUpdateWorkshopItem ?? false;
 
     public bool IsAutoDownloadOnCheck => ParentSettings?.IsAutoDownloadOnCheck ?? false;

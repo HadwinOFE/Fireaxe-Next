@@ -2036,4 +2036,100 @@
   <data name="BatchPanelDelete" xml:space="preserve">
     <value>永久删除</value>
   </data>
+  <data name="DependencyTree" xml:space="preserve">
+    <value>模组依赖树</value>
+  </data>
+  <data name="DependencyAuto" xml:space="preserve">
+    <value>检查时自动启用依赖项</value>
+  </data>
+  <data name="DependencyAutoHelp" xml:space="preserve">
+    <value>检查时自动启用已启用模组所需的依赖项。关闭后仅提示问题，已禁用的依赖项将保持禁用。</value>
+  </data>
+  <data name="DependencyCounts" xml:space="preserve">
+    <value>依赖项（依赖 {0} · 被依赖 {1}）</value>
+  </data>
+  <data name="DependencyForward" xml:space="preserve">
+    <value>前置依赖</value>
+  </data>
+  <data name="DependencyReverse" xml:space="preserve">
+    <value>被谁依赖</value>
+  </data>
+  <data name="DependencyView" xml:space="preserve">
+    <value>在依赖树中查看</value>
+  </data>
+  <data name="DependencyEmpty" xml:space="preserve">
+    <value>没有其他模组依赖此项目</value>
+  </data>
+  <data name="DependencyActiveHint" xml:space="preserve">
+    <value>检查时，已启用的依赖方可能自动启用此项。</value>
+  </data>
+  <data name="DependencyChainHint" xml:space="preserve">
+    <value>已启用的上游模组可能通过依赖链自动启用此项。</value>
+  </data>
+  <data name="DependencyOn" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="DependencyOff" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="DependencyBlocked" xml:space="preserve">
+    <value>父分组禁用</value>
+  </data>
+  <data name="DependencySync" xml:space="preserve">
+    <value>引用同步</value>
+  </data>
+  <data name="DependencyUnlink" xml:space="preserve">
+    <value>解除</value>
+  </data>
+  <data name="DependencyEdge" xml:space="preserve">
+    <value>从「{0}」的前置依赖中移除「{1}」。</value>
+  </data>
+  <data name="DependencyWarning" xml:space="preserve">
+    <value>此引用从「{0}」同步该依赖。从源模组解除会影响所有同步引用，也可以关闭此引用的依赖同步并仅解除此处的关联。</value>
+  </data>
+  <data name="DependencySource" xml:space="preserve">
+    <value>从源模组解除</value>
+  </data>
+  <data name="DependencyLocal" xml:space="preserve">
+    <value>关闭同步并仅解除此引用</value>
+  </data>
+  <data name="DependencyAll" xml:space="preserve">
+    <value>全部有关联</value>
+  </data>
+  <data name="DependencyActive" xml:space="preserve">
+    <value>仅活跃启用链路</value>
+  </data>
+  <data name="DependencyIssues" xml:space="preserve">
+    <value>仅循环或缺失</value>
+  </data>
+  <data name="DependencyCleanup" xml:space="preserve">
+    <value>清理失效依赖</value>
+  </data>
+  <data name="DependencyConfirm" xml:space="preserve">
+    <value>确定清理全库的 {0} 条失效依赖吗？</value>
+  </data>
+  <data name="DependencyResult" xml:space="preserve">
+    <value>已清理 {0} 条失效依赖，涉及 {1} 个模组。</value>
+  </data>
+  <data name="DependencyFocus" xml:space="preserve">
+    <value>当前聚焦：{0}</value>
+  </data>
+  <data name="DependencyLibrary" xml:space="preserve">
+    <value>查看全库</value>
+  </data>
+  <data name="DependencyMissing" xml:space="preserve">
+    <value>缺失模组</value>
+  </data>
+  <data name="DependencyCycle" xml:space="preserve">
+    <value>循环依赖</value>
+  </data>
+  <data name="DependencyLocate" xml:space="preserve">
+    <value>定位</value>
+  </data>
+  <data name="DependencySearch" xml:space="preserve">
+    <value>搜索名称或路径</value>
+  </data>
+  <data name="DependencyGeneral" xml:space="preserve">
+    <value>常规</value>
+  </data>
 </root>
