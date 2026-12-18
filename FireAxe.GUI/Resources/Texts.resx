@@ -1739,8 +1739,13 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   <data name="ProxyCustom" xml:space="preserve">
     <value>Custom HTTP proxy</value>
   </data>
+  <data name="ProxyHelpTitle" xml:space="preserve">
+    <value>How do I configure a proxy?</value>
+  </data>
   <data name="ProxyHelp" xml:space="preserve">
-    <value>System mode follows .NET proxy and bypass rules. Direct mode only disables the app proxy and may still use VPN/TUN.</value>
+    <value>System mode follows system proxy and bypass rules. Direct mode disables only the app proxy, so a VPN or TUN may still apply. Tests use the current form and do not validate your Steam API key.
+
+Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs without global proxying, prioritize a proxy rule for the FireAxeNext.exe process or steamusercontent.com, or enter a dedicated proxy inbound port in FireAxe.</value>
   </data>
   <data name="ProxyApply" xml:space="preserve">
     <value>Save and apply</value>
@@ -1771,9 +1776,6 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   </data>
   <data name="ProxyCancelled" xml:space="preserve">
     <value>Cancelled</value>
-  </data>
-  <data name="ProxyNote" xml:space="preserve">
-    <value>Tests use the unsaved form. Steam API reachability does not verify your key.</value>
   </data>
   <data name="ProxyWorkshop" xml:space="preserve">
     <value>Workshop file (64 KiB)</value>
@@ -1827,33 +1829,14 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>Preview CDN download failed ({0}). Check your network or proxy settings and reopen the view to retry.</value>
   </data>
   <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>Optional third-party workshop metadata (experimental)</value>
+    <value>Use a third-party Workshop data source</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
-    <value>What is the optional third-party workshop metadata source?</value>
+    <value>What is the third-party Workshop data source?</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
-    <value>Off by default. When enabled, a manual button appears in Workshop details to fetch display-only title, tags, description, and Steam preview image for a single public item. It sends only the selected public item ID (never Steam API keys, cookies, or your library list), never overrides manual names or covers, never downloads VPKs or triggers updates/deletions, never bypasses invalid/restricted verdicts, and never retries automatically on failure.</value>
-  </data>
-  <data name="FetchThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>Fetch display metadata (third-party)</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataFetching" xml:space="preserve">
-    <value>Fetching display metadata from optional third-party source…</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataLoaded" xml:space="preserve">
-    <value>Loaded display metadata from optional third-party source (display only; never used for downloads or updates).</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataUnavailable" xml:space="preserve">
-    <value>No public L4D2 display metadata available from third-party source; existing details kept.</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataFailed" xml:space="preserve">
-    <value>Third-party lookup failed ({0}); existing details kept.</value>
-  </data>
-  <data name="ThirdPartyWorkshopMetadataSourceNotice" xml:space="preserve">
-    <value>Showing display metadata from optional third-party source (superseded when official Steam details load).</value>
-  </data>
-  <data name="CreatorIdColon" xml:space="preserve">
-    <value>Creator ID:</value>
+    <value>FireAxe first requests Workshop mod details and updates from steamworkshopdownloader.io and falls back to the Steam API for failed or missing results. No Steam API key is required. This may be more reliable on some networks in China.
+
+Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
   </data>
 </root>

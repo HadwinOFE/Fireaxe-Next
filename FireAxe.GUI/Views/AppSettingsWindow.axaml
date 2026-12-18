@@ -327,31 +327,37 @@
 
         <!--web proxy-->
         <u:FormGroup Header="{x:Static r:Texts.WebProxy}">
-          <ComboBox u:FormItem.Label="{x:Static r:Texts.ProxyModeLabel}" SelectedIndex="{Binding Proxy.Mode, Mode=TwoWay}">
+          <ComboBox SelectedIndex="{Binding Proxy.Mode, Mode=TwoWay}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProxyModeLabel}"
+                                   HelpTitle="{x:Static r:Texts.ProxyHelpTitle}"
+                                   HelpText="{x:Static r:Texts.ProxyHelp}"/>
+            </u:FormItem.Label>
             <ComboBoxItem Content="{x:Static r:Texts.ProxySystem}"/>
             <ComboBoxItem Content="{x:Static r:Texts.ProxyDirect}"/>
             <ComboBoxItem Content="{x:Static r:Texts.ProxyCustom}"/>
           </ComboBox>
-          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ProxyHelp}"/>
-          <TextBox u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}" IsVisible="{Binding Proxy.Custom}"
-                   Text="{Binding Proxy.Address}" PlaceholderText="http://127.0.0.1:7890"/>
-          <TextBox u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}" IsVisible="{Binding Proxy.Custom}"
-                   Text="{Binding Proxy.User}"/>
-          <Grid u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}" IsVisible="{Binding Proxy.Custom}"
-                ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox PasswordChar="●" Text="{Binding Proxy.Password}" PlaceholderText="{Binding Proxy.Placeholder}"
-                     KeyDown="WebProxyPasswordTextBox_KeyDown"/>
-            <Button Grid.Column="1" Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}" Command="{Binding Proxy.ClearCommand}"/>
-          </Grid>
+          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}" IsVisible="{Binding Proxy.Custom}">
+            <TextBox Text="{Binding Proxy.Address}" PlaceholderText="http://127.0.0.1:7890"/>
+          </u:FormItem>
+          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}" IsVisible="{Binding Proxy.Custom}">
+            <TextBox Text="{Binding Proxy.User}"/>
+          </u:FormItem>
+          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}" IsVisible="{Binding Proxy.Custom}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox PasswordChar="●" Text="{Binding Proxy.Password}" PlaceholderText="{Binding Proxy.Placeholder}"
+                       KeyDown="WebProxyPasswordTextBox_KeyDown"/>
+              <Button Grid.Column="1" Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}" Command="{Binding Proxy.ClearCommand}"/>
+            </Grid>
+          </u:FormItem>
           <WrapPanel u:FormItem.NoLabel="True">
-            <Button Classes="Primary" Content="{x:Static r:Texts.ProxyApply}" Command="{Binding Proxy.ApplyCommand}" Margin="0,0,8,4"/>
-            <Button Content="{x:Static r:Texts.ProxyReset}" Command="{Binding Proxy.ResetCommand}" Margin="0,0,8,4"/>
+            <Button Classes="Primary" Content="{x:Static r:Texts.ProxyApply}" Command="{Binding Proxy.ApplyCommand}" IsVisible="{Binding Proxy.HasChanges}" Margin="0,0,8,4"/>
+            <Button Content="{x:Static r:Texts.ProxyReset}" Command="{Binding Proxy.ResetCommand}" IsVisible="{Binding Proxy.HasChanges}" Margin="0,0,8,4"/>
             <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding Proxy.TestCommand}" Margin="0,0,0,4"/>
           </WrapPanel>
           <TextBlock u:FormItem.NoLabel="True" Text="{Binding Proxy.Message}" TextWrapping="Wrap"
                      IsVisible="{Binding Proxy.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ProxyNote}"/>
-          <ItemsControl u:FormItem.NoLabel="True" ItemsSource="{Binding Proxy.Rows}">
+          <ItemsControl u:FormItem.NoLabel="True" ItemsSource="{Binding Proxy.Rows}" IsVisible="{Binding Proxy.HasTestResults}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProxyTestRow">
                 <Grid ColumnDefinitions="155,*,Auto" ColumnSpacing="8" Margin="0,4">

@@ -11,6 +11,10 @@ namespace FireAxe.ViewModels;
 public sealed class ProxyDraft : ViewModelBase
 {
     private readonly AppSettings _settings;
+    private readonly ProxyDraftState _state = new();
+    public bool HasChanges => _state.HasChanges;
+    public bool HasTestResults => _state.HasTestResults;
+
     private int _mode;
     private string _address = "";
     private string _user = "";
@@ -102,8 +106,7 @@ public sealed class ProxyDraft : ViewModelBase
     {
         var saved = _settings.Proxy;
         Mode = (int)saved.Mode;
-        // Do not echo credentials or query values from a malformed legacy URI.
-        Address = saved.Address.IndexOfAny(['@', '?', '#']) >= 0 ? "" : saved.Address;
+        Address = ProxyDraftState.DisplayAddress(saved);
         User = saved.User;
         ResetPassword();
         if (saved.Invalid) Message = saved.DecryptionFailed ? Texts.WebProxyCredentialPasswordDecryptFailed : Texts.ProxyInvalid;
@@ -118,7 +121,9 @@ public sealed class ProxyDraft : ViewModelBase
 
     private void DraftChanged()
     {
-        CancelTests();
+        _state.Update(_settings.Proxy, (ProxyMode)Mode, Address, User, Password, _clear);
+        this.RaisePropertyChanged(nameof(HasChanges));
+        InvalidateRows();
         this.RaisePropertyChanged(nameof(Placeholder));
         Message = Custom && !_clear && Password.Length == 0 && _settings.Proxy.HasPassword
             ? _settings.Proxy.DecryptionFailed ? Texts.WebProxyCredentialPasswordDecryptFailed
@@ -128,6 +133,13 @@ public sealed class ProxyDraft : ViewModelBase
 
     public void CancelTests()
     {
+        _state.CancelTests();
+        InvalidateRows();
+    }
+
+    private void InvalidateRows()
+    {
+        this.RaisePropertyChanged(nameof(HasTestResults));
         foreach (var row in Rows) row.Invalidate();
     }
 
@@ -155,6 +167,8 @@ public sealed class ProxyDraft : ViewModelBase
     {
         if (Snapshot() is not { } snapshot) return;
         using var isolated = snapshot.Open(AppSettingsExtensions.UserAgent);
+        _state.StartTests();
+        this.RaisePropertyChanged(nameof(HasTestResults));
         await Task.WhenAll(Rows.Select(row => row.RunAsync(isolated, _settings.IsCheckPrereleaseUpdateEnabled)));
     }
 

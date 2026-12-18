@@ -275,6 +275,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public bool IsAutoDownloadOnCheck => ParentSettings?.IsAutoDownloadOnCheck ?? false;
 
+    public bool UseThirdPartyWorkshopApi { get; set; } = false;
+
     public string SteamApiKey => ParentSettings?.SteamApiKey ?? "";
 
     public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => ParentSettings?.VpkAddonConflictCheckSettings ?? VpkAddonConflictCheckSettings.Default;
