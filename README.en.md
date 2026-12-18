@@ -44,7 +44,7 @@ Next asks for confirmation before opening a library saved by a newer version. If
 | Copy VPKs into the library and use File → Import | Start the app as a standard user to drag local VPKs or archives from Explorer. Extract virtual files to disk first. Elevated windows may block drops from Explorer. You can still import VPKs from the menu |
 | Download Workshop items automatically after adding them | Check first and download on demand by default, or enable automatic downloads in Settings |
 | Complete a multi-part map | Review dependencies declared by the author, reuse existing items and download only missing parts |
-| Switch setups | Toggle groups while preserving individual selections. Undo within 8 seconds from a notification or the status bar |
+| Switch setups | Toggle groups while preserving individual selections. Undo within 8 seconds from the top-right notification |
 | Manage Workshop updates | Update all, defer or ignore a version in the summary. Manage ignored updates under Tools |
 | Keep a specific version | Convert a downloaded Workshop addon to a local one in place, keeping its group and preview |
 | Investigate conflicts | Check for files with the same name across VPKs before starting the game |
@@ -58,6 +58,10 @@ Next asks for confirmation before opening a library saved by a newer version. If
 - 🧩 Review required Workshop items, reuse installed mods, and download missing map parts
 - 🔍 See the status of each Workshop item and download mod updates manually
 - 🔔 Update summary prompt: update all, later, or ignore this version
+- 🌐 Switch between direct, system and custom HTTP proxy settings without restarting. Three rows test the Steam API, previews and mod files separately
+- 🔎 Optional third-party lookup for public Workshop details when Steam API access is limited
+- 🎞️ GIF and animated WebP playback in the properties panel, with Workshop artwork preserved on local conversion
+- 🚦 Push shows synced, pending, in progress or failed and checks for recovery after an interruption
 - 🔑 Optional Steam API key for more reliable checks, stored DPAPI-encrypted
 - 🔄 Convert Workshop addons to local in place, even if the author deletes the post
 - ⚔️ VPK conflict detection before you launch the game
@@ -98,6 +102,7 @@ Download the Windows x64 `.zip` and its matching `.zip.sha256` from the [latest 
 
 - The app collects no usage telemetry and does not automatically upload logs. Logs are written to `Documents/FireAxe/Logs`. When reporting an issue, share only relevant excerpts and redact usernames, full paths, keys and proxy details.
 - Workshop features query the Steam API and Workshop pages. Preview images and mod files come from URLs supplied by Steam. App update checks use the GitHub Releases API.
+- The third-party Workshop source is off by default. When enabled, it queries only public Workshop information and receives no Steam API key or other personal data. Missing details or failed requests fall back to the official API. Mod files still download exclusively from official Steam CDNs.
 - The optional Steam API key and proxy password are encrypted for the current Windows user using DPAPI. The key is sent only in an HTTPS request header to `api.steampowered.com`. Requests carrying the key do not automatically follow redirects.
 
 ## ❓ FAQ
@@ -105,10 +110,10 @@ Download the Windows x64 `.zip` and its matching `.zip.sha256` from the [latest 
 <details>
 <summary><strong>What should I do if SmartScreen warns me or Windows asks for administrator privileges?</strong></summary>
 
-The v0.8.5 release workflow has no code signing step. If SmartScreen displays a warning, first confirm that the files came from this project's GitHub Releases. Open PowerShell in your download folder and run this command, adjusting the version number as needed.
+The v0.8.6 release workflow has no code signing step. If SmartScreen displays a warning, first confirm that the files came from this project's GitHub Releases. Open PowerShell in your download folder and run this command, adjusting the version number as needed.
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the full Hash value with the first field in the matching `.zip.sha256` file, ignoring letter case. If they differ or you are unsure of the source, do not run the app. The checksum verifies file contents only. It cannot establish publisher identity.
@@ -136,7 +141,7 @@ If the list is incomplete or reaches the lookup limit, click a Workshop ID to ch
 <details>
 <summary><strong>How do I toggle nested groups without changing individual mods?</strong></summary>
 
-Right-click the group and choose **Enable groups only** or **Disable groups only** from the recursive actions. Choose **Enable all items** or **Disable all items** to include mods. To reverse the last change, click **Undo** in the notification or status bar within 8 seconds.
+Right-click the group and choose **Enable groups only** or **Disable groups only** from the recursive actions. Choose **Enable all items** or **Disable all items** to include mods. To reverse the last change, click **Undo** in the top-right notification within 8 seconds.
 
 </details>
 
