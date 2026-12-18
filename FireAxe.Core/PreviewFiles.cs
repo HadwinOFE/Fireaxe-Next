@@ -18,6 +18,20 @@ public static class PreviewFiles
         return $"{path}|{info.LastWriteTimeUtc.Ticks}|{info.Length}|{size}";
     }
 
+    public static async Task<T> WithOriginalFallbackAsync<T>(string original, Func<Task<T>> fetch,
+        Func<string, Task<T>> decode, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            return await fetch();
+        }
+        catch (Exception) when (!token.IsCancellationRequested && File.Exists(original))
+        {
+            return await decode(original);
+        }
+    }
+
     public static bool Matches(string path, string? url)
     {
         lock (Sync)

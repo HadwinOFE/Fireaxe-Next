@@ -69,6 +69,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         {
             if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
         };
+        UpdatePushMotion();
         resultStatus.Initialize(this, explorer);
 #if DEBUG
         debugCrashSeparator.IsVisible = true;

@@ -446,7 +446,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             AddonNodeExplorerViewModel = new(root);
             root.GamePath = _appSettings.GamePath;
             WatchPlan(root);
-            _pushedPlanSignature = root.ComputeEffectivePushPlanSignature();
+            var current = root.ComputeEffectivePushPlanSignature();
+            _pushedPlanSignature = root.TryComputeInstalledGamePushPlanSignature() ?? current;
+            ReconcilePlan(current);
         }
         this.RaisePropertyChanged(nameof(AddonRoot));
     }
@@ -837,8 +839,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         this.RaisePropertyChanged(nameof(IsPushError));
     }
 
+    private AddonRoot? _watchedRoot;
+
     private void WatchPlan(AddonRoot root)
     {
+        _watchedRoot = root;
+        root.DescendantNodeCreated += OnPlanNodeChanged;
+        root.DescendantNodeDestroyed += OnPlanNodeChanged;
         _watchedCollections.Add(root.Nodes);
         foreach (var node in root.GetDescendants())
         {
@@ -851,6 +858,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private void StopWatchingPlan()
     {
+        if (_watchedRoot is { } root)
+        {
+            root.DescendantNodeCreated -= OnPlanNodeChanged;
+            root.DescendantNodeDestroyed -= OnPlanNodeChanged;
+            _watchedRoot = null;
+        }
         foreach (var node in _watchedNodes) node.PropertyChanged -= OnPlanPropertyChanged;
         foreach (var nodes in _watchedCollections) nodes.CollectionChanged -= OnPlanTreeChanged;
         _watchedCollections.Clear();
@@ -858,7 +871,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         _treeChanged = false;
     }
 
-    private void OnPlanTreeChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnPlanTreeChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnPlanNodeChanged(null);
+
+    private void OnPlanNodeChanged(AddonNode? node)
     {
         _treeChanged = true;
         QueuePlanRefresh();
@@ -867,6 +882,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private void OnPlanPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AddonNode.IsEnabled) or nameof(AddonNode.IsEnabledInHierarchy)
+            or nameof(AddonNode.Priority) or nameof(AddonNode.FullFilePath)
             or nameof(AddonNode.PriorityInHierarchy) or nameof(AddonNode.IsPendingDeletion)
             or nameof(AddonNode.Name) or nameof(AddonNode.FileSize) or nameof(VpkAddon.VpkFilePath)
             or nameof(RefAddonNode.SourceAddonId) or nameof(RefAddonNode.ActualSourceAddon))

@@ -57,11 +57,12 @@ internal static class PreviewLoader
                 }
                 catch (InvalidDataException) { /* Replace a corrupt original only after a successful decode. */ }
             }
-            token.ThrowIfCancellationRequested();
-            url ??= (await workshop.GetPublishedFileDetailsAllowCacheAsync(token))?.PreviewUrl;
-            if (url == null) throw new System.Net.Http.HttpRequestException();
-            if (url.Length == 0) return null;
-            return await RemoteAsync(root, url, original, edge, token);
+            return await PreviewFiles.WithOriginalFallbackAsync(original, async () =>
+            {
+                url ??= (await workshop.GetPublishedFileDetailsAllowCacheAsync(token))?.PreviewUrl;
+                if (string.IsNullOrWhiteSpace(url)) throw new System.Net.Http.HttpRequestException();
+                return await RemoteAsync(root, url, original, edge, token);
+            }, file => LocalAsync(root, file, edge, token), token);
         }
 
         if (actual is not VpkAddon vpk || vpk.VpkFilePath is not { } vpkPath || !File.Exists(vpkPath))

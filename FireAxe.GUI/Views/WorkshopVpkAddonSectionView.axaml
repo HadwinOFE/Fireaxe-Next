@@ -11,7 +11,7 @@
              x:Class="FireAxe.Views.WorkshopVpkAddonSectionView"
              x:DataType="vm:WorkshopVpkAddonViewModel">
   <Grid
-    RowDefinitions="Auto, Auto, Auto, Auto"
+    RowDefinitions="Auto, Auto, Auto, Auto, Auto"
     ColumnDefinitions="Auto, *">
     <!--title, buttons-->
     <StackPanel

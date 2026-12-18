@@ -89,6 +89,7 @@ public class WorkshopVpkAddon : VpkAddon
             // to a dependency repair started for the new ID.
             _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
+            AvailableUpdateTimeUpdated = null;
             PreviewSource = null;
             NotifyImageChanged();
             NotifyChanged();
@@ -139,9 +140,30 @@ public class WorkshopVpkAddon : VpkAddon
 
             if (NotifyAndSetIfChanged(ref _ignoredUpdateTimeUpdated, value))
             {
+                RefreshUpdateProblem();
                 Root.RequestSave = true;
             }
         }
+    }
+
+    public ulong? AvailableUpdateTimeUpdated
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            RefreshUpdateProblem();
+            NotifyChanged();
+        }
+    }
+
+    private void RefreshUpdateProblem()
+    {
+        if (AvailableUpdateTimeUpdated is { } version && IgnoredUpdateTimeUpdated != version)
+            SetProblem(new AddonUpdateAvailableProblem(this, version));
+        else
+            InvalidateProblem<AddonUpdateAvailableProblem>();
     }
 
     public bool IsAutoUpdateActually
@@ -191,7 +213,7 @@ public class WorkshopVpkAddon : VpkAddon
 
     public bool CanRequestUpdate() => IsValid && PublishedFileId.HasValue
         && DownloadItem is null && DownloadCheckTask is not { IsCompleted: false }
-        && Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem);
+        && (AvailableUpdateTimeUpdated.HasValue || Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem));
 
     public IDownloadItem? DownloadItem
     {
@@ -316,25 +338,6 @@ public class WorkshopVpkAddon : VpkAddon
         base.OnClearCaches();
 
         PublishedFileDetailsCache = null;
-    }
-
-    protected override void OnClearCacheFiles()
-    {
-        base.OnClearCacheFiles();
-
-        string imagePath = GetImageCacheFilePath();
-        try
-        {
-            if (File.Exists(imagePath))
-            {
-                File.Delete(imagePath);
-                File.Delete(imagePath + ".source");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Exception occurred during deleting the image cache file: {FilePath}", imagePath);
-        }
     }
 
     public class DeleteRedundantVpkFilesReport
@@ -1029,18 +1032,18 @@ public class WorkshopVpkAddon : VpkAddon
                 if (outcome.Decision is { FileMissing: true })
                 {
                     SetProblem(new AddonDownloadRequiredProblem(this));
-                    InvalidateProblem<AddonUpdateAvailableProblem>();
+                    AvailableUpdateTimeUpdated = null;
                 }
                 else
                 {
                     // Both check-only and transfer outcomes have details.
-                    SetProblem(new AddonUpdateAvailableProblem(this, pfd!.TimeUpdated));
+                    AvailableUpdateTimeUpdated = pfd!.TimeUpdated;
                     InvalidateProblem<AddonDownloadRequiredProblem>();
                 }
                 break;
             case WorkshopDownloadProblemAction.Clear:
                 InvalidateProblem<AddonDownloadRequiredProblem>();
-                InvalidateProblem<AddonUpdateAvailableProblem>();
+                AvailableUpdateTimeUpdated = null;
                 InvalidateProblem<AddonDownloadFailedProblem>();
                 // Confirmed up to date (nothing to download, or the download
                 // just landed): an ignored version that is not newer than
@@ -1102,12 +1105,8 @@ public class WorkshopVpkAddon : VpkAddon
             blockMove.Current = BlockMove();
         }
 
-        // CurrentVpkFileName was only backfilled above, after this check's
-        // OnPostCheck already snapshotted a null FileSizePath/VpkFilePath,
-        // so that pass computed no file size and skipped the VPK validity
-        // check (B3 timing regression: workshop mods showed no file size
-        // for the whole session). Re-run both now that the path is known;
-        // placed after the auto-rename so they see the final folder path.
+        // A check may discover or replace the preloaded VPK. Recheck its
+        // size and validity after auto-rename so both use the final path.
         CheckFiles();
         _ = CheckVpkValidity();
     }
@@ -1162,6 +1161,26 @@ public class WorkshopVpkAddon : VpkAddon
         save.RequestApplyTagsFromWorkshop = RequestApplyTagsFromWorkshop;
     }
 
+    private void TryLoadLocalCurrentVpkFileName()
+    {
+        if (!Root.IsDirectoryPathSet) return;
+        var directory = FullFilePath;
+        var path = Path.Join(directory, MetaInfoFileName);
+        if (!File.Exists(path)) return;
+        try
+        {
+            var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(path), s_metaInfoJsonSettings);
+            if (meta?.CurrentFile is not { } name || !WorkshopVpkMetaInfo.IsValidCurrentFileName(name)) return;
+            var target = Path.Join(directory, name);
+            if (FileSystemUtils.IsPathUnderDirectory(target, directory) && File.Exists(target))
+                _currentVpkFileName = name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            Log.Debug(ex, "Unable to preload workshop metadata at {Path}", path);
+        }
+    }
+
     protected override void OnLoadSave(AddonNodeSave save0)
     {
         base.OnLoadSave(save0);
@@ -1170,6 +1189,7 @@ public class WorkshopVpkAddon : VpkAddon
         if (save.PublishedFileId.HasValue)
         {
             PublishedFileId = save.PublishedFileId;
+            TryLoadLocalCurrentVpkFileName();
         }
         IsAutoUpdate = save.IsAutoUpdate;
         // After PublishedFileId above: changing the id clears the ignored

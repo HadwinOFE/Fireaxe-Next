@@ -310,7 +310,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         {
             HasPendingDownload = addon.CanRequestUpdate();
         }
-        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem)
+        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem, x => x.AvailableUpdateTimeUpdated)
             .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
         // NOTE: Problems is a ReadOnlyObservableCollection, whose

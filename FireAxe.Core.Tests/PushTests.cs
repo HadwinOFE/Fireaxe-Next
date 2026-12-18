@@ -67,13 +67,16 @@ public class PushTests
         link.SourceAddonId = b.Id;
         Assert.NotEqual(baseline, Signature());
         link.SourceAddonId = a.Id;
+        group.Name = "Renamed";
+        Directory.CreateDirectory(group.FullFilePath);
+        link.Name = "Alias";
         group.Priority = 5;
-        Assert.NotEqual(baseline, Signature());
+        Assert.Equal(baseline, Signature());
         link.Priority = -5;
         Assert.Equal(baseline, Signature());
         b.IsEnabled = true;
         var both = Signature();
-        b.Priority = 10;
+        b.Priority = -10;
         Assert.NotEqual(both, Signature());
         b.IsEnabled = false;
         Assert.Equal(baseline, Signature());
@@ -81,6 +84,76 @@ public class PushTests
         Assert.Equal(empty, Signature());
         File.WriteAllBytes(a.FullFilePath, new byte[4]);
         Assert.Equal(baseline, Signature());
+    }
+
+    [Fact]
+    public async Task WorkshopPlanSurvivesReloadUntilConvertedToLocal()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        string dir = Path.Join(temp.Path, "root");
+        await using (var setup = CreateRoot(dir, game))
+        {
+            using var block = setup.BlockAutoCheck();
+            var addon = AddonNode.Create<WorkshopVpkAddon>(setup);
+            addon.Name = "A";
+            addon.PublishedFileId = 1;
+            addon.IsEnabled = true;
+            Directory.CreateDirectory(addon.FullFilePath);
+            File.WriteAllText(Path.Join(addon.FullFilePath, WorkshopVpkAddon.MetaInfoFileName),
+                """{"PublishedFileId":1,"CurrentFile":"mod.vpk","TimeUpdated":1}""");
+            File.WriteAllBytes(Path.Join(addon.FullFilePath, "mod.vpk"), [1]);
+            setup.Save();
+        }
+        await using (var first = CreateRoot(dir, game))
+        {
+            using var block = first.BlockAutoCheck();
+            first.LoadFile();
+            Assert.Equal(1, (await first.PushAsync()).Result.LinkedFileCount);
+        }
+        await using var root = CreateRoot(dir, game);
+        using var hold = root.BlockAutoCheck();
+        root.LoadFile();
+        var workshop = Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes));
+        Assert.Equal(Path.Join(workshop.FullFilePath, "mod.vpk"), workshop.VpkFilePath);
+        var installed = root.TryComputeInstalledGamePushPlanSignature();
+        Assert.Equal(root.ComputeEffectivePushPlanSignature(), installed);
+        root.Check();
+        await root.CheckTask!;
+        Assert.Equal(installed, root.ComputeEffectivePushPlanSignature());
+        Assert.True((await workshop.ConvertToLocalAsync()).IsSucceeded);
+        Assert.NotEqual(installed, root.ComputeEffectivePushPlanSignature());
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+    }
+
+    [Fact]
+    public async Task InstalledPlanChecksOrderRelativePathsAndUnlistedLinks()
+    {
+        using var temp = new TempDirectory();
+        var game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var a = CreateLocalAddon(root, "A", 4, true);
+        var b = CreateLocalAddon(root, "B", 5, true);
+        b.Priority = 1;
+        var (_, signature) = await root.PushAsync();
+        Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
+        b.Priority = -1;
+        Assert.NotEqual(root.ComputeEffectivePushPlanSignature(), root.TryComputeInstalledGamePushPlanSignature());
+        b.Priority = 1;
+        var dir = GetAddonsPath(game);
+        var link = Path.Join(dir, "fireaxe_link_1.vpk");
+        File.Delete(link);
+        var relative = Path.GetRelativePath(dir, a.FullFilePath);
+        File.CreateSymbolicLink(link, OperatingSystem.IsWindows() ? relative.ToUpperInvariant() : relative);
+        Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
+        var list = GamePathUtils.GetAddonListPath(game);
+        File.WriteAllText(list, "broken {");
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+        File.WriteAllText(list, "\"AddonList\" {}");
+        Assert.Equal(string.Empty, root.TryComputeInstalledGamePushPlanSignature());
+        root.GamePath = "";
+        Assert.Null(root.TryComputeInstalledGamePushPlanSignature());
     }
 
     [Fact]

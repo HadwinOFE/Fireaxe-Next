@@ -7,6 +7,40 @@ public sealed class PreviewTests
 {
     private static readonly Uri Url = new("https://example.invalid/Cover?x=A");
 
+    [Fact]
+    public async Task OriginalSurvivesCleanupIdChangeRemoteFailureAndCancellation()
+    {
+        using var temp = new TempDirectory();
+        await using var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default,
+            DownloadService = new FakeDownloadService(), HttpClient = new HttpClient(new StubHttpMessageHandler())
+        };
+        using var block = root.BlockAutoCheck();
+        var node = AddonNode.Create<WorkshopVpkAddon>(root);
+        node.PublishedFileId = 1;
+        Directory.CreateDirectory(root.CacheDirectoryPath);
+        var file = node.GetImageCacheFilePath();
+        File.WriteAllText(file, "old");
+        PreviewFiles.RememberSource(file, Url.AbsoluteUri);
+        node.ClearCaches();
+        node.PublishedFileId = 2;
+        Assert.NotEqual(file, node.GetImageCacheFilePath());
+        node.PublishedFileId = 1;
+        Assert.Equal(PreviewFiles.Hash(Url.AbsoluteUri), File.ReadAllText(file + ".source"));
+        Assert.False(PreviewFiles.Matches(file, Url.AbsoluteUri + "new"));
+        foreach (var failure in new Exception[] { new HttpRequestException(), new InvalidDataException(), new TaskCanceledException() })
+        {
+            Assert.Equal("old", await PreviewFiles.WithOriginalFallbackAsync(file,
+                () => Task.FromException<string>(failure), path => File.ReadAllTextAsync(path), default));
+        }
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PreviewFiles.WithOriginalFallbackAsync<string>(
+            file, () => { cancel.Cancel(); return Task.FromCanceled<string>(cancel.Token); },
+            path => File.ReadAllTextAsync(path), cancel.Token));
+        Assert.True(File.Exists(file));
+    }
+
     private sealed class Routes(Func<CancellationToken, Task<HttpContent>> respond)
         : HttpMessageHandler, IProxyGenerationProvider
     {
@@ -76,6 +110,10 @@ public sealed class PreviewTests
         Assert.True(PreviewFiles.Matches(original, Url.AbsoluteUri));
         Assert.False(PreviewFiles.Matches(original, Url.AbsoluteUri.ToLowerInvariant()));
         Assert.False(PreviewFiles.Matches(original, ""));
+        var fallback = await PreviewFiles.WithOriginalFallbackAsync(original,
+            () => throw new HttpRequestException(), path => Task.FromResult(WindowsThumbnail.Decode(path, edge)), default);
+        Assert.Equal(image.Pixels, fallback.Pixels);
+        Assert.True(PreviewFiles.Matches(original, Url.AbsoluteUri));
         Assert.Empty(Directory.GetFiles(dir.Path, "*.tmp"));
     }
 

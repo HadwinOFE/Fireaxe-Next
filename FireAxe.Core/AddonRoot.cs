@@ -935,20 +935,66 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
+    // null means no game configured. An empty signature marks an inconsistent installation.
+    public string? TryComputeInstalledGamePushPlanSignature()
+    {
+        var game = GamePath;
+        if (!GamePathUtils.CheckValidity(game)) return null;
+        try
+        {
+            var directory = GamePathUtils.GetAddonsPath(game);
+            var links = new Dictionary<string, string>(OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+            {
+                var name = Path.GetFileName(path);
+                if (!PushRecovery.IsManaged(name)) continue;
+                if (new FileInfo(path).LinkTarget is not { } target) return string.Empty;
+                var full = Path.GetFullPath(target, directory);
+                if (!File.Exists(full)) return string.Empty;
+                links.Add(name, full);
+            }
+
+            var targets = new List<string>();
+            if (PushRecovery.ReadRegular(GamePathUtils.GetAddonListPath(game)) is { } bytes)
+            {
+                using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true);
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(reader.ReadToEnd()));
+                var list = KVSerializer.Create(KVSerializationFormat.KeyValues1Text).Deserialize(stream).Root;
+                foreach (var (name, value) in list)
+                {
+                    if (!PushRecovery.IsManaged(name)) continue;
+                    if (!links.Remove(name, out var target)) return string.Empty;
+                    if ((string)value == "1") targets.Add(target);
+                    else if ((string)value != "0") return string.Empty;
+                }
+            }
+            return links.Count == 0 ? TargetSignature(game, targets) : string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Unable to read installed push plan at {GamePath}", game);
+            return string.Empty;
+        }
+    }
+
     public string ComputeEffectivePushPlanSignature() => PlanSignature(GamePath, EffectivePushPlan());
 
     private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
+        => TargetSignature(gamePath, plan.OrderByDescending(item => item.Priority).Select(item => item.Target));
+
+    private static string TargetSignature(string gamePath, IEnumerable<string> targets)
     {
-        // Preserve traversal order (including priority ties) and delimit paths unambiguously.
+        static string Normalize(string path)
+        {
+            var full = FileSystemUtils.GetFullAndNormalizedPath(path);
+            return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+        }
+
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
-        writer.Write(gamePath);
-        foreach (var item in plan)
-        {
-            writer.Write(item.Name);
-            writer.Write(item.Target);
-            writer.Write(item.Priority);
-        }
+        writer.Write(GamePathUtils.CheckValidity(gamePath) ? Normalize(gamePath) : gamePath);
+        foreach (var target in targets) writer.Write(Normalize(target));
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             bytes.GetBuffer().AsSpan(0, (int)bytes.Length)));
     }
