@@ -60,6 +60,17 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+    <Border Classes="ActionGroup" IsVisible="{Binding HasVpkAddons}">
+      <StackPanel>
+        <Button Classes="GroupedAction top" Tag="{StaticResource icon_conflict}"
+                Content="{x:Static r:Texts.ConflictIgnoreAddon}" IsEnabled="{Binding CanIgnoreConflictCheck}"
+                Command="{Binding IgnoreConflictCheck}"/>
+        <Border Classes="ActionDivider"/>
+        <Button Classes="GroupedAction bottom" Tag="{StaticResource icon_checkmark}"
+                Content="{x:Static r:Texts.ConflictIgnoreRestore}" IsEnabled="{Binding CanRestoreConflictCheck}"
+                Command="{Binding RestoreConflictCheck}"/>
+      </StackPanel>
+    </Border>
     <Border Classes="ActionGroup">
       <StackPanel>
         <Button Classes="GroupedAction top" Tag="{StaticResource icon_folder}"

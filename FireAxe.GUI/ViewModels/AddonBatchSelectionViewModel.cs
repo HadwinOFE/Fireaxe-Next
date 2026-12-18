@@ -40,6 +40,9 @@ public sealed class AddonBatchSelectionViewModel : ViewModelBase, IDisposable
     public int EnabledCount { get; private set; }
     public long KnownBytes { get; private set; }
     public bool HasGroups => GroupCount > 0;
+    public bool CanIgnoreConflictCheck => _observed.Any(n => n is VpkAddon { IsConflictCheckIgnored: false });
+    public bool CanRestoreConflictCheck => _observed.Any(n => n is VpkAddon { IsConflictCheckIgnored: true });
+    public bool HasVpkAddons => CanIgnoreConflictCheck || CanRestoreConflictCheck;
     public string Title => string.Format(Texts.BatchPanelTitle, _observed.Length);
     public string Composition => string.Format(Texts.BatchPanelComposition, WorkshopCount, LocalCount, GroupCount, ReferenceCount);
     public string Summary => string.Format(Texts.BatchPanelSummary, EnabledCount, _observed.Length - EnabledCount,
@@ -54,6 +57,7 @@ public sealed class AddonBatchSelectionViewModel : ViewModelBase, IDisposable
     private void NodeChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName is nameof(AddonNode.IsEnabled) or nameof(AddonNode.FileSize)
+            or nameof(VpkAddon.IsConflictCheckIgnored)
             or nameof(AddonNode.Name) or nameof(AddonNode.TagsInHierarchy) or nameof(AddonNode.IsPendingDeletion))
             _changes.OnNext(true);
     }
@@ -80,6 +84,16 @@ public sealed class AddonBatchSelectionViewModel : ViewModelBase, IDisposable
                 return new TagCoverage(group.Key, shared, () => SetTag(group.Key, !shared));
             }).ToArray();
         this.RaisePropertyChanged(string.Empty);
+    }
+
+    public void IgnoreConflictCheck() => SetConflictCheckIgnored(true);
+    public void RestoreConflictCheck() => SetConflictCheckIgnored(false);
+
+    private void SetConflictCheckIgnored(bool ignored)
+    {
+        foreach (var addon in Selection().OfType<VpkAddon>())
+            if (addon.IsConflictCheckIgnored != ignored)
+                addon.IsConflictCheckIgnored = ignored;
     }
 
     public void ApplyPriority()

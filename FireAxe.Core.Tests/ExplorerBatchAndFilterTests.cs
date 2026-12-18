@@ -126,11 +126,19 @@ public sealed class ExplorerBatchAndFilterTests
         Assert.True(list.Bounds.Y > view.FindControl<DockPanel>("listToolbar")!.Bounds.Bottom);
         var buttons = panel.GetVisualDescendants().OfType<Button>().Where(b => b.IsVisible).ToArray();
         Assert.True(buttons.Length >= 10);
+        Assert.Contains(buttons, b => b.Content as string == Gui::FireAxe.Resources.Texts.ConflictIgnoreAddon && b.Bounds.Width > 0);
+        Assert.Contains(buttons, b => b.Content as string == Gui::FireAxe.Resources.Texts.ConflictIgnoreRestore && b.Bounds.Width > 0);
         foreach (var button in buttons)
         {
             var start = button.TranslatePoint(default, panel);
             Assert.NotNull(start);
+            Assert.True(start.Value.X >= 0);
             Assert.InRange(start.Value.X + button.Bounds.Width, 0, panel.Bounds.Width);
+            foreach (var label in button.GetVisualDescendants().OfType<TextBlock>())
+            {
+                Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.True(label.TextLayout.Width <= label.Bounds.Width + 1, label.Text);
+            }
         }
         view.DataContext = null;
         host.Content = null;
@@ -217,7 +225,36 @@ public sealed class ExplorerBatchAndFilterTests
         batch.AddTag();
         Assert.Contains("new", root.CustomTags);
         Assert.All(explorer.SelectedNodes, n => Assert.True(n.ContainsTag("new")));
+        var child = AddonNode.Create<LocalVpkAddon>(root, group);
+        var source = AddonNode.Create<WorkshopVpkAddon>(root);
+        var reference = Assert.IsType<RefAddonNode>(Assert.Single(RefAddonNode.CreateBasedOn([source], null)));
+        explorer.SelectNodes([local, workshop, group, reference]);
+        WaitFor(() => batch.ReferenceCount == 1 && batch.HasVpkAddons);
+        Assert.True(batch.CanIgnoreConflictCheck);
+        Assert.False(batch.CanRestoreConflictCheck);
+        batch.IgnoreConflictCheck();
+        Assert.True(local.IsConflictCheckIgnored);
+        Assert.True(workshop.IsConflictCheckIgnored);
+        Assert.False(child.IsConflictCheckIgnored);
+        Assert.False(source.IsConflictCheckIgnored);
+        Assert.Same(source, reference.ActualSourceAddon);
+        Assert.False(batch.CanIgnoreConflictCheck);
+        Assert.True(batch.CanRestoreConflictCheck);
+        CheckLayout(explorer);
+        child.IsConflictCheckIgnored = source.IsConflictCheckIgnored = true;
+        batch.RestoreConflictCheck();
+        Assert.False(local.IsConflictCheckIgnored);
+        Assert.False(workshop.IsConflictCheckIgnored);
+        Assert.True(child.IsConflictCheckIgnored);
+        Assert.True(source.IsConflictCheckIgnored);
+        explorer.SelectNodes([group, reference]);
+        batch.RestoreConflictCheck();
+        WaitFor(() => !batch.HasVpkAddons);
+        Assert.True(child.IsConflictCheckIgnored);
+        Assert.True(source.IsConflictCheckIgnored);
+
         explorer.SelectNodes([local, group]);
+        WaitFor(() => batch.LocalCount == 1);
         batch.Increase();
         Assert.Equal(-3, workshop.Priority);
         local.DestroyAsync().GetAwaiter().GetResult();
