@@ -42,6 +42,47 @@
     <Style Selector="Button.HeaderButton:pointerover > StackPanel > PathIcon, Button.HeaderButton:pressed > StackPanel > PathIcon, Button.HeaderButton:flyout-open > StackPanel > PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
+    <Style Selector="Button.Primary.push-dirty /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-dirty:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button_hover}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-dirty:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_warning_button_active}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button_hover}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_danger_button_active}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_pushing_button}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_pushing_button}"/>
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <Style Selector="Button.Primary.push-pushing:disabled">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="PathIcon#pushSpinner.motion-on">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="RotateTransform.Angle" Value="360"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Window.Styles>
 
   <LayoutTransformControl Name="shell">
@@ -310,12 +351,20 @@
         <Button
           DockPanel.Dock="Right"
           Classes="Primary"
+          Classes.push-dirty="{Binding IsPushDirty}"
+          Classes.push-error="{Binding IsPushError}"
+          Classes.push-pushing="{Binding IsPushing}"
+          IsEnabled="{Binding !IsPushing}"
           Command="{Binding PushCommand}"
           ToolTip.Tip="{x:Static r:Texts.PushTip}"
           VerticalAlignment="Center"
           Padding="16,6">
           <StackPanel Orientation="Horizontal">
-            <PathIcon Data="{StaticResource icon_arrow_up_circle}" Foreground="{DynamicResource color_text_on_accent}"/>
+            <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
+                      Foreground="{DynamicResource color_text_on_accent}"/>
+            <PathIcon Name="pushSpinner" IsVisible="{Binding IsPushing}" RenderTransform="rotate(0deg)"
+                      Data="M 12,1 A 11,11 0 1 1 1,12 L 4,12 A 8,8 0 1 0 12,4 Z"
+                      Foreground="{DynamicResource color_text_on_accent}"/>
             <Control Width="6"/>
             <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
           </StackPanel>

@@ -10,8 +10,8 @@ public class WindowLayoutTests
     public void TinyLegacyDimensionsRespectMinimumAndLeaveFrameInsideWorkArea()
     {
         var layout = WindowLayout.Restore(new(1919, 1079, -1, 0), Primary, 16, 39);
-        Assert.Equal(WindowLayout.MinimumWidth, layout.Width);
-        Assert.Equal(WindowLayout.MinimumHeight, layout.Height);
+        Assert.Equal(900, layout.Width);
+        Assert.Equal(560, layout.Height);
         Assert.Equal(1920, layout.X + layout.Width + 16);
         Assert.Equal(1080, layout.Y + layout.Height + 39);
     }
@@ -60,12 +60,11 @@ public class WindowLayoutTests
     }
 
     [Fact]
-    public void SmallDesktopLowersMinimumAndUsesCompactLayout()
+    public void SmallDesktopLowersMinimum()
     {
         var layout = WindowLayout.Restore(default, new(0, 0, 1280, 900, 2), 16, 39);
         Assert.Equal((624d, 411d), (layout.Width, layout.Height));
         Assert.Equal((layout.Width, layout.Height), (layout.MinWidth, layout.MinHeight));
-        Assert.True(new ExplorerLayout(false, true).Resize(layout.Width - 24).Compact);
     }
 
     [Fact]
@@ -78,29 +77,15 @@ public class WindowLayoutTests
         Assert.Equal(normal, WindowLayout.Remember(normal, new(0, 0, 0, 0), normal: true));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void TemporaryDetailsBelowListNeverChangesWidePreference(bool preferDetails)
-    {
-        var start = new ExplorerLayout(false, preferDetails);
-        var narrow = start.Resize(ExplorerLayout.SplitWidth - 1);
-        Assert.Equal(DetailsPlacement.Hidden, narrow.Placement);
-        var open = narrow.Toggle().Resize(680);
-        Assert.Equal(DetailsPlacement.Below, open.Placement);
-        Assert.Equal(DetailsPlacement.Hidden, open.Toggle().Placement);
-        Assert.Equal(start, open.Resize(ExplorerLayout.SplitWidth));
-        Assert.Equal(DetailsPlacement.Hidden, open.Resize(1200).Resize(680).Placement);
-    }
-
     [Fact]
-    public void WideTogglePersistsAcrossAutoCollapseAndToolbarUsesActualListWidth()
+    public void SplitAndToolbarRespectActualAvailableWidth()
     {
-        var layout = new ExplorerLayout(false, true).Toggle().Resize(680).Resize(1100);
-        Assert.Equal(DetailsPlacement.Hidden, layout.Placement);
-        Assert.Equal(DetailsPlacement.Side, layout.Toggle().Placement);
-        Assert.True(ExplorerLayout.UseMore(1100, ExplorerLayout.ToolbarWidth - 1));
-        Assert.True(ExplorerLayout.UseMore(900, 900));
-        Assert.False(ExplorerLayout.UseMore(1100, ExplorerLayout.ToolbarWidth));
+        Assert.Equal(520, ExplorerLayout.ListMinimum);
+        Assert.Equal(320, ExplorerLayout.DetailsMaximum(844));
+        Assert.Equal(320, ExplorerLayout.DetailsMaximum(640));
+        Assert.Equal(376, ExplorerLayout.DetailsMaximum(900));
+        Assert.Equal(600, ExplorerLayout.FilterOverlayWidth);
+        Assert.True(ExplorerLayout.UseMore(703));
+        Assert.False(ExplorerLayout.UseMore(704));
     }
 }

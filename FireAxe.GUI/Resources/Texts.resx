@@ -1488,25 +1488,6 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>Partial push. Linked {0} file(s) ({1}). Skipped {2} item(s).
 {3}</value>
   </data>
-  <data name="PushCleared" xml:space="preserve">
-    <value>All mods are off. FireAxe links cleared.</value>
-  </data>
-  <data name="PushNotReady" xml:space="preserve">
-    <value>None of the {0} enabled mods are ready. Push skipped. Existing links and addonlist.txt were preserved.
-{1}</value>
-  </data>
-  <data name="PushSkipMissingFile" xml:space="preserve">
-    <value>VPK missing or inaccessible.</value>
-  </data>
-  <data name="PushSkipUnresolvedReference" xml:space="preserve">
-    <value>The reference has no available VPK source.</value>
-  </data>
-  <data name="PushSkipPendingDeletion" xml:space="preserve">
-    <value>The mod or its source is pending deletion.</value>
-  </data>
-  <data name="PushSkipNoCurrentVpk" xml:space="preserve">
-    <value>No current VPK. Check the download.</value>
-  </data>
   <data name="PushRecoveryPaused" xml:space="preserve">
     <value>Push paused. The last push could not be verified or safely recovered. Check addonlist.txt, addons and the log before starting the game. Keep temporary files and this recovery journal:
 {0}</value>

@@ -18,7 +18,7 @@
   
   <Grid
     Name="rootGrid"
-    RowDefinitions="Auto, Auto, *, 0"
+    RowDefinitions="Auto, Auto, *"
     ColumnDefinitions="*, Auto, 400">
     <Grid
       RowDefinitions="Auto"
@@ -76,8 +76,6 @@
           Text="{x:Static r:Texts.SearchingMessage}"
           VerticalAlignment="Center"
           Margin="5"/>
-        <ToggleButton Name="detailsToggle" Content="{x:Static r:Texts.Details}"
-                      VerticalAlignment="Center" Margin="5,0,0,0"/>
       </StackPanel>
     </Grid>
 
@@ -275,15 +273,26 @@
           </ScrollViewer>
         </DockPanel>
         </Border>
+        <Panel Name="filterLayer">
+        <DockPanel Name="listDock">
         <!--search options-->
         <Border
           DockPanel.Dock="Left"
           Name="searchOptionsControl"
-          Background="{DynamicResource color_surface_2}"
-          BorderBrush="{DynamicResource color_border}"
-          BorderThickness="0,0,1,0"
+          HorizontalAlignment="Left"
+          IsVisible="False"
           v:Motion.FadeOnShow="True"
-          IsVisible="False">
+          Background="{DynamicResource color_surface_2}"
+          BorderBrush="{DynamicResource color_border}">
+          <Border.Styles>
+            <Style Selector="Border#searchOptionsControl">
+              <Setter Property="BorderThickness" Value="0,0,1,0"/>
+            </Style>
+            <Style Selector="Border#searchOptionsControl.overlay">
+              <Setter Property="BoxShadow" Value="{StaticResource boxshadow_lg}"/>
+              <Setter Property="BorderThickness" Value="1"/>
+            </Style>
+          </Border.Styles>
           <ScrollViewer
             Width="250"
             HorizontalScrollBarVisibility="Disabled">
@@ -568,6 +577,8 @@
                 Fill="{DynamicResource color_accent_subtle}"
                 Opacity="0.6"/>
             </Canvas>
+        </Panel>
+        </DockPanel>
         </Panel>
       </DockPanel>
 

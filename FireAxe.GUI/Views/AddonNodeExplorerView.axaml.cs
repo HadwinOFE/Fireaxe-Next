@@ -201,51 +201,58 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             ArrangeDetails();
             ArrangeToolbar(listToolbar.Bounds.Width);
         };
-        detailsToggle.Click += (_, _) =>
-        {
-            ViewModel?.ToggleDetails();
-            ArrangeDetails();
-        };
         listToolbar.SizeChanged += (_, e) => ArrangeToolbar(e.NewSize.Width);
         nodesContainerBorder.SizeChanged += (_, e) =>
+        {
+            ArrangeFilter(e.NewSize.Width);
             movingScroll.MaxHeight = Math.Clamp(e.NewSize.Height / 3, 36, 150);
+        };
 
         this.RegisterViewModelConnection(ConnectViewModel); 
 
         searchOptionsButton.Click += (sender, e) =>
         {
             searchOptionsControl.IsVisible = !searchOptionsControl.IsVisible;
+            ArrangeFilter(nodesContainerBorder.Bounds.Width);
         };
     }
 
+    private double _detailsWidth = 400;
+
     private void ArrangeDetails()
     {
-        ViewModel?.ResizeExplorer(Bounds.Width);
-        var placement = IsAddonNodeViewEnabled
-            ? (ViewModel?.Layout ?? new ExplorerLayout(false, true).Resize(Bounds.Width)).Placement
-            : DetailsPlacement.Hidden;
-        var side = placement == DetailsPlacement.Side;
-        var below = placement == DetailsPlacement.Below;
-        detailsToggle.IsVisible = IsAddonNodeViewEnabled;
-        detailsToggle.IsChecked = placement != DetailsPlacement.Hidden;
-        detailsPane.IsVisible = placement != DetailsPlacement.Hidden;
-        detailsSplitter.IsVisible = side;
-
-        // Clamp the actual column without discarding the user's dragged Width.
+        var side = IsAddonNodeViewEnabled;
         var column = rootGrid.ColumnDefinitions[AddonNodeViewColumnIndex];
+        if (column.Width.Value > 0 && column.Width.Value != Math.Min(_detailsWidth, column.MaxWidth))
+            _detailsWidth = column.Width.Value;
+
+        detailsPane.IsVisible = detailsSplitter.IsVisible = side;
         rootGrid.ColumnDefinitions[0].MinWidth = side ? ExplorerLayout.ListMinimum : 0;
         column.MinWidth = side ? ExplorerLayout.DetailsMinimum : 0;
-        column.MaxWidth = side ? Bounds.Width - ExplorerLayout.ListMinimum - ExplorerLayout.SplitterWidth : 0;
-        rootGrid.RowDefinitions[3].Height = below ? new GridLength(0.85, GridUnitType.Star) : new GridLength(0);
-        Grid.SetRow(detailsPane, below ? 3 : 0);
-        Grid.SetColumn(detailsPane, below ? 0 : 2);
-        Grid.SetRowSpan(detailsPane, below ? 1 : 3);
-        detailsPane.Margin = below ? new Thickness(0, 6, 0, 0) : default;
+        column.MaxWidth = side ? ExplorerLayout.DetailsMaximum(Bounds.Width) : 0;
+        column.Width = new GridLength(Math.Clamp(_detailsWidth, column.MinWidth, column.MaxWidth));
+    }
+
+    private void ArrangeFilter(double width)
+    {
+        bool overlay = searchOptionsControl.IsVisible && width < ExplorerLayout.FilterOverlayWidth;
+        if (overlay == (searchOptionsControl.Parent == filterLayer)) return;
+        searchOptionsControl.Classes.Set("overlay", overlay);
+        if (overlay)
+        {
+            listDock.Children.Remove(searchOptionsControl);
+            filterLayer.Children.Add(searchOptionsControl);
+        }
+        else
+        {
+            filterLayer.Children.Remove(searchOptionsControl);
+            listDock.Children.Insert(0, searchOptionsControl);
+        }
     }
 
     private void ArrangeToolbar(double width)
     {
-        bool compact = ExplorerLayout.UseMore(Bounds.Width, width);
+        bool compact = ExplorerLayout.UseMore(width);
         searchTextBox.Width = compact ? 220 : Math.Clamp(160 + width - ExplorerLayout.ToolbarWidth, 160, 220);
         if (moreButton.IsVisible == compact || moreButton.Flyout is not Flyout flyout) return;
 

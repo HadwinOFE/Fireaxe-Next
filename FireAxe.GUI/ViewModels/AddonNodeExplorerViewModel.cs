@@ -113,7 +113,6 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private bool _isSearchFlatten = false;
     private bool _isSearchRegex = false;
     private bool _isFilterEnabled = false;
-    private readonly AppSettings? _layoutSettings;
     private bool _showGuidedEmptyState = false;
     private bool _isCurrentNodesEmpty = true;
     private IEnumerable<string>? _existingTags = null;
@@ -197,8 +196,6 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             }).GetValueOrDefault(200))
             .ToProperty(this, nameof(TileViewSize));
         var appSettings = (Application.Current as App)?.Services.GetService<AppSettings>();
-        _layoutSettings = appSettings;
-        Layout = new ExplorerLayout(false, appSettings?.ShowAddonDetails ?? true);
         _isTileVirtualizationEnabled = (appSettings?.WhenAnyValueUnsafe(x => x.IsTileVirtualizationEnabled)
                 ?? Observable.Return(true))
             .ToProperty(this, nameof(IsTileVirtualizationEnabled));
@@ -444,17 +441,6 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private void OnCurrentNodesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         UpdateEmptyStateProperties();
-    }
-
-    internal ExplorerLayout Layout { get; private set; }
-
-    internal void ResizeExplorer(double width) => Layout = Layout.Resize(width);
-
-    internal void ToggleDetails()
-    {
-        Layout = Layout.Toggle();
-        if (!Layout.Compact && _layoutSettings is not null)
-            _layoutSettings.ShowAddonDetails = Layout.PreferDetails;
     }
 
     public bool ShowGuidedEmptyState

@@ -18,7 +18,7 @@ using System.Reactive.Disposables.Fluent;
 
 namespace FireAxe.Views;
 
-public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
+public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IMotionAware
 {
     internal void RestoreAndActivate()
     {
@@ -52,9 +52,23 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     [DllImport("user32.dll")]
     private static extern bool FlashWindowEx(ref FlashInfo info);
 
+    public void OnMotionSettingChanged(bool enabled) => UpdatePushMotion();
+
+    private void UpdatePushMotion() => pushSpinner.Classes.Set("motion-on",
+        Motion.IsEnabled && pushSpinner.IsVisible && IsVisible && WindowState != WindowState.Minimized);
+
     public MainWindow()
     {
         InitializeComponent();
+        Motion.TrackMotionAware(this);
+        pushSpinner.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) UpdatePushMotion();
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
+        };
         resultStatus.Initialize(this, explorer);
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
@@ -82,7 +96,6 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         Closed += (_, _) => Screens.Changed -= OnScreensChanged;
         SizeChanged += (_, e) =>
         {
-            brand.IsVisible = e.NewSize.Width >= WindowLayout.HeaderWidth;
             // Only scale the compact UI when even the minimum cannot fit this desktop.
             var scale = Math.Min(e.NewSize.Width / WindowLayout.MinimumWidth, e.NewSize.Height / WindowLayout.MinimumHeight);
             shell.LayoutTransform = scale is > 0 and < 1 ? new ScaleTransform(scale, scale) : null;
@@ -213,28 +226,28 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         viewModel.ShowPushSuccessInteraction.RegisterHandler(async (context) =>
         {
             var result = context.Input;
-            static string PushText(string key) => Texts.ResourceManager.GetString(key, Texts.Culture)!;
-            if (result.Status == AddonRoot.PushStatus.Cleared)
-            {
-                resultStatus.Enqueue(PushText("PushCleared"));
-            }
-            else if (!result.HasFailures)
+            if (!result.HasFailures)
             {
                 resultStatus.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else
             {
                 var lines = new System.Collections.Generic.List<string>();
-                foreach (var item in result.FailedItems)
+                int limit = Math.Min(10, result.FailedItems.Count);
+                for (int i = 0; i < limit; i++)
                 {
-                    string reason = item.Reason == AddonRoot.PushFailureReason.LinkError
-                        ? item.ErrorMessage : PushText("PushSkip" + item.Reason);
-                    lines.Add($"• {item.AddonName}: {reason}");
+                    var item = result.FailedItems[i];
+                    lines.Add($"• {item.AddonName}: {item.ErrorMessage}");
                 }
-                string message = result.Status == AddonRoot.PushStatus.NotReady
-                    ? PushText("PushNotReady").FormatNoThrow(result.FailedItems.Count, string.Join('\n', lines))
-                    : Texts.PushPartialFailureMessage.FormatNoThrow(result.LinkedFileCount,
-                        Utils.GetReadableBytes(result.TotalFileSize), result.FailedItems.Count, string.Join('\n', lines));
+                if (result.FailedItems.Count > limit)
+                {
+                    lines.Add($"… ({result.FailedItems.Count})");
+                }
+                string message = Texts.PushPartialFailureMessage.FormatNoThrow(
+                    result.LinkedFileCount,
+                    Utils.GetReadableBytes(result.TotalFileSize),
+                    result.FailedItems.Count,
+                    string.Join('\n', lines));
                 await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
             }
             context.SetOutput(Unit.Default);
