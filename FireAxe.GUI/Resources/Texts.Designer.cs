@@ -4489,5 +4489,40 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string QuickFilterEnabled => ResourceManager.GetString("QuickFilterEnabled", resourceCulture);
+        public static string QuickFilterDisabled => ResourceManager.GetString("QuickFilterDisabled", resourceCulture);
+        public static string QuickFilterAll => ResourceManager.GetString("QuickFilterAll", resourceCulture);
+        public static string QuickFilterProblems => ResourceManager.GetString("QuickFilterProblems", resourceCulture);
+        public static string QuickFilterUpdates => ResourceManager.GetString("QuickFilterUpdates", resourceCulture);
+        public static string QuickFilterConflicts => ResourceManager.GetString("QuickFilterConflicts", resourceCulture);
+        public static string QuickFilterWorkshop => ResourceManager.GetString("QuickFilterWorkshop", resourceCulture);
+        public static string QuickFilterLocal => ResourceManager.GetString("QuickFilterLocal", resourceCulture);
+        public static string QuickFilterGroup => ResourceManager.GetString("QuickFilterGroup", resourceCulture);
+        public static string QuickFilterReference => ResourceManager.GetString("QuickFilterReference", resourceCulture);
+        public static string QuickFilterState => ResourceManager.GetString("QuickFilterState", resourceCulture);
+        public static string QuickFilterKind => ResourceManager.GetString("QuickFilterKind", resourceCulture);
+        public static string QuickFilterMatches => ResourceManager.GetString("QuickFilterMatches", resourceCulture);
+        public static string QuickFilterTotal => ResourceManager.GetString("QuickFilterTotal", resourceCulture);
+        public static string QuickFilterReset => ResourceManager.GetString("QuickFilterReset", resourceCulture);
+        public static string BatchPanelTitle => ResourceManager.GetString("BatchPanelTitle", resourceCulture);
+        public static string BatchPanelComposition => ResourceManager.GetString("BatchPanelComposition", resourceCulture);
+        public static string BatchPanelSummary => ResourceManager.GetString("BatchPanelSummary", resourceCulture);
+        public static string BatchPanelRemove => ResourceManager.GetString("BatchPanelRemove", resourceCulture);
+        public static string BatchPanelComplete => ResourceManager.GetString("BatchPanelComplete", resourceCulture);
+        public static string BatchPanelState => ResourceManager.GetString("BatchPanelState", resourceCulture);
+        public static string BatchPanelEnable => ResourceManager.GetString("BatchPanelEnable", resourceCulture);
+        public static string BatchPanelDisable => ResourceManager.GetString("BatchPanelDisable", resourceCulture);
+        public static string BatchPanelGroupsOn => ResourceManager.GetString("BatchPanelGroupsOn", resourceCulture);
+        public static string BatchPanelGroupsOff => ResourceManager.GetString("BatchPanelGroupsOff", resourceCulture);
+        public static string BatchPanelPriority => ResourceManager.GetString("BatchPanelPriority", resourceCulture);
+        public static string BatchPanelApply => ResourceManager.GetString("BatchPanelApply", resourceCulture);
+        public static string BatchPanelTags => ResourceManager.GetString("BatchPanelTags", resourceCulture);
+        public static string BatchPanelAdd => ResourceManager.GetString("BatchPanelAdd", resourceCulture);
+        public static string BatchPanelMove => ResourceManager.GetString("BatchPanelMove", resourceCulture);
+        public static string BatchPanelReference => ResourceManager.GetString("BatchPanelReference", resourceCulture);
+        public static string BatchPanelConvert => ResourceManager.GetString("BatchPanelConvert", resourceCulture);
+        public static string BatchPanelRecycle => ResourceManager.GetString("BatchPanelRecycle", resourceCulture);
+        public static string BatchPanelDelete => ResourceManager.GetString("BatchPanelDelete", resourceCulture);
+
     }
 }

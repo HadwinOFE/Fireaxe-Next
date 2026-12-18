@@ -88,7 +88,6 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _hasSelection;
     private readonly ObservableAsPropertyHelper<bool> _isSingleSelection;
     private readonly ObservableAsPropertyHelper<bool> _isMultipleSelection;
-    private readonly ObservableAsPropertyHelper<string?> _selectionNames;
 
     private readonly ObservableValidRefCollection<AddonNode> _movingNodes = new();
     private readonly ReadOnlyObservableCollection<MovingNodeViewModel> _movingNodeViewModels;
@@ -163,16 +162,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         _isMultipleSelection = this.WhenAnyValue(x => x.SelectedNodes.Count)
             .Select(count => count > 1)
             .ToProperty(this, nameof(IsMultipleSelection));
-        _selectionNames = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
-            .Select(_ =>
-            {
-                if (_selectedNodes.Count == 0)
-                {
-                    return null;
-                }
-                return string.Join(", ", _selectedNodes.Select(node => node.Name));
-            })
-            .ToProperty(this, nameof(SelectionNames));
+        Batch = new AddonBatchSelectionViewModel(this).DisposeWith(_disposables);
 
         _movingNodes.DisposeWith(_disposables);
         _movingNodes.ToObservableChangeSet<ObservableValidRefCollection<AddonNode>, AddonNode>()
@@ -282,12 +272,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         var hasSelectedWorkshopVpkAddon = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
             .Select(_ => SelectedNodes.SelectMany(addon => addon.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>().Any());
+        var canConvert = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
+            .Select(_ => SelectedNodes.SelectMany(node => node.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>()
+                .Any(node => node.IsValid && !node.IsPendingDeletion && node.DownloadItem is null
+                    && node.DownloadCheckTask is not { IsCompleted: false }));
         var hasSelectedUpdateableAddon = hasSelectedWorkshopVpkAddon;
         SetAutoUpdateStrategyToDefaultRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(null), hasSelectedUpdateableAddon);
         SetAutoUpdateStrategyToEnabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(true), hasSelectedUpdateableAddon);
         SetAutoUpdateStrategyToDisabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(false), hasSelectedUpdateableAddon);
         OpenWorkshopPageCommand = ReactiveCommand.Create(OpenSelectionWorkshopPage, hasSelectedWorkshopVpkAddon);
-        ConvertSelectionToLocalAddonsCommand = ReactiveCommand.CreateFromTask(ConvertSelectionToLocalAddonsAsync, hasSelectedWorkshopVpkAddon);
+        ConvertSelectionToLocalAddonsCommand = ReactiveCommand.CreateFromTask(ConvertSelectionToLocalAddonsAsync, canConvert);
 
         // Ensure the validity of the current group.
         this.WhenAnyValue(x => x.CurrentGroup!.IsValid)
@@ -462,6 +456,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         _searchText.Length > 0
         || _lastAppliedSearchText.Length > 0
         || _isFilterEnabled
+        || _searchOptions.HasFilters
         || _searchOptions.Tags is not null;
 
     public bool IsGuidedEmptyGroupVisible =>
@@ -484,6 +479,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.RaisePropertyChanged(nameof(IsGuidedEmptyGroupVisible));
         this.RaisePropertyChanged(nameof(IsSimpleEmptyGroupVisible));
         this.RaisePropertyChanged(nameof(IsEmptySearchResultVisible));
+        this.RaisePropertyChanged(nameof(HasActiveFilters));
+        this.RaisePropertyChanged(nameof(ResultCount));
     }
 
     public AddonNodeSortMethod SortMethod
@@ -510,7 +507,103 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public bool IsMultipleSelection => _isMultipleSelection.Value;
 
-    public string? SelectionNames => _selectionNames.Value;
+    public AddonBatchSelectionViewModel Batch { get; }
+
+    private int _total;
+    public bool HasActiveFilters => HasActiveOrAppliedSearchOrFilter;
+    public string ResultCount => HasActiveFilters
+        ? string.Format(Texts.QuickFilterMatches, CurrentNodes.Count, _total)
+        : string.Format(Texts.QuickFilterTotal, CurrentNodes.Count);
+
+    public int EnableIndex
+    {
+        get => (int)EnableFilter;
+        set { if (value >= 0) EnableFilter = (AddonEnableFilter)value; }
+    }
+
+    public AddonEnableFilter EnableFilter
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(EnableIndex));
+            this.RaisePropertyChanged(nameof(EnabledOnly));
+            UpdateSearchOptions();
+        }
+    }
+
+    public int KindIndex
+    {
+        get => (int)KindFilter;
+        set { if (value >= 0) KindFilter = (AddonNodeKindFilter)value; }
+    }
+
+    public AddonNodeKindFilter KindFilter
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(KindIndex));
+            this.RaisePropertyChanged(nameof(WorkshopOnly));
+            this.RaisePropertyChanged(nameof(LocalOnly));
+            UpdateSearchOptions();
+        }
+    }
+
+    public AddonStatusFilter StatusFilter
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(ProblemsOnly));
+            this.RaisePropertyChanged(nameof(UpdatesOnly));
+            this.RaisePropertyChanged(nameof(ConflictsOnly));
+            UpdateSearchOptions();
+        }
+    }
+
+    public bool EnabledOnly
+    {
+        get => EnableFilter == AddonEnableFilter.Enabled;
+        set => EnableFilter = value ? AddonEnableFilter.Enabled : AddonEnableFilter.All;
+    }
+
+    public bool WorkshopOnly
+    {
+        get => KindFilter == AddonNodeKindFilter.Workshop;
+        set => KindFilter = value ? AddonNodeKindFilter.Workshop : AddonNodeKindFilter.All;
+    }
+
+    public bool LocalOnly
+    {
+        get => KindFilter == AddonNodeKindFilter.Local;
+        set => KindFilter = value ? AddonNodeKindFilter.Local : AddonNodeKindFilter.All;
+    }
+
+    public bool ProblemsOnly
+    {
+        get => StatusFilter.HasFlag(AddonStatusFilter.HasProblems);
+        set => StatusFilter = value ? StatusFilter | AddonStatusFilter.HasProblems : StatusFilter & ~AddonStatusFilter.HasProblems;
+    }
+
+    public bool UpdatesOnly
+    {
+        get => StatusFilter.HasFlag(AddonStatusFilter.HasUpdateAvailable);
+        set => StatusFilter = value ? StatusFilter | AddonStatusFilter.HasUpdateAvailable : StatusFilter & ~AddonStatusFilter.HasUpdateAvailable;
+    }
+
+    public bool ConflictsOnly
+    {
+        get => StatusFilter.HasFlag(AddonStatusFilter.HasVpkConflict);
+        set => StatusFilter = value ? StatusFilter | AddonStatusFilter.HasVpkConflict : StatusFilter & ~AddonStatusFilter.HasVpkConflict;
+    }
+
 
     public AddonNodeListItemViewKind ListItemViewKind
     {
@@ -883,11 +976,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         var prevOptions = SearchOptions;
         var prevGroup = _currentGroup;
 
-        SearchText = "";
-        IsFilterEnabled = false;
         IsSearchFlatten = false;
-        UpdateFilterTags();
-        UpdateSearchOptions();
+        ResetFilters();
 
         if (prevGroup != node.Group)
         {
@@ -1003,15 +1093,31 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         this.ThrowIfInvalid();
 
-        bool hadFilter = _isFilterEnabled || _searchText.Length > 0;
-        SearchText = "";
-        IsFilterEnabled = false;
-        UpdateFilterTags();
-        UpdateSearchOptions();
-        if (hadFilter)
-        {
+        var previous = SearchOptions;
+        ResetFilters();
+        if (ReferenceEquals(previous, SearchOptions) && _lastAppliedSearchText.Length > 0)
             RefreshCurrentNodes();
+    }
+
+    private bool _resettingFilters;
+
+    private void ResetFilters()
+    {
+        _resettingFilters = true;
+        try
+        {
+            SearchText = "";
+            IsFilterEnabled = false;
+            EnableFilter = AddonEnableFilter.All;
+            KindFilter = AddonNodeKindFilter.All;
+            StatusFilter = AddonStatusFilter.None;
+            UpdateFilterTags();
         }
+        finally
+        {
+            _resettingFilters = false;
+        }
+        UpdateSearchOptions();
     }
 
     private async Task ImportCurrentGroupAsync()
@@ -1065,7 +1171,11 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         var disposables = new CompositeDisposable();
         _currentNodesSubscription = disposables;
 
-        var rawNodes = Search(CurrentGroup?.Children ?? AddonRoot.Nodes, out var isSearching);
+        var scope = CurrentGroup?.Children ?? AddonRoot.Nodes;
+        _total = SearchOptions.IsFlatten
+            ? scope.SelectMany(node => node.GetSelfAndDescendants()).Count(node => node is not AddonGroup && !node.IsPendingDeletion)
+            : HasActiveFilters ? scope.Count(node => !node.IsPendingDeletion) : scope.Count;
+        var rawNodes = Search(scope, out var isSearching);
         _lastAppliedSearchText = _searchText;
         var nodesObservableChangeSet = rawNodes.ToObservableChangeSet().Filter(node => !node.IsPendingDeletion);
         var sortMethod = SortMethod;
@@ -1126,7 +1236,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     {
         CancelSearch();
 
-        if (SearchText.Length == 0 && !IsFilterEnabled && !SearchOptions.IsFlatten)
+        if (SearchText.Length == 0 && !IsFilterEnabled && !SearchOptions.HasFilters && !SearchOptions.IsFlatten)
         {
             isSearching = false;
             return nodes;
@@ -1190,15 +1300,22 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private void UpdateSearchOptions()
     {
+        if (_resettingFilters) return;
         var next = new AddonNodeSearchOptions()
         {
+            EnableFilter = EnableFilter,
+            KindFilter = KindFilter,
+            StatusFilter = StatusFilter,
             IgnoreCase = SearchIgnoreCase,
             IsFlatten = IsSearchFlatten,
             IsRegex = IsSearchRegex,
             Tags = FilterTags,
             TagFilterMode = TagFilterMode
         };
-        if (_searchOptions.IgnoreCase == next.IgnoreCase
+        if (_searchOptions.EnableFilter == next.EnableFilter
+            && _searchOptions.KindFilter == next.KindFilter
+            && _searchOptions.StatusFilter == next.StatusFilter
+            && _searchOptions.IgnoreCase == next.IgnoreCase
             && _searchOptions.IsFlatten == next.IsFlatten
             && _searchOptions.IsRegex == next.IsRegex
             && _searchOptions.TagFilterMode == next.TagFilterMode
@@ -1263,12 +1380,21 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         {
             node.IsEnabled = enabled;
         }
+        RefreshStateFilters();
     }
 
     private RecursiveEnableChange SetSelectionEnabledRecursively(bool enabled, bool groupsOnly)
     {
         this.ThrowIfInvalid();
-        return RecursiveEnableChange.Apply(AddonRoot, SelectedNodes, enabled, groupsOnly);
+        var change = RecursiveEnableChange.Apply(AddonRoot, SelectedNodes, enabled, groupsOnly);
+        if (change.ChangedCount > 0) RefreshStateFilters();
+        return change;
+    }
+
+    internal void RefreshStateFilters()
+    {
+        if (IsValid && (EnableFilter != AddonEnableFilter.All || StatusFilter != AddonStatusFilter.None))
+            RefreshCurrentNodesDeferred();
     }
 
     private void SetSelectionAutoUpdateStrategyRecursively(bool? strategy)

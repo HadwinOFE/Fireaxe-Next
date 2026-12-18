@@ -13,6 +13,20 @@ public static class AddonNodeSearchUtils
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(consumer);
 
+        if (!options.IsFlatten && searchText.Length == 0 && options.Tags == null && !options.HasFilters)
+        {
+            var direct = addonNodes.ToArray();
+            return Task.Run(() =>
+            {
+                foreach (var node in direct)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    consumer(node);
+                }
+            }, cancellationToken);
+        }
+
+        var tags = options.Tags?.ToHashSet();
         var searchNodes = new List<SearchNode>();
         foreach (var addonNode in addonNodes)
         {
@@ -30,7 +44,7 @@ public static class AddonNodeSearchUtils
                     {
                         searchNodes.Add(childNode);
                     }
-                    if (node.AddonNode is AddonGroup)
+                    if (node.Kind == AddonNodeKindFilter.Group)
                     {
                         searchNodes.RemoveAt(i);
                     }
@@ -57,7 +71,7 @@ public static class AddonNodeSearchUtils
             }
 
             ITagMatcher? tagMatcher;
-            if (options.Tags == null)
+            if (tags == null)
             {
                 tagMatcher = null;
             }
@@ -65,9 +79,9 @@ public static class AddonNodeSearchUtils
             {
                 tagMatcher = options.TagFilterMode switch
                 {
-                    AddonTagFilterMode.Or => new OrModeTagMatcher(options.Tags),
-                    AddonTagFilterMode.And => new AndModeTagMatcher(options.Tags),
-                    AddonTagFilterMode.Not => new NotModeTagMatcher(options.Tags),
+                    AddonTagFilterMode.Or => new OrModeTagMatcher(tags),
+                    AddonTagFilterMode.And => new AndModeTagMatcher(tags),
+                    AddonTagFilterMode.Not => new NotModeTagMatcher(tags),
                     _ => null
                 };
             }
@@ -90,9 +104,26 @@ public static class AddonNodeSearchUtils
         public string? Name = null;
         public HashSet<string>? Tags = null;
 
+        public readonly AddonNodeKindFilter Kind;
+        private readonly bool _matchesFilters;
+
         private SearchNode(AddonNode addonNode, AddonNodeSearchOptions options)
         {
             AddonNode = addonNode;
+            Kind = addonNode switch
+            {
+                WorkshopVpkAddon => AddonNodeKindFilter.Workshop,
+                AddonGroup => AddonNodeKindFilter.Group,
+                RefAddonNode => AddonNodeKindFilter.Reference,
+                _ => AddonNodeKindFilter.Local
+            };
+            // Snapshot the conjunction on the caller thread. Every selected flag
+            // must match the same node, never different children of one group.
+            var status = GetStatus(addonNode, options.StatusFilter);
+            _matchesFilters = (options.EnableFilter == AddonEnableFilter.All
+                    || addonNode.IsEnabled == (options.EnableFilter == AddonEnableFilter.Enabled))
+                && (options.KindFilter == AddonNodeKindFilter.All || options.KindFilter == Kind)
+                && (status & options.StatusFilter) == options.StatusFilter;
             if (options.IncludeName)
             {
                 Name = addonNode.Name;
@@ -105,6 +136,18 @@ public static class AddonNodeSearchUtils
                     Tags = [.. tags];
                 }
             }
+        }
+
+        private static AddonStatusFilter GetStatus(AddonNode addonNode, AddonStatusFilter requested)
+        {
+            if (requested == AddonStatusFilter.None) return AddonStatusFilter.None;
+            var status = addonNode.Problems.Count > 0 ? AddonStatusFilter.HasProblems : AddonStatusFilter.None;
+            if (addonNode is WorkshopVpkAddon { AvailableUpdateTimeUpdated: not null }
+                || addonNode.Problems.Any(problem => problem is AddonUpdateAvailableProblem))
+                status |= AddonStatusFilter.HasUpdateAvailable;
+            if (addonNode.Problems.Any(problem => problem is VpkAddonConflictProblem))
+                status |= AddonStatusFilter.HasVpkConflict;
+            return status;
         }
 
         public bool Match(IStringMatcher? stringMatcher, ITagMatcher? tagMatcher, CancellationToken cancellationToken)
@@ -136,7 +179,7 @@ public static class AddonNodeSearchUtils
 
         private bool OnMatch(IStringMatcher? stringMatcher, ITagMatcher? tagMatcher)
         {
-            return MatchTag(tagMatcher) && MatchString(stringMatcher);
+            return _matchesFilters && MatchTag(tagMatcher) && MatchString(stringMatcher);
         }
 
         private bool MatchString(IStringMatcher? matcher)
@@ -340,6 +383,13 @@ public static class AddonNodeSearchUtils
 
 public class AddonNodeSearchOptions
 {
+    public AddonEnableFilter EnableFilter { get; init; } = AddonEnableFilter.All;
+    public AddonNodeKindFilter KindFilter { get; init; } = AddonNodeKindFilter.All;
+    public AddonStatusFilter StatusFilter { get; init; } = AddonStatusFilter.None;
+
+    public bool HasFilters => EnableFilter != AddonEnableFilter.All
+        || KindFilter != AddonNodeKindFilter.All || StatusFilter != AddonStatusFilter.None;
+
     public bool IgnoreCase { get; init; } = true;
 
     public bool IsFlatten { get; init; } = false;
@@ -358,4 +408,16 @@ public enum AddonTagFilterMode
     Or,
     And,
     Not
+}
+
+public enum AddonEnableFilter { All, Enabled, Disabled }
+public enum AddonNodeKindFilter { All, Workshop, Local, Group, Reference }
+
+[Flags]
+public enum AddonStatusFilter
+{
+    None = 0,
+    HasProblems = 1,
+    HasUpdateAvailable = 2,
+    HasVpkConflict = 4
 }
