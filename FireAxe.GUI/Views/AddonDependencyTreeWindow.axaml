@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:vm="using:FireAxe.ViewModels"
+        x:Class="FireAxe.Views.AddonDependencyTreeWindow"
+        x:DataType="vm:AddonDependencyTreeViewModel"
+        Title="{x:Static r:Texts.DependencyTree}" Width="940" Height="660"
+        MinWidth="760" MinHeight="500" WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="16">
+    <WrapPanel DockPanel.Dock="Top" ItemSpacing="10" LineSpacing="6" Margin="0,0,0,10">
+      <TabStrip SelectedIndex="{Binding Direction, Mode=TwoWay}">
+        <TabStripItem Content="{x:Static r:Texts.DependencyReverse}"/>
+        <TabStripItem Content="{x:Static r:Texts.DependencyForward}"/>
+      </TabStrip>
+      <ComboBox SelectedIndex="{Binding Filter, Mode=TwoWay}" MinWidth="175">
+        <ComboBoxItem Content="{x:Static r:Texts.DependencyAll}"/>
+        <ComboBoxItem Content="{x:Static r:Texts.DependencyActive}"/>
+        <ComboBoxItem Content="{x:Static r:Texts.DependencyIssues}"/>
+      </ComboBox>
+      <TextBox Width="200" Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.DependencySearch}"/>
+      <Button Content="{x:Static r:Texts.Refresh}" Command="{Binding Refresh}"/>
+      <Button Content="{x:Static r:Texts.DependencyCleanup}" IsEnabled="{Binding CanClean}" Click="Cleanup"/>
+    </WrapPanel>
+    <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasFocus}" Margin="0,0,0,10">
+      <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.DependencyLibrary}" Command="{Binding ClearFocus}"/>
+      <TextBlock Text="{Binding FocusText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TreeView ItemsSource="{Binding Rows}">
+      <TreeView.Styles>
+        <Style Selector="TreeViewItem" x:DataType="vm:AddonDependencyTreeViewModel+Row">
+          <Setter Property="IsExpanded" Value="{Binding Expanded, Mode=TwoWay}"/>
+        </Style>
+      </TreeView.Styles>
+      <TreeView.ItemTemplate>
+        <TreeDataTemplate x:DataType="vm:AddonDependencyTreeViewModel+Row" ItemsSource="{Binding Children}">
+          <DockPanel Margin="2,3">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="5">
+              <TextBlock Text="{Binding Badge}" VerticalAlignment="Center" Margin="8,0"/>
+              <Button Content="{x:Static r:Texts.DependencyLocate}" IsVisible="{Binding HasAddon}" Command="{Binding Jump}"/>
+              <Button Content="{Binding ToggleText}" IsVisible="{Binding HasAddon}" Command="{Binding Toggle}"/>
+              <Button Content="{x:Static r:Texts.DependencyUnlink}" IsVisible="{Binding HasLink}"
+                      ToolTip.Tip="{Binding Hint}" Click="Unlink"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </TreeDataTemplate>
+      </TreeView.ItemTemplate>
+    </TreeView>
+  </DockPanel>
+</Window>

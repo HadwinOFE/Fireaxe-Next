@@ -55,6 +55,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string? _language = null;
     private string _gamePath = "";
     private bool _ignoreHalfLife2FilesForVpkAddonConflicts = true;
+    private bool _isAutoEnableDependenciesOnCheck = true;
+
     private bool _isAutoUpdateWorkshopItem = true;
     private bool _isWorkshopUpdatePromptEnabled = true;
     private string? _suppressedUpdateRequestVersion = null;
@@ -399,6 +401,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _ignoreHalfLife2FilesForVpkAddonConflicts, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsAutoEnableDependenciesOnCheck
+    {
+        get => _isAutoEnableDependenciesOnCheck;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isAutoEnableDependenciesOnCheck, value))
             {
                 RequestSave = true;
             }

@@ -26,6 +26,17 @@ public partial class AddonNodeDependenciesView : ReactiveUserControl<AddonNodeDe
         });
     }
 
+    private async void Unlink(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        if (button.DataContext is AddonNodeDependenciesViewModel.DependentItemViewModel item)
+            await CommonMessageBoxes.Unlink(this.GetRootWindow(), item.Link.Dependent, item.Link.DependencyId,
+                AddonDependencyTreeViewModel.NameOf(item.Link.Dependency, item.Link.DependencyId));
+        else if (button.DataContext is AddonNodeDependenciesViewModel.DependencyViewModel dependency)
+            await CommonMessageBoxes.Unlink(this.GetRootWindow(), dependency.Owner, dependency.AddonId,
+                AddonDependencyTreeViewModel.NameOf(dependency.Addon, dependency.AddonId));
+    }
+
     private async void AddDependencyButton_Click(object? sender, RoutedEventArgs e)
     {
         var viewModel = ViewModel;

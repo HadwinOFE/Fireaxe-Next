@@ -199,6 +199,28 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(owner, Texts.Download, content, context);
     }
 
+    internal static async Task Unlink(Window window, AddonNode dependent, Guid id, string name)
+    {
+        if (!dependent.IsValid) return;
+        var mode = DependencyUnlinkMode.DirectOnly;
+        if (AddonDependencyGraph.SyncSource(dependent, id) is { } source)
+        {
+            var context = new CustomDialogContext<DependencyUnlinkMode>();
+            var message = string.Format(Texts.DependencyEdge, dependent.Name, name) + "\n\n"
+                + string.Format(Texts.DependencyWarning, source.Name);
+            var content = CreateDialogContent(message, null,
+            [
+                CreateDialogButton(Texts.DependencySource, context, DependencyUnlinkMode.RemoveFromSource),
+                CreateDialogButton(Texts.DependencyLocal, context, DependencyUnlinkMode.DisableRefSyncAndRemove),
+                CreateDialogButton(Texts.Cancel, context, mode, isDefault: true)
+            ], context, mode);
+            mode = await ShowCustomDialogAsync(window, Texts.DependencyUnlink, content, context);
+            if (mode == DependencyUnlinkMode.DirectOnly || !dependent.IsValid ||
+                AddonDependencyGraph.SyncSource(dependent, id) != source) return;
+        }
+        AddonDependencyGraph.UnlinkDependency(dependent, id, mode);
+    }
+
     public static Task<SaveFailureChoice> GetSaveFailureChoice(Window owner, bool settings, Exception error)
     {
         var context = new CustomDialogContext<SaveFailureChoice>();

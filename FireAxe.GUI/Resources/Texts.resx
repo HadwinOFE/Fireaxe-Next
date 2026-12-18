@@ -2036,4 +2036,100 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="BatchPanelDelete" xml:space="preserve">
     <value>Delete permanently</value>
   </data>
+  <data name="DependencyTree" xml:space="preserve">
+    <value>Mod Dependency Tree</value>
+  </data>
+  <data name="DependencyAuto" xml:space="preserve">
+    <value>Auto-Enable Dependencies During Checks</value>
+  </data>
+  <data name="DependencyAutoHelp" xml:space="preserve">
+    <value>Checks automatically enable dependencies required by enabled mods. Turn this off to report disabled dependencies without enabling them.</value>
+  </data>
+  <data name="DependencyCounts" xml:space="preserve">
+    <value>Dependencies ({0} out · {1} in)</value>
+  </data>
+  <data name="DependencyForward" xml:space="preserve">
+    <value>Prerequisites</value>
+  </data>
+  <data name="DependencyReverse" xml:space="preserve">
+    <value>Required By</value>
+  </data>
+  <data name="DependencyView" xml:space="preserve">
+    <value>View in Dependency Tree</value>
+  </data>
+  <data name="DependencyEmpty" xml:space="preserve">
+    <value>No other mods require this item.</value>
+  </data>
+  <data name="DependencyActiveHint" xml:space="preserve">
+    <value>An enabled mod may enable this item during checks.</value>
+  </data>
+  <data name="DependencyChainHint" xml:space="preserve">
+    <value>An enabled mod may enable this item through a chain of dependencies.</value>
+  </data>
+  <data name="DependencyOn" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="DependencyOff" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="DependencyBlocked" xml:space="preserve">
+    <value>Parent disabled</value>
+  </data>
+  <data name="DependencySync" xml:space="preserve">
+    <value>Synced</value>
+  </data>
+  <data name="DependencyUnlink" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="DependencyEdge" xml:space="preserve">
+    <value>Remove “{1}” from the prerequisites of “{0}”.</value>
+  </data>
+  <data name="DependencyWarning" xml:space="preserve">
+    <value>This reference inherits the dependency from “{0}”. Removing it at the source affects all synced references. You can also stop syncing dependencies for this reference only.</value>
+  </data>
+  <data name="DependencySource" xml:space="preserve">
+    <value>Unlink at Source</value>
+  </data>
+  <data name="DependencyLocal" xml:space="preserve">
+    <value>Stop Syncing and Unlink Here</value>
+  </data>
+  <data name="DependencyAll" xml:space="preserve">
+    <value>All Connections</value>
+  </data>
+  <data name="DependencyActive" xml:space="preserve">
+    <value>Active Chains</value>
+  </data>
+  <data name="DependencyIssues" xml:space="preserve">
+    <value>Cycles or Missing Mods</value>
+  </data>
+  <data name="DependencyCleanup" xml:space="preserve">
+    <value>Remove Missing Links</value>
+  </data>
+  <data name="DependencyConfirm" xml:space="preserve">
+    <value>Remove all {0} missing dependency links across the library?</value>
+  </data>
+  <data name="DependencyResult" xml:space="preserve">
+    <value>Removed {0} links from {1} mods.</value>
+  </data>
+  <data name="DependencyFocus" xml:space="preserve">
+    <value>Focused on {0}</value>
+  </data>
+  <data name="DependencyLibrary" xml:space="preserve">
+    <value>View Library</value>
+  </data>
+  <data name="DependencyMissing" xml:space="preserve">
+    <value>Missing mod</value>
+  </data>
+  <data name="DependencyCycle" xml:space="preserve">
+    <value>Cycle</value>
+  </data>
+  <data name="DependencyLocate" xml:space="preserve">
+    <value>Locate</value>
+  </data>
+  <data name="DependencySearch" xml:space="preserve">
+    <value>Search by name or path</value>
+  </data>
+  <data name="DependencyGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
 </root>

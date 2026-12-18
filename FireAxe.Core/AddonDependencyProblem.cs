@@ -11,7 +11,7 @@ public class AddonDependencyProblem : AddonProblem
 
     public override bool CanAutomaticallyFix => true;
 
-    public override bool ShouldFixAutomatically => true;
+    public override bool ShouldFixAutomatically => Addon.IsValid && Addon.Root.IsAutoEnableDependenciesOnCheck;
 
     protected override bool OnAutomaticallyFix()
     {
