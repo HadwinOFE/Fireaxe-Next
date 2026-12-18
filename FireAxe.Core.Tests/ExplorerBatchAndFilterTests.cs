@@ -86,6 +86,7 @@ public sealed class ExplorerBatchAndFilterTests
                 {
                     Source = new Uri("avares://FireAxe/Assets/CommonResources.axaml")
                 });
+                CheckQuickFilterFlatten();
                 ExerciseExplorer();
             }
             catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex); }
@@ -242,6 +243,10 @@ public sealed class ExplorerBatchAndFilterTests
                 using var activation = model.Activator.Activate();
                 var section = new GuiViews.VpkAddonSectionView { DataContext = model };
                 host.Content = section;
+                host.Opacity = 0;
+                host.ShowInTaskbar = false;
+                host.ShowActivated = false;
+                host.Show();
                 host.Measure(size);
                 host.Arrange(new Rect(size));
                 host.UpdateLayout();
@@ -249,9 +254,20 @@ public sealed class ExplorerBatchAndFilterTests
                 section.Arrange(new Rect(size));
                 var stack = (StackPanel)section.Content!;
                 var details = stack.Children.OfType<Expander>().Single(e => (e.Header as TextBlock)?.Text == Texts.ConflictingDetails);
-                var row = Assert.IsType<DockPanel>(stack.Children[stack.Children.IndexOf(details) - 1]);
+                Assert.False(details.IsExpanded);
+                var content = Assert.IsType<StackPanel>(details.Content);
+                var row = Assert.IsType<DockPanel>(content.Children[0]);
+                Assert.IsType<GuiViews.VpkAddonConflictingDetailsView>(content.Children[1]);
+                Assert.Equal(Texts.ConflictIgnoreTooltip, ToolTip.GetTip(row));
                 var label = row.Children.OfType<TextBlock>().Single();
                 var toggle = row.Children.OfType<ToggleSwitch>().Single();
+                details.ContentTransition = null;
+                details.IsExpanded = true;
+                WaitFor(() => row.Bounds.Width > 0);
+                section.Measure(size);
+                section.Arrange(new Rect(size));
+                host.UpdateLayout();
+                Assert.InRange(details.Bounds.Right, 1, 360);
                 Assert.Equal(Texts.ConflictIgnoreAddon, label.Text);
                 Assert.Equal(language == "en" ? "Show Quick Filter Bar" : "显示快捷筛选条", Texts.ShowQuickFilterBar);
                 Assert.InRange(row.Bounds.Width, 1, 360);
@@ -268,6 +284,59 @@ public sealed class ExplorerBatchAndFilterTests
             }
         }
         finally { Texts.Culture = original; }
+    }
+
+    private static void CheckQuickFilterFlatten()
+    {
+        var root = Root();
+        using var block = root.BlockAutoCheck();
+        var group = AddonNode.Create<AddonGroup>(root);
+        var workshop = AddonNode.Create<WorkshopVpkAddon>(root, group);
+        var local = AddonNode.Create<LocalVpkAddon>(root, group);
+        local.AddProblem(new VpkAddonConflictProblem(local));
+        workshop.IsEnabled = true;
+        local.IsEnabled = false;
+        using var explorer = new Explorer(root);
+        explorer.Refresh();
+        var updates = 0;
+        explorer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Explorer.SearchOptions)) updates++;
+        };
+
+        void CheckResults(bool flattened, AddonNode expected)
+        {
+            Assert.Equal(flattened, explorer.IsSearchFlatten);
+            Assert.Equal(flattened, explorer.SearchOptions.IsFlatten);
+            WaitFor(() => !explorer.IsSearching);
+            Assert.Equal([expected], explorer.CurrentNodes);
+        }
+
+        CheckResults(false, group);
+        explorer.WorkshopOnly = true;
+        CheckResults(true, workshop);
+        Assert.Equal(1, updates);
+        explorer.LocalOnly = true;
+        CheckResults(true, local);
+        Assert.Equal(2, updates);
+        explorer.LocalOnly = false;
+        CheckResults(false, group);
+        explorer.ConflictsOnly = true;
+        CheckResults(true, local);
+        explorer.ClearSearchAndFilter();
+        CheckResults(false, group);
+        explorer.EnabledOnly = true;
+        CheckResults(true, workshop);
+        explorer.IsSearchFlatten = false;
+        explorer.EnabledOnly = false;
+        CheckResults(false, group);
+        explorer.IsSearchFlatten = true;
+        explorer.WorkshopOnly = true;
+        explorer.WorkshopOnly = false;
+        Assert.True(explorer.IsSearchFlatten);
+        WaitFor(() => !explorer.IsSearching);
+        explorer.Dispose();
+        root.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
     private static void ExerciseExplorer()
@@ -291,8 +360,8 @@ public sealed class ExplorerBatchAndFilterTests
         Assert.Equal("", explorer.SearchText);
         Assert.Equal([workshop], explorer.CurrentNodes);
         Assert.Contains("1", explorer.ResultCount);
-        Assert.Contains("3", explorer.ResultCount);
-        explorer.IsSearchFlatten = true;
+        Assert.Contains("2", explorer.ResultCount);
+        Assert.True(explorer.IsSearchFlatten);
         explorer.WorkshopOnly = true;
         WaitFor(() => !explorer.IsSearching);
         Assert.Contains("2", explorer.ResultCount);

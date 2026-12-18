@@ -110,6 +110,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private bool _searchIgnoreCase = true;
     private bool _isSearchFlatten = false;
+    private bool _autoFlattenedByQuickFilter;
+    private bool _updatingAutoFlatten;
     private bool _isSearchRegex = false;
     private bool _isFilterEnabled = false;
     private bool _showGuidedEmptyState = false;
@@ -530,7 +532,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             this.RaiseAndSetIfChanged(ref field, value);
             this.RaisePropertyChanged(nameof(EnableIndex));
             this.RaisePropertyChanged(nameof(EnabledOnly));
-            UpdateSearchOptions();
+            ApplyQuickFilters();
         }
     }
 
@@ -550,7 +552,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             this.RaisePropertyChanged(nameof(KindIndex));
             this.RaisePropertyChanged(nameof(WorkshopOnly));
             this.RaisePropertyChanged(nameof(LocalOnly));
-            UpdateSearchOptions();
+            ApplyQuickFilters();
         }
     }
 
@@ -564,7 +566,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             this.RaisePropertyChanged(nameof(ProblemsOnly));
             this.RaisePropertyChanged(nameof(UpdatesOnly));
             this.RaisePropertyChanged(nameof(ConflictsOnly));
-            UpdateSearchOptions();
+            ApplyQuickFilters();
         }
     }
 
@@ -675,7 +677,12 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsSearchFlatten
     {
         get => _isSearchFlatten;
-        set => this.RaiseAndSetIfChanged(ref _isSearchFlatten, value);
+        set
+        {
+            if (_isSearchFlatten == value) return;
+            if (!_updatingAutoFlatten) _autoFlattenedByQuickFilter = false;
+            this.RaiseAndSetIfChanged(ref _isSearchFlatten, value);
+        }
     }
 
     public bool IsSearchRegex
@@ -1109,6 +1116,32 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private bool _resettingFilters;
 
+    private bool HasQuickFilter => EnabledOnly || WorkshopOnly || LocalOnly || StatusFilter != AddonStatusFilter.None;
+
+    private void ApplyQuickFilters()
+    {
+        if (_resettingFilters) return;
+        SyncQuickFilterFlatten();
+        UpdateSearchOptions();
+    }
+
+    private void SyncQuickFilterFlatten()
+    {
+        var active = HasQuickFilter;
+        if (_updatingAutoFlatten || (active ? IsSearchFlatten : !_autoFlattenedByQuickFilter)) return;
+
+        _updatingAutoFlatten = true;
+        try
+        {
+            _autoFlattenedByQuickFilter = active;
+            IsSearchFlatten = active;
+        }
+        finally
+        {
+            _updatingAutoFlatten = false;
+        }
+    }
+
     private void ResetFilters()
     {
         _resettingFilters = true;
@@ -1125,7 +1158,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         {
             _resettingFilters = false;
         }
-        UpdateSearchOptions();
+        ApplyQuickFilters();
     }
 
     private async Task ImportCurrentGroupAsync()

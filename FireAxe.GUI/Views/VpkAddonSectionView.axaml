@@ -69,21 +69,23 @@
       Margin="0, 2, 0, 6"
       TextWrapping="Wrap"/>
 
-    <DockPanel Margin="0, 4, 0, 4" LastChildFill="False" ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreTooltip}">
-      <TextBlock DockPanel.Dock="Left" Text="{x:Static r:Texts.ConflictIgnoreAddon}" Classes="PropertyName" VerticalAlignment="Center"/>
-      <ToggleSwitch DockPanel.Dock="Right" OnContent="" OffContent="" VerticalAlignment="Center"
-                    IsChecked="{Binding IsConflictCheckIgnored, Mode=TwoWay}"/>
-    </DockPanel>
-
     <Expander
+      IsExpanded="False"
       Margin="0, 5, 0, 5">
       <Expander.Header>
         <TextBlock
           Text="{x:Static r:Texts.ConflictingDetails}"
           Classes="Heading2"/>
       </Expander.Header>
-      <v:VpkAddonConflictingDetailsView
-        DataContext="{Binding ConflictingDetailsViewModel}"/>
+      <StackPanel Orientation="Vertical">
+        <DockPanel Margin="0, 4, 0, 4" LastChildFill="False" ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreTooltip}">
+          <TextBlock DockPanel.Dock="Left" Text="{x:Static r:Texts.ConflictIgnoreAddon}" Classes="PropertyName" VerticalAlignment="Center"/>
+          <ToggleSwitch DockPanel.Dock="Right" OnContent="" OffContent="" VerticalAlignment="Center"
+                        IsChecked="{Binding IsConflictCheckIgnored, Mode=TwoWay}"/>
+        </DockPanel>
+        <v:VpkAddonConflictingDetailsView
+          DataContext="{Binding ConflictingDetailsViewModel}"/>
+      </StackPanel>
     </Expander>
   </StackPanel>
 </UserControl>
