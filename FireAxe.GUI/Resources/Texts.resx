@@ -1820,4 +1820,115 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
 
 Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
   </data>
+  <data name="ConflictIgnoreManager" xml:space="preserve">
+    <value>Manage conflict exclusions…</value>
+  </data>
+  <data name="ConflictIgnoreHint" xml:space="preserve">
+    <value>Exclude mods or paths from VPK conflict checks.</value>
+  </data>
+  <data name="ConflictIgnoreAddon" xml:space="preserve">
+    <value>Ignore VPK conflicts</value>
+  </data>
+  <data name="ConflictIgnoreTooltip" xml:space="preserve">
+    <value>Skip this mod and all references to it. Its push settings stay unchanged.</value>
+  </data>
+  <data name="ConflictIgnoreMods" xml:space="preserve">
+    <value>Excluded mods</value>
+  </data>
+  <data name="ConflictIgnoreRules" xml:space="preserve">
+    <value>Global path rules</value>
+  </data>
+  <data name="ConflictIgnoreAddMods" xml:space="preserve">
+    <value>Add mods…</value>
+  </data>
+  <data name="ConflictIgnoreRestore" xml:space="preserve">
+    <value>Restore checks</value>
+  </data>
+  <data name="ConflictIgnoreRestoreAll" xml:space="preserve">
+    <value>Restore all</value>
+  </data>
+  <data name="ConflictIgnoreConfirm" xml:space="preserve">
+    <value>Restore conflict checks for all excluded mods?</value>
+  </data>
+  <data name="ConflictIgnoreOn" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="ConflictIgnoreOff" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="ConflictIgnoreLocal" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="ConflictIgnoreWorkshop" xml:space="preserve">
+    <value>Workshop</value>
+  </data>
+  <data name="ConflictIgnoreSyntax" xml:space="preserve">
+    <value>One per line. Use an exact path, folder/ or *.bik. * spans folders, ? matches one non-slash character. # starts a comment line.</value>
+  </data>
+  <data name="ConflictIgnoreSearch" xml:space="preserve">
+    <value>Search rules</value>
+  </data>
+  <data name="ConflictIgnoreAdd" xml:space="preserve">
+    <value>Add rules</value>
+  </data>
+  <data name="ConflictIgnoreClear" xml:space="preserve">
+    <value>Clear rules</value>
+  </data>
+  <data name="ConflictIgnoreClearConfirm" xml:space="preserve">
+    <value>Remove all global path rules?</value>
+  </data>
+  <data name="ConflictIgnoreImport" xml:space="preserve">
+    <value>Import .txt…</value>
+  </data>
+  <data name="ConflictIgnoreExport" xml:space="preserve">
+    <value>Export .txt…</value>
+  </data>
+  <data name="ConflictIgnoreLegacy" xml:space="preserve">
+    <value>Per-mod file exclusions</value>
+  </data>
+  <data name="ConflictIgnoreConvert" xml:space="preserve">
+    <value>Exclude entire mod and clear list</value>
+  </data>
+  <data name="ConflictIgnoreGlobal" xml:space="preserve">
+    <value>Ignore globally</value>
+  </data>
+  <data name="ConflictIgnoreOnly" xml:space="preserve">
+    <value>Ignore for this mod</value>
+  </data>
+  <data name="ConflictIgnorePriority" xml:space="preserve">
+    <value>Priority {0}</value>
+  </data>
+  <data name="ConflictIgnorePrefer" xml:space="preserve">
+    <value>Prioritize</value>
+  </data>
+  <data name="ConflictIgnoreDisable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="ConflictIgnoreFind" xml:space="preserve">
+    <value>Search mod names or paths</value>
+  </data>
+  <data name="ConflictIgnoreAll" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="ConflictIgnoreModels" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="ConflictIgnoreMaterials" xml:space="preserve">
+    <value>Materials</value>
+  </data>
+  <data name="ConflictIgnoreSounds" xml:space="preserve">
+    <value>Sounds</value>
+  </data>
+  <data name="ConflictIgnoreScripts" xml:space="preserve">
+    <value>Scripts</value>
+  </data>
+  <data name="ConflictIgnoreMaps" xml:space="preserve">
+    <value>Maps</value>
+  </data>
+  <data name="ConflictIgnoreOther" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="ConflictIgnoreEntries" xml:space="preserve">
+    <value>Applies to all tied highest-priority entries, including references.</value>
+  </data>
 </root>

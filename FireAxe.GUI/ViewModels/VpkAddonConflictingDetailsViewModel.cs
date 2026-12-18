@@ -20,10 +20,16 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
     private ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel> _conflictingAddonWithFilesViewModels = ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel>.Empty;
     private ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> _conflictingFileWithAddonsViewModels = ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel>.Empty;
 
-    public VpkAddonConflictingDetailsViewModel(VpkAddon vpkAddon)
+    public ConflictActions? Actions { get; }
+    private readonly IReadOnlySet<string>? _visibleFiles;
+
+    public VpkAddonConflictingDetailsViewModel(VpkAddon vpkAddon, VpkAddonConflictResult? result = null,
+        IReadOnlySet<string>? visibleFiles = null)
     {
         ArgumentNullException.ThrowIfNull(vpkAddon);
         Addon = vpkAddon;
+        Actions = result == null ? null : new ConflictActions(vpkAddon, result);
+        _visibleFiles = visibleFiles;
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
@@ -39,7 +45,9 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
 
             addon.ConflictingAddonIdsWithFiles
                 .ToObservableChangeSet()
-                .Transform(item => new ConflictingVpkAddonWithFilesViewModel(addonRoot, item.AddonId, item.Files))
+                .Filter(item => visibleFiles == null || item.Files.Any(visibleFiles.Contains))
+                .Transform(item => new ConflictingVpkAddonWithFilesViewModel(addonRoot, item.AddonId,
+                    visibleFiles == null ? item.Files : item.Files.Where(visibleFiles.Contains), result))
                 .Bind(out ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel> conflictingAddonWithFilesViewModels)
                 .Subscribe()
                 .DisposeWith(disposables);
@@ -47,7 +55,8 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
 
             addon.ConflictingFilesWithAddonIds
                 .ToObservableChangeSet()
-                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds))
+                .Filter(item => visibleFiles == null || visibleFiles.Contains(item.File))
+                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result))
                 .Bind(out ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> conflictingFileWithAddonsViewModels)
                 .Subscribe()
                 .DisposeWith(disposables);
@@ -85,6 +94,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             }
 
             addon.ClearConflictIgnoringFiles();
+            NotifyConflictChange();
         });
     }
 
@@ -118,6 +128,10 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
 
     public Interaction<Unit, bool> ConfirmRemoveAllConflictIgnoringFilesInteraction { get; } = new();
 
+    private void NotifyConflictChange() => MessageBus.Current.SendMessage(new ConflictChange(Addon.Root));
+
+    public void IgnoreGlobal(string file) => MessageBus.Current.SendMessage(new ConflictChange(Addon.Root, file));
+
     public void IgnoreConflictingFile(string? file)
     {
         if (file is null)
@@ -132,6 +146,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         }
 
         addon.AddConflictIgnoringFile(file);
+        NotifyConflictChange();
     }
 
     public void RemoveConflictIgnoringFile(string? file)
@@ -148,6 +163,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         }
 
         addon.RemoveConflictIgnoringFile(file);
+        NotifyConflictChange();
     }
 
     public void IgnoreAllConflictingFiles()
@@ -158,10 +174,11 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             return;
         }
 
-        string[] files = [.. addon.ConflictingFilesWithAddonIds.Select(item => item.File)];
+        string[] files = [.. addon.ConflictingFilesWithAddonIds.Select(item => item.File).Where(f => _visibleFiles?.Contains(f) ?? true)];
         foreach (var file in files)
         {
             addon.AddConflictIgnoringFile(file);
         }
+        NotifyConflictChange();
     }
 }

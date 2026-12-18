@@ -9,6 +9,7 @@ using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ReactiveUI;
+using FireAxe.Resources;
 
 namespace FireAxe.ViewModels;
 
@@ -26,10 +27,11 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
 
     private readonly CancellationTokenSource _cts = new();
 
-    public VpkAddonConflictListViewModel(AddonRoot addonRoot)
+    public VpkAddonConflictListViewModel(AddonRoot addonRoot, IAppWindowManager? manager = null)
     {
         ArgumentNullException.ThrowIfNull(addonRoot);
         AddonRoot = addonRoot;
+        Manager = manager;
 
         _vpkConflictingDetailsViewModelsReadOnly = _vpkConflictingDetailsViewModels.AsReadOnlyObservableCollection();
 
@@ -45,6 +47,9 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
             }
 
             _active = true;
+            MessageBus.Current.Listen<ConflictScan>()
+                .Where(scan => scan.Root == AddonRoot)
+                .Subscribe(scan => Display(scan.Result)).DisposeWith(disposables);
 
             Disposable.Create(() =>
             {
@@ -98,6 +103,60 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         }
     }
 
+    public IAppWindowManager? Manager { get; }
+    private VpkAddonConflictResult? _result;
+    private static readonly string[] Directories = ["models/", "materials/", "sound/", "scripts/", "maps/"];
+    public string[] Types { get; } = [Texts.ConflictIgnoreAll, Texts.ConflictIgnoreModels, Texts.ConflictIgnoreMaterials,
+        Texts.ConflictIgnoreSounds, Texts.ConflictIgnoreScripts, Texts.ConflictIgnoreMaps, Texts.ConflictIgnoreOther];
+
+    public int TypeIndex
+    {
+        get;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref field, value);
+            Filter();
+        }
+    }
+
+    public string Search
+    {
+        get;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref field, value);
+            Filter();
+        }
+    } = "";
+
+    private void Display(VpkAddonConflictResult result)
+    {
+        _result = result;
+        Filter();
+    }
+
+    private void Filter()
+    {
+        if (_result is not { } result || !IsValid) return;
+        var query = Search?.Trim() ?? "";
+        bool Matches(string file)
+        {
+            var index = Array.FindIndex(Directories, dir => file.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+            if (TypeIndex > 0 && TypeIndex != (index < 0 ? Directories.Length + 1 : index + 1)) return false;
+            return true;
+        }
+
+        bool MatchesName(VpkAddon addon) => addon.IsValid && addon.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+        bool MatchesPath(string file) => file.Contains(query, StringComparison.OrdinalIgnoreCase);
+        var files = result.ConflictingFiles.Where(Matches)
+            .Where(file => MatchesPath(file) || result.GetConflictingAddons(file).Any(MatchesName)).ToHashSet();
+        _vpkConflictingDetailsViewModels.Reset(result.ConflictingAddons
+            .Where(a => a.IsValid && result.GetConflictingFiles(a).Any(file => files.Contains(file) && (MatchesName(a) || MatchesPath(file))))
+            .Select(a => new VpkAddonConflictingDetailsViewModel(a, result, files)));
+        ConflictingFileWithAddonsViewModels = files.Select(file => new ConflictingVpkFileWithAddonsViewModel(
+            file, AddonRoot, result.GetConflictingAddons(file).Where(a => a.IsValid).Select(a => a.Id), result)).ToArray();
+    }
+
     private async Task RefreshAsync()
     {
         this.ThrowIfInvalid();
@@ -139,11 +198,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
                 return;
             }
 
-            _vpkConflictingDetailsViewModels.Reset(
-                conflictResult.ConflictingAddons.Select(addon => new VpkAddonConflictingDetailsViewModel(addon)));
-            ConflictingFileWithAddonsViewModels = conflictResult.ConflictingFiles
-                .Select(file => new ConflictingVpkFileWithAddonsViewModel(file, addonRoot, conflictResult.GetConflictingAddons(file).Select(addon => addon.Id)))
-                .ToArray();
+            Display(conflictResult);
         }
         finally
         {

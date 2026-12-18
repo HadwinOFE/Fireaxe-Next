@@ -76,6 +76,17 @@
       <v:AddonNodeEnableButton/>
     </StackPanel>
 
+    <ContentControl Content="{Binding}">
+      <ContentControl.DataTemplates>
+        <DataTemplate DataType="vm:VpkAddonViewModel">
+          <CheckBox Content="{x:Static r:Texts.ConflictIgnoreAddon}"
+                    ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreTooltip}"
+                    IsChecked="{Binding IsConflictCheckIgnored, Mode=TwoWay}"/>
+        </DataTemplate>
+        <DataTemplate DataType="vm:AddonNodeViewModel"><Panel/></DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+
     <!--priority (merged with global priority)-->
     <DockPanel Classes="PropertyRow" LastChildFill="False">
       <TextBlock

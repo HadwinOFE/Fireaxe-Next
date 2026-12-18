@@ -44,11 +44,19 @@
             <DataTemplate>
               <Expander IsExpanded="False">
                 <Expander.Header>
-                  <v:AddonRefView DataContext="{Binding AddonViewModel}"/>
+                  <DockPanel>
+                    <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>
+                    <v:AddonRefView DataContext="{Binding AddonViewModel}"/>
+                  </DockPanel>
                 </Expander.Header>
                 <ItemsControl ItemsSource="{Binding Files}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
+                      <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                          <Button Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreGlobal}" CommandParameter="{Binding}" Content="{x:Static r:Texts.ConflictIgnoreGlobal}"/>
+                          <Button Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}" CommandParameter="{Binding}" Content="{x:Static r:Texts.ConflictIgnoreOnly}"/>
+                        </StackPanel>
                       <StackPanel Orientation="Vertical" Margin="2.5">
                         <SelectableTextBlock
                           Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
@@ -60,6 +68,7 @@
                           FontSize="{DynamicResource font_caption}"
                           Foreground="{DynamicResource color_text_secondary}"/>
                       </StackPanel>
+                      </DockPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                   <ItemsControl.ItemsPanel>
@@ -112,7 +121,13 @@
                         DockPanel.Dock="Right"
                         Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}"
                         CommandParameter="{Binding}"
-                        Content="{x:Static r:Texts.Ignore}"
+                        Content="{x:Static r:Texts.ConflictIgnoreOnly}"
+                        Margin="2.5"
+                        VerticalAlignment="Center"/>
+                      <Button DockPanel.Dock="Right"
+                        Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreGlobal}"
+                        CommandParameter="{Binding}"
+                        Content="{x:Static r:Texts.ConflictIgnoreGlobal}"
                         Margin="2.5"
                         VerticalAlignment="Center"/>
                       <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
@@ -128,11 +143,14 @@
                       </StackPanel>
                     </DockPanel>
                   </Expander.Header>
-                  <ItemsControl ItemsSource="{Binding AddonViewModels}">
+                  <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate>
+                      <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+Row">
                         <Panel Margin="2.5">
-                          <v:AddonRefView/>
+                          <DockPanel>
+                          <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>
+                          <v:AddonRefView DataContext="{Binding Mod}"/>
+                        </DockPanel>
                         </Panel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

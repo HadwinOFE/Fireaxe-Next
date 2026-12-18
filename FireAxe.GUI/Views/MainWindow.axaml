@@ -189,6 +189,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.ConflictIgnoreManager}" Command="{Binding OpenIgnoreManagerCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>

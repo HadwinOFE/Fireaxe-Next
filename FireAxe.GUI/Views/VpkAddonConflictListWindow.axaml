@@ -11,11 +11,25 @@
   x:Class="FireAxe.Views.VpkAddonConflictListWindow"
   x:DataType="vm:VpkAddonConflictListViewModel"
   Title="{x:Static r:Texts.VpkConflictList}"
-  Width="700" Height="700"
+  Width="980" Height="700" MinWidth="760" MinHeight="450"
   WindowStartupLocation="CenterScreen">
   
-  <DockPanel
-    Margin="10">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:ConflictActions">
+      <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreEntries}">
+        <TextBlock Classes="Caption" Text="{Binding Priority}" VerticalAlignment="Center"/>
+        <Button Command="{Binding Prefer}" Content="{x:Static r:Texts.ConflictIgnorePrefer}"/>
+        <Button Command="{Binding Disable}" Content="{x:Static r:Texts.ConflictIgnoreDisable}"/>
+        <Button Command="{Binding Ignore}" Content="{x:Static r:Texts.ConflictIgnoreAddon}"/>
+      </StackPanel>
+    </DataTemplate>
+  </Window.DataTemplates>
+  <DockPanel Margin="10">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+      <ComboBox ItemsSource="{Binding Types}" SelectedIndex="{Binding TypeIndex}" MinWidth="130"/>
+      <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.ConflictIgnoreFind}"/>
+      <Button Grid.Column="2" Command="{Binding Manager.OpenVpkConflictIgnoreManager}" Content="{x:Static r:Texts.ConflictIgnoreManager}"/>
+    </Grid>
     <DockPanel
       DockPanel.Dock="Top"
       Margin="0, 0, 0, 10">
@@ -62,7 +76,10 @@
                   Classes="ListRow"
                   IsExpanded="False">
                   <Expander.Header>
-                    <v:AddonRefView DataContext="{Binding Addon, Converter={x:Static conv:AddonNodeConverters.ToSimpleViewModel}}"/>
+                    <DockPanel>
+                      <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>
+                      <v:AddonRefView DataContext="{Binding Addon, Converter={x:Static conv:AddonNodeConverters.ToSimpleViewModel}}"/>
+                    </DockPanel>
                   </Expander.Header>
                   <v:VpkAddonConflictingDetailsView/>
                 </Expander>
@@ -90,17 +107,24 @@
                   Classes="ListRow"
                   IsExpanded="False">
                   <Expander.Header>
-                    <SelectableTextBlock
-                      Text="{Binding File}"
-                      TextTrimming="CharacterEllipsis"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Center"/>
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.ConflictIgnoreGlobal}" Command="{Binding IgnoreGlobal}"/>
+                      <SelectableTextBlock
+                        Text="{Binding File}"
+                        ToolTip.Tip="{Binding File}"
+                        TextTrimming="CharacterEllipsis"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"/>
+                    </DockPanel>
                   </Expander.Header>
                   <ItemsControl
-                    ItemsSource="{Binding AddonViewModels}">
+                    ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <v:AddonRefView/>
+                      <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+Row">
+                        <DockPanel>
+                          <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>
+                          <v:AddonRefView DataContext="{Binding Mod}"/>
+                        </DockPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                     <ItemsControl.ItemsPanel>

@@ -13,6 +13,8 @@ public class VpkAddonSave : AddonNodeSave
         set => Priority = value;
     }
 
+    public bool IsConflictCheckIgnored { get; set; } = false;
+
     [AllowNull]
     public string[] ConflictIgnoringFiles { get; set => field = value.EliminateNull(); } = [];
 }

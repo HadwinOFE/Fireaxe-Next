@@ -1820,4 +1820,115 @@
 
 仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
   </data>
+  <data name="ConflictIgnoreManager" xml:space="preserve">
+    <value>管理冲突忽略规则…</value>
+  </data>
+  <data name="ConflictIgnoreHint" xml:space="preserve">
+    <value>可忽略整个模组或指定 VPK 内部路径。</value>
+  </data>
+  <data name="ConflictIgnoreAddon" xml:space="preserve">
+    <value>忽略 VPK 冲突检查</value>
+  </data>
+  <data name="ConflictIgnoreTooltip" xml:space="preserve">
+    <value>跳过此模组及其所有引用，不改变推送设置。</value>
+  </data>
+  <data name="ConflictIgnoreMods" xml:space="preserve">
+    <value>忽略冲突检查的模组</value>
+  </data>
+  <data name="ConflictIgnoreRules" xml:space="preserve">
+    <value>全局忽略路径规则</value>
+  </data>
+  <data name="ConflictIgnoreAddMods" xml:space="preserve">
+    <value>添加模组…</value>
+  </data>
+  <data name="ConflictIgnoreRestore" xml:space="preserve">
+    <value>恢复检查</value>
+  </data>
+  <data name="ConflictIgnoreRestoreAll" xml:space="preserve">
+    <value>全部恢复</value>
+  </data>
+  <data name="ConflictIgnoreConfirm" xml:space="preserve">
+    <value>恢复所有已忽略模组的冲突检查？</value>
+  </data>
+  <data name="ConflictIgnoreOn" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="ConflictIgnoreOff" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="ConflictIgnoreLocal" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="ConflictIgnoreWorkshop" xml:space="preserve">
+    <value>创意工坊</value>
+  </data>
+  <data name="ConflictIgnoreSyntax" xml:space="preserve">
+    <value>每行一条，支持精确路径、目录/、*.bik。* 可跨目录，? 匹配单个非斜杠字符，# 开头为注释。</value>
+  </data>
+  <data name="ConflictIgnoreSearch" xml:space="preserve">
+    <value>搜索规则</value>
+  </data>
+  <data name="ConflictIgnoreAdd" xml:space="preserve">
+    <value>添加规则</value>
+  </data>
+  <data name="ConflictIgnoreClear" xml:space="preserve">
+    <value>清空规则</value>
+  </data>
+  <data name="ConflictIgnoreClearConfirm" xml:space="preserve">
+    <value>清空所有全局路径规则？</value>
+  </data>
+  <data name="ConflictIgnoreImport" xml:space="preserve">
+    <value>导入 .txt…</value>
+  </data>
+  <data name="ConflictIgnoreExport" xml:space="preserve">
+    <value>导出 .txt…</value>
+  </data>
+  <data name="ConflictIgnoreLegacy" xml:space="preserve">
+    <value>单模组文件忽略清单</value>
+  </data>
+  <data name="ConflictIgnoreConvert" xml:space="preserve">
+    <value>改为忽略整个模组并清空清单</value>
+  </data>
+  <data name="ConflictIgnoreGlobal" xml:space="preserve">
+    <value>全局忽略</value>
+  </data>
+  <data name="ConflictIgnoreOnly" xml:space="preserve">
+    <value>仅此模组忽略</value>
+  </data>
+  <data name="ConflictIgnorePriority" xml:space="preserve">
+    <value>优先级 {0}</value>
+  </data>
+  <data name="ConflictIgnorePrefer" xml:space="preserve">
+    <value>设为优先</value>
+  </data>
+  <data name="ConflictIgnoreDisable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="ConflictIgnoreFind" xml:space="preserve">
+    <value>搜索模组名称或路径</value>
+  </data>
+  <data name="ConflictIgnoreAll" xml:space="preserve">
+    <value>全部类型</value>
+  </data>
+  <data name="ConflictIgnoreModels" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="ConflictIgnoreMaterials" xml:space="preserve">
+    <value>材质</value>
+  </data>
+  <data name="ConflictIgnoreSounds" xml:space="preserve">
+    <value>音效</value>
+  </data>
+  <data name="ConflictIgnoreScripts" xml:space="preserve">
+    <value>脚本</value>
+  </data>
+  <data name="ConflictIgnoreMaps" xml:space="preserve">
+    <value>地图</value>
+  </data>
+  <data name="ConflictIgnoreOther" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="ConflictIgnoreEntries" xml:space="preserve">
+    <value>操作作用于最高优先级相同的所有生效入口，包括引用。</value>
+  </data>
 </root>

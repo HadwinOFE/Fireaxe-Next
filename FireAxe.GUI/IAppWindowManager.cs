@@ -24,6 +24,8 @@ public interface IAppWindowManager
 
     void OpenTagManagerWindow();
 
+    void OpenVpkConflictIgnoreManager();
+
     void OpenVpkConflictListWindow();
 
     void OpenWorkshopVpkFinderWindow();

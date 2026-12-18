@@ -1,0 +1,100 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:conv="using:FireAxe.ValueConverters"
+        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
+        x:Class="FireAxe.Views.VpkConflictIgnoreManagerWindow"
+        x:DataType="vm:VpkConflictIgnoreManagerViewModel"
+        Title="{x:Static r:Texts.ConflictIgnoreManager}"
+        Width="850" Height="700"
+        MinWidth="680" MinHeight="550"
+        WindowStartupLocation="CenterScreen">
+  <TabControl Margin="10">
+    <TabItem Header="{x:Static r:Texts.ConflictIgnoreMods}">
+      <DockPanel Margin="0,10,0,0">
+        <StackPanel DockPanel.Dock="Right" Classes="SidePanel" Width="165" Margin="8,0,0,0">
+          <Button Content="{x:Static r:Texts.ConflictIgnoreAddMods}" Click="AddMods"/>
+          <Button Content="{x:Static r:Texts.ConflictIgnoreRestore}" Command="{Binding Restore}" IsEnabled="{Binding !!Selected.Count}"/>
+          <Button Content="{x:Static r:Texts.ConflictIgnoreRestoreAll}" Click="RestoreAll" IsEnabled="{Binding !!Rows.Length}"/>
+          <Button Content="{x:Static r:Texts.LocateAddon}" Command="{Binding Locate}" IsEnabled="{Binding CanLocate}"/>
+        </StackPanel>
+        <Border Classes="ListFrame">
+          <Panel>
+            <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding Selected}" SelectionMode="Multiple">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                  <DockPanel Margin="4">
+                    <TextBlock DockPanel.Dock="Right" Classes="Caption" Text="{Binding Status}"/>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Addon.Name}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Classes="Caption" Text="{Binding Metadata}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Metadata}"/>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="EmptyHint" Text="{x:Static r:Texts.Empty}" IsVisible="{Binding !Rows.Length}"/>
+          </Panel>
+        </Border>
+      </DockPanel>
+    </TabItem>
+    <TabItem Header="{x:Static r:Texts.ConflictIgnoreRules}">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,10,0,0">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ConflictIgnoreSyntax}"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding Submit}" Content="{x:Static r:Texts.ConflictIgnoreAdd}"/>
+            <TextBox Text="{Binding Input}" AcceptsReturn="True" MinHeight="68" MaxHeight="110"/>
+          </DockPanel>
+        </StackPanel>
+        <DockPanel Grid.Row="1">
+          <StackPanel DockPanel.Dock="Right" Classes="SidePanel" Width="165" Margin="8,0,0,0">
+            <Button Command="{Binding RemoveRules}" Content="{x:Static r:Texts.Remove}" IsEnabled="{Binding !!SelectedRules.Count}"/>
+            <Button Click="ClearRules" Content="{x:Static r:Texts.ConflictIgnoreClear}"/>
+            <Button Click="Import" Content="{x:Static r:Texts.ConflictIgnoreImport}"/>
+            <Button Click="Export" Content="{x:Static r:Texts.ConflictIgnoreExport}"/>
+          </StackPanel>
+          <TextBox DockPanel.Dock="Top" PlaceholderText="{x:Static r:Texts.ConflictIgnoreSearch}" Text="{Binding Search}" Margin="0,0,0,6"/>
+          <Border Classes="ListFrame">
+            <ListBox Classes="ListRows" ItemsSource="{Binding Rules}" SelectedItems="{Binding SelectedRules}" SelectionMode="Multiple"/>
+          </Border>
+        </DockPanel>
+        <Expander Grid.Row="2" HorizontalAlignment="Stretch" Header="{x:Static r:Texts.ConflictIgnoreLegacy}" IsVisible="{Binding HasLegacy}">
+          <ScrollViewer MaxHeight="170">
+            <ItemsControl ItemsSource="{Binding Legacy}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                  <Expander HorizontalAlignment="Stretch">
+                    <Expander.Header>
+                      <WrapPanel ItemSpacing="8">
+                        <TextBlock Text="{Binding Addon.Name}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Addon.ConflictIgnoringFiles.Count}" Classes="Caption" VerticalAlignment="Center"/>
+                        <Button Content="{x:Static r:Texts.RemoveAll}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveLegacy}" CommandParameter="{Binding}"/>
+                        <Button Content="{x:Static r:Texts.ConflictIgnoreConvert}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).Convert}" CommandParameter="{Binding}"/>
+                      </WrapPanel>
+                    </Expander.Header>
+                    <ItemsControl ItemsSource="{Binding Files}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+LegacyRule">
+                          <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Remove}"
+                                    Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveFile}"
+                                    CommandParameter="{Binding}"/>
+                            <SelectableTextBlock Text="{Binding File}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Expander>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Expander>
+      </Grid>
+    </TabItem>
+  </TabControl>
+</Window>

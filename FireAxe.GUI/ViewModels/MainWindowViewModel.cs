@@ -194,6 +194,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenIgnoreManagerCommand = ReactiveCommand.Create(_windowManager.OpenVpkConflictIgnoreManager, _addonRootNotNullObservable);
         OpenVpkConflictListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkConflictListWindow(), _addonRootNotNullObservable);
         OpenWorkshopVpkFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenWorkshopVpkFinderWindow());
         OpenFileCleanerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenFileCleanerWindow(), _addonRootNotNullObservable);
@@ -284,17 +285,26 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 if (_addonRoot is { } root) root.UseThirdPartyWorkshopApi = enabled;
             })
             .DisposeWith(_disposables);
-        _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts)
+        MessageBus.Current.Listen<ConflictChange>()
+            .Subscribe(change =>
+            {
+                if (change.Root != AddonRoot) return;
+                if (change.GlobalFile is { } file)
+                    _appSettings.CustomVpkConflictIgnoreRules = [.. _appSettings.CustomVpkConflictIgnoreRules, file];
+                else QueueConflictScan(change.Root);
+            }).DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts, x => x.CustomVpkConflictIgnoreRules)
             .Subscribe(_ =>
             {
                 bool ignoreHl2 = _appSettings.IgnoreHalfLife2FilesForVpkAddonConflicts;
                 _vpkAddonConflictCheckSettings = new()
                 {
-                    IgnoringFileSet = new VpkAddonConflictIgnoringFileSet([], [
-                        () => _appSettings.WaitCustomVpkAddonConflictIgnoringFiles(),
-                        () => ignoreHl2 ? CommonVpkAddonConflictIgnoringFiles.HalfLife2 : null
-                    ])
+                    IgnoringFileSet = new VpkConflictIgnoreRules(_appSettings.CustomVpkConflictIgnoreRules,
+                        new VpkAddonConflictIgnoringFileSet([], [
+                            () => ignoreHl2 ? CommonVpkAddonConflictIgnoringFiles.HalfLife2 : null
+                        ]))
                 };
+                if (AddonRoot is { } root) QueueConflictScan(root);
             })
             .DisposeWith(_disposables);
 
@@ -418,6 +428,31 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
     public AddonRoot? AddonRoot => _addonRoot;
+
+    private int _scanRevision;
+
+    private async void QueueConflictScan(AddonRoot root)
+    {
+        var revision = ++_scanRevision;
+        try
+        {
+            await Task.Delay(160);
+            if (revision != _scanRevision || root != AddonRoot || !root.IsValid) return;
+            if (root.CheckVpkAddonConflictsTask is { } pending)
+            {
+                await ((Task)pending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            }
+            if (revision != _scanRevision || root != AddonRoot || !root.IsValid) return;
+            var result = await root.CheckVpkAddonConflictsAsync();
+            if (revision == _scanRevision && root == AddonRoot && root.IsValid)
+                MessageBus.Current.SendMessage(new ConflictScan(root, result));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to refresh conflicts");
+        }
+    }
 
     private void SetCurrentRoot(AddonRoot? root)
     {
@@ -559,6 +594,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public ReactiveCommand<RxVoid, RxVoid> OpenProblemListWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenVpkConflictListWindowCommand { get; }
 

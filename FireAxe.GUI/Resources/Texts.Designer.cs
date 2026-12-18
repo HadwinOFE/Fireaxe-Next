@@ -4489,5 +4489,42 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string ConflictIgnoreManager => ResourceManager.GetString("ConflictIgnoreManager", resourceCulture);
+        public static string ConflictIgnoreHint => ResourceManager.GetString("ConflictIgnoreHint", resourceCulture);
+        public static string ConflictIgnoreAddon => ResourceManager.GetString("ConflictIgnoreAddon", resourceCulture);
+        public static string ConflictIgnoreTooltip => ResourceManager.GetString("ConflictIgnoreTooltip", resourceCulture);
+        public static string ConflictIgnoreMods => ResourceManager.GetString("ConflictIgnoreMods", resourceCulture);
+        public static string ConflictIgnoreRules => ResourceManager.GetString("ConflictIgnoreRules", resourceCulture);
+        public static string ConflictIgnoreAddMods => ResourceManager.GetString("ConflictIgnoreAddMods", resourceCulture);
+        public static string ConflictIgnoreRestore => ResourceManager.GetString("ConflictIgnoreRestore", resourceCulture);
+        public static string ConflictIgnoreRestoreAll => ResourceManager.GetString("ConflictIgnoreRestoreAll", resourceCulture);
+        public static string ConflictIgnoreConfirm => ResourceManager.GetString("ConflictIgnoreConfirm", resourceCulture);
+        public static string ConflictIgnoreOn => ResourceManager.GetString("ConflictIgnoreOn", resourceCulture);
+        public static string ConflictIgnoreOff => ResourceManager.GetString("ConflictIgnoreOff", resourceCulture);
+        public static string ConflictIgnoreLocal => ResourceManager.GetString("ConflictIgnoreLocal", resourceCulture);
+        public static string ConflictIgnoreWorkshop => ResourceManager.GetString("ConflictIgnoreWorkshop", resourceCulture);
+        public static string ConflictIgnoreSyntax => ResourceManager.GetString("ConflictIgnoreSyntax", resourceCulture);
+        public static string ConflictIgnoreSearch => ResourceManager.GetString("ConflictIgnoreSearch", resourceCulture);
+        public static string ConflictIgnoreAdd => ResourceManager.GetString("ConflictIgnoreAdd", resourceCulture);
+        public static string ConflictIgnoreClear => ResourceManager.GetString("ConflictIgnoreClear", resourceCulture);
+        public static string ConflictIgnoreClearConfirm => ResourceManager.GetString("ConflictIgnoreClearConfirm", resourceCulture);
+        public static string ConflictIgnoreImport => ResourceManager.GetString("ConflictIgnoreImport", resourceCulture);
+        public static string ConflictIgnoreExport => ResourceManager.GetString("ConflictIgnoreExport", resourceCulture);
+        public static string ConflictIgnoreLegacy => ResourceManager.GetString("ConflictIgnoreLegacy", resourceCulture);
+        public static string ConflictIgnoreConvert => ResourceManager.GetString("ConflictIgnoreConvert", resourceCulture);
+        public static string ConflictIgnoreGlobal => ResourceManager.GetString("ConflictIgnoreGlobal", resourceCulture);
+        public static string ConflictIgnoreOnly => ResourceManager.GetString("ConflictIgnoreOnly", resourceCulture);
+        public static string ConflictIgnorePriority => ResourceManager.GetString("ConflictIgnorePriority", resourceCulture);
+        public static string ConflictIgnorePrefer => ResourceManager.GetString("ConflictIgnorePrefer", resourceCulture);
+        public static string ConflictIgnoreDisable => ResourceManager.GetString("ConflictIgnoreDisable", resourceCulture);
+        public static string ConflictIgnoreFind => ResourceManager.GetString("ConflictIgnoreFind", resourceCulture);
+        public static string ConflictIgnoreAll => ResourceManager.GetString("ConflictIgnoreAll", resourceCulture);
+        public static string ConflictIgnoreModels => ResourceManager.GetString("ConflictIgnoreModels", resourceCulture);
+        public static string ConflictIgnoreMaterials => ResourceManager.GetString("ConflictIgnoreMaterials", resourceCulture);
+        public static string ConflictIgnoreSounds => ResourceManager.GetString("ConflictIgnoreSounds", resourceCulture);
+        public static string ConflictIgnoreScripts => ResourceManager.GetString("ConflictIgnoreScripts", resourceCulture);
+        public static string ConflictIgnoreMaps => ResourceManager.GetString("ConflictIgnoreMaps", resourceCulture);
+        public static string ConflictIgnoreOther => ResourceManager.GetString("ConflictIgnoreOther", resourceCulture);
+        public static string ConflictIgnoreEntries => ResourceManager.GetString("ConflictIgnoreEntries", resourceCulture);
     }
 }

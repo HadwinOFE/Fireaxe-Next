@@ -34,6 +34,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(mainWindowViewModel);
         _settings = settings;
+        OpenIgnoreManagerCommand = mainWindowViewModel.OpenIgnoreManagerCommand;
         Proxy = new(settings);
 
         _languageItemsSource = [null, .. CultureManager.SupportedCultureStrings];
@@ -154,6 +155,8 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     }
 
     public ViewModelActivator Activator { get; } = new();
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
 
     public AppSettings Settings => _settings;
 

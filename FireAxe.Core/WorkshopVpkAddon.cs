@@ -601,6 +601,7 @@ public class WorkshopVpkAddon : VpkAddon
                 Tags = workshopSave.Tags,
                 DependentAddonIds = workshopSave.DependentAddonIds,
                 CustomImagePath = workshopSave.CustomImagePath,
+                IsConflictCheckIgnored = workshopSave.IsConflictCheckIgnored,
                 ConflictIgnoringFiles = workshopSave.ConflictIgnoringFiles,
                 FormerPublishedFileId = workshopSave.PublishedFileId,
             };

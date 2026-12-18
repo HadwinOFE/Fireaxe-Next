@@ -518,7 +518,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         this.ThrowIfInvalid();
 
-        if (CheckVpkAddonConflictsTask is { } task)
+        if (CheckVpkAddonConflictsTask is { IsCompleted: false } task)
         {
             return task;
         }
@@ -553,6 +553,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 {
                     foreach (var vpkAddon in conflictResult.ConflictingAddons)
                     {
+                        if (!vpkAddon.IsValid || vpkAddon.IsConflictCheckIgnored) continue;
                         vpkAddon.SetProblem(new VpkAddonConflictProblem(vpkAddon));
 
                         vpkAddon._conflictingFilesWithAddonIds.Clear();

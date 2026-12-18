@@ -198,26 +198,9 @@
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
 
-          <!--customize VPK addon conflict ignoring files note-->
           <WrapPanel ItemSpacing="10" LineSpacing="6" u:FormItem.NoLabel="True">
-            <SelectableTextBlock
-              Classes="Caption"
-              Text="{Binding Settings.CustomVpkAddonConflictIgnoringFilesDirectoryPath, StringFormat={x:Static r:Texts.CustomizeVpkAddonConflictIgnoringFilesNote}}"
-              TextWrapping="Wrap"
-              TextAlignment="Left"
-              MaxWidth="300"
-              VerticalAlignment="Center"/>
-            <Button
-              Command="{Binding OpenCustomVpkAddonConflictIgnoringFilesDirectory}"
-              Content="{x:Static r:Texts.Open}"/>
-            <Button
-              Command="{Binding Settings.LoadCustomVpkAddonConflictIgnoringFilesCommand}"
-              Content="{x:Static r:Texts.Refresh}"/>
-            <v:BusyIndicator
-              Text="{x:Static r:Texts.RefreshingHint}"
-              v:Motion.FadeOnShow="True"
-              IsVisible="{Binding Settings.IsLoadingCustomVpkAddonConflictIgnoringFiles, FallbackValue=False}"
-              VerticalAlignment="Center"/>
+            <TextBlock Classes="Caption" Text="{x:Static r:Texts.ConflictIgnoreHint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Command="{Binding OpenIgnoreManagerCommand}" Content="{x:Static r:Texts.ConflictIgnoreManager}"/>
           </WrapPanel>
         </u:FormGroup>
 
