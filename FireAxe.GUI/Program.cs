@@ -35,7 +35,15 @@ internal sealed class Program
             if (restartId != null) RestartDirectory = args[2];
 
             CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
+            var migration = App.InitialMigrationResult = DocumentDirectoryMigration.MigrateIfNeeded();
             SetupLogger();
+            if (migration.SettingsCopied || migration.CopiedIgnoreFilesCount > 0)
+                Log.Information("Migrated to {Directory}: settings copied {Copied}, {Count} conflict ignore files",
+                    migration.TargetDirectoryPath, migration.SettingsCopied, migration.CopiedIgnoreFilesCount);
+            if (migration.SettingsMigrationFailed)
+                Log.Error(migration.SettingsError, "Could not migrate legacy settings");
+            foreach (var warning in migration.Warnings)
+                Log.Warning(warning, "Legacy document migration warning");
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
             Log.Information("FireAxe Next Start (Version: {Version})", AppGlobal.VersionString);
             PerformanceLog.Begin("app-init");
@@ -111,7 +119,7 @@ internal sealed class Program
 
     private static void SetupLogger()
     {
-        // Keep the logs with the rest of the app's data (Documents/FireAxe)
+        // Keep the logs with the rest of the app's data (Documents/FireAxe Next)
         // instead of the process working directory, which for a single-file
         // build is wherever the user happened to launch the exe from.
         string logFilePath = Path.Join(App.GetLogDirectoryPath(), "Log.txt");

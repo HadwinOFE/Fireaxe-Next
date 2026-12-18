@@ -15,7 +15,12 @@ namespace FireAxe;
 
 public partial class App : Application
 {
-    public const string DocumentDirectoryName = "FireAxe";
+    public const string LegacyDocumentDirectoryName = "FireAxe";
+    public const string DocumentDirectoryName = "FireAxe Next";
+    public static DocumentDirectoryMigrationResult? InitialMigrationResult { get; internal set; }
+
+    public static string GetLegacyDocumentDirectoryPath()
+        => Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), LegacyDocumentDirectoryName);
 
     private ServiceProvider? _services;
 

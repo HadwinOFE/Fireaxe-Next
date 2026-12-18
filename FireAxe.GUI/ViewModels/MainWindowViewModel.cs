@@ -96,6 +96,20 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private IDisposable _backupTimer;
 
+    private static void BindQuickFilterBar(AppSettings settings, AddonNodeExplorerViewModel explorer, CompositeDisposable disposables)
+    {
+        explorer.IsQuickFilterBarVisible = settings.ShowQuickFilterBar;
+        settings.WhenAnyValue(x => x.ShowQuickFilterBar)
+            .BindTo(explorer, x => x.IsQuickFilterBarVisible)
+            .DisposeWith(disposables);
+        explorer.WhenAnyValue(x => x.IsQuickFilterBarVisible)
+            .Subscribe(value =>
+            {
+                if (settings.ShowQuickFilterBar != value) settings.ShowQuickFilterBar = value;
+            })
+            .DisposeWith(disposables);
+    }
+
     public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel)
     {
         ArgumentNullException.ThrowIfNull(appSettings);
@@ -323,6 +337,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 _addonNodeExplorerViewModelDisposables = new();
                 var disposables = _addonNodeExplorerViewModelDisposables;
                 explorerViewModel.DisposeWith(disposables);
+                BindQuickFilterBar(_appSettings, explorerViewModel, disposables);
                 explorerViewModel.SortMethod = _appSettings.AddonNodeSortMethod;
                 explorerViewModel.IsAscendingOrder = _appSettings.IsAddonNodeAscendingOrder;
                 explorerViewModel.ListItemViewKind = _appSettings.AddonNodeListItemViewKind;

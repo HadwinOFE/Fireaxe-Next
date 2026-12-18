@@ -173,6 +173,18 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    private bool _showQuickFilterBar = true;
+
+    [JsonProperty]
+    public bool ShowQuickFilterBar
+    {
+        get => _showQuickFilterBar;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _showQuickFilterBar, value)) RequestSave = true;
+        }
+    }
+
     [JsonProperty]
     public bool IsAddonNodeAscendingOrder
     {
@@ -903,6 +915,13 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         catch (FileNotFoundException)
         {
+            if (App.InitialMigrationResult is { SettingsMigrationFailed: true } migration
+                && Path.GetFullPath(_settingsFilePath).Equals(Path.Join(migration.TargetDirectoryPath, SettingsFileName),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                Log.Error("Settings migration failed. Writing is disabled until the next startup.");
+                return;
+            }
             CanSave = true;
             MigrateConflictRules();
             RequestSave = true;

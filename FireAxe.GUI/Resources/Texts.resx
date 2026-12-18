@@ -423,6 +423,9 @@
   <data name="IgnoreAll" xml:space="preserve">
     <value>Ignore All</value>
   </data>
+  <data name="ShowQuickFilterBar" xml:space="preserve">
+    <value>Show Quick Filter Bar</value>
+  </data>
   <data name="IgnoreCase" xml:space="preserve">
     <value>Ignore Case</value>
   </data>
@@ -1821,7 +1824,7 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
 Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
   </data>
   <data name="ConflictIgnoreManager" xml:space="preserve">
-    <value>Manage conflict exclusions…</value>
+    <value>Manage VPK Conflict Ignore Rules</value>
   </data>
   <data name="ConflictIgnoreHint" xml:space="preserve">
     <value>Exclude mods or paths from VPK conflict checks.</value>

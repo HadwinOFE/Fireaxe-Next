@@ -5,9 +5,16 @@ using Avalonia;
 using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using ReactiveUI.Avalonia;
 using Xunit;
+using System.Globalization;
+using System.Reflection;
+using System.Reactive.Disposables;
+using System.Xml.Linq;
+using Texts = Gui::FireAxe.Resources.Texts;
+using GuiViews = Gui::FireAxe.Views;
 using Explorer = Gui::FireAxe.ViewModels.AddonNodeExplorerViewModel;
 
 namespace FireAxe.Core.Tests;
@@ -118,6 +125,8 @@ public sealed class ExplorerBatchAndFilterTests
         Assert.InRange(panel.Bounds.Width, 350, 360);
         Assert.True(panel.Bounds.Height > 0);
         var bar = grid.Children.OfType<Grid>().Single(control => Grid.GetRow(control) == 2);
+        CheckQuickFilter(view, explorer, bar);
+        CheckMenuIcons(view);
         var chips = bar.Children.OfType<WrapPanel>().Single();
         Assert.Equal(6, chips.Children.Count);
         Assert.True(chips.Bounds.Right <= bar.Children[1].Bounds.X);
@@ -145,6 +154,122 @@ public sealed class ExplorerBatchAndFilterTests
         host.Close();
     }
 
+    private static void CheckQuickFilter(GuiViews.AddonNodeExplorerView view, Explorer explorer, Grid bar)
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.Join(temp.Path, "Settings.json"), "{}");
+        using var settings = DocumentDirectoryMigrationTests.Open(temp.Path);
+        Assert.True(settings.ShowQuickFilterBar);
+        Assert.True(explorer.IsQuickFilterBarVisible);
+        Assert.True(bar.IsVisible);
+        using var subscriptions = new CompositeDisposable();
+        typeof(Gui::FireAxe.ViewModels.MainWindowViewModel)
+            .GetMethod("BindQuickFilterBar", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [settings, explorer, subscriptions]);
+        var options = view.FindControl<Border>("searchOptionsControl")!;
+        var toggle = options.GetLogicalDescendants().OfType<CheckBox>()
+            .Single(c => Grid.GetRow(c) == 4 && c.Parent is Grid { RowDefinitions.Count: 8 });
+        settings.RequestSave = false;
+        toggle.IsChecked = false;
+        Assert.False(bar.IsVisible);
+        Assert.False(settings.ShowQuickFilterBar);
+        Assert.True(settings.RequestSave);
+        Assert.True(settings.TrySave());
+        using var reloaded = DocumentDirectoryMigrationTests.Open(temp.Path);
+        Assert.False(reloaded.ShowQuickFilterBar);
+        settings.ShowQuickFilterBar = true;
+        Assert.True(bar.IsVisible);
+        Assert.True(toggle.IsChecked);
+    }
+
+    private static void CheckMenuIcons(GuiViews.AddonNodeExplorerView view)
+    {
+        static int CountIcons(ItemsControl menu)
+        {
+            int count = 0;
+            foreach (var item in menu.Items.OfType<MenuItem>())
+            {
+                Assert.NotNull(item.Icon);
+                if (item.Icon is PathIcon icon) Assert.NotNull(icon.Data);
+                count += 1 + CountIcons(item);
+            }
+            return count;
+        }
+
+        Assert.Equal(26, CountIcons(view.FindControl<Border>("nodesContainerBorder")!.ContextMenu!));
+        var downloads = new GuiViews.DownloadItemListView();
+        var list = ((Panel)downloads.Content!).Children.OfType<ListBox>().Single();
+        Assert.Equal(3, CountIcons(list.ContextMenu!));
+        foreach (var key in new[] { "add", "collection", "cut", "move_here", "enable_recursive",
+                     "disable_recursive", "delete_forever", "broom", "ignore", "conflict" })
+        {
+            var geometry = Assert.IsAssignableFrom<Avalonia.Media.Geometry>(view.FindResource("icon_" + key));
+            var bounds = geometry.Bounds;
+            Assert.InRange(bounds.Width, 1, 24);
+            Assert.InRange(bounds.Height, 1, 24);
+            Assert.True(bounds.X >= 0 && bounds.Y >= 0 && bounds.Right <= 24 && bounds.Bottom <= 24, key);
+        }
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Join(root.FullName, "Directory.Build.props"))) root = root.Parent!;
+        var window = XDocument.Load(Path.Join(root.FullName, "FireAxe.GUI", "Views", "MainWindow.axaml"));
+        var manager = window.Descendants().Single(e => (string?)e.Attribute("Command") == "{Binding OpenIgnoreManagerCommand}");
+        var icons = manager.Descendants().Where(e => e.Name.LocalName == "PathIcon").ToArray();
+        Assert.Equal(["{StaticResource icon_conflict}", "{StaticResource icon_ignore}"],
+            icons.Select(e => (string?)e.Attribute("Data")));
+        Assert.NotNull(icons[0].Attribute("Clip"));
+    }
+
+    private static void CheckVpkLayout(LocalVpkAddon local)
+    {
+        var original = Texts.Culture;
+        try
+        {
+            foreach (var language in new[] { "en", "zh-Hans" })
+            {
+                Texts.Culture = CultureInfo.GetCultureInfo(language);
+                var model = new Gui::FireAxe.ViewModels.LocalVpkAddonViewModel(local);
+                var view = new GuiViews.AddonNodeView { ViewModel = model };
+                var host = new Window { Width = 360, Height = 1800, Content = view };
+                var size = new Size(360, 1800);
+                host.Measure(size);
+                host.Arrange(new Rect(size));
+                host.UpdateLayout();
+                view.Measure(size);
+                view.Arrange(new Rect(size));
+                Assert.DoesNotContain(view.GetVisualDescendants().OfType<CheckBox>(),
+                    c => c.Content as string == Texts.ConflictIgnoreAddon);
+                using var activation = model.Activator.Activate();
+                var section = new GuiViews.VpkAddonSectionView { DataContext = model };
+                host.Content = section;
+                host.Measure(size);
+                host.Arrange(new Rect(size));
+                host.UpdateLayout();
+                section.Measure(size);
+                section.Arrange(new Rect(size));
+                var stack = (StackPanel)section.Content!;
+                var details = stack.Children.OfType<Expander>().Single(e => (e.Header as TextBlock)?.Text == Texts.ConflictingDetails);
+                var row = Assert.IsType<DockPanel>(stack.Children[stack.Children.IndexOf(details) - 1]);
+                var label = row.Children.OfType<TextBlock>().Single();
+                var toggle = row.Children.OfType<ToggleSwitch>().Single();
+                Assert.Equal(Texts.ConflictIgnoreAddon, label.Text);
+                Assert.Equal(language == "en" ? "Show Quick Filter Bar" : "显示快捷筛选条", Texts.ShowQuickFilterBar);
+                Assert.InRange(row.Bounds.Width, 1, 360);
+                Assert.InRange(toggle.Bounds.Width, 1, 360);
+                Assert.True(label.Bounds.Right <= toggle.Bounds.Left && toggle.Bounds.Right <= row.Bounds.Width);
+                Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.InRange(label.TextLayout.Width, 1, label.Bounds.Width + 1);
+                toggle.IsChecked = true;
+                Assert.True(local.IsConflictCheckIgnored);
+                local.IsConflictCheckIgnored = false;
+                Assert.False(toggle.IsChecked);
+                host.Content = null;
+                host.Close();
+            }
+        }
+        finally { Texts.Culture = original; }
+    }
+
     private static void ExerciseExplorer()
     {
         var root = Root();
@@ -152,6 +277,9 @@ public sealed class ExplorerBatchAndFilterTests
         var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
         var local = AddonNode.Create<LocalVpkAddon>(root);
         var group = AddonNode.Create<AddonGroup>(root);
+        using var temp = new TempDirectory();
+        root.DirectoryPath = temp.Path;
+        CheckVpkLayout(local);
         workshop.IsEnabled = true;
         local.IsEnabled = group.IsEnabled = false;
         workshop.AddProblem(new VpkAddonConflictProblem(workshop));

@@ -423,6 +423,9 @@
   <data name="IgnoreAll" xml:space="preserve">
     <value>忽略全部</value>
   </data>
+  <data name="ShowQuickFilterBar" xml:space="preserve">
+    <value>显示快捷筛选条</value>
+  </data>
   <data name="IgnoreCase" xml:space="preserve">
     <value>忽略大小写</value>
   </data>
@@ -1821,7 +1824,7 @@
 仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
   </data>
   <data name="ConflictIgnoreManager" xml:space="preserve">
-    <value>管理冲突忽略规则…</value>
+    <value>管理 VPK 冲突忽略规则</value>
   </data>
   <data name="ConflictIgnoreHint" xml:space="preserve">
     <value>可忽略整个模组或指定 VPK 内部路径。</value>

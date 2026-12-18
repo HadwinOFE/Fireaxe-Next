@@ -4489,6 +4489,7 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string ShowQuickFilterBar => ResourceManager.GetString("ShowQuickFilterBar", resourceCulture);
         public static string ConflictIgnoreManager => ResourceManager.GetString("ConflictIgnoreManager", resourceCulture);
         public static string ConflictIgnoreHint => ResourceManager.GetString("ConflictIgnoreHint", resourceCulture);
         public static string ConflictIgnoreAddon => ResourceManager.GetString("ConflictIgnoreAddon", resourceCulture);

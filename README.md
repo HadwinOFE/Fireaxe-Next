@@ -87,7 +87,9 @@ FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确�
 
 ## 从原版 FireAxe 迁移
 
-FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式和「文档」下的 `FireAxe/Settings.json` 设置位置。先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
+FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式。Next 使用独立的 `Documents\FireAxe Next\Settings.json`。启动时若该文件不存在，Next 会自动从 `Documents\FireAxe` 复制设置和 VPK 冲突忽略清单，保留原目录，不覆盖已有文件。在同一台电脑上使用同一 Windows 账号时，已加密的 Steam API 密钥和代理密码可直接沿用。
+
+先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
 
 ## 常见问题
 
@@ -122,7 +124,7 @@ FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找
 <details>
 <summary>Steam API 密钥必须填写吗？会上传日志吗？</summary>
 
-密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能默认访问 Steam，检查程序更新访问 GitHub；设置中可按需开启第三方公开工坊信息源（默认关闭，不发送 Steam API 密钥，模组文件仍仅从官方 Steam CDN 下载）。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在「文档」下的 `FireAxe/Logs`。
+密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能默认访问 Steam，检查程序更新访问 GitHub；设置中可按需开启第三方公开工坊信息源（默认关闭，不发送 Steam API 密钥，模组文件仍仅从官方 Steam CDN 下载）。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在`Documents\FireAxe Next\Logs`。
 
 </details>
 

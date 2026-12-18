@@ -664,6 +664,14 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         set => this.RaiseAndSetIfChanged(ref _searchIgnoreCase, value);
     }
 
+    private bool _isQuickFilterBarVisible = true;
+
+    public bool IsQuickFilterBarVisible
+    {
+        get => _isQuickFilterBarVisible;
+        set => this.RaiseAndSetIfChanged(ref _isQuickFilterBarVisible, value);
+    }
+
     public bool IsSearchFlatten
     {
         get => _isSearchFlatten;

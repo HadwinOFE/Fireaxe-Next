@@ -24,9 +24,15 @@
 
       <ListBox.ContextMenu>
         <ContextMenu>
-          <MenuItem Header="{x:Static r:Texts.Pause}" Command="{Binding Pause}"/>
-          <MenuItem Header="{x:Static r:Texts.Resume}" Command="{Binding Resume}"/>
-          <MenuItem Header="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}"/>
+          <MenuItem Header="{x:Static r:Texts.Pause}" Command="{Binding Pause}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_pause}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.Resume}" Command="{Binding Resume}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_play}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/></MenuItem.Icon>
+          </MenuItem>
         </ContextMenu>
       </ListBox.ContextMenu>
     </ListBox>

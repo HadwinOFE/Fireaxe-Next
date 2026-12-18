@@ -191,7 +191,12 @@
                 </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.ConflictIgnoreManager}" Command="{Binding OpenIgnoreManagerCommand}">
                   <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
+                    <Grid Width="16" Height="16">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"
+                                Clip="M0 0 H16 V6 H11 A5 5 0 0 0 6 11 V16 H0 Z"/>
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    </Grid>
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">

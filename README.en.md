@@ -87,7 +87,9 @@ The VPK conflict list flags files that share the same name across mods. Use it t
 
 ## Migrating from FireAxe
 
-FireAxe Next builds on [ktxiaok's FireAxe](https://github.com/ktxiaok/FireAxe). It uses the same `.addonroot` library format and `FireAxe/Settings.json` location under Documents. Close the original before launching Next; in most cases your existing library can be opened directly. **Back up the whole library and settings before saving with Next for the first time.** Do not manage the same library from both versions at the same time; use your backup if you switch back.
+FireAxe Next builds on [ktxiaok's FireAxe](https://github.com/ktxiaok/FireAxe). It uses the same `.addonroot` library format. Next stores its own settings in `Documents\FireAxe Next\Settings.json`. If that file is missing at startup, Next automatically copies settings and VPK conflict ignore lists from `Documents\FireAxe`. It leaves the original directory untouched and preserves existing files. Encrypted Steam API keys and proxy passwords carry over on the same PC under the same Windows account.
+
+Close the original before launching Next; in most cases your existing library can be opened directly. **Back up the whole library and settings before saving with Next for the first time.** Do not manage the same library from both versions at the same time; use your backup if you switch back.
 
 ## FAQ
 
@@ -122,7 +124,7 @@ Regular deletion sends files to the Windows Recycle Bin. After confirming perman
 <details>
 <summary>Do I need a Steam API key? Are logs uploaded?</summary>
 
-A key is optional. The Steam API key and proxy password are encrypted locally using Windows DPAPI. Workshop features contact Steam by default, and the app checks GitHub for FireAxe Next releases. An optional third-party source for public Workshop details is available in Settings (off by default, never receives your Steam API key, and mod files still download exclusively from official Steam CDNs). The app does not collect usage telemetry or upload logs automatically. Logs are stored under `FireAxe/Logs` in Documents.
+A key is optional. The Steam API key and proxy password are encrypted locally using Windows DPAPI. Workshop features contact Steam by default, and the app checks GitHub for FireAxe Next releases. An optional third-party source for public Workshop details is available in Settings (off by default, never receives your Steam API key, and mod files still download exclusively from official Steam CDNs). The app does not collect usage telemetry or upload logs automatically. Logs are stored under `Documents\FireAxe Next\Logs`.
 
 </details>
 
