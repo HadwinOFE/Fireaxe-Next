@@ -84,7 +84,7 @@ internal sealed class DownloaderTransport(DownloadServiceSettings settings, Http
         Exception? error = null;
         download.DownloadFileCompleted += (_, e) => error = e.Error;
         download.DownloadProgressChanged += (_, e) => progress.Report(new(e.ReceivedBytesSize,
-            e.TotalBytesToReceive, e.BytesPerSecondSpeed));
+            e.TotalBytesToReceive > 0 ? e.TotalBytesToReceive : handler.ExpectedLength ?? length, e.BytesPerSecondSpeed));
         void Pause(bool paused)
         {
             if (paused) download.Pause();

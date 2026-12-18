@@ -33,6 +33,10 @@ public sealed class DownloadService : IDownloadService
         return await _transport.ProbeLengthAsync(lease, new Uri(url), ct).ConfigureAwait(false) ?? 0;
     }
 
+    public static double EstimateRemainingSeconds(long total, long received, double speed)
+        => total > 0 && received <= total && speed > 0 && double.IsFinite(speed)
+            ? (total - received) / speed : double.NaN;
+
     public void PrepareRedownload(string filePath)
     {
         lock (_gate)
@@ -103,7 +107,12 @@ public sealed class DownloadService : IDownloadService
         public void Report(TransferProgress value)
         {
             lock (_gate)
-                if (!_status.IsCompleted()) _progress = value;
+            {
+                if (_status.IsCompleted()) return;
+                if (_progress.Total is > 0 && value.Total is not > 0)
+                    value = value with { Total = _progress.Total };
+                _progress = value;
+            }
         }
 
         public void Start() => _task = Task.Run(RunAsync);
@@ -147,7 +156,7 @@ public sealed class DownloadService : IDownloadService
             }
         }
 
-        private async Task<IProxyLease> BeginAsync(CancellationToken ct)
+        private async Task WaitUntilResumedAsync(bool startTransfer, CancellationToken ct)
         {
             while (true)
             {
@@ -157,8 +166,9 @@ public sealed class DownloadService : IDownloadService
                     if (_status == DownloadStatus.Cancelled) throw new OperationCanceledException();
                     if (_paused == null)
                     {
-                        _status = DownloadStatus.Running;
-                        return service._routes.Acquire();
+                        ct.ThrowIfCancellationRequested();
+                        if (startTransfer) _status = DownloadStatus.Running;
+                        return;
                     }
                     wait = _paused.Task;
                 }
@@ -174,10 +184,12 @@ public sealed class DownloadService : IDownloadService
                 var ct = _stop.Token;
                 await service._slots.WaitAsync(ct).ConfigureAwait(false);
                 borrowed = true;
-                using var lease = await BeginAsync(ct).ConfigureAwait(false);
+                await WaitUntilResumedAsync(false, ct).ConfigureAwait(false);
+                using var lease = service._routes.Acquire();
                 var uri = new Uri(url);
                 var length = await service._transport.ProbeLengthAsync(lease, uri, ct).ConfigureAwait(false);
                 Report(new(0, length, 0));
+                await WaitUntilResumedAsync(true, ct).ConfigureAwait(false);
                 await service._transport.TransferAsync(lease, uri, path, length, this, this, ct).ConfigureAwait(false);
                 lock (_gate)
                 {
@@ -201,6 +213,7 @@ public sealed class DownloadService : IDownloadService
             }
             finally
             {
+                if (Status == DownloadStatus.Cancelled) ResumeRecord.DeleteTempFiles(path);
                 if (borrowed) service._slots.Release();
                 _stop.Dispose();
                 lock (service._gate) service._active.Remove(this);

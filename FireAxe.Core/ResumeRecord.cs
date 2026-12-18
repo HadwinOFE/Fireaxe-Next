@@ -2,13 +2,14 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Downloader.Serializer;
+using Serilog;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FireAxe;
 
 // Never deserialize the old DownloadPackage (it includes paths, URLs and storage).
-internal sealed record ResumeRecord(int Version, string Identity, long Length, string? ETag)
+public sealed record ResumeRecord(int Version, string Identity, long Length, string? ETag)
 {
     internal static string Stage(string path) => path + ".pending";
     internal static string Partial(string path) => Stage(path) + IDownloadService.DownloadingFileExtension;
@@ -74,12 +75,32 @@ internal sealed record ResumeRecord(int Version, string Identity, long Length, s
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    internal static void Quarantine(string path)
+    public static bool IsDownloadTempFileName(string fileName)
     {
-        var suffix = ".old-" + Guid.NewGuid().ToString("N");
-        foreach (string file in new[] { path + IDownloadService.DownloadingFileExtension, Partial(path), Stage(path), Manifest(path) })
-            if (File.Exists(file)) File.Move(file, file + suffix);
+        var extension = Path.GetExtension(fileName);
+        if (extension.StartsWith(".old-", StringComparison.OrdinalIgnoreCase) && extension.Length > 5)
+            extension = Path.GetExtension(fileName[..^extension.Length]);
+        return extension.Equals(IDownloadService.DownloadingFileExtension, StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(IDownloadService.DownloadInfoFileExtension, StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".pending", StringComparison.OrdinalIgnoreCase);
     }
+
+    public static IEnumerable<string> TempFiles(string path)
+        => [path + IDownloadService.DownloadingFileExtension, Partial(path), Stage(path), Manifest(path)];
+
+    internal static void DeleteTempFiles(string path)
+    {
+        foreach (string file in TempFiles(path))
+        {
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "Failed to delete download temporary file {FilePath}", file);
+            }
+        }
+    }
+
+    internal static void Quarantine(string path) => DeleteTempFiles(path);
 }
 
 [JsonSerializable(typeof(ResumeRecord))]

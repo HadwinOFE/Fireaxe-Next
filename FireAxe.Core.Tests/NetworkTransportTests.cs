@@ -153,11 +153,16 @@ public class NetworkTransportTests
         await using var service = new DownloadService(new() { MaxConcurrentDownloads = 1, BlockSizeBytes = 65536 }, routes);
         using var first = service.Download(Target, Path.Join(temp.Path, "a.vpk"));
         await a.FirstHead.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(DownloadStatus.Preparing, first.Status);
         using var queued = service.Download(Target, Path.Join(temp.Path, "b.vpk"));
         first.Pause();
         routes.PublishAfterSave(b.Route, "", "", () => { });
         release.SetResult();
-        await a.FirstChunk.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(5000);
+        while (first.TotalBytes == 0) await Task.Delay(10, timeout.Token);
+        Assert.Equal(Data.Length, first.TotalBytes);
+        Assert.Equal(DownloadStatus.PreparingAndPaused, first.Status);
+        Assert.Single(a.Requests);
         Assert.Empty(b.Requests);
         first.Resume();
         await Task.WhenAll(first.WaitAsync(), queued.WaitAsync()).WaitAsync(TimeSpan.FromSeconds(10));
@@ -278,23 +283,24 @@ public class NetworkTransportTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ResumeAfterCancelUsesNewGenerationAndChecksStrongValidator(bool changed)
+    public async Task ResumeAfterFailureUsesNewGenerationAndChecksStrongValidator(bool changed)
     {
         using var temp = new TempDirectory();
         string path = Path.Join(temp.Path, "resume.vpk");
         await using var a = new Server { AllowFirstChunk = true, BodyGate = new TaskCompletionSource().Task };
         await using var b = new Server { Tag = changed ? "v2" : "v1" };
         using var routes = new ProxyGenerationProvider(a.Route, "Tests/1");
-        await using var service = new DownloadService(new() { BlockSizeBytes = 65536 }, routes);
+        using var interruption = new CancellationTokenSource();
+        var transport = new InterruptibleTransport(interruption.Token);
+        await using var service = new DownloadService(new(), routes, transport);
         using var timeout = new CancellationTokenSource(8000);
         using (var first = service.Download(Target, path))
         {
             await a.FirstChunk.Task.WaitAsync(timeout.Token);
             while (first.DownloadedBytes == 0) await Task.Delay(10, timeout.Token);
-            first.Pause();
-            first.Cancel();
+            interruption.Cancel();
             await first.WaitAsync().WaitAsync(timeout.Token);
-            Assert.Equal(DownloadStatus.Cancelled, first.Status);
+            Assert.Equal(DownloadStatus.Failed, first.Status);
         }
 
         var manifest = File.ReadAllText(path + ".downloadinfo");
@@ -331,11 +337,129 @@ public class NetworkTransportTests
         await old.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(NetworkError.Resume, Assert.IsType<NetworkFailure>(old.Exception).Reason);
         Assert.Equal("old", File.ReadAllText(path + ".downloading"));
+        File.WriteAllText(ResumeRecord.Stage(path), "staged");
+        File.WriteAllText(ResumeRecord.Partial(path), "partial");
         service.PrepareRedownload(path);
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(temp.Path)));
+        Assert.Equal("kept", File.ReadAllText(path));
         using var fresh = service.Download(Target, path);
         await fresh.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(DownloadStatus.Failed, fresh.Status);
         Assert.Equal("kept", File.ReadAllText(path));
-        Assert.Single(Directory.GetFiles(temp.Path, "*.downloading.old-*"));
+        Assert.Empty(Directory.GetFiles(temp.Path, "*.old-*"));
+    }
+
+    private sealed class InterruptibleTransport(CancellationToken interruption) : IVpkTransport
+    {
+        private readonly DownloaderTransport _inner = new(new() { BlockSizeBytes = 65536 });
+
+        public Task<long?> ProbeLengthAsync(IProxyLease lease, Uri url, CancellationToken ct)
+            => _inner.ProbeLengthAsync(lease, url, ct);
+
+        public async Task TransferAsync(IProxyLease lease, Uri url, string path, long? length,
+            IProgress<TransferProgress> progress, ITransferControl control, CancellationToken ct)
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, interruption);
+            interruption = CancellationToken.None;
+            await _inner.TransferAsync(lease, url, path, length, progress, control, linked.Token);
+        }
+
+        public Task<int> ReadSampleAsync(IProxyLease lease, Uri url, int maxBytes, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public void Dispose() => _inner.Dispose();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelCleansTemporaryFilesAfterProbeOrTransfer(bool duringProbe)
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Join(temp.Path, "cancel.vpk");
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var server = new Server
+        {
+            HeadGate = duringProbe ? gate.Task : Task.CompletedTask,
+            BodyGate = gate.Task,
+            AllowFirstChunk = true,
+            FailHead = !duringProbe
+        };
+        using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
+        await using var service = new DownloadService(new() { BlockSizeBytes = 65536 }, routes);
+        using var timeout = new CancellationTokenSource(8000);
+        using var item = service.Download(Target, path);
+        await server.FirstHead.Task.WaitAsync(timeout.Token);
+        if (duringProbe)
+        {
+            Assert.Equal(DownloadStatus.Preparing, item.Status);
+            File.WriteAllText(path, "kept");
+            foreach (string file in ResumeRecord.TempFiles(path)) File.WriteAllText(file, "old");
+        }
+        else
+        {
+            while (item.DownloadedBytes == 0) await Task.Delay(10, timeout.Token);
+            Assert.Equal(DownloadStatus.Running, item.Status);
+            Assert.Equal(Data.Length, item.TotalBytes);
+            Assert.True(File.Exists(ResumeRecord.Partial(path)));
+            Assert.True(File.Exists(path + ".downloadinfo"));
+        }
+        item.Pause();
+        Assert.Equal(duringProbe ? DownloadStatus.PreparingAndPaused : DownloadStatus.Paused, item.Status);
+        item.Cancel();
+        await item.WaitAsync().WaitAsync(timeout.Token);
+        Assert.Equal(DownloadStatus.Cancelled, item.Status);
+        if (duringProbe) Assert.Equal("kept", File.ReadAllText(path));
+        else Assert.False(File.Exists(path));
+        Assert.DoesNotContain(Directory.GetFiles(temp.Path), file => file != path);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0L)]
+    public async Task UnknownProgressNeverErasesKnownLength(long? unknown)
+    {
+        using var temp = new TempDirectory();
+        await using var server = new Server { BodyGate = new TaskCompletionSource().Task };
+        using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
+        await using var service = new DownloadService(new(), routes);
+        using var item = service.Download(Target, Path.Join(temp.Path, "progress.vpk"));
+        await server.FirstChunk.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var progress = Assert.IsAssignableFrom<IProgress<TransferProgress>>(item);
+        progress.Report(new(10, unknown, 5));
+        Assert.Equal(Data.Length, item.TotalBytes);
+        progress.Report(new(20, Data.Length + 1, 5));
+        Assert.Equal(Data.Length + 1, item.TotalBytes);
+        item.Cancel();
+        await item.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(DownloadStatus.Cancelled, item.Status);
+    }
+
+    [Fact]
+    public void RemainingTimeRequiresKnownLengthAndValidSpeed()
+    {
+        Assert.True(double.IsNaN(DownloadService.EstimateRemainingSeconds(0, 1, 1)));
+        Assert.True(double.IsNaN(DownloadService.EstimateRemainingSeconds(10, 11, 1)));
+        Assert.True(double.IsNaN(DownloadService.EstimateRemainingSeconds(10, 1, 0)));
+        Assert.True(double.IsNaN(DownloadService.EstimateRemainingSeconds(10, 1, double.PositiveInfinity)));
+        Assert.Equal(0, DownloadService.EstimateRemainingSeconds(10, 10, 2));
+        Assert.Equal(4.5, DownloadService.EstimateRemainingSeconds(10, 1, 2));
+    }
+
+    [Theory]
+    [InlineData("a.vpk.DOWNLOADING", true)]
+    [InlineData("a.vpk.downloadinfo", true)]
+    [InlineData("a.vpk.pending", true)]
+    [InlineData("a.vpk.pending.downloading.old-bcd69c07c04d43b090e8b8006304bfb8", true)]
+    [InlineData("a.pending.OLD-abc", true)]
+    [InlineData("a.downloadinfo.old-xyz", true)]
+    [InlineData("a.vpk", false)]
+    [InlineData("a.workshop", false)]
+    [InlineData("a.pending.old-abc.png", false)]
+    [InlineData("a.downloadinfo.old-abc.jpg", false)]
+    [InlineData("a.vpk.old-abc", false)]
+    public void RecognizesOnlyDownloadTemporaryNames(string name, bool expected)
+    {
+        Assert.Equal(expected, ResumeRecord.IsDownloadTempFileName(name));
     }
 }
