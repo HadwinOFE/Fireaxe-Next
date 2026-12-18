@@ -1,18 +1,41 @@
 using System;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
 using FireAxe.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Avalonia;
 
 namespace FireAxe.Views;
 
-public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewModel>
+public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewModel>, Motion.IMotionAware
 {
+    public static readonly StyledProperty<bool> EnableAnimationProperty =
+        AvaloniaProperty.Register<AddonIconView, bool>(nameof(EnableAnimation), false);
+
+    public bool EnableAnimation
+    {
+        get => GetValue(EnableAnimationProperty);
+        set => SetValue(EnableAnimationProperty, value);
+    }
+
+    private bool _tracked;
+    private Window? _window;
+    private Visual[] _ancestors = [];
+    private AddonNodeSimpleViewModel? _model;
+    private CancellationTokenSource? _playback;
+    private WriteableBitmap? _bitmap;
+
     public static readonly StyledProperty<double> ImageSizeProperty =
         AvaloniaProperty.Register<AddonIconView, double>(nameof(ImageSize), defaultValue: 50);
 
@@ -25,6 +48,8 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
     public AddonIconView()
     {
         InitializeComponent();
+        AttachedToVisualTree += (_, _) => BindAnimation();
+        DetachedFromVisualTree += (_, _) => UnbindAnimation();
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
@@ -77,6 +102,127 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         {
             ApplySizes();
         }
+        else if (change.Property == EnableAnimationProperty ||
+                 (change.Property == DataContextProperty && EnableAnimation))
+        {
+            BindAnimation();
+        }
+    }
+
+    private void BindAnimation()
+    {
+        UnbindAnimation();
+        if (!EnableAnimation || TopLevel.GetTopLevel(this) is not Window window ||
+            DataContext is not AddonNodeSimpleViewModel model) return;
+        if (!_tracked)
+        {
+            Motion.TrackMotionAware(this);
+            _tracked = true;
+        }
+        _window = window;
+        _model = model;
+        model.PropertyChanged += ModelChanged;
+        _ancestors = this.GetSelfAndVisualAncestors().ToArray();
+        foreach (var visual in _ancestors)
+            visual.PropertyChanged += VisibilityChanged;
+        RestartAnimation();
+    }
+
+    private void UnbindAnimation()
+    {
+        if (_model is null) return;
+        _model.PropertyChanged -= ModelChanged;
+        _model = null;
+        _window = null;
+        foreach (var visual in _ancestors)
+            visual.PropertyChanged -= VisibilityChanged;
+        _ancestors = [];
+        StopAnimation();
+    }
+
+    private void VisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty || e.Property == Window.IsActiveProperty ||
+            e.Property == Window.WindowStateProperty)
+            RestartAnimation();
+    }
+
+    private void ModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // The VM also refreshes Image on custom path, reference and cache changes.
+        if (e.PropertyName is nameof(AddonNodeSimpleViewModel.Addon) or nameof(AddonNodeSimpleViewModel.Image)
+            or nameof(AddonNodeSimpleViewModel.IsImageLoading))
+            RestartAnimation();
+    }
+
+    public void OnMotionSettingChanged(bool enabled) => RestartAnimation();
+
+    private static string? ResolvePath(AddonNode addon)
+    {
+        var actual = addon is RefAddonNode r ? r.ActualSourceAddon : addon;
+        var path = addon.ActualImageFilePath;
+        if (File.Exists(path)) return path;
+        return actual switch
+        {
+            WorkshopVpkAddon w => w.GetImageCacheFilePath(),
+            LocalVpkAddon { FormerPublishedFileId: { } fid } =>
+                Path.Join(addon.Root.CacheDirectoryPath, $"workshop_image_{fid}"),
+            _ => null
+        };
+    }
+
+    private void StopAnimation()
+    {
+        _playback?.Cancel();
+        _playback = null;
+        animatedImage.IsVisible = false;
+        animatedImage.Source = null;
+        _bitmap?.Dispose();
+        _bitmap = null;
+        image.IsVisible = true;
+    }
+
+    private async void RestartAnimation()
+    {
+        StopAnimation();
+        if (!Motion.IsEnabled || _ancestors.Any(v => !v.IsVisible) ||
+            _window is not { IsActive: true, WindowState: not WindowState.Minimized } ||
+            _model is not { IsImageLoading: false, Addon: { } addon } model) return;
+
+        using var session = new CancellationTokenSource();
+        _playback = session;
+        var token = session.Token;
+        try
+        {
+            if (ResolvePath(addon) is not { } path) return;
+            int edge = model.ImageDecodingWidth;
+            using var decoder = await Task.Run(() => AnimatedImageDecoder.TryOpen(path, edge), token);
+            if (decoder is null) return;
+            while (!token.IsCancellationRequested)
+            {
+                int delay = await Task.Run(() => decoder.TryAdvance(out int ms) ? ms : 0, token);
+                if (delay == 0 || token.IsCancellationRequested) return;
+                var frame = decoder.Frame;
+                _bitmap ??= new WriteableBitmap(new PixelSize(frame.Width, frame.Height),
+                    new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+                using (var buffer = _bitmap.Lock())
+                {
+                    using var pixels = frame.PeekPixels();
+                    if (!pixels.ReadPixels(frame.Info, buffer.Address, buffer.RowBytes, 0, 0)) return;
+                }
+                image.IsVisible = false;
+                animatedImage.Source = _bitmap;
+                animatedImage.IsVisible = true;
+                animatedImage.InvalidateVisual();
+                await Task.Delay(delay, token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { /* Keep the static preview if the source disappears or rendering fails. */ }
+        finally
+        {
+            if (_playback == session) StopAnimation();
+        }
     }
 
     private void ApplySizes()
@@ -89,6 +235,8 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         rootPanel.Height = ImageSize;
         image.Width = ImageSize;
         image.Height = ImageSize;
+        animatedImage.Width = ImageSize;
+        animatedImage.Height = ImageSize;
         unknownIcon.Width = SpecialIconSize;
         unknownIcon.Height = SpecialIconSize;
         folderIcon.Width = SpecialIconSize;
