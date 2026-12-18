@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
+    <ProjectReference Include="..\FireAxe.GUI\FireAxe.GUI.csproj" Aliases="Gui" />
     <Compile Include="..\FireAxe.GUI\ViewModels\PreviewPresentation.cs" Link="PreviewPresentation.cs" />
     <Compile Include="..\FireAxe.GUI\ViewModels\WindowsThumbnail.cs" Link="WindowsThumbnail.cs" />
     <Compile Include="..\FireAxe.GUI\Views\WindowLayout.cs" Link="WindowLayout.cs" />

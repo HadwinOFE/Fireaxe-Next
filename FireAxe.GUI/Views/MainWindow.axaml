@@ -423,16 +423,12 @@
       BorderThickness="0,1,0,0"
       Padding="12,6">
       <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-        <!-- Reserve separate space for notices and long import progress text. -->
-        <v:ResultNoticeHost Name="resultStatus" Grid.Column="1" MaxWidth="400" Margin="10,0,0,0"/>
-        <Panel Grid.Column="1" IsVisible="{Binding !#resultStatus.IsVisible}">
-          <TextBlock
+        <TextBlock Grid.Column="1"
             v:Motion.FadeOnShow="True"
             Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
             IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
             Foreground="{DynamicResource color_text_secondary}"
             HorizontalAlignment="Right" VerticalAlignment="Center"/>
-        </Panel>
         <WrapPanel MaxWidth="390" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Button
             Classes="Ghost"
@@ -494,13 +490,13 @@
     </Border>
 
     <!-- ============ Content ============ -->
-    <Panel Margin="12">
-      <v:AddonNodeExplorerView Name="explorer"
+    <Panel>
+      <v:AddonNodeExplorerView Name="explorer" Margin="12"
         DataContext="{Binding AddonNodeExplorerViewModel}"
         IsFileDropImportEnabled="True"
         IsVisible="{Binding AddonRoot, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
 
-      <ScrollViewer IsVisible="{Binding IsEmptyDirectory}">
+      <ScrollViewer Margin="12" IsVisible="{Binding IsEmptyDirectory}">
       <Border
         Classes="Card"
         CornerRadius="{StaticResource radius_xl}"
@@ -566,7 +562,7 @@
       </Border>
       </ScrollViewer>
 
-      <v:BusyIndicator
+      <v:BusyIndicator Margin="12"
         Text="{x:Static r:Texts.OpeningDirectory}"
         v:Motion.FadeOnShow="True"
         IsVisible="{Binding IsOpeningDirectory, FallbackValue=False}"
@@ -574,6 +570,7 @@
         Foreground="{DynamicResource color_text_secondary}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"/>
+      <Canvas Name="noticeLayer" ZIndex="50" ClipToBounds="True"/>
     </Panel>
   </DockPanel>
   </LayoutTransformControl>

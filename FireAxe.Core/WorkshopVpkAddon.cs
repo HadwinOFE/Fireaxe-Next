@@ -615,13 +615,13 @@ public class WorkshopVpkAddon : VpkAddon
             try
             {
                 string imageCacheFilePath = GetImageCacheFilePath();
-                if (PreviewFiles.Matches(imageCacheFilePath, PreviewSource) && TryGetLinkedImageFilePath() is null)
+                if (File.Exists(imageCacheFilePath) && TryGetLinkedImageFilePath() is null)
                 {
                     string? extension = DetectLinkedImageExtension(imageCacheFilePath);
                     if (extension is not null)
                     {
                         string targetImagePath = Path.Join(parentPath, name + extension);
-                        File.Copy(imageCacheFilePath, targetImagePath);
+                        File.Copy(imageCacheFilePath, targetImagePath, overwrite: false);
                         copiedImagePath = targetImagePath;
                     }
                 }
@@ -732,25 +732,17 @@ public class WorkshopVpkAddon : VpkAddon
 
     private static string? DetectLinkedImageExtension(string filePath)
     {
-        // The linked-image lookup only accepts .jpg/.jpeg/.png, and the
-        // workshop preview cache carries no file extension, so sniff the
-        // format from the leading bytes.
         try
         {
             using var stream = File.OpenRead(filePath);
-            Span<byte> header = stackalloc byte[4];
-            if (stream.Read(header) < header.Length)
-            {
-                return null;
-            }
-            if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
-            {
-                return ".jpg";
-            }
-            if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
-            {
-                return ".png";
-            }
+            Span<byte> buffer = stackalloc byte[12];
+            int length = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            ReadOnlySpan<byte> header = buffer[..length];
+            if (header is [0xFF, 0xD8, 0xFF, ..]) return ".jpg";
+            if (header is [0x89, 0x50, 0x4E, 0x47, ..]) return ".png";
+            if (header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8)) return ".gif";
+            if (header.StartsWith("RIFF"u8) && length == 12 && header[8..].SequenceEqual("WEBP"u8)) return ".webp";
+            if (header.StartsWith("BM"u8)) return ".bmp";
         }
         catch (Exception ex)
         {

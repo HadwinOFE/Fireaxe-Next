@@ -15,7 +15,7 @@ public partial class AddonNodePickerWindow : ReactiveWindow<AddonNodePickerViewM
     public AddonNodePickerWindow()
     {
         InitializeComponent();
-        resultStatus.Initialize(this, explorerView);
+        explorerView.Notices = new ResultNoticeHost(this, noticeLayer);
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {

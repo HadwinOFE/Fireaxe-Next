@@ -96,57 +96,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     private Point? _concavePatchContentOrigin;
     private int _fileDragGeneration;
     private bool _isFileDropOverlayVisible;
-    private bool _dragOver;
-
-    internal Canvas ResultHost => resultHost;
-
-    internal int ResultSlots()
-    {
-        if (!tileListBox.IsEffectivelyVisible || _boxActive || _dragOver)
-            return 0;
-
-        var size = resultHost.Bounds.Size;
-        double left = size.Width - ResultNoticeQueue.Width - 2 * ResultNoticeQueue.Inset;
-        double bottom = 0;
-        void Reserve(Control control)
-        {
-            if (!control.IsVisible) return;
-            var origin = control.TranslatePoint(default, resultHost);
-            if (origin is not { } p || control.Bounds.Height <= 0)
-                bottom = size.Height;
-            else if (p.X + control.Bounds.Width > left)
-                bottom = Math.Max(bottom, p.Y + control.Bounds.Height);
-        }
-
-        // Empty-group and search prompts are real content too.
-        foreach (var child in currentNodesContainerControl.Children)
-            if (child is not (ListBox or Canvas)) Reserve(child);
-
-        if (tileListBox.ItemCount > 0)
-        {
-            if (tileListBox.ItemsPanelRoot is VirtualizingTilePanel panel)
-            {
-                // Use the same geometry as box selection, including unrealized rows.
-                if (panel.TranslatePoint(default, resultHost) is not { } origin) return 0;
-                bottom = Math.Max(bottom, ResultNoticeQueue.TileBottom(tileListBox.ItemCount,
-                    panel.Columns, panel.CellWidth, panel.CellHeight, origin.X, origin.Y, left));
-            }
-            else if (tileListBox.ItemsPanelRoot is WrapPanel wrap && wrap.Children.Count == tileListBox.ItemCount)
-            {
-                // With more rows below the viewport, conservatively use the status bar.
-                for (int i = wrap.Children.Count - 1; i >= 0; --i)
-                {
-                    var child = wrap.Children[i];
-                    if (child.TranslatePoint(default, resultHost) is not { } origin) return 0;
-                    if (origin.Y >= size.Height) return 0;
-                    if (origin.Y + child.Bounds.Height <= bottom) break;
-                    Reserve(child);
-                }
-            }
-            else return 0;
-        }
-        return ResultNoticeQueue.Slots(size.Width, size.Height - bottom);
-    }
 
     internal ResultNoticeHost? Notices { get; set; }
 
@@ -553,7 +502,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
                 return;
             }
             _boxActive = true;
-            Notices?.RefreshPlacement();
             currentNodesContainerControl.Classes.Set("box-selecting", true);
             Focus();
             _boxAutoScrollTimer.Start();
@@ -650,7 +598,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         _boxScrollViewer = null;
         _boxActive = false;
         _boxUnion = false;
-        Notices?.RefreshPlacement();
         _boxSnapshot = new HashSet<int>();
         _boxContainerBounds.Clear();
         _boxAutoScrollTimer.Stop();
@@ -1083,11 +1030,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
-        if (!_dragOver)
-        {
-            _dragOver = true;
-            Notices?.RefreshPlacement();
-        }
         _fileDragGeneration++;
         if (!IsFileDropImportEnabled || ViewModel is null || ViewModel.Imports.IsBlocked)
         {
@@ -1118,8 +1060,6 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         {
             if (_fileDragGeneration == generationAtLeave)
             {
-                _dragOver = false;
-                Notices?.RefreshPlacement();
                 SetFileDropOverlayVisible(false);
             }
         }, DispatcherPriority.Background);
@@ -1127,9 +1067,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
-        _dragOver = false;
         _fileDragGeneration++;
-        Notices?.RefreshPlacement();
         SetFileDropOverlayVisible(false);
         if (!IsFileDropImportEnabled || ViewModel is not { } viewModel || viewModel.Imports.IsBlocked)
         {

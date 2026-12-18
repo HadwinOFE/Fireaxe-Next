@@ -1,3 +1,5 @@
+extern alias Gui;
+
 using Newtonsoft.Json;
 using SteamDatabase.ValvePak;
 using Xunit;
@@ -96,6 +98,68 @@ public class Batch2ReliabilityTests
     }
 
     [Fact]
+    public async Task WorkshopDependencyOptionsStartUnchecked()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        var result = new WorkshopDependencies([new(1, null, true), new(2, null, true)], false);
+        var model = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(result, root, null, null, false);
+        Assert.True(model.HasDependencies);
+        Assert.False(model.GroupNew);
+        Assert.False(model.Link);
+        model.GroupNew = model.Link = true;
+        Assert.True(model.GroupNew && model.Link);
+    }
+
+    [Theory]
+    [InlineData("FFD8FF", ".jpg")]
+    [InlineData("89504E47", ".png")]
+    [InlineData("474946383761", ".gif")]
+    [InlineData("474946383961", ".gif")]
+    [InlineData("524946460100000057454250", ".webp")]
+    [InlineData("424D", ".bmp")]
+    [InlineData("5249464601000000574542", null)]
+    [InlineData("474946383861", null)]
+    [InlineData("89504E47", ".png", true)]
+    public async Task ConversionSniffsPreviewWithoutSourceAndPreservesExistingImage(
+        string hex, string? extension, bool existing = false)
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        using var block = root.BlockAutoCheck();
+        var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
+        workshop.Name = "W";
+        workshop.PublishedFileId = 42;
+        Directory.CreateDirectory(workshop.FullFilePath);
+        File.WriteAllBytes(Path.Join(workshop.FullFilePath, "mod.vpk"), BuildMinimalVpkBytes());
+        File.WriteAllText(Path.Join(workshop.FullFilePath, WorkshopVpkAddon.MetaInfoFileName),
+            """{"PublishedFileId":42,"CurrentFile":"mod.vpk","TimeUpdated":100}""");
+        Directory.CreateDirectory(root.CacheDirectoryPath);
+        byte[] preview = Convert.FromHexString(hex);
+        File.WriteAllBytes(workshop.GetImageCacheFilePath(), preview);
+        if (extension == ".webp")
+        {
+            typeof(WorkshopVpkAddon).GetProperty(nameof(workshop.PreviewSource))!
+                .SetValue(workshop, "https://example.invalid/new.webp");
+            File.WriteAllText(workshop.GetImageCacheFilePath() + ".source", "stale");
+            Assert.False(PreviewFiles.Matches(workshop.GetImageCacheFilePath(), workshop.PreviewSource));
+        }
+        if (existing) File.WriteAllText(Path.Join(temp.Path, "W.png"), "original");
+
+        var result = await workshop.ConvertToLocalAsync();
+        Assert.True(result.IsSucceeded);
+        var linked = result.Addon!.ActualImageFilePath;
+        if (extension == null) Assert.Null(linked);
+        else
+        {
+            Assert.NotNull(linked);
+            Assert.Equal(Path.Join(temp.Path, "W" + extension), linked);
+            if (existing) Assert.Equal("original", File.ReadAllText(linked));
+            else Assert.Equal(preview, File.ReadAllBytes(linked));
+        }
+    }
+
+    [Fact]
     public async Task ConvertToLocalAsync_RollbackOnFailure_RestoresVpk()
     {
         using var temp = new TempDirectory();
@@ -118,6 +182,9 @@ public class Batch2ReliabilityTests
                     CurrentFile = "mod.vpk",
                 }, WorkshopVpkAddon.s_metaInfoJsonSettings));
 
+            Directory.CreateDirectory(root.CacheDirectoryPath);
+            File.WriteAllBytes(workshop.GetImageCacheFilePath(), "GIF89a"u8.ToArray());
+
             // Simulate a mid-flight failure: invalidate root right when destruction begins.
             root.DescendantNodeDestructionStarted += _ => { root.DisposeAsync().AsTask().GetAwaiter().GetResult(); };
 
@@ -125,6 +192,7 @@ public class Batch2ReliabilityTests
             Assert.Equal(WorkshopVpkAddon.ConvertToLocalStatus.Failed, result.Status);
             Assert.True(File.Exists(vpkPath));
             Assert.False(File.Exists(Path.Join(temp.Path, "W.vpk")));
+            Assert.False(File.Exists(Path.Join(temp.Path, "W.gif")));
         }
     }
 

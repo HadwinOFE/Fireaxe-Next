@@ -11,7 +11,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 {
     public const string NullName = "__null__";
 
-    private static readonly string[] s_linkedImageFileSupportedExtensions = [".jpg", ".jpeg", ".png"];
+    private static readonly string[] s_linkedImageFileSupportedExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
 
     private bool _isValid = true;
 

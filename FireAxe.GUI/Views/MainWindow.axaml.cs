@@ -20,6 +20,8 @@ namespace FireAxe.Views;
 
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IMotionAware
 {
+    private readonly ResultNoticeHost _notices;
+
     internal void RestoreAndActivate()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -70,7 +72,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
         };
         UpdatePushMotion();
-        resultStatus.Initialize(this, explorer);
+        explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
         debugCrashMenuItem.IsVisible = true;
@@ -189,7 +191,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         }).DisposeWith(disposables);
         viewModel.ChooseAddonRootFileToImportInteraction.RegisterHandler(async context =>
         {
-            resultStatus.ClearOperation(NoticeOperation.Import);
+            _notices.ClearOperation(NoticeOperation.Import);
             context.SetOutput(await CommonMessageBoxes.ChooseFile(this, new ChooseFileOptions
             {
                 Title = Texts.ImportAddonRootFile,
@@ -198,7 +200,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         }).DisposeWith(disposables);
         viewModel.SaveAddonRootFileInteraction.RegisterHandler(async context =>
         {
-            resultStatus.ClearOperation(NoticeOperation.Export);
+            _notices.ClearOperation(NoticeOperation.Export);
             context.SetOutput(await CommonMessageBoxes.SaveFile(this, new SaveFileOptions
             {
                 Title = Texts.SaveAddonRootFile,
@@ -215,7 +217,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ShowImportResultInteraction.RegisterHandler(context =>
         {
-            resultStatus.ShowImport(context.Input);
+            _notices.ShowImport(context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportErrorInteraction.RegisterHandler(async (context) =>
@@ -229,7 +231,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             var result = context.Input;
             if (!result.HasFailures)
             {
-                resultStatus.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
+                _notices.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else
             {
@@ -281,7 +283,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ShowScanFailureInteraction.RegisterHandler(context =>
         {
             var (error, selected) = context.Input;
-            resultStatus.ShowFailure(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll,
+            _notices.ShowFailure(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll,
                 selected ? Texts.VpkSelectionScanFailed : Texts.VpkLibraryScanFailed,
                 ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice),
                 selected ? viewModel.DeleteRedundantVpkFilesForSelectedItemsCommand : viewModel.DeleteRedundantVpkFilesCommand);
@@ -290,12 +292,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ConfirmDeleteRedundantVpkFilesInteraction.RegisterHandler(async context =>
         {
             var (report, selected) = context.Input;
-            resultStatus.ClearOperation(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll);
-            context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this, resultStatus, report));
+            _notices.ClearOperation(selected ? NoticeOperation.ScanSelection : NoticeOperation.ScanAll);
+            context.SetOutput(await CommonMessageBoxes.ConfirmRedundantVpkDeletion(this, _notices, report));
         }).DisposeWith(disposables);
         viewModel.ShowDeleteRedundantVpkFilesSuccessInteraction.RegisterHandler(async context =>
         {
-            await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this, resultStatus, context.Input);
+            await CommonMessageBoxes.ShowRedundantVpkDeletionResult(this, _notices, context.Input);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -305,7 +307,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        void ClearUpdate() => resultStatus.ClearOperation(NoticeOperation.Update);
+        void ClearUpdate() => _notices.ClearOperation(NoticeOperation.Update);
         viewModel.ManualUpdateRequested += ClearUpdate;
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
             .DisposeWith(disposables);
@@ -321,7 +323,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
                 AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
                 _ => Texts.UpdateCheckUnexpected,
             };
-            resultStatus.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
+            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
@@ -331,7 +333,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>
         {
-            resultStatus.ShowOperation(NoticeOperation.Update, Texts.CurrentVersionLatestMessage);
+            _notices.ShowOperation(NoticeOperation.Update, Texts.CurrentVersionLatestMessage);
             context.SetOutput(Unit.Default);
         })
         .DisposeWith(disposables);
@@ -366,7 +368,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ShowFileImportedInteraction.RegisterHandler(context =>
         {
-            resultStatus.Enqueue(Texts.ImportCompletedSuccessfullyWithCount.FormatNoThrow(context.Input));
+            _notices.Enqueue(Texts.ImportCompletedSuccessfullyWithCount.FormatNoThrow(context.Input));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowImportFileFailureInteraction.RegisterHandler(context =>
@@ -374,7 +376,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             var (filePath, error) = context.Input;
             var reason = error is AddonRootDeserializationException
                 ? Texts.InvalidImportFile : ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice);
-            resultStatus.ShowFailure(NoticeOperation.Import, Texts.ImportErrorMessage,
+            _notices.ShowFailure(NoticeOperation.Import, Texts.ImportErrorMessage,
                 $"{filePath}\n{reason}", viewModel.ImportAddonRootFileCommand);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -383,9 +385,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         {
             var (filePath, error, canRetry) = context.Input;
             if (error is null)
-                resultStatus.ShowExport(filePath);
+                _notices.ShowExport(filePath);
             else
-                resultStatus.ShowFailure(NoticeOperation.Export, Texts.ExportFailed,
+                _notices.ShowFailure(NoticeOperation.Export, Texts.ExportFailed,
                     $"{filePath}\n{ObjectExplanationManager.Default.Get(error, ExceptionExplanationScene.Notice)}",
                     canRetry ? viewModel.ExportSelectedItemsAsAddonRootFile : null);
             context.SetOutput(Unit.Default);
@@ -396,11 +398,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             int count = context.Input;
             if (count == 0)
             {
-                resultStatus.Enqueue(Texts.NoItemRandomSelected, NoticeKind.Info);
+                _notices.Enqueue(Texts.NoItemRandomSelected, NoticeKind.Info);
             }
             else
             {
-                resultStatus.Enqueue(Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
+                _notices.Enqueue(Texts.ItemsRandomSelectedWithCount.FormatNoThrow(count));
             }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -413,7 +415,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         }).DisposeWith(disposables);
         viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(context =>
         {
-            resultStatus.Enqueue(Texts.AddonsWithMissingFilesNotFound, NoticeKind.Info);
+            _notices.Enqueue(Texts.AddonsWithMissingFilesNotFound, NoticeKind.Info);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
@@ -441,7 +443,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             {
                 string message = i % 2 == 0 ? Texts.PushSuccessMessage.FormatNoThrow(12, "45 MB")
                                              : Texts.CurrentVersionLatestMessage;
-                resultStatus.Enqueue($"[Debug {i}/4] {message}");
+                _notices.Enqueue($"[Debug {i}/4] {message}");
             }
             return;
         }

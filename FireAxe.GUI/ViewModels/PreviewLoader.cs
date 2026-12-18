@@ -65,6 +65,17 @@ internal static class PreviewLoader
             }, file => LocalAsync(root, file, edge, token), token);
         }
 
+        if (actual is LocalVpkAddon { FormerPublishedFileId: { } formerId })
+        {
+            string formerCachePath = Path.Join(root.CacheDirectoryPath, $"workshop_image_{formerId}");
+            if (File.Exists(formerCachePath))
+            {
+                try { return await LocalAsync(root, formerCachePath, edge, token); }
+                catch (InvalidDataException) { }
+                catch (FileNotFoundException) { }
+            }
+        }
+
         if (actual is not VpkAddon vpk || vpk.VpkFilePath is not { } vpkPath || !File.Exists(vpkPath))
             return null;
         string key = PreviewFiles.Key(vpkPath, edge);
@@ -117,19 +128,23 @@ internal static class PreviewLoader
         try
         {
             if (key != null && ThumbnailCache.TryLoad(root, key) is { } cached) return cached;
-            Bitmap bitmap;
+            Bitmap? bitmap = null;
             if (OperatingSystem.IsWindows())
             {
-                var image = WindowsThumbnail.Decode(path, edge);
-                var handle = GCHandle.Alloc(image.Pixels, GCHandleType.Pinned);
                 try
                 {
-                    bitmap = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, handle.AddrOfPinnedObject(),
-                        new PixelSize(image.Width, image.Height), new Vector(96, 96), image.Width * 4);
+                    var image = WindowsThumbnail.Decode(path, edge);
+                    var handle = GCHandle.Alloc(image.Pixels, GCHandleType.Pinned);
+                    try
+                    {
+                        bitmap = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, handle.AddrOfPinnedObject(),
+                            new PixelSize(image.Width, image.Height), new Vector(96, 96), image.Width * 4);
+                    }
+                    finally { handle.Free(); }
                 }
-                finally { handle.Free(); }
+                catch (InvalidDataException) { /* WIC may lack a codec. */ }
             }
-            else
+            if (bitmap == null)
             {
                 using var input = File.OpenRead(path);
                 try { bitmap = Bitmap.DecodeToWidth(input, edge); }

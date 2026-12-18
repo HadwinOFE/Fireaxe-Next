@@ -147,8 +147,10 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
         Assert.False(addon.IsValid);
     }
 
-    [Fact]
-    public async Task PermanentDeletionWaitsForNoticeExpiry()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PermanentDeletionCommitsOnDismissOrExpiry(bool dismiss)
     {
         var addon = Add<LocalVpkAddon>();
         var path = addon.FullFilePath;
@@ -160,7 +162,9 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
         notices.Advance(7999, 1, true, true);
         Assert.False(batch.Decision.IsCompleted);
         Assert.True(File.Exists(path));
-        notices.Advance(1, 1, true, true);
+        if (dismiss) notices[0].Dismiss();
+        else notices.Advance(1, 1, true, true);
+        Assert.True(batch.Decision.IsCompleted);
         Assert.False(batch.Undo());
         Assert.Equal(1, (await batch.Completion.WaitAsync(TimeSpan.FromSeconds(5))).Deleted);
         Assert.False(File.Exists(path));

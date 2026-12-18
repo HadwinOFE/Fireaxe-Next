@@ -81,7 +81,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     public bool HasDependencies => Rows.Length > 1;
     public bool CanGroup => Rows.Any(row => row.Selected && row.Existing is null);
     public bool GroupNew { get; set => this.RaiseAndSetIfChanged(ref field, value); }
-    public bool Link { get; set; } = true;
+    public bool Link { get; set; } = false;
     public string GroupName { get; set; }
     public string Message { get; }
     public string Summary
@@ -103,7 +103,6 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         Incomplete = result.Incomplete;
         CanApply = Rows[0].Entry.Item.Available && HasDependencies;
         CanSingle = !recheck;
-        GroupNew = target is null && Rows[0].Existing is null && HasDependencies;
         string title = Rows[0].Title;
         string name = Regex.Replace(title, @"[\s\-–_:\[(]*\bpart\s*\d+(?:\s*(?:/|of)\s*\d+)?[\s\])]*$", "", RegexOptions.IgnoreCase);
         GroupName = string.IsNullOrWhiteSpace(name) ? title : name.Trim();

@@ -34,7 +34,10 @@ public partial class AddonNodeCustomizeImageWindow : ReactiveWindow<AddonNodeCus
                 {
                     AllowMultiple = false,
                     SuggestedStartLocation = await storage.TryGetFolderFromPathAsync(addonRootDirectoryPath),
-                    FileTypeFilter = [FilePickerFileTypes.ImageJpg, FilePickerFileTypes.ImagePng]
+                    FileTypeFilter = [new FilePickerFileType("JPEG, PNG, WebP, GIF, BMP")
+                    {
+                        Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.gif", "*.bmp"]
+                    }]
                 };
                 var pickedFiles = await storage.OpenFilePickerAsync(filePickerOptions);
                 string? result = null;

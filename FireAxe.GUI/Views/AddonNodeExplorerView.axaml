@@ -561,8 +561,6 @@
                 IsHitTestVisible="False"/>
             </Canvas>
 
-            <Canvas Name="resultHost" ZIndex="11" ClipToBounds="True"/>
-
             <!--box selection overlay (positioned from code-behind)-->
             <Canvas
               Name="boxSelectionCanvas"
