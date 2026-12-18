@@ -12,6 +12,7 @@
     <PackageVersion Include="ValvePak" Version="4.0.0.142" />
 
     <!-- FireAxe.GUI -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="Avalonia" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />

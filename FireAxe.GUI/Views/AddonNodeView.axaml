@@ -33,7 +33,7 @@
       Classes="Card">
       <Panel
         Margin="10">
-        <v:AddonIconView ImageSize="250" SpecialIconSize="140" AnimateOnLoad="True"/>
+        <v:AddonIconView ImageSize="250" SpecialIconSize="140" AnimateOnLoad="True" EnableAnimation="True"/>
       </Panel>
     </Border>
 
