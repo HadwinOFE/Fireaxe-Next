@@ -18,7 +18,7 @@
   
   <Grid
     Name="rootGrid"
-    RowDefinitions="Auto, Auto, *"
+    RowDefinitions="Auto, Auto, Auto, *"
     ColumnDefinitions="*, Auto, 400">
     <Grid
       RowDefinitions="Auto"
@@ -196,11 +196,40 @@
       </StackPanel>
     </DockPanel>
 
+    <Grid Grid.Row="2" Margin="3,0,5,5" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+      <WrapPanel>
+        <WrapPanel.Styles>
+          <Style Selector="ToggleButton">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="2"/>
+          </Style>
+          <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+            <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+          </Style>
+        </WrapPanel.Styles>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterEnabled}" IsChecked="{Binding EnabledOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterProblems}" IsChecked="{Binding ProblemsOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterUpdates}" IsChecked="{Binding UpdatesOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterConflicts}" IsChecked="{Binding ConflictsOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterWorkshop}" IsChecked="{Binding WorkshopOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterLocal}" IsChecked="{Binding LocalOnly, Mode=TwoWay}"/>
+      </WrapPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+        <TextBlock Text="{Binding ResultCount}" VerticalAlignment="Center" FontSize="12"/>
+        <Button Content="{x:Static r:Texts.QuickFilterReset}" Padding="6,3" MinHeight="26"
+                IsVisible="{Binding HasActiveFilters}" Command="{Binding ClearSearchAndFilterCommand}"/>
+      </StackPanel>
+    </Grid>
+
     <!--container view-->
     <Border
       Name="nodesContainerBorder"
       DragDrop.AllowDrop="True"
-      Grid.Row="2"
+      Grid.Row="3"
       Grid.Column="0"
       Classes="Panel"
       CornerRadius="{StaticResource radius_xl}"
@@ -316,7 +345,7 @@
                 </Style>
               </StackPanel.Styles>
               <Grid
-                RowDefinitions="Auto, Auto, Auto, Auto, Auto"
+                RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto"
                 ColumnDefinitions="Auto, *">
                 <TextBlock
                   Grid.Row="0" Grid.Column="0"
@@ -354,6 +383,20 @@
                   ItemsSource="{Binding Source={me:EnumValues {x:Type local:AddonTagFilterMode}}}"
                   Classes="EnumComboBox"
                   SelectedItem="{Binding TagFilterMode}"/>
+                <TextBlock Grid.Row="5" Text="{x:Static r:Texts.QuickFilterState}"/>
+                <ComboBox Grid.Row="5" Grid.Column="1" SelectedIndex="{Binding EnableIndex, Mode=TwoWay}">
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterAll}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterEnabled}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterDisabled}"/>
+                </ComboBox>
+                <TextBlock Grid.Row="6" Text="{x:Static r:Texts.QuickFilterKind}"/>
+                <ComboBox Grid.Row="6" Grid.Column="1" SelectedIndex="{Binding KindIndex, Mode=TwoWay}">
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterAll}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterWorkshop}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterLocal}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterGroup}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterReference}"/>
+                </ComboBox>
               </Grid>
               <StackPanel
                 Orientation="Vertical"
@@ -680,7 +723,7 @@
 
 
     <GridSplitter Name="detailsSplitter"
-      Grid.Row="0" Grid.Column="1" Grid.RowSpan="3"
+      Grid.Row="0" Grid.Column="1" Grid.RowSpan="4"
       ResizeDirection="Columns"
       Width="4"/>
     
@@ -688,7 +731,7 @@
     <Border Name="detailsPane"
       Grid.Row="0"
       Grid.Column="2"
-      Grid.RowSpan="3"
+      Grid.RowSpan="4"
       Classes="Panel"
       CornerRadius="{StaticResource radius_xl}"
       ClipToBounds="True"
@@ -716,30 +759,14 @@
             TextAlignment="Center"
             TextWrapping="Wrap"/>
         </StackPanel>
-      <ScrollViewer>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                    IsVisible="{Binding IsMultipleSelection, FallbackValue=False}"
+                    v:Motion.FadeOnShow="True" v:Motion.FadeDuration="200"
+                    v:Motion.IsPropertyPanelFade="True">
+        <v:AddonBatchSelectionView DataContext="{Binding Batch}"/>
+      </ScrollViewer>
+      <ScrollViewer IsVisible="{Binding IsSingleSelection, FallbackValue=False}">
         <Panel>
-          <StackPanel
-            Orientation="Vertical"
-            Margin="16, 48, 16, 16"
-            Spacing="8"
-            v:Motion.FadeOnShow="True"
-            v:Motion.FadeDuration="200"
-            v:Motion.IsPropertyPanelFade="True"
-            IsVisible="{Binding IsMultipleSelection, FallbackValue=False}">
-            <TextBlock
-              Text="{Binding SelectedNodes.Count, StringFormat={x:Static r:Texts.MultipleItemsSelected}}"
-              FontSize="{DynamicResource font_body_large}"
-              FontWeight="SemiBold"
-              TextAlignment="Center"/>
-            <TextBlock
-              Text="{Binding SelectionNames}"
-              Foreground="{DynamicResource color_text_secondary}"
-              TextAlignment="Center"
-              TextWrapping="Wrap"
-              MaxLines="12"
-              TextTrimming="CharacterEllipsis"/>
-          </StackPanel>
-
           <Panel Margin="10">
             <Panel
               IsVisible="{Binding IsSingleSelection, FallbackValue=False}"

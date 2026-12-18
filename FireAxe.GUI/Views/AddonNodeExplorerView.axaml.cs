@@ -257,6 +257,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         void Undo()
         {
             int restored = change.Undo();
+            if (restored > 0) ViewModel?.RefreshStateFilters();
             string message = restored == change.ChangedCount
                 ? Texts.RecursiveRestored.FormatNoThrow(restored)
                 : Texts.RecursivePartialUndo.FormatNoThrow(restored, change.ChangedCount - restored);

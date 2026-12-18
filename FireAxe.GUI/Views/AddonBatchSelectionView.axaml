@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FireAxe.ViewModels"
+             xmlns:r="using:FireAxe.Resources"
+             x:Class="FireAxe.Views.AddonBatchSelectionView"
+             x:DataType="vm:AddonBatchSelectionViewModel">
+  <StackPanel Margin="12" Spacing="10">
+    <Border Classes="Card">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource font_body_large}" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Composition}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Preview}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource color_text_secondary}"/>
+      </StackPanel>
+    </Border>
+    <Border Classes="Card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{x:Static r:Texts.BatchPanelState}" FontWeight="SemiBold"/>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+          <Button HorizontalAlignment="Stretch" Content="{x:Static r:Texts.BatchPanelEnable}"
+                  Command="{Binding Explorer.EnableRecursivelyCommand}"/>
+          <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="{x:Static r:Texts.BatchPanelDisable}"
+                  Command="{Binding Explorer.DisableRecursivelyCommand}"/>
+        </Grid>
+        <StackPanel Spacing="4" IsVisible="{Binding HasGroups}">
+          <Button HorizontalAlignment="Stretch" Content="{x:Static r:Texts.BatchPanelGroupsOn}"
+                  Command="{Binding Explorer.EnableGroupsRecursivelyCommand}"/>
+          <Button HorizontalAlignment="Stretch" Content="{x:Static r:Texts.BatchPanelGroupsOff}"
+                  Command="{Binding Explorer.DisableGroupsRecursivelyCommand}"/>
+        </StackPanel>
+        <TextBlock Text="{x:Static r:Texts.BatchPanelPriority}" FontWeight="SemiBold"/>
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+          <Button Content="-1" Command="{Binding Decrease}"/>
+          <Button Grid.Column="1" Content="+1" Command="{Binding Increase}"/>
+          <TextBox Grid.Column="2" MinWidth="0" Text="{Binding PriorityText, Mode=TwoWay}"
+                   PlaceholderText="{x:Static r:Texts.BatchPanelPriority}"/>
+          <Button Grid.Column="3" Content="{x:Static r:Texts.BatchPanelApply}" Command="{Binding ApplyPriority}"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+    <Border Classes="Card">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{x:Static r:Texts.BatchPanelTags}" FontWeight="SemiBold"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <AutoCompleteBox ItemsSource="{Binding Explorer.AddonRoot.CustomTags}" Text="{Binding TagText, Mode=TwoWay}"
+                           FilterMode="Contains" MinWidth="0"/>
+          <Button Grid.Column="1" Content="{x:Static r:Texts.BatchPanelAdd}" Command="{Binding AddTag}"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Tags}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AddonBatchSelectionViewModel+TagCoverage">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,3">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding Name}"/>
+                <Button Grid.Column="1" Content="{Binding ActionLabel}" Command="{Binding Toggle}"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <Border Classes="ActionGroup">
+      <StackPanel>
+        <Button Classes="GroupedAction top" Tag="{StaticResource icon_folder}"
+                Content="{x:Static r:Texts.BatchPanelMove}" Command="{Binding Explorer.MoveCommand}"/>
+        <Border Classes="ActionDivider"/>
+        <Button Classes="GroupedAction" Tag="{StaticResource icon_link}"
+                Content="{x:Static r:Texts.BatchPanelReference}" Command="{Binding Explorer.CreateRefAddonsBasedOnSelectedCommand}"/>
+        <Border Classes="ActionDivider"/>
+        <Button Classes="GroupedAction bottom" Tag="{StaticResource icon_sync}"
+                Content="{x:Static r:Texts.BatchPanelConvert}" Command="{Binding Explorer.ConvertSelectionToLocalAddonsCommand}"/>
+      </StackPanel>
+    </Border>
+    <Border Classes="ActionGroup">
+      <StackPanel>
+        <Button Classes="GroupedAction top" Tag="{StaticResource icon_delete}"
+                Content="{x:Static r:Texts.BatchPanelRecycle}" Command="{Binding Explorer.DeleteCommand}"/>
+        <Border Classes="ActionDivider"/>
+        <Button Classes="GroupedAction bottom" Tag="{StaticResource icon_delete}" Foreground="{DynamicResource color_danger}"
+                Content="{x:Static r:Texts.BatchPanelDelete}" Command="{Binding Explorer.PermanentDeleteCommand}"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

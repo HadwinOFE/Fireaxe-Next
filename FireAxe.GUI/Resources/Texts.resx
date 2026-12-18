@@ -1931,4 +1931,106 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="ConflictIgnoreEntries" xml:space="preserve">
     <value>Applies to all tied highest-priority entries, including references.</value>
   </data>
+  <data name="QuickFilterEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="QuickFilterDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="QuickFilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="QuickFilterProblems" xml:space="preserve">
+    <value>Problems</value>
+  </data>
+  <data name="QuickFilterUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="QuickFilterConflicts" xml:space="preserve">
+    <value>Conflicts</value>
+  </data>
+  <data name="QuickFilterWorkshop" xml:space="preserve">
+    <value>Workshop</value>
+  </data>
+  <data name="QuickFilterLocal" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="QuickFilterGroup" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="QuickFilterReference" xml:space="preserve">
+    <value>Reference</value>
+  </data>
+  <data name="QuickFilterState" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="QuickFilterKind" xml:space="preserve">
+    <value>Mod type</value>
+  </data>
+  <data name="QuickFilterMatches" xml:space="preserve">
+    <value>{0} / {1} matched</value>
+  </data>
+  <data name="QuickFilterTotal" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="QuickFilterReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="BatchPanelTitle" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="BatchPanelComposition" xml:space="preserve">
+    <value>Workshop {0} · Local {1} · Groups {2} · References {3}</value>
+  </data>
+  <data name="BatchPanelSummary" xml:space="preserve">
+    <value>Enabled {0} · Disabled {1} · Known size {2}</value>
+  </data>
+  <data name="BatchPanelRemove" xml:space="preserve">
+    <value>All · Remove</value>
+  </data>
+  <data name="BatchPanelComplete" xml:space="preserve">
+    <value>Some · Add to all</value>
+  </data>
+  <data name="BatchPanelState" xml:space="preserve">
+    <value>State (including children)</value>
+  </data>
+  <data name="BatchPanelEnable" xml:space="preserve">
+    <value>Enable all</value>
+  </data>
+  <data name="BatchPanelDisable" xml:space="preserve">
+    <value>Disable all</value>
+  </data>
+  <data name="BatchPanelGroupsOn" xml:space="preserve">
+    <value>Enable groups only</value>
+  </data>
+  <data name="BatchPanelGroupsOff" xml:space="preserve">
+    <value>Disable groups only</value>
+  </data>
+  <data name="BatchPanelPriority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="BatchPanelApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BatchPanelTags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="BatchPanelAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="BatchPanelMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="BatchPanelReference" xml:space="preserve">
+    <value>Create references from selection</value>
+  </data>
+  <data name="BatchPanelConvert" xml:space="preserve">
+    <value>Convert to local mods</value>
+  </data>
+  <data name="BatchPanelRecycle" xml:space="preserve">
+    <value>Move to Recycle Bin</value>
+  </data>
+  <data name="BatchPanelDelete" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
 </root>
