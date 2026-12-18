@@ -89,7 +89,7 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
             {
                 await Task.Run(() =>
                 {
-                    if (FileSystemUtils.Exists(path))
+                    if (FileSystemUtils.Exists(path) && !_host.IsActiveDownloadFile(path))
                     {
                         FileSystemUtils.MoveToRecycleBin(path);
                     }
@@ -412,11 +412,23 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
         return count;
     }
 
+    private bool IsActiveDownloadFile(string file)
+    {
+        if (!ResumeRecord.IsDownloadTempFileName(Path.GetFileName(file))) return false;
+        IDownloadService service;
+        try { service = AddonRoot.DownloadService; }
+        catch (InvalidOperationException) { return false; } // No service configured yet.
+
+        string fullPath = Path.GetFullPath(file);
+        return service is DownloadService downloads && downloads.ActiveDownloadItems.Any(item => ResumeRecord.TempFiles(Path.GetFullPath(item.FilePath))
+            .Contains(fullPath, StringComparer.OrdinalIgnoreCase));
+    }
+
     private IEnumerable<string> EnumerateDownloadTempFilesInDirectory(string dir)
     {
         foreach (string file in Directory.EnumerateFiles(dir))
         {
-            if (file.EndsWith(IDownloadService.DownloadingFileExtension) || file.EndsWith(IDownloadService.DownloadInfoFileExtension))
+            if (ResumeRecord.IsDownloadTempFileName(Path.GetFileName(file)) && !IsActiveDownloadFile(file))
             {
                 yield return file;
             }

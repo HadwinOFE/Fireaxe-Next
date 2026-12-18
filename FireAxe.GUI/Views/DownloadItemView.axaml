@@ -51,9 +51,10 @@
         Name="progressBar"
         IsVisible="{Binding IsProgressAvailable}"
         Minimum="0"
-        Maximum="{Binding TotalBytes}"
+        IsIndeterminate="{Binding IsIndeterminate}"
+        Maximum="{Binding ProgressMaximum}"
         Value="{Binding DownloadedBytes}"
-        ShowProgressText="True"/>
+        ShowProgressText="{Binding HasTotalBytes}"/>
       <v:BusyIndicator
         Text="{x:Static r:Texts.PreparingMessage}"
         v:Motion.FadeOnShow="True"

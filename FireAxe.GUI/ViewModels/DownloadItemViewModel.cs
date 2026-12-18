@@ -1,4 +1,4 @@
-﻿using Avalonia.Threading;
+using Avalonia.Threading;
 using ReactiveUI;
 using Serilog;
 using System;
@@ -20,12 +20,12 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
     private readonly string _fileName;
 
     private long _totalBytes = 0;
-    private string _totalBytesReadable = "0B";
+    private string _totalBytesReadable = "?";
     private long _downloadedBytes = 0;
     private string _downloadedBytesReadable = "0B";
     private double _downloadSpeed = 0;
     private string _downloadSpeedReadable = "0B/s";
-    private double _eta = 0;
+    private double _eta = double.NaN;
     private string _etaReadable = UnknownEtaString;
 
     private bool _preparing = true;
@@ -49,6 +49,8 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
             Log.Error(ex, "Exception occurred during getting the file name of the path: {FilePath}", _download.FilePath);
         }
 
+        this.WhenAnyValue(x => x.IsRunning, x => x.TotalBytes)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(IsIndeterminate)));
         this.WhenAnyValue(x => x.IsRunning,  x => x.IsPaused)
             .Subscribe((_) => this.RaisePropertyChanged(nameof(IsProgressAvailable)));
         this.WhenAnyValue(x => x.IsPreparing, x => x.IsPreparingAndPaused,  x => x.IsRunning)
@@ -91,6 +93,8 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
         {
             _totalBytes = value;
             this.RaisePropertyChanged();
+            this.RaisePropertyChanged(nameof(HasTotalBytes));
+            this.RaisePropertyChanged(nameof(ProgressMaximum));
             TotalBytesReadable = Utils.GetReadableBytes(_totalBytes);
         }
     }
@@ -150,36 +154,14 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
         {
             _eta = value;
             this.RaisePropertyChanged();
-            TimeSpan? timeSpanNullable = null;
-            try
-            {
-                timeSpanNullable = TimeSpan.FromSeconds(_eta);
-            }
-            catch (Exception)
-            {
-
-            }
-            if (timeSpanNullable == null)
+            if (!double.IsFinite(value) || value <= 0 || value >= TimeSpan.MaxValue.TotalSeconds)
             {
                 EtaReadable = UnknownEtaString;
+                return;
             }
-            else
-            {
-                var timeSpan = timeSpanNullable.Value;
-                double hoursDouble = timeSpan.TotalHours;
-                int hours;
-                if (hoursDouble > 99)
-                {
-                    hours = 99;
-                }
-                else
-                {
-                    hours = (int)hoursDouble;
-                }
-                int minutes = timeSpan.Minutes;
-                int seconds = timeSpan.Seconds;
-                EtaReadable = string.Format("{0:D2}h:{1:D2}m:{2:D2}s", hours, minutes, seconds);
-            }
+
+            var remaining = TimeSpan.FromSeconds(Math.Ceiling(value));
+            EtaReadable = $"{Math.Min(99, (int)remaining.TotalHours):D2}h:{remaining.Minutes:D2}m:{remaining.Seconds:D2}s";
         }
     }
 
@@ -229,53 +211,28 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
 
     public bool IsResumeable => IsPreparingAndPaused || IsPaused; 
 
+    public bool IsIndeterminate => IsRunning && TotalBytes <= 0;
+
+    public bool HasTotalBytes => TotalBytes > 0;
+
+    public long ProgressMaximum => Math.Max(1, TotalBytes);
+
     public void Refresh()
     {
-        if (IsCompleted)
-        {
-            return;
-        }
+        if (IsCompleted) return;
 
         var status = _download.Status;
+        IsPreparingAndPaused = status == DownloadStatus.PreparingAndPaused;
+        IsPreparing = status == DownloadStatus.Preparing || IsPreparingAndPaused;
+        if (IsPreparing) return;
 
-        if (IsPreparing)
-        {
-            if (status == DownloadStatus.Preparing)
-            {
-                IsPreparingAndPaused = false;
-            }
-            else if (status == DownloadStatus.PreparingAndPaused)
-            {
-                IsPreparingAndPaused = true;
-            }
-            else
-            {
-                IsPreparing = false;
-                IsPreparingAndPaused = false;
-                TotalBytes = _download.TotalBytes;
-            }
-        }
-        else
-        {
-            DownloadedBytes = _download.DownloadedBytes;
-            DownloadSpeed = _download.BytesPerSecondSpeed;
-            Eta = (TotalBytes - DownloadedBytes) / DownloadSpeed;
-            if (status == DownloadStatus.Running)
-            {
-                IsRunning = true;
-                IsPaused = false;
-            }
-            else if (status == DownloadStatus.Paused)
-            {
-                IsRunning = false;
-                IsPaused = true;
-            }
-            else
-            {
-                IsRunning = false;
-                IsPaused = false;
-                IsCompleted = true;
-            }
-        }
+        long total = _download.TotalBytes;
+        if (total > 0 && total != _totalBytes) TotalBytes = total;
+        DownloadedBytes = _download.DownloadedBytes;
+        DownloadSpeed = _download.BytesPerSecondSpeed;
+        Eta = DownloadService.EstimateRemainingSeconds(TotalBytes, DownloadedBytes, DownloadSpeed);
+        IsRunning = status == DownloadStatus.Running;
+        IsPaused = status == DownloadStatus.Paused;
+        if (!IsRunning && !IsPaused) IsCompleted = true;
     }
 }
