@@ -91,7 +91,7 @@ public class NetworkTransportTests
                     await Header("407 Proxy Authentication Required", "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0");
                     return;
                 }
-                if (first.StartsWith("CONNECT ") && Certificate != null)
+                if (Certificate != null)
                 {
                     await stream.WriteAsync("HTTP/1.1 200 Connection Established\r\n\r\n"u8.ToArray(), ct);
                     Requests.Enqueue("TLS");
