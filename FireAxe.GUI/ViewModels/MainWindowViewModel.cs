@@ -4,6 +4,8 @@ using Serilog;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -265,7 +267,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 var (gamePath, addonRoot) = args;
                 if (addonRoot is not null)
                 {
-                    addonRoot.GamePath = gamePath;
+                    if (addonRoot.GamePath != gamePath)
+                    {
+                        addonRoot.GamePath = gamePath;
+                        QueuePlanRefresh();
+                    }
                 }
                 this.RaisePropertyChanged(nameof(IsGamePathValid));
                 this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
@@ -415,7 +421,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
 
+        StopWatchingPlan();
         _addonRoot = root;
+        _pushedPlanSignature = null;
+        _errorPlanSignature = null;
+        SetPushState(PushState.Synced);
         AddonNodeExplorerViewModel = null;
         if (previous != null)
         {
@@ -428,6 +438,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             root.NewDownloadItem += OnAddonRootNewDownloadItem;
             root.Pushed += OnAddonRootPushed;
             AddonNodeExplorerViewModel = new(root);
+            root.GamePath = _appSettings.GamePath;
+            WatchPlan(root);
+            _pushedPlanSignature = root.ComputeEffectivePushPlanSignature();
         }
         this.RaisePropertyChanged(nameof(AddonRoot));
     }
@@ -794,6 +807,90 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         await ShowImportResultInteraction.Handle(result);
     }
 
+    private enum PushState { Synced, Dirty, Pushing, Error }
+
+    private PushState _pushState;
+    private string? _pushedPlanSignature;
+    private string? _errorPlanSignature;
+    private readonly List<AddonNode> _watchedNodes = [];
+    private readonly List<INotifyCollectionChanged> _watchedCollections = [];
+    private bool _planRefreshQueued;
+    private bool _treeChanged;
+
+    public bool IsPushDirty => _pushState == PushState.Dirty;
+    public bool IsPushing => _pushState == PushState.Pushing;
+    public bool IsPushError => _pushState == PushState.Error;
+
+    private void SetPushState(PushState state)
+    {
+        if (_pushState == state) return;
+        _pushState = state;
+        this.RaisePropertyChanged(nameof(IsPushDirty));
+        this.RaisePropertyChanged(nameof(IsPushing));
+        this.RaisePropertyChanged(nameof(IsPushError));
+    }
+
+    private void WatchPlan(AddonRoot root)
+    {
+        _watchedCollections.Add(root.Nodes);
+        foreach (var node in root.GetDescendants())
+        {
+            _watchedNodes.Add(node);
+            node.PropertyChanged += OnPlanPropertyChanged;
+            if (node is IAddonNodeContainer group) _watchedCollections.Add(group.Nodes);
+        }
+        foreach (var nodes in _watchedCollections) nodes.CollectionChanged += OnPlanTreeChanged;
+    }
+
+    private void StopWatchingPlan()
+    {
+        foreach (var node in _watchedNodes) node.PropertyChanged -= OnPlanPropertyChanged;
+        foreach (var nodes in _watchedCollections) nodes.CollectionChanged -= OnPlanTreeChanged;
+        _watchedCollections.Clear();
+        _watchedNodes.Clear();
+        _treeChanged = false;
+    }
+
+    private void OnPlanTreeChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _treeChanged = true;
+        QueuePlanRefresh();
+    }
+
+    private void OnPlanPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AddonNode.IsEnabled) or nameof(AddonNode.IsEnabledInHierarchy)
+            or nameof(AddonNode.PriorityInHierarchy) or nameof(AddonNode.IsPendingDeletion)
+            or nameof(AddonNode.Name) or nameof(AddonNode.FileSize) or nameof(VpkAddon.VpkFilePath)
+            or nameof(RefAddonNode.SourceAddonId) or nameof(RefAddonNode.ActualSourceAddon))
+            QueuePlanRefresh();
+    }
+
+    // Coalesce cascading enable changes and collection moves into one traversal per UI batch.
+    private void QueuePlanRefresh()
+    {
+        if (_planRefreshQueued) return;
+        _planRefreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _planRefreshQueued = false;
+            if (_addonRoot is not { } root) return;
+            if (_treeChanged)
+            {
+                StopWatchingPlan();
+                WatchPlan(root);
+            }
+            if (!IsPushing) ReconcilePlan(root.ComputeEffectivePushPlanSignature());
+        }, DispatcherPriority.Background);
+    }
+
+    private void ReconcilePlan(string current)
+    {
+        if (current != _errorPlanSignature) _errorPlanSignature = null;
+        SetPushState(_errorPlanSignature != null ? PushState.Error :
+            current == _pushedPlanSignature ? PushState.Synced : PushState.Dirty);
+    }
+
     private Task PushAsync()
     {
         if (_addonRoot is null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
@@ -803,13 +900,35 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         return _pushTask = PushAndReportAsync(_addonRoot);
     }
 
+    private async Task<AddonRoot.PushResult> PushAndReconcileAsync(AddonRoot root)
+    {
+        SetPushState(PushState.Pushing);
+        string? published = null;
+        try
+        {
+            root.Check();
+            var (result, signature) = await root.PushAsync();
+            if (!result.HasFailures) published = signature;
+            return result;
+        }
+        finally
+        {
+            if (root == _addonRoot)
+            {
+                var current = root.ComputeEffectivePushPlanSignature();
+                if (published != null) _pushedPlanSignature = published;
+                _errorPlanSignature = published == null ? current : null;
+                ReconcilePlan(current);
+            }
+        }
+    }
+
     private async Task PushAndReportAsync(AddonRoot root)
     {
         AddonRoot.PushResult result;
         try
         {
-            root.Check();
-            result = await Task.Run(root.Push);
+            result = await PushAndReconcileAsync(root);
         }
         catch (PushPermissionException ex) when (OperatingSystem.IsWindows() && !Program.IsElevated())
         {

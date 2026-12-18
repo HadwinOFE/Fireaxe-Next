@@ -40,6 +40,72 @@ public class PushTests
     }
 
     [Fact]
+    public async Task SignatureTracksEffectiveHierarchyPriorityReferencesAndFileAvailability()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), CreateGamePath(temp.Path));
+        using var block = root.BlockAutoCheck();
+        var a = CreateLocalAddon(root, "A", 4, false);
+        var b = CreateLocalAddon(root, "B", 5, false);
+        var group = AddonNode.Create<AddonGroup>(root);
+        group.Name = "Group";
+        group.IsEnabled = true;
+        var link = AddonNode.Create<RefAddonNode>(root, group);
+        link.Name = "Link";
+        link.SourceAddonId = a.Id;
+        link.IsEnabled = true;
+        string Signature() => root.ComputeEffectivePushPlanSignature();
+        var baseline = Signature();
+        group.IsEnabled = false;
+        var empty = Signature();
+        Assert.NotEqual(baseline, empty);
+        group.IsEnabled = true;
+        link.IsEnabled = false;
+        Assert.Equal(empty, Signature());
+        link.IsEnabled = true;
+        Assert.Equal(baseline, Signature());
+        link.SourceAddonId = b.Id;
+        Assert.NotEqual(baseline, Signature());
+        link.SourceAddonId = a.Id;
+        group.Priority = 5;
+        Assert.NotEqual(baseline, Signature());
+        link.Priority = -5;
+        Assert.Equal(baseline, Signature());
+        b.IsEnabled = true;
+        var both = Signature();
+        b.Priority = 10;
+        Assert.NotEqual(both, Signature());
+        b.IsEnabled = false;
+        Assert.Equal(baseline, Signature());
+        File.Delete(a.FullFilePath);
+        Assert.Equal(empty, Signature());
+        File.WriteAllBytes(a.FullFilePath, new byte[4]);
+        Assert.Equal(baseline, Signature());
+    }
+
+    [Fact]
+    public async Task PushAsyncPublishesCapturedPlanDespiteLaterChanges()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var addon = CreateLocalAddon(root, "Original", 7, true);
+        string original = root.ComputeEffectivePushPlanSignature();
+        var push = root.PushAsync();
+        addon.IsEnabled = false;
+        var (result, signature) = await push;
+        Assert.Equal(1, result.LinkedFileCount);
+        Assert.False(result.HasFailures);
+        Assert.Equal(original, signature);
+        Assert.NotEqual(signature, root.ComputeEffectivePushPlanSignature());
+        addon.IsEnabled = true;
+        Assert.Equal(signature, root.ComputeEffectivePushPlanSignature());
+        root.GamePath = Path.Join(temp.Path, "different");
+        Assert.NotEqual(signature, root.ComputeEffectivePushPlanSignature());
+    }
+
+    [Fact]
     public async Task Push_TwoEnabledFiles_CountsLinksAndTotalSize()
     {
         using var temp = new TempDirectory();
@@ -52,7 +118,7 @@ public class PushTests
 
             var result = root.Push();
 
-            Assert.Equal(AddonRoot.PushStatus.Complete, result.Status);
+            Assert.False(result.HasFailures);
             Assert.Equal(2, result.LinkedFileCount);
             Assert.Equal(350, result.TotalFileSize);
             Assert.Equal(2,
@@ -75,10 +141,7 @@ public class PushTests
 
             var result = root.Push();
 
-            Assert.Equal(AddonRoot.PushStatus.Partial, result.Status);
-            var skipped = Assert.Single(result.FailedItems);
-            Assert.Contains("MissingMod", skipped.AddonName);
-            Assert.Equal(AddonRoot.PushFailureReason.MissingFile, skipped.Reason);
+            Assert.Empty(result.FailedItems);
             Assert.Equal(1, result.LinkedFileCount);
             Assert.Equal(10, result.TotalFileSize);
             Assert.Single(
@@ -88,7 +151,7 @@ public class PushTests
     }
 
     [Fact]
-    public async Task Push_UnavailableSelectionPreservesPlanUntilExplicitlyDisabled()
+    public async Task Push_UnavailableSelectionClearsManagedLinks()
     {
         using var temp = new TempDirectory();
         string game = CreateGamePath(temp.Path);
@@ -102,9 +165,8 @@ public class PushTests
         var old = CreateLocalAddon(root, "Old", 3, true);
         root.Push();
         string link = Path.Join(dir, "fireaxe_link_2.vpk");
-        var previous = File.ReadAllBytes(list);
         old.IsEnabled = false;
-        var missing = CreateLocalAddon(root, "Missing", null, true);
+        CreateLocalAddon(root, "Missing", null, true);
         var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
         workshop.Name = "Workshop";
         workshop.IsEnabled = true;
@@ -113,18 +175,10 @@ public class PushTests
         reference.IsEnabled = true;
         int pushed = 0;
         root.Pushed += () => pushed++;
-        void Fail(string _, string __) => throw new InvalidOperationException();
-        var result = root.Push(Fail, Fail, Fail);
-        Assert.Equal(AddonRoot.PushStatus.NotReady, result.Status);
-        Assert.Equal(0, pushed);
-        Assert.Equal(3, result.FailedItems.Count);
-        Assert.Contains(result.FailedItems, f => f.Reason == AddonRoot.PushFailureReason.UnresolvedReference);
-        Assert.Contains(result.FailedItems, f => f.Reason == AddonRoot.PushFailureReason.NoCurrentVpk);
-        Assert.Equal(previous, File.ReadAllBytes(list));
-        Assert.Equal(old.FullFilePath, new FileInfo(link).LinkTarget);
-
-        missing.IsEnabled = workshop.IsEnabled = reference.IsEnabled = false;
-        Assert.Equal(AddonRoot.PushStatus.Cleared, root.Push().Status);
+        var result = root.Push();
+        Assert.False(result.HasFailures);
+        Assert.Equal(0, result.LinkedFileCount);
+        Assert.False(File.Exists(link));
         Assert.Equal(1, pushed);
         Assert.Equal(manual, Assert.Single(Directory.GetFiles(dir)));
         Assert.Equal("manual", File.ReadAllText(manual));
@@ -133,27 +187,7 @@ public class PushTests
     }
 
     [Fact]
-    public async Task Push_LockedSourceOnWindowsSkipsBeforeProbingAndLeavesOldLinks()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        using var temp = new TempDirectory();
-        string game = CreateGamePath(temp.Path);
-        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
-        using var block = root.BlockAutoCheck();
-        var source = CreateLocalAddon(root, "Source", 3, true);
-        root.Push();
-        var list = GamePathUtils.GetAddonListPath(game);
-        var previous = File.ReadAllBytes(list);
-        using var held = File.Open(source.FullFilePath, FileMode.Open, FileAccess.Read, FileShare.None);
-        var result = root.Push();
-        Assert.Equal(AddonRoot.PushStatus.NotReady, result.Status);
-        Assert.Equal(source.FullFilePath, Assert.Single(result.FailedItems).TargetPath);
-        Assert.Equal(previous, File.ReadAllBytes(list));
-        Assert.Equal(source.FullFilePath, new FileInfo(Assert.Single(Directory.GetFiles(GetAddonsPath(game)))).LinkTarget);
-    }
-
-    [Fact]
-    public async Task Push_PendingSourceIsNotAnExplicitClear()
+    public async Task Push_PendingSourceIsExcluded()
     {
         using var temp = new TempDirectory();
         string game = CreateGamePath(temp.Path);
@@ -169,9 +203,8 @@ public class PushTests
         var result = root.Push();
         Assert.True(batch.Undo());
         await batch.Completion;
-        Assert.Equal(AddonRoot.PushStatus.NotReady, result.Status);
-        Assert.Equal(AddonRoot.PushFailureReason.PendingDeletion, Assert.Single(result.FailedItems).Reason);
-        Assert.Equal(source.FullFilePath, new FileInfo(Assert.Single(Directory.GetFiles(GetAddonsPath(game)))).LinkTarget);
+        Assert.False(result.HasFailures);
+        Assert.Empty(Directory.GetFiles(GetAddonsPath(game)));
     }
 
     [Fact]
@@ -445,9 +478,9 @@ public class PushTests
         await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
         using var block = root.BlockAutoCheck();
         CreateLocalAddon(root, "Missing", null, true);
-        Assert.Equal(AddonRoot.PushStatus.NotReady, root.Push().Status);
-        foreach (var pair in old) Assert.Equal(pair.Value, new FileInfo(Path.Join(dir, pair.Key)).LinkTarget);
-        Assert.False(File.Exists(GamePathUtils.GetAddonListPath(game)));
+        Assert.False(root.Push().HasFailures);
+        Assert.Empty(Directory.GetFiles(dir));
+        Assert.True(File.Exists(GamePathUtils.GetAddonListPath(game)));
         Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
     }
 

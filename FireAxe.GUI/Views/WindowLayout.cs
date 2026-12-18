@@ -13,9 +13,8 @@ internal readonly record struct WorkArea(int X, int Y, int Width, int Height, do
 internal readonly record struct WindowLayout(
     int X, int Y, double Width, double Height, double MinWidth, double MinHeight)
 {
-    public const double MinimumWidth = 704;
-    public const double MinimumHeight = 500;
-    public const double HeaderWidth = 856;
+    public const double MinimumWidth = 900;
+    public const double MinimumHeight = 560;
 
     public static WindowLayout Restore(WindowBounds saved, WorkArea area, double frameWidth, double frameHeight)
     {
@@ -44,32 +43,14 @@ internal readonly record struct WindowLayout(
         normal && current.Width > 0 && current.Height > 0 ? current : previous;
 }
 
-internal enum DetailsPlacement { Hidden, Side, Below }
-
-internal readonly record struct ExplorerLayout(bool Compact, bool PreferDetails, bool OpenBelow = false)
+internal static class ExplorerLayout
 {
-    // Leave space for the 250-DIP filter and a grid row with its enable action.
-    public const double ListMinimum = 660;
-    public const double DetailsMinimum = 360;
-    public const double SplitterWidth = 6;
-    public const double SplitWidth = ListMinimum + SplitterWidth + DetailsMinimum;
-    // Longest English sort/view combination (468) + search (160 + 10) + options (56).
+    public const double ListMinimum = 520;
+    public const double DetailsMinimum = 320;
+    public const double SplitterWidth = 4;
     public const double ToolbarWidth = 704;
+    public const double FilterOverlayWidth = 600;
 
-    public DetailsPlacement Placement => (Compact, PreferDetails, OpenBelow) switch
-    {
-        (true, _, true) => DetailsPlacement.Below,
-        (false, true, _) => DetailsPlacement.Side,
-        _ => DetailsPlacement.Hidden,
-    };
-
-    public static bool UseMore(double explorerWidth, double listWidth) =>
-        explorerWidth < SplitWidth || listWidth < ToolbarWidth;
-
-    public ExplorerLayout Resize(double width) =>
-        new(width < SplitWidth, PreferDetails, Compact && width < SplitWidth && OpenBelow);
-
-    public ExplorerLayout Toggle() => Compact
-        ? this with { OpenBelow = !OpenBelow }
-        : this with { PreferDetails = !PreferDetails };
+    public static double DetailsMaximum(double width) => Math.Max(DetailsMinimum, width - ListMinimum - SplitterWidth);
+    public static bool UseMore(double listWidth) => listWidth < ToolbarWidth;
 }

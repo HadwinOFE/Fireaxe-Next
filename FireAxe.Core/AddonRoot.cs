@@ -902,13 +902,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return new ImportResult(resultItems);
     }
 
-    public enum PushStatus { Complete, Cleared, NotReady, Partial }
-    public enum PushFailureReason { LinkError, MissingFile, UnresolvedReference, PendingDeletion, NoCurrentVpk }
-
-    public sealed record PushFailedItem(string AddonName, string TargetPath, string ErrorMessage)
-    {
-        public PushFailureReason Reason { get; init; }
-    }
+    public sealed record PushFailedItem(string AddonName, string TargetPath, string ErrorMessage);
 
     public class PushResult
     {
@@ -926,67 +920,65 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         public IReadOnlyList<PushFailedItem> FailedItems { get; }
 
         public bool HasFailures => FailedItems.Count > 0;
+    }
 
-        public PushStatus Status => (LinkedFileCount == 0, HasFailures) switch
+    private IEnumerable<(string Name, string Target, int Priority)> EffectivePushPlan()
+    {
+        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
         {
-            (true, true) => PushStatus.NotReady,
-            (true, false) => PushStatus.Cleared,
-            (false, true) => PushStatus.Partial,
-            _ => PushStatus.Complete
-        };
+            if (addon.IsPendingDeletion) continue;
+            var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
+            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target))
+                yield return (addon.NodePath, target, addon.PriorityInHierarchy);
+        }
+    }
+
+    public string ComputeEffectivePushPlanSignature() => PlanSignature(GamePath, EffectivePushPlan());
+
+    private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
+    {
+        // Preserve traversal order (including priority ties) and delimit paths unambiguously.
+        using var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
+        writer.Write(gamePath);
+        foreach (var item in plan)
+        {
+            writer.Write(item.Name);
+            writer.Write(item.Target);
+            writer.Write(item.Priority);
+        }
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            bytes.GetBuffer().AsSpan(0, (int)bytes.Length)));
     }
 
     public PushResult Push() => Push(
         (path, target) => File.CreateSymbolicLink(path, target), FileSystemUtils.AtomicWriteAllText);
 
+    // Snapshot the observable tree on its owning thread before starting game-directory I/O.
+    public Task<(PushResult Result, string Signature)> PushAsync()
+    {
+        this.ThrowIfInvalid();
+        var gamePath = EnsureValidGamePath();
+        var plan = EffectivePushPlan().ToList();
+        var signature = PlanSignature(gamePath, plan);
+        return Task.Run(() => (PublishPlan(gamePath, plan,
+            (path, target) => File.CreateSymbolicLink(path, target), FileSystemUtils.AtomicWriteAllText, null), signature));
+    }
+
     internal PushResult Push(Action<string, string> createLink, Action<string, string> writeList,
         Action<string, string>? probeLink = null)
     {
         this.ThrowIfInvalid();
+        return PublishPlan(EnsureValidGamePath(), EffectivePushPlan().ToList(), createLink, writeList, probeLink);
+    }
 
-        var gamePath = EnsureValidGamePath();
+    private PushResult PublishPlan(string gamePath, List<(string Name, string Target, int Priority)> plan,
+        Action<string, string> createLink, Action<string, string> writeList, Action<string, string>? probeLink)
+    {
         string addonsPath = GamePathUtils.GetAddonsPath(gamePath);
         var failedItems = new List<PushFailedItem>();
-        var plan = new List<(string Name, string Target, int Priority)>();
-        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
-        {
-            if (addon is not (VpkAddon or RefAddonNode)) continue;
-            var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
-            if (addon.IsPendingDeletion || source?.IsPendingDeletion == true)
-                Skip(PushFailureReason.PendingDeletion, "Pending deletion.");
-            else if (source is not VpkAddon vpk)
-                Skip(PushFailureReason.UnresolvedReference, "No VPK source for this reference.");
-            else if (vpk.VpkFilePath is not { } target)
-                Skip(PushFailureReason.NoCurrentVpk, "No current VPK. Check the download.");
-            else if (!CanReadVpk(target))
-                Skip(PushFailureReason.MissingFile, "VPK missing or inaccessible.", target);
-            else
-                plan.Add((addon.NodePath, target, addon.PriorityInHierarchy));
-
-            void Skip(PushFailureReason reason, string message, string path = "") =>
-                failedItems.Add(new PushFailedItem(addon.NodePath, path, message) { Reason = reason });
-        }
-
-        static bool CanReadVpk(string path)
-        {
-            try
-            {
-                using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return false;
-            }
-        }
-
-        bool unavailable = plan.Count == 0 && failedItems.Count != 0;
-        if (unavailable && !PushRecovery.HasJournal(gamePath))
-            return new PushResult(0, 0, failedItems);
         using var pushLock = PushRecovery.Acquire(gamePath);
         PushRecovery.Recover(gamePath);
-        if (unavailable)
-            return new PushResult(0, 0, failedItems);
 
         // Read addonlist.txt before touching any existing symbolic links: if the user's
         // addonlist is corrupted, back it up and abort without losing custom entries.
@@ -1067,7 +1059,6 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
         var transaction = PushRecovery.Start(gamePath, previous, oldLinks,
             links.ToDictionary(pair => pair.Key, pair => pair.Value.Target));
-        int skipped = failedItems.Count;
         var created = new Dictionary<string, string>();
         long totalFileSize = 0;
         try
@@ -1084,7 +1075,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
                 {
                     Log.Error(ex, "Could not create symbolic link {LinkPath} -> {TargetPath}.", link, item.Target);
                     failedItems.Add(new PushFailedItem(item.Name, item.Target, ex.Message));
-                    if (failedItems.Count == plan.Count + skipped)
+                    if (failedItems.Count == plan.Count)
                     {
                         throw;
                     }
