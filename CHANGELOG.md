@@ -4,27 +4,29 @@
 
 ## 中文
 
-- 下载内核升级至 Downloader 7.1.0，改进分块断点续传和文件保存保护。开始下载时若不知道总大小，稍后探测成功即可显示进度和剩余时间。取消下载会清理临时文件，文件清理器也能清除历史 `.old-*` 残留。
-- 直连、跟随系统和自定义 HTTP 代理可即时切换，支持代理认证。按模式显示输入框，未修改时隐藏保存和重置，仍可测试。三行测试分别检查 Steam API、预览图 CDN 和模组文件 CDN，另提供规则代理分流指引和 `--diagnose-routes` 路由诊断命令。
-- Steam API 受限时，可在设置中开启第三方公开工坊信息查询。此选项默认关闭，不向第三方发送 Steam API 密钥。数据缺失或查询失败时自动回退到官方 API，模组文件仍仅从官方 Steam CDN 下载。
-- 属性面板以单个缓冲区逐帧播放 GIF 和动态 WebP，透明区域不留残影。关闭界面动画仍可播放，切换条目、窗口失焦或最小化时暂停原图播放。列表和依赖窗口只显示静态图。
-- 预览图按需流式下载，通过 Windows WIC 缩放。200 MiB 缓存上限仅适用于缩略图，原图始终保留，更新失败时继续显示旧图。转本地会保留工坊封面（`.jpg`、`.png`、`.webp`、`.gif`、`.bmp`），不覆盖已有联动图。以前转为本地的模组也能回退到旧缓存。
-- 推送前写入恢复记录。若程序被强制关闭，下次推送会先校验，能恢复时自动恢复，否则安全暂停。推送按钮保持固定尺寸，蓝色表示已同步，橙色表示待推送，灰色转圈表示推送中，红色表示失败。关闭动画时只显示居中文字。修复重新打开库误报待推送、转本地后漏报待推送的问题。
-- 拖放导入、分组扫描和全库扫描在同一库内依次执行，切库或退出前先完成队列再保存。`.vpk` 扩展名不区分大小写。文件删除成功才移除节点，被占用时保留。已忽略的工坊更新不再列为问题。
-- 主窗口和选择窗口的通知统一堆叠在右上角推送按钮下方，不再转到状态栏或避让瓷砖。检查和加载时显示圆角旋转环，关闭动画时只留文字。工坊依赖确认窗口默认不勾选「放入新分组」和「关联到主项目」。
-- 属性面板始终与列表并排，最小窗口为 900×560 DIP，窄栏将部分操作收进更多菜单。改进列表滚动位置保持、不同 DPI 显示器间的窗口位置记忆和断开显示器后的窗口恢复。
+- **切换代理无需重启。** 直连、跟随系统和自定义 HTTP 代理（支持认证）可即时切换。连接测试分三行显示 Steam API、预览图 CDN 和模组文件 CDN 的结果，方便找出哪一路连不上。使用规则代理时，可参考分流说明，或运行 `--diagnose-routes` 诊断路由。
+- **断点续传更可靠。** 下载内核升级至 Downloader 7.1.0，改进了分块续传和文件保存保护。取消下载时会自动清理临时文件。
+- **工坊信息多了一个可选来源。** Steam API 访问受限时，可在设置中开启第三方公开工坊信息查询。此选项默认关闭，绝不会向第三方发送你的 Steam API 密钥。数据缺失或请求失败时会自动回退到官方 API。模组文件仍仅从官方 Steam CDN 下载。
+- **属性面板能看动图，转本地也能留住封面。** GIF 和动态 WebP 在关闭界面动画后仍可播放。切换条目、窗口失焦或最小化时，当前动图会自动暂停。主列表和依赖窗口仍显示静态图。
+  预览图按需流式下载，由 Windows WIC 缩放。200 MiB 的缓存上限只针对缩略图，清理时保留原图，刷新失败时继续显示旧图。
+  工坊模组转本地会保留封面（`.jpg`、`.png`、`.webp`、`.gif`、`.bmp`），不会覆盖已有联动图。以前转为本地的模组找不到封面时，也能从旧缓存中读取。
+- **推送状态一目了然。** 推送按钮变蓝表示已同步，橙色表示待推送，灰色加载环表示正在推送，红色表示失败。每次推送前都会写入恢复记录。若程序被强制关闭，下次推送会先校验，能恢复时自动恢复，否则安全暂停。
+- **导入依次处理，删除失败保留条目。** 每个库按顺序处理拖放导入、分组扫描和全库扫描，三者都不区分 `.vpk` 扩展名的大小写。切库或退出前会先完成队列中的任务再保存。只有文件删除成功才移除条目，文件被占用时仍会保留。已忽略的工坊更新不再计入问题列表。
+- **通知集中在右上角，小窗口也更好用。** 主窗口和选择窗口的通知都堆叠在推送按钮下方。检查和加载统一使用圆角旋转环。检查工坊依赖时，「放入新分组」和「关联到主项目」默认均不勾选。
+  窗口最小可缩至 900×560 DIP，栏宽不足时部分操作会自动收进「更多」菜单。列表能更好地保持滚动位置，在不同 DPI 的显示器间切换或断开显示器后，窗口位置恢复也更准确。
 
 ## English
 
-- Upgraded to Downloader 7.1.0 for more reliable chunked resumes and safer file saves. If the total size is unknown at first, a later check enables progress and time estimates. Canceling removes temporary files. The file cleaner also removes leftover `.old-*` files.
-- Switch between direct access, system settings and a custom HTTP proxy with optional authentication without restarting. Fields appear as needed. Save and Reset appear only after edits, while Test stays available. Three rows show results for the Steam API, preview CDN and mod file CDN. Routing tips and `--diagnose-routes` help troubleshoot rule-based proxies.
-- If Steam API access is limited, you can enable a third-party source for public Workshop details in Settings. It is off by default and never receives your Steam API key. Missing data or failed requests fall back to the official API. Mod files still download exclusively from official Steam CDNs.
-- The properties panel streams GIF and animated WebP frames through a single buffer without trails in transparent areas. Playback continues with interface animations disabled. Switching items, losing focus or minimizing pauses the current preview. Lists and the dependency window stay static.
-- Previews stream on demand and resize through Windows WIC. The 200 MiB cache limit applies only to thumbnails. Originals are retained and the previous image stays available if a refresh fails. Converting to local preserves Workshop artwork (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`) without overwriting an existing companion image. Earlier conversions can use cached artwork.
-- Push writes a recovery record before making changes. After a forced exit, the next Push checks the files and either recovers automatically or stops safely. The fixed-size button shows blue when synced, orange for pending changes, gray with a spinner while pushing and red on failure. Disabling animations leaves centered text. Fixed false pending changes on reopening a library and missed changes after local conversion.
-- Drag-and-drop imports, group scans and full scans run in sequence per library. Switching libraries or exiting waits for the queue to finish before saving. All scans accept any capitalization of `.vpk`. Entries stay until deletion succeeds, including when files are in use. Ignored Workshop updates leave the problem list.
-- Notifications stack below Push at the top right of the main and selection windows. They no longer move to the status bar or shift around tiles. Checks and loading use rounded spinners or text alone when animations are off. Creating a group and linking dependencies to the main item are now unchecked by default.
-- The properties panel stays beside the list down to the minimum window size of 900×560 DIP. Narrow columns move actions into the More menu. Lists retain their scroll position more reliably, and windows restore better across different DPI settings and after a monitor disconnects.
+- **Switch proxies without restarting.** Switch instantly between a direct connection, system settings and a custom HTTP proxy with optional authentication. Three test rows show which connections work for the Steam API, preview CDN and mod file CDN. For rule-based proxies, see the routing guide or run `--diagnose-routes` to check your routes.
+- **Resume downloads more reliably.** Downloader 7.1.0 improves how the app resumes chunked downloads and protects files during saves. Canceling a download automatically removes its temporary files.
+- **Choose another source for Workshop details.** If Steam API access is limited, you can enable a third-party source for public Workshop information in Settings. It is off by default and never receives your Steam API key. Missing data or failed requests automatically fall back to the official API. Mod files still download exclusively from official Steam CDNs.
+- **Play animated previews and keep Workshop artwork when converting to local.** The properties panel plays GIF and animated WebP even with interface animations off. Playback pauses automatically when you switch items or the window loses focus or is minimized. The main list and dependency window still show static images.
+  Previews stream on demand and Windows WIC resizes them. The 200 MiB cache limit applies only to thumbnails. Cache cleanup keeps originals, and the previous image stays visible if a refresh fails.
+  Converting a Workshop mod to local keeps its artwork (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`) without overwriting an existing companion image. Mods converted in earlier versions can fall back to cached artwork if the image is missing.
+- **See Push status at a glance.** The Push button turns blue when synced, orange for pending changes and red on failure. A gray spinner shows that a Push is in progress. The app writes a recovery record before each Push. After a forced exit, the next Push checks the files and either recovers automatically or pauses safely.
+- **Imports run in order, and failed deletions keep their entries.** Each library queues drag-and-drop imports, group scans and full library scans in order. All three accept any capitalization of `.vpk`. Before switching libraries or exiting, the app finishes queued tasks and saves. Entries are removed only after deletion succeeds, so files in use keep their entries. Ignored Workshop updates no longer count as problems.
+- **Find notifications at the top right and work in smaller windows.** Notifications stack below Push in both the main and selection windows. Checks and loading use rounded spinners. When reviewing Workshop dependencies, creating a new group and linking dependencies to the main item are both unchecked by default.
+  Windows can shrink to 900×560 DIP. Narrow columns automatically move some actions into the More menu. Lists retain their scroll position more reliably, and windows restore their position more accurately when you switch between monitors with different DPI settings or disconnect a display.
 
 # v0.8.5
 
