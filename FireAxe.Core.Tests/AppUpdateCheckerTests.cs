@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Xunit;
 
 namespace FireAxe.Core.Tests;
@@ -144,5 +145,193 @@ public class AppUpdateCheckerTests
         Assert.True(AppUpdateChecker.IsVersionSuppressed("0.8.0", "v0.8.0"));
         Assert.False(AppUpdateChecker.IsVersionSuppressed("v0.8.1", "0.8.0"));
         Assert.False(AppUpdateChecker.IsVersionSuppressed("v0.8.1", null));
+    }
+
+    private const string PackageName = "FireAxe-Next-0.8.7-win-x64.zip";
+    private const string Url = "https://github.com/HadwinOFE/Fireaxe-Next/releases/download/v0.8.7/" + PackageName;
+    private static readonly string Digest = new('A', 64);
+
+    [Fact]
+    public void ReleaseAndListSelectTheMatchingWindowsAssetAndNotes()
+    {
+        string json = $$"""
+            {
+              "tag_name":"v0.8.7.0",
+              "body":"## 简体中文\r\n中文说明 ![demo](a.png)\n\n## English\n<img src=\"test\"> English notes",
+              "assets":[
+                {"name":"FireAxe-Next-0.8.6-win-x64.zip","browser_download_url":"https://github.com/old.zip"},
+                {"name":"{{PackageName}}","browser_download_url":"https://outside.example/file.zip"},
+                {"name":"{{PackageName}}.sha256","browser_download_url":"{{Url}}.sha256"},
+                {"name":"{{PackageName}}","browser_download_url":"{{Url}}","size":12345,"digest":"sha256:{{Digest}}"}
+              ]
+            }
+            """;
+        var update = AppUpdateChecker.SelectFromLatestReleaseJson(json, V("0.8.6"));
+        var list = AppUpdateChecker.SelectFromReleasesListJson("[" + json + ",{\"tag_name\":\"v0.8.5\"}]", default, true);
+        Assert.Equal(update, list);
+        Assert.True(update.IsMetadataFromOfficialSource);
+        Assert.Equal(Url, update.PackageDownloadUrl);
+        Assert.Equal(12345, update.PackageSizeBytes);
+        Assert.Equal(Url + ".sha256", update.Sha256AssetUrl);
+        Assert.Equal(Digest.ToLowerInvariant(), update.PackageSha256);
+        Assert.Contains("![demo]", update.ReleaseBody);
+        Assert.Equal("中文说明", AppUpdateChecker.ExtractLocalizedReleaseNotes(update.ReleaseBody, true));
+        Assert.Equal("English notes", AppUpdateChecker.ExtractLocalizedReleaseNotes(update.ReleaseBody, false));
+    }
+
+    [Theory]
+    [InlineData("http://github.com/a.zip")]
+    [InlineData("https://github.com.evil.test/a.zip")]
+    [InlineData("https://user@github.com/a.zip")]
+    public void RejectsUnofficialAssetsAndMalformedDigests(string foreign)
+    {
+        string json = $$"""
+            {"tag_name":"v0.8.7","assets":[
+                {"name":"FireAxe-Next-0.8.7-win-arm64.zip","browser_download_url":"{{Url}}"},
+                {"name":"{{PackageName}}","browser_download_url":"{{foreign}}","digest":"sha256:{{Digest}}x"},
+                {"name":"{{PackageName}}.sha256","browser_download_url":"{{foreign}}"}
+            ]}
+            """;
+        Assert.Null(AppUpdateChecker.SelectFromLatestReleaseJson(json, default).PackageDownloadUrl);
+        var result = AppUpdateChecker.SelectFromLatestReleaseJson(json.Replace(foreign, Url), default);
+        Assert.Equal(Url, result.PackageDownloadUrl);
+        Assert.Null(result.PackageSha256);
+    }
+
+    [Theory]
+    [InlineData("中文", "English")]
+    [InlineData("更新亮点", "Highlights")]
+    [InlineData("更新内容", "What's Changed")]
+    [InlineData("变更", "Changelog")]
+    public void NotesSelectLanguageInEitherOrder(string chinese, string english)
+    {
+        string raw = $"intro\n## {english}\nEN\n\n## {chinese}\nZH\n";
+        Assert.Equal("EN", AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, false));
+        Assert.Equal("ZH", AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, true));
+        Assert.Equal("## 中文\n正文", AppUpdateChecker.ExtractLocalizedReleaseNotes(" ## 中文\n正文 ![img](x(y).png) <IMG />", false));
+    }
+
+    [Fact]
+    public void NotesAreBoundedWithoutSplittingUtf8Characters()
+    {
+        var result = AppUpdateChecker.SelectFromLatestReleaseJson(
+            "{\"tag_name\":\"v1.0\",\"body\":\"" + new string('中', 70000) + "\"}", default);
+        Assert.InRange(Encoding.UTF8.GetByteCount(result.ReleaseBody!), 65534, 65536);
+        string notes = AppUpdateChecker.ExtractLocalizedReleaseNotes(result.ReleaseBody, true)!;
+        Assert.InRange(Encoding.UTF8.GetByteCount(notes), 16382, 16384);
+        Assert.DoesNotContain('\uFFFD', notes);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("  package.zip\r\n", true)]
+    [InlineData(" *bin/PACKAGE.ZIP", true)]
+    [InlineData("    C:\\tmp\\Package.zip", true)]
+    [InlineData("  another.zip", false)]
+    [InlineData("package.zip", false)]
+    [InlineData("\n  package.zip", false)]
+    [InlineData("g  package.zip", false)]
+    public void ChecksumFileMustMatchNameWhenPresent(string suffix, bool valid)
+    {
+        Assert.Equal(valid, AppUpdateChecker.TryParseSha256File(Digest + suffix, "package.zip", out string parsed));
+        Assert.Equal(valid ? Digest.ToLowerInvariant() : "", parsed);
+    }
+
+    [Theory]
+    [InlineData("http://mirror.example/")]
+    [InlineData("https://me:password@mirror.example/")]
+    [InlineData("https://@mirror.example/")]
+    [InlineData("https://mirror.example:0/")]
+    [InlineData("https://mirror.example?q=1")]
+    [InlineData("https://mirror.example/#")]
+    [InlineData("mirror.example")]
+    [InlineData("https://localhost/")]
+    [InlineData("https://127.1/")]
+    [InlineData("https://192.168.0.1/")]
+    [InlineData("https://169.254.0.10/")]
+    [InlineData("https://[::1]/")]
+    [InlineData("https://[::ffff:10.0.0.1]/")]
+    [InlineData("https://[fe80::1]/")]
+    public void InvalidMirrorDoesNotRewriteOfficialUrl(string prefix)
+    {
+        Assert.False(AppUpdateChannel.TryNormalizeCustomPrefix(prefix, out var normalized));
+        Assert.Null(normalized);
+        var official = new Uri(Url);
+        Assert.Same(official, AppUpdateChannel.RewriteDownloadUrl(official, GitHubMirrorMode.Custom, prefix));
+    }
+
+    [Theory]
+    [InlineData("https://GITHUB.COM/test", true)]
+    [InlineData("https://objects.githubusercontent.com/test", true)]
+    [InlineData("https://release-assets.githubusercontent.com/test", true)]
+    [InlineData("https://raw.githubusercontent.com/test", true)]
+    [InlineData("https://gist.githubusercontent.com/test", true)]
+    [InlineData("https://api.github.com/test", false)]
+    [InlineData("https://github.com.example/test", false)]
+    [InlineData("https://github.com@evil.example/test", false)]
+    [InlineData("http://github.com/test", false)]
+    public void OnlyOfficialDownloadHostsAreRewritten(string url, bool allowed)
+    {
+        var uri = new Uri(url);
+        Assert.Equal(allowed, AppUpdateChannel.IsAllowedGitHubHost(uri));
+        Assert.Equal("https://gh-proxy.com/", AppUpdateChannel.GetPresetPrefix(GitHubMirrorMode.GhProxyCom));
+        Assert.Equal("https://ghfast.top/", AppUpdateChannel.GetPresetPrefix(GitHubMirrorMode.GhFastTop));
+        Assert.True(AppUpdateChannel.TryNormalizeCustomPrefix("  https://Mirror.example/path ", out var prefix));
+        Assert.Equal("https://mirror.example/path/", prefix);
+        var result = AppUpdateChannel.RewriteDownloadUrl(uri, GitHubMirrorMode.Custom, prefix);
+        Assert.Equal(allowed ? prefix + uri.AbsoluteUri : uri.AbsoluteUri, result.AbsoluteUri);
+    }
+
+    private sealed class FallbackHandler(HttpStatusCode first, HttpStatusCode second = HttpStatusCode.OK) : HttpMessageHandler
+    {
+        internal List<Uri> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            return Task.FromResult(new HttpResponseMessage(Requests.Count == 1 ? first : second)
+            {
+                Content = new StringContent("{\"tag_name\":\"v0.8.7\"}")
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData("api.github.com", HttpStatusCode.OK, AppUpdateCheckStatus.UpdateAvailable, false)]
+    [InlineData("api.github.com", HttpStatusCode.BadGateway, AppUpdateCheckStatus.Failed, false)]
+    [InlineData("github.com", HttpStatusCode.NotFound, AppUpdateCheckStatus.UpToDate, false)]
+    [InlineData("github.com", HttpStatusCode.BadGateway, AppUpdateCheckStatus.UpdateAvailable, true)]
+    public async Task MirrorMetadataIsExplicitAndOnlyUsedOnSupportedFailures(
+        string domain, HttpStatusCode code, AppUpdateCheckStatus status, bool mirrored)
+    {
+        var handler = new FallbackHandler(code);
+        using var client = new HttpClient(handler);
+        var result = await AppUpdateChecker.CheckAsync(client, $"https://{domain}/repos/x/y", default, false,
+            GitHubMirrorMode.GhFastTop, null, default);
+        Assert.Equal(status, result.Status);
+        Assert.Equal(!mirrored, result.IsMetadataFromOfficialSource);
+        Assert.Equal(mirrored ? 2 : 1, handler.Requests.Count);
+        if (mirrored) Assert.Equal("https://ghfast.top/https://github.com/repos/x/y/releases/latest", handler.Requests[1].AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task MissingMirrorEndpointDoesNotHideOfficialFailure()
+    {
+        var handler = new FallbackHandler(HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound);
+        using var client = new HttpClient(handler);
+        var result = await AppUpdateChecker.CheckAsync(client, "https://github.com/repos/x/y", default, true,
+            GitHubMirrorMode.GhFastTop, null, default);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(AppUpdateFailure.Http, result.Failure);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, result.ResponseStatus);
+    }
+
+    [Fact]
+    public async Task ApiResponseIsBounded()
+    {
+        using var client = new HttpClient(new StatusHandler(HttpStatusCode.OK,
+            "{\"tag_name\":\"v1.0\"}" + new string(' ', 2 * 1024 * 1024)));
+        var result = await AppUpdateChecker.CheckAsync(client, "https://api.github.com/repos/x/y", default, false, default);
+        Assert.Equal(AppUpdateCheckStatus.Failed, result.Status);
     }
 }
