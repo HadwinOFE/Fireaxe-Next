@@ -81,6 +81,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _hasSelection;
 
     private readonly AppUpdateSession _appUpdate;
+    private readonly CancellationTokenSource _announcementCancellation = new();
+    private readonly Queue<AppAnnouncement> _announcements = new();
 
     // Guards the workshop update summary prompt against stacking when a
     // manual check finishes while the first-check prompt is still open.
@@ -579,6 +581,40 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public bool IsGamePathBannerVisible => _addonRoot is not null && !_isGamePathBannerDismissed && !IsGamePathValid;
 
+    public AppAnnouncement? CurrentAnnouncement => _announcements.TryPeek(out var current) ? current : null;
+    public bool IsAnnouncementWarning => CurrentAnnouncement?.Severity == "warning";
+    public string AnnouncementLinkText => CurrentAnnouncement?.LinkText ?? Texts.Details;
+
+    private async Task FetchAnnouncementsAsync()
+    {
+        var items = await AppAnnouncementService.FetchAsync(_routes, AppGlobal.CurrentAppVersion,
+            AppGlobal.PreferChinese, _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix,
+            _announcementCancellation.Token);
+        if (_disposed) return;
+        foreach (var item in items)
+            if (!_appSettings.DismissedAnnouncementIds.Contains(item.Id)) _announcements.Enqueue(item);
+        NotifyAnnouncementChanged();
+    }
+
+    private void NotifyAnnouncementChanged()
+    {
+        this.RaisePropertyChanged(nameof(CurrentAnnouncement));
+        this.RaisePropertyChanged(nameof(IsAnnouncementWarning));
+        this.RaisePropertyChanged(nameof(AnnouncementLinkText));
+    }
+
+    public void DismissCurrentAnnouncement()
+    {
+        if (!_announcements.TryDequeue(out var current)) return;
+        _appSettings.DismissAnnouncement(current.Id);
+        NotifyAnnouncementChanged();
+    }
+
+    public void OpenAnnouncementLink()
+    {
+        if (CurrentAnnouncement?.LinkUrl is { Length: > 0 } url) Utils.OpenWebsite(url);
+    }
+
     public string GamePathBannerMessage => string.IsNullOrWhiteSpace(_appSettings.GamePath)
         ? Texts.GamePathNotConfiguredBannerMessage
         : Texts.GamePathInvalidBannerMessage;
@@ -685,7 +721,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<AppUpdateCheckResult, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
 
-    public Interaction<string, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
+    public Interaction<AppUpdateCheckResult, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
 
     public Interaction<Unit, Unit> ShowCurrentVersionLatestInteraction { get; } = new();
 
@@ -727,7 +763,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         try
         {
-            CheckUpdate(true);
+            if (_appSettings.IsAutoCheckAppUpdateEnabled)
+            {
+                CheckUpdate(true);
+                _ = FetchAnnouncementsAsync();
+            }
 
             // Try to open the LastOpenDirectory.
             var lastOpenDir = Program.RestartDirectory ?? _appSettings.LastOpenDirectory;
@@ -1213,7 +1253,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             if (!silenced) ManualUpdateRequested?.Invoke();
             using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
-                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled, token), lease.GenerationId);
+                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled,
+                    _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix, token), lease.GenerationId);
             if (outcome is null || _disposed) return;
             (checkResult, silenced) = outcome.Value;
         }
@@ -1257,7 +1298,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                     {
                         break;
                     }
-                    var reply = await ShowUpdateRequestInteraction.Handle(latestTag);
+                    var reply = await ShowUpdateRequestInteraction.Handle(checkResult);
                     if (reply == UpdateRequestReply.GoToDownload)
                     {
                         Utils.OpenWebsite(checkResult.ReleaseHtmlUrl ?? AppGlobal.GithubReleasesUrl);
@@ -1462,6 +1503,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         _disposed = true;
         _appUpdate.Cancel();
+        _announcementCancellation.Cancel();
+        _announcementCancellation.Dispose();
 
         _disposables.Dispose();
         _addonNodeExplorerViewModelDisposables?.Dispose();

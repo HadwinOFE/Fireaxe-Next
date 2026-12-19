@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -19,6 +20,8 @@ using Models = Gui::FireAxe.ViewModels;
 using GuiViews = Gui::FireAxe.Views;
 using Texts = Gui::FireAxe.Resources.Texts;
 using Scene = Gui::FireAxe.ExceptionExplanationScene;
+using AppSettings = Gui::FireAxe.AppSettings;
+using PrepareStatus = FireAxe.AppSelfUpdatePrepareStatus;
 
 namespace FireAxe.Core.Tests;
 
@@ -175,7 +178,7 @@ public sealed class AuditGuiUxTests
         }
     }
 
-    private static void ExerciseGui()
+    private static void SetupGui()
     {
         AppBuilder.Configure<Application>().UsePlatformDetect().UseReactiveUI(_ => { }).SetupWithoutStarting();
         var gui = typeof(GuiViews.ResultNoticeCard).Assembly;
@@ -188,7 +191,11 @@ public sealed class AuditGuiUxTests
         Texts.Culture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-Hans");
         gui.GetType("FireAxe.Program")!.GetMethod("RegisterObjectExplanations",
             BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+    }
 
+    private static void ExerciseGui()
+    {
+        SetupGui();
         var root = new AddonRoot { TaskScheduler = TaskScheduler.Default };
         var host = new Window { Opacity = 0, ShowActivated = false, ShowInTaskbar = false, Width = 640, Height = 480 };
         try
@@ -207,6 +214,291 @@ public sealed class AuditGuiUxTests
         {
             host.Close();
             root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    [Fact]
+    public void UpdateSettingsRoundTripAndManualFailureDetailsOnSta() => RunOnSta(nameof(CheckUpdateSettings));
+
+    [Fact]
+    public void StartupAnnouncementsRespectDismissalsAndSeverityOnSta() => RunOnSta(nameof(CheckAnnouncements));
+
+    [Fact]
+    public void UpdateWindowRequiresConsentAndCleansUpStagingOnSta() => RunOnSta(nameof(CheckAppUpdate));
+
+    private sealed class UpdateRoutes(HttpClient http) : IProxyGenerationProvider, IProxyLease, INoRedirectLease
+    {
+        public IProxyLease Acquire() => this;
+        public IProxyLease Retain() => this;
+        public ProxyGenerationId GenerationId => new(1);
+        public ProxyRoute Route => new(ProxyMode.Direct, null);
+        public HttpClient Http => http;
+        public HttpMessageInvoker NoRedirect => http;
+        public void Dispose() { }
+    }
+
+    private static AppSettings LoadSettings(string path) => (AppSettings)Activator.CreateInstance(typeof(AppSettings),
+        BindingFlags.NonPublic | BindingFlags.Instance, null, [path, null], null)!;
+
+    private static void WithMainWindow(AppSettings settings, StubHttpMessageHandler handler,
+        Action<GuiViews.MainWindow, Models.MainWindowViewModel> check)
+    {
+        using var http = new HttpClient(handler);
+        var routes = new UpdateRoutes(http);
+        using var saves = new Gui::FireAxe.SaveManager();
+        using var downloads = new Models.DownloadItemListViewModel();
+        var manager = new Gui::FireAxe.AppWindowManager(settings, downloads, routes);
+        using var main = new Models.MainWindowViewModel(saves, settings, manager, new FakeDownloadService(), routes, downloads);
+        var window = manager.CreateMainWindow(main);
+        try
+        {
+            ShowHidden(window);
+            check(window, main);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void ShowHidden(Window window)
+    {
+        window.Opacity = 0;
+        window.ShowActivated = window.ShowInTaskbar = false;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    private static void Click(Button button)
+    {
+        Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
+        new ButtonAutomationPeer(button).Invoke();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void CheckUpdateSettings()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        Assert.True(settings.IsAutoCheckAppUpdateEnabled);
+        Assert.Equal(GitHubMirrorMode.Official, settings.GitHubMirrorMode);
+        Assert.Empty(settings.CustomGitHubMirrorPrefix);
+        Assert.Empty(settings.DismissedAnnouncementIds);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        var handler = new StubHttpMessageHandler().Map("api.github.com", System.Net.HttpStatusCode.BadGateway, "")
+            .MapThrow("gist.githubusercontent.com");
+        WithMainWindow(settings, handler, (window, main) =>
+        {
+            Assert.Equal(0, handler.Hits("api.github.com"));
+            Assert.Equal(0, handler.Hits("gist.githubusercontent.com"));
+            var editor = new GuiViews.AppSettingsWindow { DataContext = new Models.AppSettingsViewModel(settings, main) };
+            try
+            {
+                ShowHidden(editor);
+                var auto = editor.FindControl<ToggleSwitch>("autoCheckAppUpdate")!;
+                Assert.False(auto.IsChecked);
+                auto.IsChecked = true;
+                Assert.True(settings.IsAutoCheckAppUpdateEnabled);
+                auto.IsChecked = false;
+                var mode = editor.FindControl<ComboBox>("mirrorMode")!;
+                var row = editor.FindControl<Control>("mirrorPrefixRow")!;
+                var prefix = editor.FindControl<TextBox>("mirrorPrefix")!;
+                var error = editor.FindControl<TextBlock>("mirrorError")!;
+                Assert.Equal(4, mode.ItemCount);
+                Assert.False(row.IsVisible);
+                mode.SelectedItem = GitHubMirrorMode.Custom;
+                Dispatcher.UIThread.RunJobs();
+                editor.UpdateLayout();
+                Assert.True(row.IsVisible && prefix.IsEffectivelyVisible);
+                foreach (string input in new[] { "http://example.org", "https://127.0.0.1", "https://u@example.org/",
+                    "https://intranet/", "https://8.8.8.8/",
+                    "https://example.org/?x", "https://example.org/#x" })
+                {
+                    prefix.Text = input;
+                    Assert.True(error.IsEffectivelyVisible);
+                    Assert.Empty(settings.CustomGitHubMirrorPrefix);
+                }
+                prefix.Text = "https://mirror.example.org/files";
+                Assert.False(error.IsEffectivelyVisible);
+                mode.SelectedItem = GitHubMirrorMode.GhFastTop;
+                Assert.False(row.IsVisible);
+                mode.SelectedItem = GitHubMirrorMode.Custom;
+                settings.Save();
+                using var saved = LoadSettings(temp.Path);
+                Assert.False(saved.IsAutoCheckAppUpdateEnabled);
+                Assert.Equal(GitHubMirrorMode.Custom, saved.GitHubMirrorMode);
+                Assert.Equal("https://mirror.example.org/files/", saved.CustomGitHubMirrorPrefix);
+            }
+            finally { editor.Close(); }
+
+            main.CheckUpdate(false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, handler.Hits("api.github.com"));
+            var card = Assert.Single(window.GetVisualDescendants().OfType<GuiViews.ResultNoticeCard>());
+            Assert.True(card.FindControl<Button>("retry")!.IsEffectivelyVisible);
+            Click(card.FindControl<Button>("details")!);
+            var dialog = Assert.Single(window.OwnedWindows);
+            dialog.Opacity = 0;
+            dialog.UpdateLayout();
+            Assert.Equal(Texts.FailedToGetLatestVersion, dialog.Title);
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(),
+                b => b.Text == string.Format(Texts.UpdateCheckHttpError, 502));
+            var buttons = dialog.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Contains(buttons, b => b.Content as string == Texts.OpenReleasesPage);
+            Click(Assert.Single(buttons, b => b.IsDefault && b.Content as string == Texts.Close));
+            Assert.Empty(window.OwnedWindows);
+            Assert.True(card.FindControl<Button>("retry")!.IsEffectivelyVisible);
+        });
+    }
+
+    private static void CheckAnnouncements()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.Join(temp.Path, AppSettings.SettingsFileName),
+            """{"DismissedAnnouncementIds":["old","old"," ",null]}""");
+        using var settings = LoadSettings(temp.Path);
+        Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
+        var handler = new StubHttpMessageHandler().MapThrow("api.github.com")
+            .Map("gist.githubusercontent.com", System.Net.HttpStatusCode.OK, """
+            {"schemaVersion":1,"announcements":[
+              {"id":"old","enabled":true,"titleZh":"隐藏"},
+              {"id":"first","enabled":true,"titleZh":"标题","titleEn":"Title","bodyZh":"正文","linkUrl":"https://github.com/"},
+              {"id":"second","enabled":true,"severity":"warning","bodyEn":"Warning"}
+            ]}
+            """);
+        WithMainWindow(settings, handler, (window, main) =>
+        {
+            Assert.Equal(1, handler.Hits("api.github.com"));
+            Assert.Equal(1, handler.Hits("gist.githubusercontent.com"));
+            Assert.Empty(window.GetVisualDescendants().OfType<GuiViews.ResultNoticeCard>());
+            var banner = window.FindControl<Border>("announcementBanner")!;
+            var icon = Assert.Single(banner.GetVisualDescendants().OfType<PathIcon>());
+            var link = window.FindControl<Button>("announcementLink")!;
+            var dismiss = window.FindControl<Button>("dismissAnnouncement")!;
+            Assert.True(banner.IsEffectivelyVisible && link.IsEffectivelyVisible);
+            Assert.Equal("first", main.CurrentAnnouncement?.Id);
+            Assert.Contains(banner.GetVisualDescendants().OfType<TextBlock>(), b => b.Text == "标题");
+            Assert.Contains(banner.GetVisualDescendants().OfType<TextBlock>(), b => b.Text == "正文");
+            Assert.Same(window.FindResource(window.ActualThemeVariant, "color_accent_subtle"), banner.Background);
+            Assert.Same(window.FindResource(window.ActualThemeVariant, "color_accent"), icon.Foreground);
+            Click(dismiss);
+            Assert.Equal("second", main.CurrentAnnouncement?.Id);
+            Assert.False(link.IsEffectivelyVisible);
+            Assert.Same(window.FindResource(window.ActualThemeVariant, "color_warning_subtle"), banner.Background);
+            Assert.Same(window.FindResource(window.ActualThemeVariant, "color_warning"), icon.Foreground);
+            Click(dismiss);
+            Assert.False(banner.IsEffectivelyVisible);
+            using var saved = LoadSettings(temp.Path);
+            Assert.True(saved.DismissedAnnouncementIds.SetEquals(["old", "first", "second"]));
+        });
+    }
+
+    private static void CheckAppUpdate()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        var update = new AppUpdateCheckResult(AppUpdateCheckStatus.UpdateAvailable, "v0.8.7", new(0, 8, 7),
+            ReleaseBody: "## 中文\n修复内容\n## English\nFixes", PackageDownloadUrl: "https://github.com/package.zip");
+        var calls = new List<bool>();
+        int leaveRequests = 0;
+        var pending = new TaskCompletionSource<AppSelfUpdatePrepareResult>();
+        CancellationToken token = default;
+        Task<AppSelfUpdatePrepareResult> Prepare(bool confirmed, IProgress<AppSelfUpdateProgress> progress, CancellationToken ct)
+        {
+            calls.Add(confirmed);
+            token = ct;
+            if (!confirmed) return Task.FromResult(new AppSelfUpdatePrepareResult(PrepareStatus.RequiresMirrorIntegrityConfirmation));
+            progress.Report(new(512, 1024, 256));
+            return pending.Task;
+        }
+        Task CancelLeaving(Action launch)
+        {
+            leaveRequests++;
+            return Task.CompletedTask;
+        }
+        Models.AppUpdateViewModel Create(AppUpdateCheckResult result, AppSelfUpdateBlockReason reason = AppSelfUpdateBlockReason.None)
+            => (Models.AppUpdateViewModel)Activator.CreateInstance(typeof(Models.AppUpdateViewModel),
+                BindingFlags.NonPublic | BindingFlags.Instance, null,
+                [result, reason, "https://ghfast.top/", (Func<bool, IProgress<AppSelfUpdateProgress>, CancellationToken,
+                    Task<AppSelfUpdatePrepareResult>>)Prepare, (Func<Action, Task>)CancelLeaving], null)!;
+
+        foreach (string culture in new[] { "zh-Hans", "en" })
+        {
+            Texts.Culture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            foreach (var reason in Enum.GetValues<AppSelfUpdateBlockReason>())
+            {
+                using var model = Create(reason == AppSelfUpdateBlockReason.None ? update with { PackageDownloadUrl = null } : update, reason);
+                var view = new GuiViews.AppUpdateWindow { DataContext = model };
+                try
+                {
+                    ShowHidden(view);
+                    var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(b => b.Text).ToArray();
+                    Assert.Contains($"{(Gui::FireAxe.AppGlobal.CurrentAppVersion)} → v0.8.7", texts);
+                    Assert.Contains(culture == "en" ? "Fixes" : "修复内容", texts);
+                    Assert.False(string.IsNullOrWhiteSpace(model.Error));
+                    Assert.Contains(model.Error, texts);
+                    Assert.False(view.FindControl<Button>("downloadUpdate")!.IsEffectivelyEnabled);
+                    Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.GoToReleasePage
+                        && b.Classes.Contains("Primary"));
+                    var later = view.FindControl<Button>("later")!;
+                    Assert.True(later.IsDefault && later.IsCancel);
+                }
+                finally { view.Close(); }
+            }
+        }
+        using var untrusted = Create(update with { IsMetadataFromOfficialSource = false });
+        Assert.True(untrusted.RequiresConfirmation);
+        Assert.True(untrusted.DownloadAsync().IsCompletedSuccessfully);
+        Assert.Empty(calls);
+        var cancelled = untrusted.DownloadAsync(confirmMirror: true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(50, untrusted.ProgressPercent);
+        Assert.Contains("/s", untrusted.ProgressText);
+        untrusted.CancelDownload();
+        Assert.True(token.IsCancellationRequested);
+        string late = Directory.CreateDirectory(Path.Join(temp.Path, "late")).FullName;
+        pending.SetResult(new(PrepareStatus.Ready, late));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(cancelled.IsCompletedSuccessfully && untrusted.RequiresConfirmation);
+        Assert.False(Directory.Exists(late));
+
+        pending = new();
+        using var ready = Create(update);
+        var window = new GuiViews.AppUpdateWindow { DataContext = ready };
+        ShowHidden(window);
+        Click(window.FindControl<Button>("downloadUpdate")!);
+        Assert.True(ready.RequiresConfirmation);
+        Assert.False(window.FindControl<Button>("downloadUpdate")!.IsVisible);
+        Assert.Equal([true, false], calls);
+        Click(window.FindControl<Button>("confirmMirror")!);
+        Assert.Equal([true, false, true], calls);
+        Assert.True(ready.IsDownloading);
+        string staging = Directory.CreateDirectory(Path.Join(temp.Path, "staging")).FullName;
+        File.WriteAllText(Path.Join(staging, "dummy"), "pending");
+        pending.SetResult(new(PrepareStatus.Ready, staging));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(ready.IsReady);
+        Click(Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.RestartAndUpdate));
+        Assert.Equal(1, leaveRequests);
+        Assert.True(ready.IsReady && window.IsVisible && Directory.Exists(staging));
+        Click(window.FindControl<Button>("later")!);
+        Assert.False(Directory.Exists(staging));
+
+        foreach (var (status, error) in new[]
+        {
+            (PrepareStatus.IntegrityCheckFailed, Texts.UpdateIntegrityFailed),
+            (PrepareStatus.InvalidPackage, Texts.UpdateInvalidPackage),
+            (PrepareStatus.DownloadFailed, Texts.UpdateDownloadFailed)
+        })
+        {
+            pending = new();
+            pending.SetResult(new(status));
+            using var failed = Create(update with { IsMetadataFromOfficialSource = false, ReleaseBody = null });
+            Assert.Equal(Texts.UpdateNotesEmpty, failed.ReleaseNotes);
+            Assert.True(failed.DownloadAsync(confirmMirror: true).IsCompletedSuccessfully);
+            Assert.Equal(error, failed.Error);
+            Assert.False(failed.IsReady);
+            Assert.True(failed.RequiresConfirmation);
         }
     }
 

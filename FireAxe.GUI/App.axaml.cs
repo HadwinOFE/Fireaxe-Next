@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -146,15 +147,23 @@ public partial class App : Application
             BeginShutdown(desktop, restart: true, elevate);
     }
 
-    private void BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart, bool elevate = false)
+    internal Task ApplyUpdateAsync(Action launch)
+        => BeginShutdown((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!, restart: false, applyUpdate: launch);
+
+    private Task BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart, bool elevate = false,
+        Action? applyUpdate = null)
     {
         if (_checkingShutdown || _isShuttingDown)
         {
-            return;
+            return Task.CompletedTask;
         }
         _checkingShutdown = true;
+        if (applyUpdate != null) return ShutdownAsync();
         // Let the original Closing event finish before displaying a dialog or closing again.
-        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () => await ShutdownAsync());
+        return Task.CompletedTask;
+
+        async Task ShutdownAsync()
         {
             EventWaitHandle? cancel = null;
             bool leaving = false;
@@ -171,11 +180,13 @@ public partial class App : Application
                         return;
                 }
                 if (!await vm.PrepareToLeaveAsync(shutdown: true)) return;
+                applyUpdate?.Invoke();
                 leaving = true;
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Shutdown cancelled.");
+                if (applyUpdate != null) throw;
                 if (desktop.MainWindow is { } owner)
                     await CommonMessageBoxes.ShowException(owner, ex);
                 return;
@@ -223,6 +234,6 @@ public partial class App : Application
                 Log.Error(ex, "Exception occurred during disposing services.");
             }
             desktop.Shutdown();
-        });
+        }
     }
 }

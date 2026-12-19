@@ -2253,4 +2253,94 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="AutoDetectWorkshopItemLinkInClipboardHelp" xml:space="preserve">
     <value>FireAxe Next only checks the format of Workshop links locally. It never uploads clipboard contents. You will be asked before a mod is added.</value>
   </data>
+  <data name="AutoCheckAppUpdate" xml:space="preserve">
+    <value>Check for app updates at startup</value>
+  </data>
+  <data name="AutoCheckAppUpdateHelp" xml:space="preserve">
+    <value>Silently check for new versions and fetch announcements at startup. You can always check for updates from the menu.</value>
+  </data>
+  <data name="GitHubMirrorChannel" xml:space="preserve">
+    <value>GitHub download source</value>
+  </data>
+  <data name="GitHubMirrorHelp" xml:space="preserve">
+    <value>The selected mirror speeds up package downloads. FireAxe Next checks GitHub first for version information and SHA-256 checksums. If the official source is unavailable, using a mirror for verification requires your confirmation.</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Official" xml:space="preserve">
+    <value>GitHub (use proxy settings)</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhProxyCom" xml:space="preserve">
+    <value>gh-proxy.com</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhFastTop" xml:space="preserve">
+    <value>ghfast.top</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Custom" xml:space="preserve">
+    <value>Custom mirror prefix</value>
+  </data>
+  <data name="CustomMirrorPrefix" xml:space="preserve">
+    <value>Custom mirror prefix</value>
+  </data>
+  <data name="CustomMirrorInvalid" xml:space="preserve">
+    <value>Enter a public HTTPS URL without credentials, a query or a fragment. Invalid prefixes are not saved.</value>
+  </data>
+  <data name="OpenReleasesPage" xml:space="preserve">
+    <value>Open releases page</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="DismissAnnouncement" xml:space="preserve">
+    <value>Don’t show again</value>
+  </data>
+  <data name="AppUpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>What’s new</value>
+  </data>
+  <data name="UpdateNotesEmpty" xml:space="preserve">
+    <value>No release notes are available for this version.</value>
+  </data>
+  <data name="UpdatePackageMissing" xml:space="preserve">
+    <value>In-app download is unavailable for this version. Visit the release page to download it.</value>
+  </data>
+  <data name="UpdateHostUnsupported" xml:space="preserve">
+    <value>This development or hosted session cannot update itself. Download the app from the release page.</value>
+  </data>
+  <data name="UpdateExecutableMissing" xml:space="preserve">
+    <value>The app executable was not found. Download the app from the release page.</value>
+  </data>
+  <data name="UpdateDirectoryReadOnly" xml:space="preserve">
+    <value>The app folder is read-only. Download the update from the release page.</value>
+  </data>
+  <data name="UpdateNoMirror" xml:space="preserve">
+    <value>The official checksum is unavailable and no valid mirror is selected. Visit the release page.</value>
+  </data>
+  <data name="UpdateMirrorWarning" xml:space="preserve">
+    <value>The official checksum is unavailable. Continuing will trust the checksum from {0}. Only proceed if you trust this mirror.</value>
+  </data>
+  <data name="ConfirmMirrorIntegrity" xml:space="preserve">
+    <value>Verify using this mirror</value>
+  </data>
+  <data name="UpdateIntegrityFailed" xml:space="preserve">
+    <value>SHA-256 verification failed. The update was stopped. Download the package from the release page.</value>
+  </data>
+  <data name="UpdateInvalidPackage" xml:space="preserve">
+    <value>The package is invalid or could not be extracted safely. Download it from the release page.</value>
+  </data>
+  <data name="UpdateDownloadFailed" xml:space="preserve">
+    <value>Download failed. Check your connection or download from the release page.</value>
+  </data>
+  <data name="UpdateInstallFailed" xml:space="preserve">
+    <value>Could not start the installer. Try again or visit the release page.</value>
+  </data>
+  <data name="RestartAndUpdate" xml:space="preserve">
+    <value>Restart now and update</value>
+  </data>
+  <data name="DownloadAndUpdate" xml:space="preserve">
+    <value>Download and update now</value>
+  </data>
+  <data name="GoToReleasePage" xml:space="preserve">
+    <value>Visit release page</value>
+  </data>
 </root>

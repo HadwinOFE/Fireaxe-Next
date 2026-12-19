@@ -200,7 +200,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.SaveFailureInteraction.RegisterHandler(async context =>
         {
             var (settings, error) = context.Input;
-            context.SetOutput(await CommonMessageBoxes.GetSaveFailureChoice(this, settings, error));
+            var owner = OwnedWindows.FirstOrDefault(w => w is AppUpdateWindow) ?? this;
+            context.SetOutput(await CommonMessageBoxes.GetSaveFailureChoice(owner, settings, error));
         }).DisposeWith(disposables);
         viewModel.ChooseOpenDirectoryInteraction.RegisterHandler(async (context) =>
         {
@@ -333,12 +334,16 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
                 AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
                 _ => Texts.UpdateCheckUnexpected,
             };
-            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
+            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details,
+                () => viewModel.CheckUpdate(false), () => CommonMessageBoxes.ShowUpdateFailure(this, details));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
-            context.SetOutput(await CommonMessageBoxes.GetUpdateRequestReply(this, context.Input));
+            var settings = viewModel.AppSettings;
+            using var model = new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
+                settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch));
+            context.SetOutput(await new AppUpdateWindow { DataContext = model }.ShowDialog<UpdateRequestReply>(this));
         })
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>

@@ -4793,5 +4793,35 @@ namespace FireAxe.Resources {
         public static string ToolEmptyAddonNameAutoSetter => ResourceManager.GetString("ToolEmptyAddonNameAutoSetter", resourceCulture);
         public static string ToolEmptyFileNameFixer => ResourceManager.GetString("ToolEmptyFileNameFixer", resourceCulture);
         public static string ToolLocateThumbnailHint => ResourceManager.GetString("ToolLocateThumbnailHint", resourceCulture);
+        public static string AutoCheckAppUpdate => ResourceManager.GetString("AutoCheckAppUpdate", resourceCulture);
+        public static string AutoCheckAppUpdateHelp => ResourceManager.GetString("AutoCheckAppUpdateHelp", resourceCulture);
+        public static string GitHubMirrorChannel => ResourceManager.GetString("GitHubMirrorChannel", resourceCulture);
+        public static string GitHubMirrorHelp => ResourceManager.GetString("GitHubMirrorHelp", resourceCulture);
+        public static string Enum_GitHubMirrorMode_Official => ResourceManager.GetString("Enum_GitHubMirrorMode_Official", resourceCulture);
+        public static string Enum_GitHubMirrorMode_GhProxyCom => ResourceManager.GetString("Enum_GitHubMirrorMode_GhProxyCom", resourceCulture);
+        public static string Enum_GitHubMirrorMode_GhFastTop => ResourceManager.GetString("Enum_GitHubMirrorMode_GhFastTop", resourceCulture);
+        public static string Enum_GitHubMirrorMode_Custom => ResourceManager.GetString("Enum_GitHubMirrorMode_Custom", resourceCulture);
+        public static string CustomMirrorPrefix => ResourceManager.GetString("CustomMirrorPrefix", resourceCulture);
+        public static string CustomMirrorInvalid => ResourceManager.GetString("CustomMirrorInvalid", resourceCulture);
+        public static string OpenReleasesPage => ResourceManager.GetString("OpenReleasesPage", resourceCulture);
+        public static string Close => ResourceManager.GetString("Close", resourceCulture);
+        public static string DismissAnnouncement => ResourceManager.GetString("DismissAnnouncement", resourceCulture);
+        public static string AppUpdateAvailable => ResourceManager.GetString("AppUpdateAvailable", resourceCulture);
+        public static string ReleaseNotes => ResourceManager.GetString("ReleaseNotes", resourceCulture);
+        public static string UpdateNotesEmpty => ResourceManager.GetString("UpdateNotesEmpty", resourceCulture);
+        public static string UpdatePackageMissing => ResourceManager.GetString("UpdatePackageMissing", resourceCulture);
+        public static string UpdateHostUnsupported => ResourceManager.GetString("UpdateHostUnsupported", resourceCulture);
+        public static string UpdateExecutableMissing => ResourceManager.GetString("UpdateExecutableMissing", resourceCulture);
+        public static string UpdateDirectoryReadOnly => ResourceManager.GetString("UpdateDirectoryReadOnly", resourceCulture);
+        public static string UpdateNoMirror => ResourceManager.GetString("UpdateNoMirror", resourceCulture);
+        public static string UpdateMirrorWarning => ResourceManager.GetString("UpdateMirrorWarning", resourceCulture);
+        public static string ConfirmMirrorIntegrity => ResourceManager.GetString("ConfirmMirrorIntegrity", resourceCulture);
+        public static string UpdateIntegrityFailed => ResourceManager.GetString("UpdateIntegrityFailed", resourceCulture);
+        public static string UpdateInvalidPackage => ResourceManager.GetString("UpdateInvalidPackage", resourceCulture);
+        public static string UpdateDownloadFailed => ResourceManager.GetString("UpdateDownloadFailed", resourceCulture);
+        public static string UpdateInstallFailed => ResourceManager.GetString("UpdateInstallFailed", resourceCulture);
+        public static string RestartAndUpdate => ResourceManager.GetString("RestartAndUpdate", resourceCulture);
+        public static string DownloadAndUpdate => ResourceManager.GetString("DownloadAndUpdate", resourceCulture);
+        public static string GoToReleasePage => ResourceManager.GetString("GoToReleasePage", resourceCulture);
     }
 }

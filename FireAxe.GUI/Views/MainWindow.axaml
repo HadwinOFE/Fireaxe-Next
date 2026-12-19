@@ -14,6 +14,22 @@
         WindowStartupLocation="CenterScreen"
         Width="1145" Height="700">
   <Window.Styles>
+    <Style Selector="Border.Announcement">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+      <Style Selector="^ PathIcon">
+        <Setter Property="Data" Value="{StaticResource icon_info}"/>
+        <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+      </Style>
+      <Style Selector="^.warning">
+        <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
+        <Style Selector="^ PathIcon">
+          <Setter Property="Data" Value="{StaticResource icon_warning}"/>
+          <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+        </Style>
+      </Style>
+    </Style>
     <!-- Modern header toolbar buttons (ghost with subtle hover) -->
     <Style Selector="Button.HeaderButton">
       <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>
@@ -437,6 +453,30 @@
           VerticalAlignment="Center">
           <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
         </Button>
+      </Grid>
+    </Border>
+
+    <Border DockPanel.Dock="Top" x:Name="announcementBanner" Classes="Announcement"
+            Classes.warning="{Binding IsAnnouncementWarning}" v:Motion.FadeOnShow="True"
+            IsVisible="{Binding CurrentAnnouncement, Converter={x:Static ObjectConverters.IsNotNull}}"
+            BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+        <PathIcon Width="18" Height="18" VerticalAlignment="Center"/>
+        <ScrollViewer Grid.Column="1" MaxHeight="96" VerticalAlignment="Center">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding CurrentAnnouncement.Title}" TextWrapping="Wrap" FontWeight="SemiBold"
+                       Foreground="{DynamicResource color_text}"
+                       IsVisible="{Binding CurrentAnnouncement.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding CurrentAnnouncement.Body}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource color_text}"
+                       IsVisible="{Binding CurrentAnnouncement.Body, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Button Grid.Column="2" x:Name="announcementLink" Content="{Binding AnnouncementLinkText}"
+                Command="{Binding OpenAnnouncementLink}" VerticalAlignment="Center" MaxWidth="180"
+                IsVisible="{Binding CurrentAnnouncement.LinkUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <Button Grid.Column="3" Classes="Ghost" x:Name="dismissAnnouncement" VerticalAlignment="Center"
+                Content="{x:Static r:Texts.DismissAnnouncement}" Command="{Binding DismissCurrentAnnouncement}"/>
       </Grid>
     </Border>
 

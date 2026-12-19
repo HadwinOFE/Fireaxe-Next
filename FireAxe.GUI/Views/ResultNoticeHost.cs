@@ -63,9 +63,10 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         Present();
     }
 
-    internal void ShowOperation(NoticeOperation operation, string text, string? details = null, Action? retry = null)
+    internal void ShowOperation(NoticeOperation operation, string text, string? details = null,
+        Action? retry = null, Func<Task>? openDetails = null)
     {
-        _results.SetOperation(operation, text, details, retry);
+        _results.SetOperation(operation, text, details, retry, openDetails);
         Present();
     }
 
@@ -106,6 +107,11 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
     private async Task ShowDetailsAsync(ResultNoticeQueue.Entry entry)
     {
         if (entry.Closing || !_results.IsShown(entry)) return;
+        if (entry.OpenDetails is { } openDetails)
+        {
+            await openDetails();
+            return;
+        }
         if (entry.Open is { } open)
         {
             open();

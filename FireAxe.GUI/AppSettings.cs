@@ -150,6 +150,57 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     }
 
     [JsonProperty]
+    public bool IsAutoCheckAppUpdateEnabled
+    {
+        get;
+        set { if (NotifyAndSetIfChanged(ref field, value)) RequestSave = true; }
+    } = true;
+
+    [JsonProperty]
+    public GitHubMirrorMode GitHubMirrorMode
+    {
+        get;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref field, Enum.IsDefined(value) ? value : GitHubMirrorMode.Official))
+                RequestSave = true;
+        }
+    } = GitHubMirrorMode.Official;
+
+    [JsonProperty]
+    public string CustomGitHubMirrorPrefix
+    {
+        get;
+        set
+        {
+            AppUpdateChannel.TryNormalizeCustomPrefix(value, out var normalized);
+            if (normalized != null)
+            {
+                var uri = new Uri(normalized);
+                if (uri.HostNameType != UriHostNameType.Dns || !uri.IdnHost.TrimEnd('.').Contains('.'))
+                    normalized = null;
+            }
+            if (NotifyAndSetIfChanged(ref field, normalized ?? "")) RequestSave = true;
+        }
+    } = "";
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public HashSet<string> DismissedAnnouncementIds
+    {
+        get;
+        private set => field = new((value ?? []).Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim()), StringComparer.Ordinal);
+    } = new(StringComparer.Ordinal);
+
+    public void DismissAnnouncement(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || !DismissedAnnouncementIds.Add(id.Trim())) return;
+        NotifyChanged(nameof(DismissedAnnouncementIds));
+        RequestSave = true;
+        TrySave();
+    }
+
+    [JsonProperty]
     public bool IsCheckPrereleaseUpdateEnabled
     {
         get => _isCheckPrereleaseUpdateEnabled;

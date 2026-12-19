@@ -432,22 +432,28 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
-    // Update prompt with custom GoToDownload/Ignore buttons, formerly a
-    // custom dialog in MainWindow. GoToDownload is
-    // the default (Enter) button; Esc / closing the window yields None
-    // (not Ignore), so dismissing it does not suppress the version.
-    public static Task<UpdateRequestReply> GetUpdateRequestReply(Window ownerWindow, string version)
+    internal static async Task ShowUpdateFailure(Window owner, string reason)
     {
-        ArgumentNullException.ThrowIfNull(ownerWindow);
-        ArgumentNullException.ThrowIfNull(version);
-
-        var context = new CustomDialogContext<UpdateRequestReply>();
-        var content = CreateDialogContent(string.Format(Texts.NewVersionAvailable, version), null,
+        var icon = new PathIcon { Width = 14, Height = 14 };
+        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_dismiss");
+        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
+        var badge = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new Avalonia.CornerRadius(12),
+            Child = icon, Margin = new Avalonia.Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
+        };
+        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_danger");
+        var body = new DockPanel();
+        body.Children.Add(badge);
+        body.Children.Add(new TextBlock { Text = reason, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(body, null,
         [
-            CreateDialogButton(Texts.GoToDownload, context, UpdateRequestReply.GoToDownload, isDefault: true),
-            CreateDialogButton(Texts.Ignore, context, UpdateRequestReply.Ignore),
-        ], context, UpdateRequestReply.None);
-        return ShowCustomDialogAsync(ownerWindow, Texts.Update, content, context);
+            CreateDialogButton(Texts.OpenReleasesPage, context, true),
+            CreateDialogButton(Texts.Close, context, false, isDefault: true),
+        ], context, false);
+        if (await ShowCustomDialogAsync(owner, Texts.FailedToGetLatestVersion, content, context))
+            Utils.OpenWebsite(AppGlobal.GithubReleasesUrl);
     }
 
     // Workshop update summary prompt (#52): lists the first 10 items with

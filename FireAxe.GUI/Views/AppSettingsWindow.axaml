@@ -9,6 +9,7 @@
         xmlns:me="using:FireAxe.MarkupExtensions"
         xmlns:dt="using:FireAxe.DataTemplates"
         xmlns:local="using:FireAxe"
+        xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
         xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="2000"
         x:Class="FireAxe.Views.AppSettingsWindow"
@@ -185,12 +186,44 @@
 
         <!--update-->
         <u:FormGroup Header="{x:Static r:Texts.Update}">
+          <ToggleSwitch x:Name="autoCheckAppUpdate" HorizontalAlignment="Left" OnContent="" OffContent=""
+                        AutomationProperties.Name="{x:Static r:Texts.AutoCheckAppUpdate}"
+                        AutomationProperties.HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"
+                        IsChecked="{Binding Settings.IsAutoCheckAppUpdateEnabled}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                   HelpTitle="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                   HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
           <ToggleSwitch
             AutomationProperties.Name="{x:Static r:Texts.CheckPrereleaseUpdates}"
             u:FormItem.Label="{x:Static r:Texts.CheckPrereleaseUpdates}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsCheckPrereleaseUpdateEnabled}"/>
+          <ComboBox x:Name="mirrorMode" Classes="EnumComboBox"
+                    AutomationProperties.Name="{x:Static r:Texts.GitHubMirrorChannel}"
+                    AutomationProperties.HelpText="{x:Static r:Texts.GitHubMirrorHelp}"
+                    ItemsSource="{Binding Source={me:EnumValues {x:Type core:GitHubMirrorMode}}}"
+                    SelectedItem="{Binding Settings.GitHubMirrorMode}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.GitHubMirrorChannel}"
+                                   HelpTitle="{x:Static r:Texts.GitHubMirrorChannel}"
+                                   HelpText="{x:Static r:Texts.GitHubMirrorHelp}"/>
+            </u:FormItem.Label>
+          </ComboBox>
+          <u:FormItem x:Name="mirrorPrefixRow" u:FormItem.Label="{x:Static r:Texts.CustomMirrorPrefix}"
+                      IsVisible="{Binding IsCustomMirror}">
+            <StackPanel Spacing="4">
+              <TextBox x:Name="mirrorPrefix" Text="{Binding MirrorPrefixInput, Mode=TwoWay}"
+                       AutomationProperties.Name="{x:Static r:Texts.CustomMirrorPrefix}"
+                       PlaceholderText="https://mirror.example.com/"/>
+              <TextBlock x:Name="mirrorError" Text="{x:Static r:Texts.CustomMirrorInvalid}"
+                         TextWrapping="Wrap" Foreground="{DynamicResource color_danger}"
+                         IsVisible="{Binding IsMirrorPrefixInvalid}"/>
+            </StackPanel>
+          </u:FormItem>
         </u:FormGroup>
 
         <!--game information-->
