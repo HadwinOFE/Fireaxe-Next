@@ -37,6 +37,8 @@ internal sealed class Program
             CultureManager.Instance.SetCurrentCulture((System.Globalization.CultureInfo?)null);
             var migration = App.InitialMigrationResult = DocumentDirectoryMigration.MigrateIfNeeded();
             SetupLogger();
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                Log.Fatal(e.ExceptionObject as Exception, "Unhandled exception (terminating: {IsTerminating})", e.IsTerminating);
             if (migration.SettingsCopied || migration.CopiedIgnoreFilesCount > 0)
                 Log.Information("Migrated to {Directory}: settings copied {Copied}, {Count} conflict ignore files",
                     migration.TargetDirectoryPath, migration.SettingsCopied, migration.CopiedIgnoreFilesCount);

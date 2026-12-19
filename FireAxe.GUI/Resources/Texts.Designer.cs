@@ -28,6 +28,18 @@ namespace FireAxe.Resources {
         
         private static global::System.Globalization.CultureInfo resourceCulture;
 
+        public static string ConfirmDeleteWithDescendants => ResourceManager.GetString("ConfirmDeleteWithDescendants", resourceCulture);
+        public static string ConfirmPermanentDeleteWithDescendants => ResourceManager.GetString("ConfirmPermanentDeleteWithDescendants", resourceCulture);
+        public static string FileIOExceptionMessage => ResourceManager.GetString("FileIOExceptionMessage", resourceCulture);
+        public static string ExceptionLogHint => ResourceManager.GetString("ExceptionLogHint", resourceCulture);
+        public static string CopyErrorDetails => ResourceManager.GetString("CopyErrorDetails", resourceCulture);
+        public static string ErrorDetailsCopied => ResourceManager.GetString("ErrorDetailsCopied", resourceCulture);
+        public static string CopyErrorDetailsFailed => ResourceManager.GetString("CopyErrorDetailsFailed", resourceCulture);
+        public static string AddonEnabled => ResourceManager.GetString("AddonEnabled", resourceCulture);
+        public static string AddonEnabledSuppressed => ResourceManager.GetString("AddonEnabledSuppressed", resourceCulture);
+        public static string AddonDisabled => ResourceManager.GetString("AddonDisabled", resourceCulture);
+        public static string WorkshopItemAutoUpdateHelp => ResourceManager.GetString("WorkshopItemAutoUpdateHelp", resourceCulture);
+        public static string AutoDetectWorkshopItemLinkInClipboardHelp => ResourceManager.GetString("AutoDetectWorkshopItemLinkInClipboardHelp", resourceCulture);
         public static string PreviewDisk => ResourceManager.GetString("PreviewDisk", resourceCulture);
         public static string PreviewInvalid => ResourceManager.GetString("PreviewInvalid", resourceCulture);
         public static string PreviewNetwork => ResourceManager.GetString("PreviewNetwork", resourceCulture);
@@ -220,7 +232,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Download Failed ({0}). File Path: {1}. URL: {2}..
+        ///   Download failed. {0} File: {1} Host: {2}
         /// </summary>
         public static string AddonDownloadFailedProblemExplain {
             get {
@@ -473,7 +485,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Auto detect workshop item link in Clipboard.
+        ///   Detect Workshop links in the clipboard
         /// </summary>
         public static string AutoDetectWorkshopItemLinkInClipboard {
             get {
@@ -655,7 +667,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Are you sure you want to delete all the items?.
+        ///   Delete all listed items? They will be moved to the Recycle Bin.
         /// </summary>
         public static string ConfirmDeleteAll {
             get {
@@ -664,7 +676,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Move the selected items to the Recycle Bin?
+        ///   Move the files for {0} selected item(s) to the Recycle Bin? The first item is “{1}”.
         /// </summary>
         public static string ConfirmDeleteMessage {
             get {
@@ -899,7 +911,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Permanently delete the selected items and bypass the Recycle Bin?
+        ///   Permanently delete {0} selected item(s)? The first item is “{1}”. Files will bypass the Recycle Bin.
         /// </summary>
         public static string ConfirmPermanentDeleteMessage {
             get {
@@ -2284,15 +2296,6 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid URI.
-        /// </summary>
-        public static string InvalidUri {
-            get {
-                return ResourceManager.GetString("InvalidUri", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The VPK file is invalid..
         /// </summary>
         public static string InvalidVpkFileProblemExplain {
@@ -3077,15 +3080,6 @@ namespace FireAxe.Resources {
         public static string ExportFailed => ResourceManager.GetString("ExportFailed", resourceCulture);
 
         /// <summary>
-        ///   Looks up a localized string similar to The .addonroot file &quot;{0}&quot; saved successfully..
-        /// </summary>
-        public static string SaveAddonRootFileSuccess {
-            get {
-                return ResourceManager.GetString("SaveAddonRootFileSuccess", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Search.
         /// </summary>
         public static string Search {
@@ -3690,7 +3684,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} redundant VPK file(s) with a total size of {1} were found. Each addon&apos;s directory will retain only the latest VPK file. Are you sure you want to proceed? .
+        ///   Move {0} redundant VPK file(s) totaling {1} to the Recycle Bin? Each mod will keep only its latest VPK file.
         /// </summary>
         public static string WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage {
             get {
@@ -4001,24 +3995,6 @@ namespace FireAxe.Resources {
         public static string LicenseColon {
             get {
                 return ResourceManager.GetString("LicenseColon", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Proxy settings have changed. Restart the application to apply them..
-        /// </summary>
-        public static string WebProxyChangedRestartMessage {
-            get {
-                return ResourceManager.GetString("WebProxyChangedRestartMessage", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Restart Now.
-        /// </summary>
-        public static string RestartNow {
-            get {
-                return ResourceManager.GetString("RestartNow", resourceCulture);
             }
         }
         

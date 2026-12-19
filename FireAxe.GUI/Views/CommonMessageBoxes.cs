@@ -4,6 +4,8 @@ using FireAxe.Resources;
 using FireAxe.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -152,7 +154,7 @@ public static class CommonMessageBoxes
         WorkshopVpkAddon.DeleteRedundantVpkFilesReport report)
     {
         if (!report.IsEmpty)
-            return await Confirm(owner, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage
+            return await ConfirmDanger(owner, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage
                 .FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
 
         var message = Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage;
@@ -171,7 +173,7 @@ public static class CommonMessageBoxes
         return Task.CompletedTask;
     }
 
-    // Delete confirmations only: Enter / Esc / closing the window all mean
+    // Destructive confirmations: Enter / Esc / closing the window all mean
     // "No" (default button), Yes is the red button that must be chosen
     // explicitly.
     public static Task<bool> ConfirmDanger(Window ownerWindow, string message, string? title = null)
@@ -317,7 +319,74 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(exception);
 
-        return ShowError(ownerWindow, CombineMessageAndException(message, exception), title);
+        string details = exception.ToString();
+        string summary = ExceptionExplanations.Summary(exception);
+        string reason = ObjectExplanationManager.Default.Get(exception, ExceptionExplanationScene.Notice);
+        if (reason == summary || reason == details) reason = Texts.ExceptionOccurMessage;
+        var body = new StackPanel { Spacing = 8 };
+        if (!string.IsNullOrWhiteSpace(message))
+            body.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new SelectableTextBlock { Text = reason, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new TextBlock
+        {
+            Text = $"{exception.GetType().Name}: {summary}",
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1
+        });
+        body.Children.Add(new SelectableTextBlock
+        {
+            Text = Texts.ExceptionLogHint.FormatNoThrow(App.GetLogDirectoryPath()),
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var expander = new Expander
+        {
+            Header = Texts.Details,
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new ScrollViewer
+            {
+                MaxHeight = 180,
+                Content = new SelectableTextBlock { Text = details, TextWrapping = TextWrapping.Wrap }
+            }
+        };
+        var copy = new Button { Content = Texts.CopyErrorDetails };
+        copy.Click += async (_, _) =>
+        {
+            try
+            {
+                var clipboard = TopLevel.GetTopLevel(ownerWindow)?.Clipboard;
+                if (clipboard == null)
+                {
+                    copy.Content = Texts.CopyErrorDetailsFailed;
+                    return;
+                }
+                await clipboard.SetTextAsync(details);
+                copy.Content = Texts.ErrorDetailsCopied;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not copy error details.");
+                copy.Content = Texts.CopyErrorDetailsFailed;
+            }
+        };
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(new ScrollViewer { Content = body, MaxHeight = 240 }, expander,
+            [copy, CreateDialogButton(Texts.Ok, context, true, isDefault: true)], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title ?? Texts.Error, content, context);
+    }
+
+    // An event handler can fail while its window is closing or the dialog itself is unavailable.
+    internal static async Task ReportEventError(Control source, Exception error, string? message = null,
+        [System.Runtime.CompilerServices.CallerMemberName] string handler = "")
+    {
+        Log.Error(error, "Failed to handle {Handler} on {Control}.", handler, source.GetType().Name);
+        try
+        {
+            if (TopLevel.GetTopLevel(source) is Window { IsVisible: true } owner)
+                await ShowException(owner, error, message);
+        }
+        catch (Exception ex) { Log.Error(ex, "Could not display the error in {Handler}.", handler); }
     }
 
     public static Task ShowInfo(Window ownerWindow, string message, string? title = null)

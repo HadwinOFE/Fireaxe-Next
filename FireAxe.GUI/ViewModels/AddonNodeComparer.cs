@@ -72,26 +72,15 @@ public class AddonNodeComparer : IComparer<AddonNode>
 
         int CompareTags(AddonNode x, AddonNode y)
         {
-            var tags1 = x.TagsInHierarchy;
-            var tags2 = y.TagsInHierarchy;
-            int result = tags1.Count().CompareTo(tags2.Count());
-            if (result != 0)
+            var tags1 = x.TagsInHierarchy.Order().ToArray();
+            var tags2 = y.TagsInHierarchy.Order().ToArray();
+            int result = tags1.Length.CompareTo(tags2.Length);
+            if (result != 0) return result;
+
+            for (int i = 0; i < tags1.Length; i++)
             {
-                return result;
-            }
-            tags1 = tags1.Order();
-            tags2 = tags2.Order();
-            var tagEnumerator1 = tags1.GetEnumerator();
-            var tagEnumerator2 = tags2.GetEnumerator();
-            while (tagEnumerator1.MoveNext() && tagEnumerator2.MoveNext())
-            {
-                var tag1 = tagEnumerator1.Current;
-                var tag2 = tagEnumerator2.Current;
-                result = tag1.CompareTo(tag2);
-                if (result != 0)
-                {
-                    return result;
-                }
+                result = tags1[i].CompareTo(tags2[i]);
+                if (result != 0) return result;
             }
             return 0;
         }

@@ -28,11 +28,11 @@ public partial class VpkAddonConflictingDetailsView : ReactiveUserControl<VpkAdd
     {
         viewModel.ConfirmIgnoreAllConflictingFilesInteraction.RegisterHandler(async context =>
         {
-            context.SetOutput(await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmIgnoreAllConflictingFiles, Texts.Warning));
+            context.SetOutput(await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmIgnoreAllConflictingFiles, Texts.Warning));
         }).DisposeWith(disposables);
         viewModel.ConfirmRemoveAllConflictIgnoringFilesInteraction.RegisterHandler(async context =>
         {
-            context.SetOutput(await CommonMessageBoxes.Confirm(this.GetRootWindow(), Texts.ConfirmRemoveAllConflictIgnoringFiles, Texts.Warning));
+            context.SetOutput(await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmRemoveAllConflictIgnoringFiles, Texts.Warning));
         }).DisposeWith(disposables);
     }
 }

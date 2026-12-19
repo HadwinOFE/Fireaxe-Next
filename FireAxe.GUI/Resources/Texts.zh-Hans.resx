@@ -160,7 +160,7 @@
     <value>检测到你复制了一个创意工坊物品链接（{0}）。你想要创建一个创意工坊模组吗？</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkInClipboard" xml:space="preserve">
-    <value>自动检测剪切板内的创意工坊链接</value>
+    <value>自动检测剪贴板中的工坊链接</value>
   </data>
   <data name="AutoRedownload" xml:space="preserve">
     <value>自动重新下载</value>
@@ -214,7 +214,7 @@
     <value>确认删除</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>将选中项移入回收站？</value>
+    <value>确定删除选中的 {0} 项吗？首项为“{1}”。相关文件将移入回收站。</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>你确定要彻底删除选中的标签吗？</value>
@@ -265,7 +265,7 @@
     <value>确认永久删除</value>
   </data>
   <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
-    <value>永久删除选中项？文件不会移入回收站。</value>
+    <value>确定永久删除选中的 {0} 项吗？首项为“{1}”。相关文件将永久删除，不会移入回收站。</value>
   </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>（包括所有模组中的标签）</value>
@@ -788,7 +788,7 @@
     <value>确认</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage" xml:space="preserve">
-    <value>发现了总大小为{1}的{0}个多余的VPK文件。每个模组的目录只会保留一个最新的VPK文件。你确定要继续吗？</value>
+    <value>确定删除 {0} 个多余的 VPK 文件（共 {1}）吗？每个模组目录只保留最新的 VPK 文件，其余文件将移入回收站。</value>
   </data>
   <data name="DeleteRedundantVpkFiles" xml:space="preserve">
     <value>删除多余的VPK文件</value>
@@ -918,9 +918,6 @@
   <data name="ExportFailed" xml:space="preserve">
     <value>导出 .addonroot 文件失败。</value>
   </data>
-  <data name="SaveAddonRootFileSuccess" xml:space="preserve">
-    <value>已成功保存.addonroot文件“{0}”。</value>
-  </data>
   <data name="FileNameExists" xml:space="preserve">
     <value>已存在相同名称的文件。</value>
   </data>
@@ -1009,7 +1006,7 @@
     <value>已找到{0}项。</value>
   </data>
   <data name="ConfirmDeleteAll" xml:space="preserve">
-    <value>你确定要删除全部项吗？</value>
+    <value>确定删除列表中的全部项吗？这些项将移入回收站。</value>
   </data>
   <data name="AddonNameAutoSetter" xml:space="preserve">
     <value>模组名称自动设置器</value>
@@ -1104,9 +1101,6 @@
   <data name="ValueMustBeInteger" xml:space="preserve">
     <value>值必须是整数。</value>
   </data>
-  <data name="InvalidUri" xml:space="preserve">
-    <value>无效的URI</value>
-  </data>
   <data name="FileMustBeInCurrentDirectory" xml:space="preserve">
     <value>文件必须要在当前目录中。</value>
   </data>
@@ -1144,7 +1138,9 @@
     <value>该工坊物品的本地文件缺失，本次检查未自动下载。可在该物品的详情面板点击“立即下载更新”手动下载，或在设置中开启自动下载。</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
-    <value>下载失败 ({0})。文件路径：{1}。URL：{2}。</value>
+    <value>下载失败。{0}
+文件路径：{1}
+主机：{2}</value>
   </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>下载失败</value>
@@ -1490,12 +1486,6 @@
   <data name="LicenseColon" xml:space="preserve">
     <value>许可证：</value>
   </data>
-  <data name="WebProxyChangedRestartMessage" xml:space="preserve">
-    <value>代理设置已更改，需要重启应用后生效。</value>
-  </data>
-  <data name="RestartNow" xml:space="preserve">
-    <value>立即重启</value>
-  </data>
   <data name="AddonListCorruptedMessage" xml:space="preserve">
     <value>无法解析“{0}”（已备份至“{1}”）。为防止丢失手动配置的模组条目，本次推送已中止。</value>
   </data>
@@ -1504,8 +1494,7 @@
 {3}</value>
   </data>
   <data name="PushRecoveryPaused" xml:space="preserve">
-    <value>推送已暂停。无法确认上次推送的状态或安全完成恢复。启动游戏前请检查 addonlist.txt、addons 目录和日志。请保留临时文件及以下恢复清单。
-{0}</value>
+    <value>检测到上次推送未完成或文件被外部修改，推送恢复已暂停。请核对游戏目录中的 addonlist.txt 与符号链接，确认无误后可手动移除“{0}”，再重新推送。</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
@@ -2227,5 +2216,41 @@
   </data>
   <data name="ToolLocateThumbnailHint" xml:space="preserve">
     <value>点击预览图定位此模组</value>
+  </data>
+  <data name="ConfirmDeleteWithDescendants" xml:space="preserve">
+    <value>确定删除选中的 {0} 项及分组内另外 {2} 个子项吗？首项为“{1}”。相关文件将移入回收站。</value>
+  </data>
+  <data name="ConfirmPermanentDeleteWithDescendants" xml:space="preserve">
+    <value>确定永久删除选中的 {0} 项及分组内另外 {2} 个子项吗？首项为“{1}”。相关文件将永久删除，不会移入回收站。</value>
+  </data>
+  <data name="FileIOExceptionMessage" xml:space="preserve">
+    <value>无法读写文件。请检查文件路径、访问权限和磁盘可用空间。</value>
+  </data>
+  <data name="ExceptionLogHint" xml:space="preserve">
+    <value>如需进一步排查，请查看 {0} 中的日志。</value>
+  </data>
+  <data name="CopyErrorDetails" xml:space="preserve">
+    <value>复制错误详情</value>
+  </data>
+  <data name="ErrorDetailsCopied" xml:space="preserve">
+    <value>已复制错误详情</value>
+  </data>
+  <data name="CopyErrorDetailsFailed" xml:space="preserve">
+    <value>复制失败，点击重试</value>
+  </data>
+  <data name="AddonEnabled" xml:space="preserve">
+    <value>已启用，点击可禁用</value>
+  </data>
+  <data name="AddonEnabledSuppressed" xml:space="preserve">
+    <value>已启用，受上级分组抑制，点击可禁用</value>
+  </data>
+  <data name="AddonDisabled" xml:space="preserve">
+    <value>已禁用，点击可启用</value>
+  </data>
+  <data name="WorkshopItemAutoUpdateHelp" xml:space="preserve">
+    <value>为使用默认更新策略的工坊模组开启自动更新。可在单个模组中覆盖此设置。如需在检查时下载更新，请同时开启“检查时自动下载”。</value>
+  </data>
+  <data name="AutoDetectWorkshopItemLinkInClipboardHelp" xml:space="preserve">
+    <value>仅在本地识别工坊链接格式，绝不上传剪贴板内容。添加模组前会征求你的确认。</value>
   </data>
 </root>

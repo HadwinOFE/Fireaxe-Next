@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -884,9 +885,9 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
-    public Interaction<Unit, bool> ConfirmDeleteInteraction { get; } = new();
+    public sealed record DeletionPrompt(int SelectedCount, int DescendantCount, string FirstName, bool Permanent);
 
-    public Interaction<Unit, bool> ConfirmPermanentDeleteInteraction { get; } = new();
+    public Interaction<DeletionPrompt, bool> ConfirmDeleteInteraction { get; } = new();
 
     public Interaction<(AddonNode[] Nodes, DeletionMode Mode), Unit> ShowDeletionInteraction { get; } = new();
 
@@ -1194,6 +1195,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             if (disposing)
             {
                 IsValid = false;
+                CancelSearch();
                 ((INotifyCollectionChanged)_currentNodes).CollectionChanged -= OnCurrentNodesCollectionChanged;
                 _disposables.Dispose();
             }
@@ -1239,9 +1241,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async void RefreshCurrentNodesDeferred()
     {
-        this.ThrowIfInvalid();
-
-        if (_isRefreshCurrentNodesDeferredRequested)
+        if (!IsValid || _isRefreshCurrentNodesDeferredRequested)
         {
             return;
         }
@@ -1256,6 +1256,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
                     RefreshCurrentNodes();
                 }
             }, DispatcherPriority.Default);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not refresh explorer nodes.");
         }
         finally
         {
@@ -1294,30 +1298,64 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         async void DoSearch()
         {
-            Action<AddonNode> consumer = node => Dispatcher.UIThread.Invoke(() => resultNodes.Add(node), DispatcherPriority.Background);
-            try
+            const int batchSize = 64;
+            var batch = new List<AddonNode>(batchSize);
+            var pending = new List<Task>();
+            var elapsed = Stopwatch.StartNew();
+            bool IsCurrent() => !cancellationToken.IsCancellationRequested && _currentSearchId == searchId && IsValid;
+
+            // SearchAsync has a single producer. Hand off the whole buffer so it
+            // can keep searching while the dispatcher processes earlier batches.
+            void Flush()
             {
-                await AddonNodeSearchUtils.SearchAsync(nodes, SearchText, SearchOptions, consumer, cancellationToken);
-            }
-            catch (OperationCanceledException) 
-            {
-                return;
+                if (batch.Count == 0 || cancellationToken.IsCancellationRequested) return;
+                var ready = batch;
+                batch = new(batchSize);
+                elapsed.Restart();
+                pending.Add(Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    foreach (var node in ready)
+                    {
+                        if (!IsCurrent()) return;
+                        resultNodes.Add(node);
+                    }
+                }, DispatcherPriority.Background).GetTask());
             }
 
-            if (_currentSearchId == searchId)
+            void Collect(AddonNode node)
             {
-                _currentSearchId = null;
-                IsSearching = false;
-                // The consumer above backfills through Dispatcher.Invoke,
-                // which blocks the search thread until each Add has run on
-                // the UI thread, so resultNodes is complete here. Only now
-                // intersect the restored selection with the results: doing
-                // it at refresh time would clear it against an empty list.
-                // Intersect the current selection (not the pre-refresh
-                // snapshot) so selections made while searching survive.
-                if (IsValid)
+                batch.Add(node);
+                if (batch.Count >= batchSize || elapsed.ElapsedMilliseconds >= 16) Flush();
+            }
+
+            try
+            {
+                try
                 {
+                    await AddonNodeSearchUtils.SearchAsync(nodes, SearchText, SearchOptions, Collect, cancellationToken);
+                    Flush();
+                }
+                finally
+                {
+                    // Observe every dispatch, including errors from collection subscribers.
+                    await Task.WhenAll(pending);
+                }
+                if (IsCurrent())
                     SelectNodes(SelectedNodes.ToArray().Intersect(resultNodes));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not search explorer nodes.");
+            }
+            finally
+            {
+                if (_currentSearchId == searchId)
+                {
+                    _searchCts?.Dispose();
+                    _searchCts = null;
+                    _currentSearchId = null;
+                    IsSearching = false;
                 }
             }
         }
@@ -1403,12 +1441,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.ThrowIfInvalid();
 
         var selectedNodes = SelectedNodes.ToArray();
-        bool confirm = await (permanent ? ConfirmPermanentDeleteInteraction : ConfirmDeleteInteraction).Handle(Unit.Default);
+        if (selectedNodes.Length == 0) return;
+        int descendants = selectedNodes.OfType<AddonGroup>().SelectMany(group => group.GetDescendants())
+            .Except(selectedNodes).Count();
+        var prompt = new DeletionPrompt(selectedNodes.Length, descendants, selectedNodes[0].Name, permanent);
+        bool confirm = await ConfirmDeleteInteraction.Handle(prompt);
         if (!confirm)
         {
             return;
         }
-        if (IsValid && selectedNodes.Length > 0)
+        if (IsValid)
             await ShowDeletionInteraction.Handle((selectedNodes, permanent ? DeletionMode.Permanent : DeletionMode.Recycle));
     }
 

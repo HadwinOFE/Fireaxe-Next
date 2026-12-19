@@ -66,7 +66,7 @@ public partial class AddonDependencyTreeWindow : Window
     private async void Cleanup(object? sender, RoutedEventArgs e)
     {
         if (DataContext is AddonDependencyTreeViewModel model &&
-            await CommonMessageBoxes.Confirm(this, string.Format(Texts.DependencyConfirm, model.MissingCount))
+            await CommonMessageBoxes.ConfirmDanger(this, string.Format(Texts.DependencyConfirm, model.MissingCount))
             && model.Root.IsValid)
         {
             var result = AddonDependencyGraph.CleanupDanglingDependencies(model.Root);

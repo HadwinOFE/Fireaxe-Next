@@ -1,5 +1,6 @@
 using FireAxe.Resources;
 using ReactiveUI;
+using Serilog;
 using System;
 using System.Collections.Specialized;
 using System.IO;
@@ -356,25 +357,22 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
 
         async void RefreshPublishedFileDetails()
         {
-            PublishedFileDetails = null;
-
-            if (addon == null)
-            {
-                return;
-            }
-
             try
             {
+                PublishedFileDetails = null;
+                if (addon == null) return;
+
                 var result = await addon.GetPublishedFileDetailsAllowCacheAsync(cancellationToken);
-                if (refreshId != CurrentRefreshId)
-                {
-                    return;
-                }
-                PublishedFileDetails = result;
+                if (refreshId == CurrentRefreshId && !cancellationToken.IsCancellationRequested)
+                    PublishedFileDetails = result;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+            catch (Exception ex)
             {
-                return;
+                Log.Error(ex, "Could not refresh Workshop item details.");
+                if (refreshId != CurrentRefreshId || cancellationToken.IsCancellationRequested) return;
+                try { await ShowExceptionInteraction.Handle(ex); }
+                catch (Exception error) { Log.Error(error, "Could not show Workshop details error."); }
             }
         }
 

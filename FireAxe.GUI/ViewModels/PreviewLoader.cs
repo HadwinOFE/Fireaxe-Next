@@ -79,7 +79,7 @@ internal static class PreviewLoader
         if (actual is not VpkAddon vpk || vpk.VpkFilePath is not { } vpkPath || !File.Exists(vpkPath))
             return null;
         string key = PreviewFiles.Key(vpkPath, edge);
-        var cached = await Task.Run(() => ThumbnailCache.TryLoad(root, key), token);
+        var cached = await LoadCachedAsync(root, key, token);
         if (cached != null) return cached;
         var bytes = await addon.GetImageAllowCacheAsync(token);
         if (bytes == null) return null;
@@ -96,6 +96,14 @@ internal static class PreviewLoader
         }, token);
     }
 
+    // Cached thumbnails also decode a bitmap. Release the slot before any download.
+    private static async Task<Bitmap?> LoadCachedAsync(AddonRoot root, string key, CancellationToken token)
+    {
+        await DecodeGate.WaitAsync(token).ConfigureAwait(false);
+        try { return await Task.Run(() => ThumbnailCache.TryLoad(root, key), token).ConfigureAwait(false); }
+        finally { DecodeGate.Release(); }
+    }
+
     private static Task<Bitmap> LocalAsync(AddonRoot root, string path, int edge, CancellationToken token)
         => Task.Run(() => DecodeAsync(root, path, PreviewFiles.Key(path, edge), edge, token), token);
 
@@ -105,7 +113,7 @@ internal static class PreviewLoader
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || root.ProxyGenerations == null)
                 throw new System.Net.Http.HttpRequestException();
             string key = $"url|{PreviewFiles.Hash(uri.AbsoluteUri)}|{edge}";
-            if (original == null && ThumbnailCache.TryLoad(root, key) is { } cached) return cached;
+            if (original == null && await LoadCachedAsync(root, key, token) is { } cached) return cached;
             return await PreviewDownload.UseAsync(root.ProxyGenerations, uri, root.CacheDirectoryPath, async (path, ct) =>
             {
                 var bitmap = await DecodeAsync(root, path, original == null ? key : null, edge, ct);
