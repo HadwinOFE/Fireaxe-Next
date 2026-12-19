@@ -1,95 +1,96 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:FireAxe.ViewModels"
         xmlns:r="using:FireAxe.Resources"
+        xmlns:v="using:FireAxe.Views"
+        xmlns:vm="using:FireAxe.ViewModels"
         xmlns:conv="using:FireAxe.ValueConverters"
-        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="600"
         x:Class="FireAxe.Views.WorkshopVpkFinderWindow"
         x:DataType="vm:WorkshopVpkFinderViewModel"
-        Title="{x:Static r:Texts.WorkshopVpkFinder}"
-        Width="700" Height="700"
-        WindowStartupLocation="CenterScreen">
-  <DockPanel
-    Margin="10">
-    <DockPanel
-      Classes="BottomBar"
-      DockPanel.Dock="Bottom"
-      LastChildFill="False">
-      <Button
-        DockPanel.Dock="Left"
-        Command="{Binding FindFromDirectoryCommand}"
-        Content="{x:Static r:Texts.FindFromDirectory}"/>
-
-      <Button
-        DockPanel.Dock="Right"
-        Command="{Binding CreateCommand}"
-        Content="{x:Static r:Texts.Create}"/>
-    </DockPanel>
-    <Border Classes="ListFrame">
-      <ScrollViewer>
-        <Panel>
-          <ItemsControl
-            ItemsSource="{Binding StagedItems}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <DockPanel
-                  Classes="ListRow"
-                  LastChildFill="False">
-                  <StackPanel
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal">
-                    <SelectableTextBlock
-                      Text="{Binding PublishedFileId}"
-                      VerticalAlignment="Center"
-                      Margin="2.5"/>
-                    <Panel
-                      IsVisible="{Binding IsGetTitleFailed}">
-                      <TextBlock
-                        Text="{x:Static r:Texts.HintFailedGetTitle}"
-                        Foreground="{DynamicResource color_warning}"
-                        VerticalAlignment="Center"
-                        Margin="2.5"/>
-                    </Panel>
-                    <Panel
-                      IsVisible="{Binding !IsGetTitleFailed}">
-                      <SelectableTextBlock
-                        Text="{Binding Title, TargetNullValue={x:Static r:Texts.HintGettingTitle}}"
-                        TextWrapping="Wrap"
-                        VerticalAlignment="Center"
-                        Margin="2.5"/>
-                    </Panel>
-                  </StackPanel>
-
-                  <StackPanel
-                    DockPanel.Dock="Right"
-                    Orientation="Horizontal">
-                    <Button
-                      Command="{Binding OpenWebsite}"
-                      Content="{x:Static r:Texts.OpenWebsite}"
-                      Margin="2.5"/>
-                    <Button
-                      Command="{Binding Remove}"
-                      Content="{x:Static r:Texts.Remove}"
-                      Margin="2.5"/>
-                  </StackPanel>
-                </DockPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Vertical"/>
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
-
-          <TextBlock
-            Classes="EmptyHint"
-            IsVisible="{Binding StagedItems.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}}"/>
-        </Panel>
-      </ScrollViewer>
+        Title="{x:Static r:Texts.WorkshopVpkFinder}" Width="700" Height="700"
+        MinWidth="600" MinHeight="440" WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+    </Style>
+    <Style Selector="ListBox.ListRows Button">
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_search}" Title="{x:Static r:Texts.WorkshopVpkFinder}"
+                        HelpText="{x:Static r:Texts.ToolHelpWorkshopVpkFinder}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding FindFromDirectoryCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FindFromDirectory}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_folder}"/>
+              <TextBlock Text="{x:Static r:Texts.FindFromDirectory}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="Primary" Command="{Binding CreateCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.Create}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_add}"
+                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
+              <TextBlock Text="{x:Static r:Texts.Create}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="4"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <Panel>
+        <ListBox Name="rows" Classes="ListRows" ItemsSource="{Binding StagedItems}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:WorkshopVpkFinderViewModel+StagedItem">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinHeight="34">
+                <Border Background="{DynamicResource color_surface_3}" CornerRadius="10" Padding="8,3"
+                        VerticalAlignment="Center">
+                  <SelectableTextBlock Text="{Binding PublishedFileId}" FontSize="{StaticResource font_caption}"/>
+                </Border>
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                  <SelectableTextBlock IsVisible="{Binding !IsGetTitleFailed}" TextWrapping="Wrap"
+                                       Text="{Binding Title, TargetNullValue={x:Static r:Texts.HintGettingTitle}}"/>
+                  <Border IsVisible="{Binding IsGetTitleFailed}" Background="{DynamicResource color_warning_subtle}"
+                          CornerRadius="10" Padding="8,3" HorizontalAlignment="Left">
+                    <TextBlock Text="{x:Static r:Texts.HintFailedGetTitle}" TextWrapping="Wrap"
+                               FontSize="{StaticResource font_caption}" Foreground="{DynamicResource color_warning}"/>
+                  </Border>
+                </Panel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Command="{Binding OpenWebsite}"
+                          AutomationProperties.Name="{x:Static r:Texts.OpenWebsite}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Width="16" Height="16" Data="{StaticResource icon_steam}"/>
+                      <TextBlock Text="{x:Static r:Texts.OpenWebsite}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Command="{Binding Remove}"
+                          AutomationProperties.Name="{x:Static r:Texts.Remove}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Width="16" Height="16" Data="{StaticResource icon_dismiss}"/>
+                      <TextBlock Text="{x:Static r:Texts.Remove}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding #rows.ItemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}}">
+          <PathIcon Width="36" Height="36" Data="{StaticResource icon_search}" Opacity="0.45"/>
+          <TextBlock Text="{x:Static r:Texts.ToolEmptyWorkshopVpkFinder}" Foreground="{DynamicResource color_text_secondary}"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Panel>
     </Border>
-  </DockPanel>
+  </Grid>
 </Window>
