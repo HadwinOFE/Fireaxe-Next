@@ -19,6 +19,7 @@ using Explorer = Gui::FireAxe.ViewModels.AddonNodeExplorerViewModel;
 
 namespace FireAxe.Core.Tests;
 
+[Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class ExplorerBatchAndFilterTests
 {
     private static AddonRoot Root() => new()

@@ -20,12 +20,7 @@ using GuiViews = Gui::FireAxe.Views;
 
 namespace FireAxe.Core.Tests;
 
-// ResourceInclude in the explorer fixture resolves assemblies by name across
-// the process. Don't expose a second FireAxe assembly while it is loading.
-[CollectionDefinition(nameof(ToolWindowsBatchBTests), DisableParallelization = true)]
-public sealed class ToolWindowsBatchBCollection;
-
-[Collection(nameof(ToolWindowsBatchBTests))]
+[Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class ToolWindowsBatchBTests
 {
     // Avalonia allows only one AppBuilder per load context. Keep this STA independent

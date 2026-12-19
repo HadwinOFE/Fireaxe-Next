@@ -26,6 +26,7 @@ using Graph = FireAxe.AddonDependencyGraph;
 
 namespace FireAxe.Core.Tests;
 
+[Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class AddonDependencyTreeTests(ITestOutputHelper output)
 {
     private sealed class Settings : IAddonRootParentSettings
