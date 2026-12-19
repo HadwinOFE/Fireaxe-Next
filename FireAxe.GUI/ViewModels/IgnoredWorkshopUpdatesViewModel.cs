@@ -18,7 +18,7 @@ namespace FireAxe.ViewModels;
 
 // Management tool for ignored workshop updates (#52 companion). Holds the
 // AddonRoot it was opened with and closes itself (via IsValid) when that
-// root goes away; reopening picks up the new root. It never triggers a
+// root goes away; reopening picks up the new root. Refresh never triggers a
 // network check: row status is read from the current problem marks only.
 public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatableViewModel, IValidity
 {
@@ -87,7 +87,6 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
 
     private CompositeDisposable? _rowSubscriptions = null;
     private bool _rebuildQueued = false;
-    private bool _isBusy = false;
 
     public IgnoredWorkshopUpdatesViewModel(AddonRoot addonRoot)
     {
@@ -105,9 +104,8 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
             CancelIgnoreSelected, this.WhenAnyValue(x => x.HasSelection));
         CancelAllIgnoresCommand = ReactiveCommand.CreateFromTask(
             CancelAllIgnoresAsync, this.WhenAnyValue(x => x.HasRows));
-        UpdateNowSelectedCommand = ReactiveCommand.CreateFromTask(
-            UpdateNowSelectedAsync,
-            this.WhenAnyValue(x => x.HasSelection, x => x.IsBusy, (hasSelection, isBusy) => hasSelection && !isBusy));
+        UpdateNowSelectedCommand = ReactiveCommand.Create(
+            UpdateNowSelected, this.WhenAnyValue(x => x.HasSelection));
         LocateSelectedCommand = ReactiveCommand.Create(
             LocateSelected, this.WhenAnyValue(x => x.HasSingleSelection));
         OpenWorkshopPageSelectedCommand = ReactiveCommand.Create(
@@ -146,11 +144,7 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
 
     public bool HasRows => Rows.Count > 0;
 
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set => this.RaiseAndSetIfChanged(ref _isBusy, value);
-    }
+    public bool IsBusy => false;
 
     public ReactiveCommand<RxVoid, RxVoid> RefreshCommand { get; }
 
@@ -276,35 +270,31 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
         Refresh();
     }
 
-    private async Task UpdateNowSelectedAsync()
+    private void UpdateNowSelected()
     {
-        var addons = SelectedRows.Select(row => row.Addon).ToArray();
+        var addons = SelectedRows.Select(row => row.Addon).Where(addon => addon.IsValid).ToArray();
         if (addons.Length == 0)
         {
             return;
         }
-        IsBusy = true;
-        try
+
+        // Release the selection before starting any checks. A failed update
+        // can be offered again by the next prompt.
+        foreach (var addon in addons)
         {
-            // Started together; DownloadService limits the actual
-            // downloads. Each item's ignore record is cleared first, so a
-            // failed update is offered again by the next prompt.
-            await Task.WhenAll(addons.Select(UpdateAddonAsync));
+            addon.IgnoredUpdateTimeUpdated = null;
         }
-        finally
+        Refresh();
+
+        // DownloadService limits transfers independently of this command.
+        foreach (var addon in addons)
         {
-            IsBusy = false;
-            Refresh();
+            _ = StartUpdateAddonAsync(addon);
         }
     }
 
-    private static async Task UpdateAddonAsync(WorkshopVpkAddon addon)
+    private static async Task StartUpdateAddonAsync(WorkshopVpkAddon addon)
     {
-        if (!addon.IsValid)
-        {
-            return;
-        }
-        addon.IgnoredUpdateTimeUpdated = null;
         try
         {
             await addon.UpdateIfNeededAsync();
