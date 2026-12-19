@@ -12,67 +12,54 @@
         Title="{x:Static r:Texts.ProblemList}"
         Width="700" Height="700"
         WindowStartupLocation="CenterScreen">
-  <DockPanel
-    Margin="10">
-
-    <DockPanel
-      DockPanel.Dock="Top"
-      LastChildFill="False"
-      Margin="0, 0, 0, 10">
-      <TabStrip
-        DockPanel.Dock="Left">
-        <TabStripItem
-          Name="problemsTab"
-          Content="{x:Static r:Texts.Problems}"/>
-        <TabStripItem
-          Name="problematicAddonsTab"
-          Content="{x:Static r:Texts.ProblematicAddons}"/>
+  <Window.Styles>
+    <Style Selector="TabStripItem">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <Style Selector="TabStripItem:selected">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_warning}" Title="{x:Static r:Texts.ProblemList}"
+                        HelpText="{x:Static r:Texts.ToolHelpProblemList}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Border CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="{DynamicResource color_warning_subtle}"
+                  IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_warning}" Foreground="{DynamicResource color_warning}"/>
+              <TextBlock Text="{Binding AddonRoot.ProblemCount, StringFormat={x:Static r:Texts.ProblemsFoundWithCount}}"
+                         Foreground="{DynamicResource color_warning}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Border CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="{DynamicResource color_success_subtle}"
+                  IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_checkmark}" Foreground="{DynamicResource color_success}"/>
+              <TextBlock Text="{x:Static r:Texts.NoProblemFound}" Foreground="{DynamicResource color_success}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <v:BusyIndicator Text="{x:Static r:Texts.Checking}" v:Motion.FadeOnShow="True" VerticalAlignment="Center"
+                           IsVisible="{Binding AddonRoot.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"/>
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_check_circle}" Content="{x:Static r:Texts.Check}" Command="{Binding Check}"/>
+        </StackPanel>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="14,10"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <TabStrip>
+        <TabStripItem Name="problemsTab" Content="{x:Static r:Texts.Problems}"/>
+        <TabStripItem Name="problematicAddonsTab" Content="{x:Static r:Texts.ProblematicAddons}"/>
       </TabStrip>
-
-      <StackPanel
-        DockPanel.Dock="Right"
-        Orientation="Horizontal">
-        <StackPanel
-          Orientation="Horizontal"
-          IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsNotEmpty}, FallbackValue=False}">
-          <PathIcon
-            Data="{StaticResource icon_warning}"
-            Foreground="{DynamicResource color_warning}"/>
-          <Control Width="5"/>
-          <TextBlock
-            Text="{Binding AddonRoot.ProblemCount, StringFormat={x:Static r:Texts.ProblemsFoundWithCount}}"
-            VerticalAlignment="Center"/>
-        </StackPanel>
-        <StackPanel
-          Orientation="Horizontal"
-          IsVisible="{Binding AddonRoot.ProblemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
-          <PathIcon
-            Data="{StaticResource icon_checkmark}"
-            Foreground="{DynamicResource color_success}"/>
-          <Control Width="5"/>
-          <TextBlock
-            Text="{x:Static r:Texts.NoProblemFound}"
-            VerticalAlignment="Center"/>
-        </StackPanel>
-
-        <Control Width="10"/>
-
-        <v:BusyIndicator
-          Text="{x:Static r:Texts.Checking}"
-          v:Motion.FadeOnShow="True"
-          IsVisible="{Binding AddonRoot.CheckTask, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-          VerticalAlignment="Center"
-          Margin="0, 0, 5, 0"/>
-        <Button
-          Command="{Binding Check}"
-          Content="{x:Static r:Texts.Check}"/>
-      </StackPanel>
-    </DockPanel>
-
-    <Border Classes="ListFrame">
-      <ScrollViewer>
-        <Panel>
-          <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #problemsTab.IsSelected}">
+    </Border>
+    <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="8"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <Panel>
+        <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #problemsTab.IsSelected}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsControl
               ItemsSource="{Binding ProblemViewModels}">
               <ItemsControl.ItemTemplate>
@@ -120,12 +107,16 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <TextBlock
-              Classes="EmptyHint"
-              IsVisible="{Binding ProblemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
-          </Panel>
-
-          <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #problematicAddonsTab.IsSelected}">
+          </ScrollViewer>
+          <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                      IsVisible="{Binding ProblemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}">
+            <PathIcon Data="{StaticResource icon_check_circle}" Width="36" Height="36" Opacity="0.45"/>
+            <TextBlock Text="{x:Static r:Texts.ToolEmptyProblemList}" Foreground="{DynamicResource color_text_secondary}"
+                       TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Panel>
+        <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #problematicAddonsTab.IsSelected}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsControl
               ItemsSource="{Binding ProblematicAddonViewModels}">
               <ItemsControl.ItemTemplate>
@@ -140,12 +131,15 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <TextBlock
-              Classes="EmptyHint"
-              IsVisible="{Binding ProblematicAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
-          </Panel>
+          </ScrollViewer>
+          <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                      IsVisible="{Binding ProblematicAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}">
+            <PathIcon Data="{StaticResource icon_check_circle}" Width="36" Height="36" Opacity="0.45"/>
+            <TextBlock Text="{x:Static r:Texts.ToolEmptyProblemList}" Foreground="{DynamicResource color_text_secondary}"
+                       TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
         </Panel>
-      </ScrollViewer>
+      </Panel>
     </Border>
-  </DockPanel>
+  </Grid>
 </Window>

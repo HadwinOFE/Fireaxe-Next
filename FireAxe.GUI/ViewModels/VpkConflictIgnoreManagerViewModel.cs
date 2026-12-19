@@ -14,8 +14,18 @@ internal sealed record ConflictScan(AddonRoot Root, VpkAddonConflictResult Resul
 
 public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivatableViewModel, IValidity
 {
-    public sealed record Row(VpkAddon Addon)
+    public sealed class Row(VpkAddon addon)
     {
+        public VpkAddon Addon { get; } = addon;
+        private CompactAddonPreviewViewModel? _preview;
+        public CompactAddonPreviewViewModel Preview => _preview ??= new(Addon);
+
+        public void Locate()
+        {
+            if (Addon.IsValid)
+                MessageBus.Current.SendMessage(new AddonNodeJumpMessage(Addon));
+        }
+
         public IEnumerable<LegacyRule> Files => Addon.ConflictIgnoringFiles.Select(file => new LegacyRule(Addon, file));
         public string Metadata => string.Join(" · ", Addon.Group?.NodePath ?? Texts.RootGroup,
             Addon is WorkshopVpkAddon ? Texts.ConflictIgnoreWorkshop : Texts.ConflictIgnoreLocal);
@@ -85,8 +95,8 @@ public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivata
 
     public void Locate()
     {
-        if (Selected.Count == 1 && Selected[0].Addon.IsValid)
-            MessageBus.Current.SendMessage(new AddonNodeJumpMessage(Selected[0].Addon));
+        if (CanLocate)
+            Selected[0].Locate();
     }
 
     public void Restore() => SetIgnored(Selected.Select(row => row.Addon), false);

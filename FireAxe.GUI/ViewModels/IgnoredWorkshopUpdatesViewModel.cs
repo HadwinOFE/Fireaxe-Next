@@ -56,6 +56,15 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
 
         public WorkshopVpkAddon Addon { get; }
 
+        private CompactAddonPreviewViewModel? _preview;
+        public CompactAddonPreviewViewModel Preview => _preview ??= new(Addon);
+
+        public void Locate()
+        {
+            if (Addon.IsValid)
+                MessageBus.Current.SendMessage(new AddonNodeJumpMessage(Addon));
+        }
+
         public string Name { get; }
 
         public string MetadataText { get; }
@@ -308,12 +317,8 @@ public sealed class IgnoredWorkshopUpdatesViewModel : ViewModelBase, IActivatabl
 
     private void LocateSelected()
     {
-        if (SelectedRows.Count == 1 && SelectedRows[0].Addon.IsValid)
-        {
-            // MainWindowViewModel clears search/filter before jumping, so
-            // the target is always reached; this window stays open.
-            MessageBus.Current.SendMessage(new AddonNodeJumpMessage(SelectedRows[0].Addon));
-        }
+        if (SelectedRows.Count == 1)
+            SelectedRows[0].Locate();
     }
 
     private void OpenWorkshopPageSelected()
