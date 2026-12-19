@@ -244,8 +244,14 @@ public class AddonGroup : AddonNode, IAddonNodeContainer, IAddonNodeContainerInt
             return;
         }
         _isBusyHandlingChildEnableOrDisable = true;
-        OnChildEnableOrDisable(child);
-        _isBusyHandlingChildEnableOrDisable = false;
+        try
+        {
+            OnChildEnableOrDisable(child);
+        }
+        finally
+        {
+            _isBusyHandlingChildEnableOrDisable = false;
+        }
     }
 
     void IAddonNodeContainerInternal.ThrowIfChildNewNameDisallowed(string name, AddonNode child)
@@ -277,12 +283,18 @@ public class AddonGroup : AddonNode, IAddonNodeContainer, IAddonNodeContainerInt
         {
             bool oldValueOfIsBusyHandlingChildEnableOrDisable = _isBusyHandlingChildEnableOrDisable;
             _isBusyHandlingChildEnableOrDisable = true;
-            bool enabled = IsEnabled;
-            foreach (var child in Children)
+            try
             {
-                child.IsEnabled = enabled;
+                bool enabled = IsEnabled;
+                foreach (var child in Children)
+                {
+                    child.IsEnabled = enabled;
+                }
             }
-            _isBusyHandlingChildEnableOrDisable = oldValueOfIsBusyHandlingChildEnableOrDisable;
+            finally
+            {
+                _isBusyHandlingChildEnableOrDisable = oldValueOfIsBusyHandlingChildEnableOrDisable;
+            }
         }
     }
 

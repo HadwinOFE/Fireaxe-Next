@@ -40,6 +40,62 @@ public class PushTests
     }
 
     [Fact]
+    public void StaleLockAllowsJournalRecoveryButLiveHandleRejectsConcurrentPush()
+    {
+        using var temp = new TempDirectory();
+        var game = CreateGamePath(temp.Path);
+        var path = PushRecovery.JournalPath(game) + ".lock";
+        const string name = "fireaxe_link_1.vpk";
+        string link = Path.Join(GetAddonsPath(game), name);
+        string target = Path.Join(temp.Path, "old.vpk");
+        File.CreateSymbolicLink(link, target);
+        PushRecovery.Start(game, null, new() { [name] = target }, []).Stage();
+        File.WriteAllText(path, "stale");
+
+        using (PushRecovery.Acquire(game))
+        {
+            Assert.Throws<IOException>(() => PushRecovery.Acquire(game));
+            Assert.False(PushRecovery.Recover(game));
+            Assert.Equal(target, new FileInfo(link).LinkTarget);
+            Assert.False(PushRecovery.HasJournal(game));
+        }
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task PushUsesOnlyHighestPriorityEntryPerVpkAndPreservesTieOrder()
+    {
+        using var temp = new TempDirectory();
+        string game = CreateGamePath(temp.Path);
+        await using var root = CreateRoot(Path.Join(temp.Path, "root"), game);
+        using var block = root.BlockAutoCheck();
+        var source = CreateLocalAddon(root, "source", 4, true);
+        var other = CreateLocalAddon(root, "other", 7, true);
+        other.Priority = 2;
+        var reference = AddonNode.Create<RefAddonNode>(root);
+        reference.Name = "alias";
+        reference.SourceAddonId = source.Id;
+        reference.Priority = 3;
+        reference.IsEnabled = true;
+
+        var (result, signature) = await root.PushAsync();
+        Assert.Equal(2, result.LinkedFileCount);
+        Assert.Equal(11, result.TotalFileSize);
+        Assert.Equal(source.FullFilePath, new FileInfo(Path.Join(GetAddonsPath(game), "fireaxe_link_1.vpk")).LinkTarget);
+        Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
+        source.IsEnabled = false;
+        Assert.Equal(signature, root.ComputeEffectivePushPlanSignature());
+        source.IsEnabled = true;
+        reference.Priority = 2;
+        Assert.NotEqual(signature, root.ComputeEffectivePushPlanSignature());
+        source.Priority = 2;
+        Assert.Equal(signature, root.ComputeEffectivePushPlanSignature());
+        other.IsEnabled = false;
+        Assert.Equal(1, root.Push().LinkedFileCount);
+        Assert.Single(Directory.EnumerateFiles(GetAddonsPath(game), "fireaxe_link_*.vpk"));
+    }
+
+    [Fact]
     public async Task SignatureTracksEffectiveHierarchyPriorityReferencesAndFileAvailability()
     {
         using var temp = new TempDirectory();
@@ -144,7 +200,7 @@ public class PushTests
         var dir = GetAddonsPath(game);
         var link = Path.Join(dir, "fireaxe_link_1.vpk");
         File.Delete(link);
-        var relative = Path.GetRelativePath(dir, a.FullFilePath);
+        var relative = Path.GetRelativePath(dir, b.FullFilePath);
         File.CreateSymbolicLink(link, OperatingSystem.IsWindows() ? relative.ToUpperInvariant() : relative);
         Assert.Equal(signature, root.TryComputeInstalledGamePushPlanSignature());
         var list = GamePathUtils.GetAddonListPath(game);
@@ -334,13 +390,15 @@ public class PushTests
         string list = GamePathUtils.GetAddonListPath(game);
         File.WriteAllText(list, "\"AddonList\"\n{\n\"手动.vpk\" \"0\"\n}");
         CreateLocalAddon(root, "First", 10, true).Priority = 1;
-        CreateLocalAddon(root, "Second", 20, true).Priority = 5;
+        var second = CreateLocalAddon(root, "Second", 20, true);
+        second.Priority = 5;
 
         Assert.Equal(2, root.Push().LinkedFileCount);
         string text = File.ReadAllText(list);
         Assert.StartsWith("\"AddonList\"", text.TrimStart());
         Assert.Matches(@"""手动\.vpk""\s+""0""", text);
-        Assert.Matches(@"""fireaxe_link_2\.vpk""\s+""1""\s+""fireaxe_link_1\.vpk""\s+""1""", text);
+        Assert.Matches(@"""fireaxe_link_1\.vpk""\s+""1""\s+""fireaxe_link_2\.vpk""\s+""1""", text);
+        Assert.Equal(second.FullFilePath, new FileInfo(Path.Join(GetAddonsPath(game), "fireaxe_link_1.vpk")).LinkTarget);
         Assert.Equal(2, root.Push().LinkedFileCount);
         Assert.Equal(text, File.ReadAllText(list));
     }

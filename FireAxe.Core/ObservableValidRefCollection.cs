@@ -62,9 +62,8 @@ public sealed class ObservableValidRefCollection<T>
                 return;
             }
 
-            if (value.IsValid)
+            if (value.IsValid && SubscribeIfNot(value))
             {
-                SubscribeIfNot(value);
                 _collection[index] = value;
             }
             else
@@ -126,12 +125,11 @@ public sealed class ObservableValidRefCollection<T>
         ThrowIfDisposed();
         ThrowIfCannotModify();
 
-        if (!item.IsValid)
+        if (!item.IsValid || !SubscribeIfNot(item))
         {
             return;
         }
 
-        SubscribeIfNot(item);
         _collection.Add(item);
     }
 
@@ -175,13 +173,9 @@ public sealed class ObservableValidRefCollection<T>
         ThrowIfDisposed();
         ThrowIfCannotModify();
 
+        var elementArray = elements.Where(item => item.IsValid).ToArray();
         UnsubscribeAll();
-        var elementArray = elements.ToArray();
-        foreach (var element in elementArray)
-        {
-            SubscribeIfNot(element);
-        }
-        _collection.Reset(elementArray);
+        _collection.Reset(elementArray.Where(SubscribeIfNot));
     }
 
     public bool Contains(T item)
@@ -240,12 +234,11 @@ public sealed class ObservableValidRefCollection<T>
         ThrowIfDisposed();
         ThrowIfCannotModify();
 
-        if (!item.IsValid)
+        if (!item.IsValid || !SubscribeIfNot(item))
         {
             return;
         }
 
-        SubscribeIfNot(item);
         _collection.Insert(index, item);
     }
 
@@ -312,17 +305,17 @@ public sealed class ObservableValidRefCollection<T>
         _disposed = true;
     }
 
-    private void SubscribeIfNot(T item)
+    private bool SubscribeIfNot(T item)
     {
         if (_subscriptions.ContainsKey(item))
         {
-            return;
+            return true;
         }
 
-        IDisposable subscription = null!;
+        IDisposable? subscription = null;
         subscription = item.RegisterInvalidHandler(() =>
         {
-            subscription.Dispose();
+            subscription?.Dispose();
             _subscriptions.Remove(item);
             for (int i = 0; i < _collection.Count;)
             {
@@ -336,7 +329,14 @@ public sealed class ObservableValidRefCollection<T>
                 }
             }
         });
+        // Registration can invoke the invalid handler synchronously.
+        if (!item.IsValid)
+        {
+            subscription.Dispose();
+            return false;
+        }
         _subscriptions[item] = subscription;
+        return true;
     }
 
     private void UnsubscribeIfAbsent(T item)
