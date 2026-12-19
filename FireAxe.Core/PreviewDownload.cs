@@ -3,7 +3,9 @@ namespace FireAxe;
 /// <summary>The file belongs to the flight and is valid only during consume.</summary>
 public static class PreviewDownload
 {
-    private static readonly Dictionary<PreviewFlightKey, Flight> Flights = new();
+    internal const long MaxBytes = 128L * 1024 * 1024;
+    private readonly record struct FlightKey(PreviewFlightKey Request, Func<Uri, bool> Policy, long Limit);
+    private static readonly Dictionary<FlightKey, Flight> Flights = new();
     private static readonly SemaphoreSlim Gate = new(4);
 
     private sealed class Flight
@@ -15,17 +17,22 @@ public static class PreviewDownload
         internal readonly TaskCompletionSource Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public static async Task<T> UseAsync<T>(IProxyGenerationProvider routes, Uri uri, string directory,
+    public static Task<T> UseAsync<T>(IProxyGenerationProvider routes, Uri uri, string directory,
         Func<string, CancellationToken, Task<T>> consume, CancellationToken token)
+        => UseAsync(routes, uri, directory, consume, token, null);
+
+    internal static async Task<T> UseAsync<T>(IProxyGenerationProvider routes, Uri uri, string directory,
+        Func<string, CancellationToken, Task<T>> consume, CancellationToken token,
+        Func<Uri, bool>? uriPolicy = null, long maxBytes = MaxBytes)
     {
         token.ThrowIfCancellationRequested();
-        if (uri.Scheme is not ("http" or "https")) throw new HttpRequestException();
+        if (!uri.IsAbsoluteUri) throw new NetworkFailure(NetworkError.InvalidContent);
         Flight flight;
         IProxyLease? producer = null;
-        PreviewFlightKey key;
+        FlightKey key;
         using (var lease = routes.Acquire())
         {
-            key = new PreviewFlightKey(lease.GenerationId, uri.AbsoluteUri);
+            key = new(new(lease.GenerationId, uri.AbsoluteUri), uriPolicy ?? ConnectionDiagnostics.IsPublicSteamPreview, maxBytes);
             lock (Flights)
             {
                 if (!Flights.TryGetValue(key, out flight!))
@@ -62,12 +69,12 @@ public static class PreviewDownload
         }
     }
 
-    private static void Remove(PreviewFlightKey key, Flight flight)
+    private static void Remove(FlightKey key, Flight flight)
     {
         if (Flights.GetValueOrDefault(key) == flight) Flights.Remove(key);
     }
 
-    private static async Task ProduceAsync(PreviewFlightKey key, Flight flight, IProxyLease lease,
+    private static async Task ProduceAsync(FlightKey key, Flight flight, IProxyLease lease,
         Uri uri, string directory)
     {
         string? path = null;
@@ -79,13 +86,26 @@ public static class PreviewDownload
             {
                 Directory.CreateDirectory(directory);
                 path = Path.Join(directory, $"{Guid.NewGuid():N}.tmp");
-                using var response = await lease.Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token)
-                    .ConfigureAwait(false);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(lease.Http.Timeout);
+                using var response = await ConnectionDiagnostics.SendWithRedirectsAsync(
+                    ProxyGenerationProvider.NoRedirect(lease), HttpMethod.Get, uri, key.Policy, timeout.Token,
+                    userAgent: lease.Http.DefaultRequestHeaders.UserAgent.ToString()).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
+                if (response.Content.Headers.ContentLength > key.Limit)
+                    throw new NetworkFailure(NetworkError.InvalidContent);
                 await using var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
                 await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                     65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await body.CopyToAsync(file, token).ConfigureAwait(false);
+                byte[] buffer = new byte[65536];
+                long written = 0;
+                int read;
+                while ((read = await body.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+                {
+                    written += read;
+                    if (written > key.Limit) throw new NetworkFailure(NetworkError.InvalidContent);
+                    await file.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+                }
             }
             finally { Gate.Release(); }
             flight.Ready.SetResult(path);

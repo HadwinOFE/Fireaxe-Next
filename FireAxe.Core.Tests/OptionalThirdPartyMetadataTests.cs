@@ -224,6 +224,10 @@ public sealed class OptionalThirdPartyMetadataTests
     [InlineData("visibility")]
     [InlineData("wrong-game")]
     [InlineData("not-found")]
+    [InlineData("future")]
+    [InlineData("zero")]
+    [InlineData("negative")]
+    [InlineData("missing-time")]
     public async Task OnlyMissesFallBackToSteam(string scenario)
     {
         bool partial = scenario is not ("disabled" or "failure" or "not-array");
@@ -241,6 +245,10 @@ public sealed class OptionalThirdPartyMetadataTests
                     "visibility" => "," + Item(2).Replace(":0,", ":1,"),
                     "wrong-game" => "," + Item(2).Replace("550", "730"),
                     "not-found" => "," + Item(2).Replace(":1,", ":9,"),
+                    "future" => "," + Item(2).Replace(":123,", $":{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 90000},"),
+                    "zero" => "," + Item(2).Replace(":123,", ":0,"),
+                    "negative" => "," + Item(2).Replace(":123,", ":-1,"),
+                    "missing-time" => "," + Item(2).Replace("\"time_updated\":123,", ""),
                     _ => "," + Item(2).Replace(scenario, "evil.invalid")
                 };
                 return new(HttpStatusCode.OK) { Content = new StringContent(scenario == "not-array" ? "{}" : "[" + Item(1) + second + "]") };
@@ -258,6 +266,22 @@ public sealed class OptionalThirdPartyMetadataTests
         Assert.Equal(scenario == "disabled" ? 0 : 1, thirdParty);
         Assert.Equal(partial ? "description" : "official", results[1].Content?.Description);
         Assert.Equal("official", results[2].Content?.Description);
+    }
+
+    [Fact]
+    public async Task DisplayMetadataRejectsOversizedBodyBeforeParsing()
+    {
+        using var routes = new RecordingRoutes(_ =>
+        {
+            var content = new StringContent("[" + Item(1) + "]");
+            content.Headers.ContentLength = 8 * 1024 * 1024 + 1;
+            return new(HttpStatusCode.OK) { Content = content };
+        });
+        var source = new SteamWorkshopDownloaderMetadataSource();
+        var result = await source.FetchDisplayMetadataAsync(1, true, false, routes, default);
+        Assert.Equal(OptionalMetadataFetchStatus.Failed, result.Status);
+        Assert.Null(result.Metadata);
+        Assert.Equal(1, routes.Hits);
     }
 
     [Fact]

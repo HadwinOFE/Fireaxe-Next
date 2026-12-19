@@ -199,6 +199,7 @@ public static class PublishedFileUtils
             return;
         }
 
+        ulong latestUpdate = (ulong)DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 86400;
         foreach (var item in items.OfType<JObject>())
         {
             token.ThrowIfCancellationRequested();
@@ -210,11 +211,11 @@ public static class PublishedFileUtils
             try
             {
                 var (details, _) = ParseDetailsElement(item);
-                if (details is null) continue;
+                if (details is null || details.TimeUpdated == 0 || details.TimeUpdated > latestUpdate) continue;
                 if (!details.IsCollection && (!Uri.TryCreate(details.FileUrl, UriKind.Absolute, out var file)
                     || !ConnectionDiagnostics.IsSteamFile(file))) continue;
                 if (details.PreviewUrl.Length != 0 && (!Uri.TryCreate(details.PreviewUrl, UriKind.Absolute, out var preview)
-                    || !WorkshopRouteDiagnostics.IsSteamPreviewImage(preview))) continue;
+                    || !ConnectionDiagnostics.IsPublicSteamPreview(preview))) continue;
 
                 results.TryAdd(id, new(details, GetPublishedFileDetailsResultStatus.Succeeded));
             }

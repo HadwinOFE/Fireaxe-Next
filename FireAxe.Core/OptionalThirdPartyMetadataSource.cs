@@ -16,8 +16,8 @@ public enum OptionalMetadataFetchStatus
     Cancelled
 }
 
-// Display-only metadata snapshot. Deliberately omits file_url, time_updated, and file_size
-// so third-party data can never drive VPK downloads, updates, deletions, or replacements.
+// Display-only snapshot for diagnostics. The optional full source is handled by
+// PublishedFileUtils.FetchThirdPartyAsync, which validates Steam hosts and update timestamps.
 public sealed record OptionalWorkshopMetadata(
     ulong PublishedFileId,
     string? Title,
@@ -52,7 +52,7 @@ public sealed class SteamWorkshopDownloaderMetadataSource : IOptionalWorkshopMet
     private readonly TimeSpan _budget;
 
     public SteamWorkshopDownloaderMetadataSource()
-        : this(DefaultEndpoint, WorkshopRouteDiagnostics.IsSteamPreviewImage, DefaultBudget)
+        : this(DefaultEndpoint, ConnectionDiagnostics.IsPublicSteamPreview, DefaultBudget)
     {
     }
 
@@ -106,7 +106,7 @@ public sealed class SteamWorkshopDownloaderMetadataSource : IOptionalWorkshopMet
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
 
-            using var response = await lease.Http.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+            using var response = await lease.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {
                 return new OptionalMetadataFetchResult(
@@ -123,6 +123,7 @@ public sealed class SteamWorkshopDownloaderMetadataSource : IOptionalWorkshopMet
                     HttpStatus: response.StatusCode);
             }
 
+            await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, token).ConfigureAwait(false);
             string json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
             return ParseResponse(json, publishedFileId, _previewPolicy);
         }
