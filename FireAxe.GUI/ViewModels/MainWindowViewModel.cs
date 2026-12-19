@@ -1153,14 +1153,35 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public void ClearCaches()
     {
-        if (_addonRoot != null)
+        if (AddonRoot is not { IsValid: true, IsDirectoryPathSet: true } root) return;
+
+        try
         {
-            foreach (var addonNode in _addonRoot.GetDescendants())
+            var activeIds = new HashSet<ulong>();
+            foreach (var node in root.GetDescendants())
             {
-                addonNode.ClearCaches();
+                if (!node.IsValid) continue;
+                node.ClearCaches();
+
+                // References share their source's entry in this tree. Pending deletions
+                // still belong to the library until committed and may be undone.
+                ulong? id = node switch
+                {
+                    WorkshopVpkAddon workshop => workshop.PublishedFileId,
+                    LocalVpkAddon local => local.FormerPublishedFileId,
+                    _ => null
+                };
+                if (id is > 0) activeIds.Add(id.Value);
             }
-            ThumbnailCache.Clear(_addonRoot);
+
+            if (root == AddonRoot && root.IsValid && Directory.Exists(root.CacheDirectoryPath))
+                PreviewFiles.PruneOrphanOriginals(root.CacheDirectoryPath, activeIds);
         }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to clear addon caches or prune orphaned preview images.");
+        }
+        ThumbnailCache.Clear(root);
     }
 
     public int RandomlySelect(bool forSelectedItems = false)

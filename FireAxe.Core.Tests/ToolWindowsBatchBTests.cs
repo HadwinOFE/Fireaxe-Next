@@ -97,7 +97,12 @@ public sealed class ToolWindowsBatchBTests
     }
 
     [Fact]
-    public void ToolWindowsLayoutOnSta()
+    public void ToolWindowsLayoutOnSta() => RunOnSta(nameof(Render));
+
+    [Fact]
+    public void ClearCachesRemovesThumbnailsAndOnlyOrphanOriginals() => RunOnSta(nameof(CheckCacheCleanup));
+
+    private static void RunOnSta(string method)
     {
         var type = typeof(ToolWindowsBatchBTests);
         var context = new ViewContext(type.Assembly.Location);
@@ -107,7 +112,7 @@ public sealed class ToolWindowsBatchBTests
             try
             {
                 context.LoadFromAssemblyPath(type.Assembly.Location).GetType(type.FullName!)!
-                    .GetMethod(nameof(Render), BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
+                    .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
             }
             catch (Exception ex)
             {
@@ -120,7 +125,7 @@ public sealed class ToolWindowsBatchBTests
         }) { IsBackground = true };
         if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "Tool window layout timed out.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), $"{method} timed out.");
         failure?.Throw();
     }
 
@@ -139,7 +144,7 @@ public sealed class ToolWindowsBatchBTests
         {
             Texts.Culture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
             foreach (bool minimum in new[] { false, true })
-                CheckWindows(minimum);
+                WithOpenLibrary((main, root, routes) => CheckWindows(main, root, routes, minimum));
         }
     }
 
@@ -154,7 +159,7 @@ public sealed class ToolWindowsBatchBTests
         public void Dispose() { }
     }
 
-    private static void CheckWindows(bool minimum)
+    private static void WithOpenLibrary(Action<Models.MainWindowViewModel, AddonRoot, Routes> check)
     {
         using var temp = new TempDirectory();
         using var settings = (AppSettings)Activator.CreateInstance(typeof(AppSettings),
@@ -171,6 +176,58 @@ public sealed class ToolWindowsBatchBTests
         Assert.True(opening.IsCompletedSuccessfully);
         var root = Assert.IsType<AddonRoot>(main.AddonRoot);
         using var block = root.BlockAutoCheck();
+        check(main, root, routes);
+    }
+
+    private static void CheckCacheCleanup()
+    {
+        AppBuilder.Configure<Application>().UsePlatformDetect().UseReactiveUI(_ => { }).SetupWithoutStarting();
+        WithOpenLibrary((main, root, _) =>
+        {
+            var group = AddonNode.Create<AddonGroup>(root);
+            var workshop = AddonNode.Create<WorkshopVpkAddon>(root, group);
+            workshop.PublishedFileId = 11;
+            AddonNode.Create<RefAddonNode>(root).SourceAddonId = workshop.Id;
+            var converted = AddonNode.Create<LocalVpkAddon>(root, group);
+            converted.FormerPublishedFileId = 22;
+            converted.IsEnabled = false;
+            var pending = AddonNode.Create<WorkshopVpkAddon>(root);
+            pending.PublishedFileId = 33;
+
+            string Original(int id) => Path.Join(root.CacheDirectoryPath, $"workshop_image_{id}");
+            foreach (int id in new[] { 11, 22, 33, 44 })
+            {
+                File.WriteAllText(Original(id), $"image-{id}");
+                File.WriteAllText(Original(id) + ".source", $"source-{id}");
+            }
+            var thumbs = Directory.CreateDirectory(Path.Join(root.CacheDirectoryPath, "thumbs"));
+            File.WriteAllText(Path.Join(thumbs.FullName, "preview.png"), "thumbnail");
+
+            var batch = Assert.IsType<AddonDeletionQueue.Batch>(root.Deletions.Begin([pending], DeletionMode.Missing));
+            try
+            {
+                ((System.Windows.Input.ICommand)main.ClearCachesCommand).Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(Directory.Exists(thumbs.FullName));
+                Assert.False(File.Exists(Original(44)));
+                Assert.False(File.Exists(Original(44) + ".source"));
+                foreach (int id in new[] { 11, 22, 33 })
+                {
+                    Assert.Equal($"image-{id}", File.ReadAllText(Original(id)));
+                    Assert.Equal($"source-{id}", File.ReadAllText(Original(id) + ".source"));
+                }
+            }
+            finally
+            {
+                batch.Undo();
+                Dispatcher.UIThread.RunJobs();
+            }
+        });
+    }
+
+    private static void CheckWindows(Models.MainWindowViewModel main, AddonRoot root, Routes routes, bool minimum)
+    {
+        var directory = root.DirectoryPath;
         string longName = new('W', 85);
 
         var tags = new Models.AddonTagManagerViewModel(main);
