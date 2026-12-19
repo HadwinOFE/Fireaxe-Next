@@ -23,22 +23,27 @@ public sealed record ResumeRecord(int Version, string Identity, long Length, str
 
     internal static ResumeRecord? Load(string path, Uri uri)
     {
-        if (File.Exists(path + IDownloadService.DownloadingFileExtension) || File.Exists(Stage(path)))
-            throw new NetworkFailure(NetworkError.Resume);
         string manifest = Manifest(path);
-        if (!File.Exists(manifest) && !File.Exists(Partial(path))) return null;
+        string partial = Partial(path);
+        if (File.Exists(path + IDownloadService.DownloadingFileExtension) || File.Exists(Stage(path))
+            || !File.Exists(manifest) || !File.Exists(partial))
+        {
+            if (TempFiles(path).Any(File.Exists)) Quarantine(path);
+            return null;
+        }
         try
         {
             if (new FileInfo(manifest).Length is > 4096 or 0) throw new InvalidDataException();
             var record = JsonSerializer.Deserialize(File.ReadAllText(manifest), ResumeJson.Default.ResumeRecord);
-            if (record is not { Length: > 0, ETag: { Length: > 0 } } ||
-                record != Create(path, uri, record.Length, record.ETag) || !record.ValidTail(Partial(path)))
+            if (record is not { Length: > 0 and <= DownloaderTransport.MaxDownloadBytes, ETag: { Length: > 0 } } ||
+                record != Create(path, uri, record.Length, record.ETag) || !record.ValidTail(partial))
                 throw new InvalidDataException();
             return record;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or ArgumentException)
         {
-            throw new NetworkFailure(NetworkError.Resume);
+            Quarantine(path);
+            return null;
         }
     }
 
@@ -72,7 +77,10 @@ public sealed record ResumeRecord(int Version, string Identity, long Length, str
     internal static void Complete(string path)
     {
         try { File.Delete(Manifest(path)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Failed to delete completed download manifest {FilePath}", Manifest(path));
+        }
     }
 
     public static bool IsDownloadTempFileName(string fileName)
@@ -100,7 +108,18 @@ public sealed record ResumeRecord(int Version, string Identity, long Length, str
         }
     }
 
-    internal static void Quarantine(string path) => DeleteTempFiles(path);
+    internal static void Quarantine(string path)
+    {
+        foreach (string file in TempFiles(path))
+        {
+            try { File.Delete(file); }
+            catch (DirectoryNotFoundException) { }
+            catch (UnauthorizedAccessException ex)
+            {
+                throw new IOException($"Cannot remove download temporary file {file}.", ex);
+            }
+        }
+    }
 }
 
 [JsonSerializable(typeof(ResumeRecord))]

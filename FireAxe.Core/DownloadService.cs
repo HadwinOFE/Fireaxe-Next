@@ -16,7 +16,8 @@ public sealed class DownloadService : IDownloadService
     internal DownloadService(DownloadServiceSettings settings, IProxyGenerationProvider routes, IVpkTransport transport)
     {
         _routes = routes;
-        _slots = new SemaphoreSlim(Math.Clamp(settings.MaxConcurrentDownloads, 1, 16));
+        int limit = Math.Clamp(settings.MaxConcurrentDownloads, 1, 16);
+        _slots = new SemaphoreSlim(limit, limit);
         _transport = transport;
     }
 
@@ -30,8 +31,14 @@ public sealed class DownloadService : IDownloadService
     internal async Task<long> GetContentLengthAsync(string url, CancellationToken ct = default)
     {
         using var lease = _routes.Acquire();
-        return await _transport.ProbeLengthAsync(lease, new Uri(url), ct).ConfigureAwait(false) ?? 0;
+        return await ProbeLengthAsync(lease, new Uri(url), ct, diagnostic: true).ConfigureAwait(false) ?? 0;
     }
+
+    private Task<long?> ProbeLengthAsync(IProxyLease lease, Uri uri, CancellationToken ct, bool diagnostic = false)
+        // Only the internal HEAD handler fixture owns routes. Its GETs still use the regular VPK policy.
+        => (diagnostic || _ownedRoutes != null) && _transport is DownloaderTransport transport
+            ? transport.ProbeDiagnosticLengthAsync(lease, uri, ct)
+            : _transport.ProbeLengthAsync(lease, uri, ct);
 
     public static double EstimateRemainingSeconds(long total, long received, double speed)
         => total > 0 && received <= total && speed > 0 && double.IsFinite(speed)
@@ -89,6 +96,8 @@ public sealed class DownloadService : IDownloadService
         private readonly object _gate = new();
         private readonly CancellationTokenSource _stop = new();
         private TaskCompletionSource? _paused;
+        private TaskCompletionSource? _pauseRequested;
+        private bool _holdsSlot;
         private Task _task = Task.CompletedTask;
         private Exception? _error;
         private TransferProgress _progress;
@@ -101,7 +110,7 @@ public sealed class DownloadService : IDownloadService
         public double BytesPerSecondSpeed { get { lock (_gate) return _progress.BytesPerSecond; } }
         public Exception Exception => _error ?? throw new InvalidOperationException("No download failure.");
         public DownloadStatus Status { get { lock (_gate) return _status; } }
-        public bool IsPaused { get { lock (_gate) return _paused != null; } }
+        public bool IsPaused { get { lock (_gate) return _status is DownloadStatus.Paused or DownloadStatus.PreparingAndPaused; } }
         public event Action<bool>? PauseChanged;
 
         public void Report(TransferProgress value)
@@ -126,7 +135,6 @@ public sealed class DownloadService : IDownloadService
             {
                 if (_status.IsCompleted()) return;
                 _status = DownloadStatus.Cancelled;
-                _paused?.TrySetResult();
             }
             try { _stop.Cancel(); }
             catch (ObjectDisposedException) { }
@@ -145,52 +153,105 @@ public sealed class DownloadService : IDownloadService
                 {
                     _paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
                     _status = preparing ? DownloadStatus.PreparingAndPaused : DownloadStatus.Paused;
+                    _pauseRequested?.TrySetResult();
                 }
                 else
                 {
                     _paused?.TrySetResult();
                     _paused = null;
-                    _status = preparing ? DownloadStatus.Preparing : DownloadStatus.Running;
+                    if (preparing) _status = DownloadStatus.Preparing;
+                    // A paused transfer stays paused until it owns a slot again.
                 }
-                PauseChanged?.Invoke(pause);
             }
+        }
+
+        // Only RunAsync and its single pause observer may change slot ownership.
+        private void ReleaseSlot()
+        {
+            if (!_holdsSlot) return;
+            _holdsSlot = false;
+            service._slots.Release();
         }
 
         private async Task WaitUntilResumedAsync(bool startTransfer, CancellationToken ct)
         {
             while (true)
             {
-                Task wait;
+                Task? wait;
                 lock (_gate)
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (_status == DownloadStatus.Cancelled) throw new OperationCanceledException();
-                    if (_paused == null)
+                    wait = _paused?.Task;
+                    if (wait == null && _holdsSlot)
                     {
-                        ct.ThrowIfCancellationRequested();
-                        if (startTransfer) _status = DownloadStatus.Running;
+                        if (startTransfer)
+                        {
+                            _pauseRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                            _status = DownloadStatus.Running;
+                        }
                         return;
                     }
-                    wait = _paused.Task;
                 }
-                await wait.WaitAsync(ct).ConfigureAwait(false);
+                if (wait != null)
+                {
+                    ReleaseSlot();
+                    await wait.WaitAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await service._slots.WaitAsync(ct).ConfigureAwait(false);
+                    _holdsSlot = true;
+                    // Recheck cancellation and a concurrent pause after acquiring the slot.
+                }
+            }
+        }
+
+        private async Task ObservePausesAsync(CancellationToken ct)
+        {
+            try
+            {
+                while (true)
+                {
+                    await _pauseRequested!.Task.WaitAsync(ct).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    // Serialize both notifications outside _gate, even on rapid pause/resume.
+                    PauseChanged?.Invoke(true);
+                    ReleaseSlot();
+                    await WaitUntilResumedAsync(true, ct).ConfigureAwait(false);
+                    PauseChanged?.Invoke(false);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch
+            {
+                _stop.Cancel();
+                throw;
             }
         }
 
         private async Task RunAsync()
         {
-            bool borrowed = false;
             try
             {
                 var ct = _stop.Token;
-                await service._slots.WaitAsync(ct).ConfigureAwait(false);
-                borrowed = true;
                 await WaitUntilResumedAsync(false, ct).ConfigureAwait(false);
                 using var lease = service._routes.Acquire();
                 var uri = new Uri(url);
-                var length = await service._transport.ProbeLengthAsync(lease, uri, ct).ConfigureAwait(false);
+                var length = await service.ProbeLengthAsync(lease, uri, ct).ConfigureAwait(false);
                 Report(new(0, length, 0));
                 await WaitUntilResumedAsync(true, ct).ConfigureAwait(false);
-                await service._transport.TransferAsync(lease, uri, path, length, this, this, ct).ConfigureAwait(false);
+                using var observer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var pauses = ObservePausesAsync(observer.Token);
+                try
+                {
+                    await service._transport.TransferAsync(lease, uri, path, length, this, this, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    observer.Cancel();
+                    await pauses.ConfigureAwait(false);
+                }
                 lock (_gate)
                 {
                     if (_status.IsCompleted()) return;
@@ -214,7 +275,7 @@ public sealed class DownloadService : IDownloadService
             finally
             {
                 if (Status == DownloadStatus.Cancelled) ResumeRecord.DeleteTempFiles(path);
-                if (borrowed) service._slots.Release();
+                ReleaseSlot();
                 _stop.Dispose();
                 lock (service._gate) service._active.Remove(this);
             }

@@ -13,6 +13,13 @@ namespace FireAxe.Core.Tests;
 public class NetworkTransportTests
 {
     private const string Target = "http://files.invalid/sample.vpk";
+    private static bool TestFile(Uri uri) => uri.Host == "files.invalid";
+
+    private static DownloadService TestService(ProxyGenerationProvider routes, DownloadServiceSettings? settings = null)
+    {
+        settings ??= new();
+        return new DownloadService(settings, routes, new DownloaderTransport(settings, transferPolicy: TestFile));
+    }
     private static readonly byte[] Data = MakeVpk();
     private static byte[] MakeVpk()
     {
@@ -40,6 +47,9 @@ public class NetworkTransportTests
         internal string Tag = "v1";
         internal bool FailHead;
         internal bool FailGet;
+        internal string? HeadRedirect;
+        internal string? GetRedirect;
+        internal long? DeclaredLength;
         internal X509Certificate2? Certificate;
 
         public Server()
@@ -103,7 +113,15 @@ public class NetworkTransportTests
                 {
                     FirstHead.TrySetResult();
                     await HeadGate.WaitAsync(ct);
-                    await Header(FailHead ? "405 Method Not Allowed" : "200 OK", $"Content-Length: {Data.Length}");
+                    if (HeadRedirect != null)
+                        await Header("302 Found", $"Location: {HeadRedirect}\r\nContent-Length: 0");
+                    else
+                        await Header(FailHead ? "405 Method Not Allowed" : "200 OK", $"Content-Length: {DeclaredLength ?? Data.Length}");
+                    return;
+                }
+                if (GetRedirect != null)
+                {
+                    await Header("307 Temporary Redirect", $"Location: {GetRedirect}\r\nContent-Length: 0");
                     return;
                 }
                 if (FailGet)
@@ -118,7 +136,7 @@ public class NetworkTransportTests
                     var pair = range.Split('-');
                     start = int.Parse(pair[0]);
                     end = int.Parse(pair[1]);
-                    fields += $"Content-Range: bytes {start}-{end}/{Data.Length}\r\n";
+                    fields += $"Content-Range: bytes {start}-{end}/{DeclaredLength ?? Data.Length}\r\n";
                 }
                 int count = end - start + 1;
                 await Header(!NoRanges && range != null ? "206 Partial Content" : "200 OK", fields + $"Content-Length: {count}");
@@ -150,7 +168,7 @@ public class NetworkTransportTests
         await using var a = new Server { HeadGate = release.Task };
         await using var b = new Server { FailHead = true };
         using var routes = new ProxyGenerationProvider(a.Route, "Tests/1");
-        await using var service = new DownloadService(new() { MaxConcurrentDownloads = 1, BlockSizeBytes = 65536 }, routes);
+        await using var service = TestService(routes, new() { MaxConcurrentDownloads = 1, BlockSizeBytes = 65536 });
         using var first = service.Download(Target, Path.Join(temp.Path, "a.vpk"));
         await a.FirstHead.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(DownloadStatus.Preparing, first.Status);
@@ -163,7 +181,9 @@ public class NetworkTransportTests
         Assert.Equal(Data.Length, first.TotalBytes);
         Assert.Equal(DownloadStatus.PreparingAndPaused, first.Status);
         Assert.Single(a.Requests);
-        Assert.Empty(b.Requests);
+        await queued.WaitAsync().WaitAsync(timeout.Token);
+        Assert.Equal(DownloadStatus.Succeeded, queued.Status);
+        Assert.Equal(DownloadStatus.PreparingAndPaused, first.Status);
         first.Resume();
         await Task.WhenAll(first.WaitAsync(), queued.WaitAsync()).WaitAsync(TimeSpan.FromSeconds(10));
         foreach (var item in new[] { first, queued })
@@ -204,7 +224,8 @@ public class NetworkTransportTests
         var uri = new Uri((tunnel ? "https" : "http") + "://cdn.steamusercontent.com/test");
         using var transport = new DownloaderTransport(new(), samplePolicy: target => target == uri);
         using var temp = new TempDirectory();
-        await using var service = new DownloadService(new(), routes);
+        await using var service = new DownloadService(new(), routes,
+            new DownloaderTransport(new(), transferPolicy: target => target == uri));
         using var item = service.Download(uri.AbsoluteUri, Path.Join(temp.Path, "x.vpk"));
         await item.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(NetworkError.ProxyAuthentication, Assert.IsType<NetworkFailure>(item.Exception).Reason);
@@ -270,7 +291,7 @@ public class NetworkTransportTests
         using var temp = new TempDirectory();
         await using var server = new Server();
         using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
-        var transport = new DownloaderTransport(new(), new HttpMessageInvoker(new HeadTimeout()));
+        var transport = new DownloaderTransport(new(), new HttpMessageInvoker(new HeadTimeout()), transferPolicy: TestFile);
         await using var service = new DownloadService(new(), routes, transport);
         using var item = service.Download(Target, Path.Join(temp.Path, "test.vpk"));
         await item.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -323,7 +344,7 @@ public class NetworkTransportTests
     }
 
     [Fact]
-    public async Task IncompatibleRecordRequiresConfirmationAndExistingVpkIsNeverReplaced()
+    public async Task IncompatibleLocalRecordIsCleanedAndExistingVpkIsNeverReplaced()
     {
         using var temp = new TempDirectory();
         string path = Path.Join(temp.Path, "kept.vpk");
@@ -332,11 +353,11 @@ public class NetworkTransportTests
         File.WriteAllText(path + ".downloading", "old");
         await using var proxy = new Server();
         using var routes = new ProxyGenerationProvider(proxy.Route, "Tests/1");
-        await using var service = new DownloadService(new(), routes);
+        await using var service = TestService(routes);
         using var old = service.Download(Target, path);
         await old.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(NetworkError.Resume, Assert.IsType<NetworkFailure>(old.Exception).Reason);
-        Assert.Equal("old", File.ReadAllText(path + ".downloading"));
+        Assert.IsAssignableFrom<IOException>(old.Exception);
+        Assert.False(File.Exists(path + ".downloading"));
         File.WriteAllText(ResumeRecord.Stage(path), "staged");
         File.WriteAllText(ResumeRecord.Partial(path), "partial");
         service.PrepareRedownload(path);
@@ -351,7 +372,7 @@ public class NetworkTransportTests
 
     private sealed class InterruptibleTransport(CancellationToken interruption) : IVpkTransport
     {
-        private readonly DownloaderTransport _inner = new(new() { BlockSizeBytes = 65536 });
+        private readonly DownloaderTransport _inner = new(new() { BlockSizeBytes = 65536 }, transferPolicy: TestFile);
 
         public Task<long?> ProbeLengthAsync(IProxyLease lease, Uri url, CancellationToken ct)
             => _inner.ProbeLengthAsync(lease, url, ct);
@@ -386,7 +407,7 @@ public class NetworkTransportTests
             FailHead = !duringProbe
         };
         using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
-        await using var service = new DownloadService(new() { BlockSizeBytes = 65536 }, routes);
+        await using var service = TestService(routes, new() { BlockSizeBytes = 65536 });
         using var timeout = new CancellationTokenSource(8000);
         using var item = service.Download(Target, path);
         await server.FirstHead.Task.WaitAsync(timeout.Token);
@@ -422,7 +443,7 @@ public class NetworkTransportTests
         using var temp = new TempDirectory();
         await using var server = new Server { BodyGate = new TaskCompletionSource().Task };
         using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
-        await using var service = new DownloadService(new(), routes);
+        await using var service = TestService(routes);
         using var item = service.Download(Target, Path.Join(temp.Path, "progress.vpk"));
         await server.FirstChunk.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var progress = Assert.IsAssignableFrom<IProgress<TransferProgress>>(item);
@@ -444,6 +465,133 @@ public class NetworkTransportTests
         Assert.True(double.IsNaN(DownloadService.EstimateRemainingSeconds(10, 1, double.PositiveInfinity)));
         Assert.Equal(0, DownloadService.EstimateRemainingSeconds(10, 10, 2));
         Assert.Equal(4.5, DownloadService.EstimateRemainingSeconds(10, 1, 2));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PausedTransferYieldsOnlySlotAndWaitsForItBeforeResuming(bool cancel)
+    {
+        using var temp = new TempDirectory();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var releaseA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var a = new Server { BodyGate = releaseA.Task, AllowFirstChunk = true };
+        await using var b = new Server { BodyGate = releaseB.Task };
+        using var routes = new ProxyGenerationProvider(a.Route, "Tests/1");
+        await using var service = TestService(routes, new() { MaxConcurrentDownloads = 1, BlockSizeBytes = 65536 });
+        using var first = service.Download(Target, Path.Join(temp.Path, "first.vpk"));
+        while (first.DownloadedBytes == 0) await Task.Delay(10, timeout.Token);
+        var control = Assert.IsAssignableFrom<ITransferControl>(first);
+        var notifications = new ConcurrentQueue<bool>();
+        control.PauseChanged += notifications.Enqueue;
+        routes.PublishAfterSave(b.Route, "", "", () => { });
+        using var second = service.Download(Target, Path.Join(temp.Path, "second.vpk"));
+        first.Pause();
+        await b.FirstChunk.Task.WaitAsync(timeout.Token);
+        Assert.Equal(DownloadStatus.Paused, first.Status);
+        Assert.True(Assert.Single(notifications));
+        first.Resume();
+        Assert.Equal(DownloadStatus.Paused, first.Status);
+        if (cancel)
+        {
+            first.Cancel();
+            await first.WaitAsync().WaitAsync(timeout.Token);
+            Assert.Equal(DownloadStatus.Cancelled, first.Status);
+            Assert.True(Assert.Single(notifications));
+            Assert.DoesNotContain(ResumeRecord.TempFiles(first.FilePath), File.Exists);
+        }
+        releaseB.SetResult();
+        await second.WaitAsync().WaitAsync(timeout.Token);
+        Assert.Equal(DownloadStatus.Succeeded, second.Status);
+        Assert.Equal(Data, File.ReadAllBytes(second.FilePath));
+        if (!cancel)
+        {
+            while (notifications.Count < 2) await Task.Delay(10, timeout.Token);
+            Assert.Equal([true, false], notifications.ToArray());
+            releaseA.SetResult();
+            await first.WaitAsync().WaitAsync(timeout.Token);
+            Assert.Equal(DownloadStatus.Succeeded, first.Status);
+            Assert.Equal(Data, File.ReadAllBytes(first.FilePath));
+        }
+    }
+
+    [Theory]
+    [InlineData("http://other.invalid/mod.vpk", 1)]
+    [InlineData("http://127.0.0.1/local", 1)]
+    [InlineData("http://[::ffff:10.0.0.1]/local", 1)]
+    [InlineData("http://user@files.invalid/other", 1)]
+    [InlineData("/redirect-loop", 6)]
+    public async Task HeadTransferAndSampleRejectInvalidRedirectsBeforeSending(string location, int expected)
+    {
+        using var temp = new TempDirectory();
+        await using var server = new Server { HeadRedirect = location, GetRedirect = location };
+        using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
+        using var lease = routes.Acquire();
+        using var transport = new DownloaderTransport(new(), samplePolicy: TestFile, transferPolicy: TestFile);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var error = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            transport.ProbeLengthAsync(lease, new Uri(Target), timeout.Token));
+        Assert.Equal(NetworkError.InvalidContent, error.Reason);
+        Assert.Equal(expected, server.Requests.Count);
+        Assert.All(server.Requests, line => Assert.StartsWith("HEAD http://files.invalid/", line));
+        server.Requests.Clear();
+        server.HeadRedirect = null;
+        await using var service = TestService(routes);
+        using var item = service.Download(Target, Path.Join(temp.Path, "mod.vpk"));
+        await item.WaitAsync().WaitAsync(timeout.Token);
+        Assert.Equal(NetworkError.InvalidContent, Assert.IsType<NetworkFailure>(item.Exception).Reason);
+        Assert.Equal(expected + 1, server.Requests.Count);
+        Assert.All(server.Requests, line => Assert.Contains(" http://files.invalid/", line));
+        server.Requests.Clear();
+        error = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            transport.ReadSampleAsync(lease, new Uri(Target), 65536, timeout.Token));
+        Assert.Equal(NetworkError.InvalidContent, error.Reason);
+        Assert.Equal(expected, server.Requests.Count);
+        Assert.All(server.Requests, line => Assert.StartsWith("GET http://files.invalid/", line));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectsOversizeFromHeadOrRangeProbe(bool failHead)
+    {
+        using var temp = new TempDirectory();
+        await using var server = new Server { FailHead = failHead, DeclaredLength = 16L * 1024 * 1024 * 1024 + 1 };
+        using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
+        await using var service = TestService(routes);
+        using var item = service.Download(Target, Path.Join(temp.Path, "large.vpk"));
+        await item.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(NetworkError.InvalidContent, Assert.IsType<NetworkFailure>(item.Exception).Reason);
+        Assert.Equal(failHead ? 2 : 1, server.Requests.Count);
+        Assert.False(File.Exists(item.FilePath));
+    }
+
+    [Theory]
+    [InlineData("no-manifest")]
+    [InlineData("no-partial")]
+    [InlineData("invalid-manifest")]
+    [InlineData("invalid-tail")]
+    [InlineData("staged")]
+    public async Task InvalidOrMissingLocalResumeStateRestartsCleanly(string scenario)
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Join(temp.Path, "retry.vpk");
+        if (scenario == "staged") File.WriteAllText(ResumeRecord.Stage(path), "old");
+        else
+        {
+            if (scenario != "no-partial") File.WriteAllText(ResumeRecord.Partial(path), "partial");
+            if (scenario == "invalid-manifest") File.WriteAllText(path + ".downloadinfo", "{");
+            else if (scenario != "no-manifest") ResumeRecord.Create(path, new Uri(Target), Data.Length, "\"v1\"").Save(path);
+        }
+        await using var server = new Server();
+        using var routes = new ProxyGenerationProvider(server.Route, "Tests/1");
+        await using var service = TestService(routes);
+        using var item = service.Download(Target, path);
+        await item.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(DownloadStatus.Succeeded, item.Status);
+        Assert.Equal(Data, File.ReadAllBytes(path));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(temp.Path)));
     }
 
     [Theory]

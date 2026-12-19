@@ -19,6 +19,12 @@ internal static class VpkUtils
             {
                 return null;
             }
+            // TotalLength is uint and can wrap when the entry also has preload data.
+            if (addonInfoEntry.Length > 2L * 1024 * 1024 || addonInfoEntry.TotalLength > 2L * 1024 * 1024)
+            {
+                Log.Warning("Skipping oversized addoninfo.txt ({Bytes} bytes) in {VpkPath}", addonInfoEntry.TotalLength, vpkPath);
+                return null;
+            }
             pak.ReadEntry(addonInfoEntry, out data);
             var kv = KVSerializer.Create(KVSerializationFormat.KeyValues1Text);
             using var stream = new MemoryStream(data);
@@ -89,6 +95,11 @@ internal static class VpkUtils
             var imageEntry = pak.FindEntry("addonimage.jpg");
             if (imageEntry != null)
             {
+                if (imageEntry.Length > 32L * 1024 * 1024 || imageEntry.TotalLength > 32L * 1024 * 1024)
+                {
+                    Log.Warning("Skipping oversized addonimage.jpg ({Bytes} bytes)", imageEntry.TotalLength);
+                    return null;
+                }
                 pak.ReadEntry(imageEntry, out image);
             }
         }

@@ -5,7 +5,7 @@ namespace FireAxe.Core.Tests;
 
 public sealed class PreviewTests
 {
-    private static readonly Uri Url = new("https://example.invalid/Cover?x=A");
+    private static readonly Uri Url = new("https://images.steamusercontent.com/Cover?x=A");
 
     [Fact]
     public async Task OriginalSurvivesCleanupIdChangeRemoteFailureAndCancellation()
@@ -47,20 +47,24 @@ public sealed class PreviewTests
         public long Generation = -100;
         public int Calls;
         public int Leases;
+        public Func<int, Uri?>? Redirect;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Interlocked.Increment(ref Calls);
+            int call = Interlocked.Increment(ref Calls);
+            if (Redirect?.Invoke(call) is { } location)
+                return new(System.Net.HttpStatusCode.Redirect) { Headers = { Location = location } };
             return new() { Content = await respond(token) };
         }
 
         public IProxyLease Acquire() => new Lease(this, new(Generation));
 
-        private sealed class Lease : IProxyLease
+        private sealed class Lease : IProxyLease, INoRedirectLease
         {
             private readonly Routes _owner;
             public ProxyGenerationId GenerationId { get; }
             public HttpClient Http { get; }
+            public HttpMessageInvoker NoRedirect { get; }
             public ProxyRoute Route => new(ProxyMode.Direct, null);
 
             public Lease(Routes owner, ProxyGenerationId id)
@@ -68,6 +72,7 @@ public sealed class PreviewTests
                 _owner = owner;
                 GenerationId = id;
                 Http = new(owner, false);
+                NoRedirect = new(owner, false);
                 Interlocked.Increment(ref owner.Leases);
             }
 
@@ -75,6 +80,7 @@ public sealed class PreviewTests
             public void Dispose()
             {
                 Http.Dispose();
+                NoRedirect.Dispose();
                 Interlocked.Decrement(ref _owner.Leases);
             }
         }
@@ -219,11 +225,16 @@ public sealed class PreviewTests
     private sealed class PausedStream : MemoryStream
     {
         internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken token)
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
         {
-            await destination.WriteAsync(new byte[128], token);
+            if (!Started.Task.IsCompleted && Position == 0)
+            {
+                Position = 128;
+                return 128;
+            }
             Started.SetResult();
             await Task.Delay(Timeout.Infinite, token);
+            return 0;
         }
     }
 
@@ -264,5 +275,99 @@ public sealed class PreviewTests
         Assert.NotEqual(key, PreviewFiles.Key(a, 96));
         Assert.Throws<IOException>(() => PreviewFiles.StoreThumbnail(b, _ => throw new IOException()));
         Assert.Empty(Directory.GetFiles(dir.Path, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData("https://other.invalid/cover", 1)]
+    [InlineData("https://127.0.0.1/cover", 1)]
+    [InlineData("https://user@images.steamusercontent.com/cover", 1)]
+    [InlineData("http://images.steamusercontent.com/cover", 1)]
+    [InlineData("/loop", 6)]
+    public async Task RejectsUnsafeRedirectOrSixthHop(string destination, int calls)
+    {
+        using var dir = new TempDirectory();
+        using var routes = new Routes(_ => throw new InvalidOperationException())
+        {
+            Redirect = _ => new Uri(destination, UriKind.RelativeOrAbsolute)
+        };
+        var error = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            PreviewDownload.UseAsync(routes, Url, dir.Path, File.ReadAllTextAsync, default));
+        Assert.Equal(NetworkError.InvalidContent, error.Reason);
+        Assert.Equal(calls, routes.Calls);
+        Assert.Equal(0, routes.Leases);
+        Assert.Empty(Directory.GetFiles(dir.Path));
+    }
+
+    [Fact]
+    public async Task FiveRelativeHopsWorkAndCustomPolicyCannotAllowDowngradeAfterUpgrade()
+    {
+        using var dir = new TempDirectory();
+        using var routes = new Routes(_ => Task.FromResult<HttpContent>(new StringContent("ok")))
+        {
+            Redirect = n => n <= 5 ? new Uri($"/{n}", UriKind.Relative) : null
+        };
+        Assert.Equal("ok", await PreviewDownload.UseAsync(routes, Url, dir.Path, File.ReadAllTextAsync, default));
+        Assert.Equal(6, routes.Calls);
+        routes.Redirect = n => n == 7 ? Url : new Uri("http://other.invalid/");
+        var error = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            PreviewDownload.UseAsync(routes, new Uri("http://first.invalid/"), dir.Path, File.ReadAllTextAsync,
+                default, uriPolicy: _ => true));
+        Assert.Equal(NetworkError.InvalidContent, error.Reason);
+        Assert.Equal(8, routes.Calls);
+        Assert.Empty(Directory.GetFiles(dir.Path));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OversizedHeaderOrStreamCleansPartialAndNeverCallsConsumer(bool header)
+    {
+        using var dir = new TempDirectory();
+        using var routes = new Routes(_ =>
+        {
+            var content = new StreamContent(new MemoryStream(new byte[65537]));
+            content.Headers.ContentLength = header ? 128L * 1024 * 1024 + 1 : 1;
+            return Task.FromResult<HttpContent>(content);
+        });
+        var error = await Assert.ThrowsAsync<NetworkFailure>(() => PreviewDownload.UseAsync<string>(routes,
+            Url, dir.Path, (_, _) => throw new InvalidOperationException(), default,
+            maxBytes: header ? PreviewDownload.MaxBytes : 65536));
+        Assert.Equal(NetworkError.InvalidContent, error.Reason);
+        Assert.Equal(0, routes.Leases);
+        Assert.Empty(Directory.GetFiles(dir.Path));
+    }
+
+    [Fact]
+    public async Task LoopbackRequiresExplicitTestPolicyAndUsesNoRedirectPool()
+    {
+        using var dir = new TempDirectory();
+        await using var server = new NetworkTransportTests.Server { GetRedirect = "http://10.0.0.1/local" };
+        using var routes = new ProxyGenerationProvider(new(ProxyMode.Direct, null), "Tests/1");
+        var invalid = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            PreviewDownload.UseAsync(routes, server.Endpoint, dir.Path, File.ReadAllTextAsync, default));
+        Assert.Equal(NetworkError.InvalidContent, invalid.Reason);
+        Assert.Empty(server.Requests);
+        invalid = await Assert.ThrowsAsync<NetworkFailure>(() =>
+            PreviewDownload.UseAsync(routes, server.Endpoint, dir.Path, File.ReadAllTextAsync,
+                default, uriPolicy: uri => uri == server.Endpoint));
+        Assert.Equal(NetworkError.InvalidContent, invalid.Reason);
+        Assert.Single(server.Requests);
+        Assert.Empty(Directory.GetFiles(dir.Path));
+    }
+
+    [Fact]
+    public void PruneOnlyOrphansPreservesActiveOriginalsAndUnrelatedNames()
+    {
+        using var dir = new TempDirectory();
+        var active = new HashSet<ulong> { 1, ulong.MaxValue };
+        Assert.Equal(0, PreviewFiles.PruneOrphanOriginals(Path.Join(dir.Path, "absent"), active));
+        string[] keep = ["1", "1.source", "0001", "18446744073709551615", "18446744073709551616",
+            "+2", " 2", "2.tmp", "2.source.tmp", "2.png", "2.source.source", "a", ""];
+        string PathFor(string ending) => Path.Join(dir.Path, "workshop_image_" + ending);
+        foreach (string name in keep.Concat(["2", "2.source", "3.source", "4"]))
+            File.WriteAllText(PathFor(name), "original");
+        Assert.Equal(2, PreviewFiles.PruneOrphanOriginals(dir.Path, active));
+        Assert.Equal(keep.Select(PathFor).Order(), Directory.GetFiles(dir.Path).Order());
+        Assert.Equal(0, PreviewFiles.PruneOrphanOriginals(dir.Path, active));
     }
 }

@@ -39,6 +39,11 @@ public interface IProxyLease : IDisposable
     IProxyLease Retain();
 }
 
+internal interface INoRedirectLease
+{
+    HttpMessageInvoker NoRedirect { get; }
+}
+
 public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposable
 {
     private readonly object _gate = new();
@@ -93,8 +98,9 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
     }
 
     internal static HttpMessageInvoker Files(IProxyLease lease) => ((Lease)lease).Active.Files;
+    internal static HttpMessageInvoker NoRedirect(IProxyLease lease) => ((INoRedirectLease)lease).NoRedirect;
 
-    private sealed class Lease(Generation generation) : IProxyLease
+    private sealed class Lease(Generation generation) : IProxyLease, INoRedirectLease
     {
         private readonly object _gate = new();
         private Generation? _owner = generation.AddRef();
@@ -102,6 +108,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
         public ProxyGenerationId GenerationId => Active.Id;
         public ProxyRoute Route => Active.Route;
         public HttpClient Http => Active.Http;
+        public HttpMessageInvoker NoRedirect => Active.NoRedirect;
 
         public IProxyLease Retain()
         {
@@ -127,6 +134,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
         internal ProxyRoute Route { get; }
         internal HttpClient Http { get; }
         internal HttpMessageInvoker Files { get; }
+        internal HttpMessageInvoker NoRedirect { get; }
 
         internal Generation(ProxyRoute route, string userAgent, string user, string password)
         {
@@ -168,6 +176,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
             };
             Http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
             Files = new HttpMessageInvoker(Create(false, file: true));
+            NoRedirect = new HttpMessageInvoker(Create(false));
         }
 
         public Generation AddRef()
@@ -181,6 +190,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
             if (Interlocked.Decrement(ref _references) != 0) return;
             Http.Dispose();
             Files.Dispose();
+            NoRedirect.Dispose();
         }
     }
 
