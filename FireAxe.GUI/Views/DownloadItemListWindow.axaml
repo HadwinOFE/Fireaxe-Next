@@ -9,7 +9,12 @@
         Title="{x:Static r:Texts.DownloadList}"
         Width="700" Height="700"
         WindowStartupLocation="CenterScreen">
-  <Border Classes="ListFrame" Margin="10">
-    <v:DownloadItemListView/>
-  </Border>
+  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_download}" Title="{x:Static r:Texts.DownloadList}"
+                        HelpText="{x:Static r:Texts.ToolHelpDownloadList}"/>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="8"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <v:DownloadItemListView/>
+    </Border>
+  </Grid>
 </Window>

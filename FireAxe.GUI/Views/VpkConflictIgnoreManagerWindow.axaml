@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
-        xmlns:conv="using:FireAxe.ValueConverters"
+        xmlns:v="using:FireAxe.Views"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.VpkConflictIgnoreManagerWindow"
         x:DataType="vm:VpkConflictIgnoreManagerViewModel"
@@ -12,89 +12,200 @@
         Width="850" Height="700"
         MinWidth="680" MinHeight="550"
         WindowStartupLocation="CenterScreen">
-  <TabControl Margin="10">
-    <TabItem Header="{x:Static r:Texts.ConflictIgnoreMods}">
-      <DockPanel Margin="0,10,0,0">
-        <StackPanel DockPanel.Dock="Right" Classes="SidePanel" Width="165" Margin="8,0,0,0">
-          <Button Content="{x:Static r:Texts.ConflictIgnoreAddMods}" Click="AddMods"/>
-          <Button Content="{x:Static r:Texts.ConflictIgnoreRestore}" Command="{Binding Restore}" IsEnabled="{Binding !!Selected.Count}"/>
-          <Button Content="{x:Static r:Texts.ConflictIgnoreRestoreAll}" Click="RestoreAll" IsEnabled="{Binding !!Rows.Length}"/>
-          <Button Content="{x:Static r:Texts.LocateAddon}" Command="{Binding Locate}" IsEnabled="{Binding CanLocate}"/>
-        </StackPanel>
-        <Border Classes="ListFrame">
-          <Panel>
-            <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding Selected}" SelectionMode="Multiple">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
-                  <DockPanel Margin="4">
-                    <TextBlock DockPanel.Dock="Right" Classes="Caption" Text="{Binding Status}"/>
-                    <StackPanel>
-                      <TextBlock FontWeight="SemiBold" Text="{Binding Addon.Name}" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Classes="Caption" Text="{Binding Metadata}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Metadata}"/>
-                    </StackPanel>
-                  </DockPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock Classes="EmptyHint" Text="{x:Static r:Texts.Empty}" IsVisible="{Binding !Rows.Length}"/>
-          </Panel>
-        </Border>
-      </DockPanel>
-    </TabItem>
-    <TabItem Header="{x:Static r:Texts.ConflictIgnoreRules}">
-      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,10,0,0">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ConflictIgnoreSyntax}"/>
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding Submit}" Content="{x:Static r:Texts.ConflictIgnoreAdd}"/>
-            <TextBox Text="{Binding Input}" AcceptsReturn="True" MinHeight="68" MaxHeight="110"/>
-          </DockPanel>
-        </StackPanel>
-        <DockPanel Grid.Row="1">
-          <StackPanel DockPanel.Dock="Right" Classes="SidePanel" Width="165" Margin="8,0,0,0">
-            <Button Command="{Binding RemoveRules}" Content="{x:Static r:Texts.Remove}" IsEnabled="{Binding !!SelectedRules.Count}"/>
-            <Button Click="ClearRules" Content="{x:Static r:Texts.ConflictIgnoreClear}"/>
-            <Button Click="Import" Content="{x:Static r:Texts.ConflictIgnoreImport}"/>
-            <Button Click="Export" Content="{x:Static r:Texts.ConflictIgnoreExport}"/>
-          </StackPanel>
-          <TextBox DockPanel.Dock="Top" PlaceholderText="{x:Static r:Texts.ConflictIgnoreSearch}" Text="{Binding Search}" Margin="0,0,0,6"/>
-          <Border Classes="ListFrame">
-            <ListBox Classes="ListRows" ItemsSource="{Binding Rules}" SelectedItems="{Binding SelectedRules}" SelectionMode="Multiple"/>
+  <Window.Styles>
+    <Style Selector="Border.Card">
+      <Setter Property="CornerRadius" Value="{StaticResource radius_lg}"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8"/>
+    </Style>
+    <Style Selector="StackPanel.SidePanel > Button">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="ListBox.ListRows">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="4,4,10,4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge">
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge > TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-on">
+      <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-on > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_conflict}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
+                        HelpText="{x:Static r:Texts.ToolHelpVpkConflictIgnoreManager}"/>
+    <TabControl Grid.Row="1">
+      <TabItem Header="{x:Static r:Texts.ConflictIgnoreMods}">
+        <Grid ColumnDefinitions="*,170" ColumnSpacing="10" Margin="0,10,0,0">
+          <Border Classes="Card">
+            <Panel>
+              <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding Selected}" SelectionMode="Multiple">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <Button Classes="PreviewLocateButton" Command="{Binding Locate}" Cursor="Hand"
+                              Width="42" Height="42" Padding="3" CornerRadius="10"
+                              ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.LocateAddon}">
+                        <v:AddonIconView DataContext="{Binding Preview}" ImageSize="36" SpecialIconSize="26"/>
+                      </Button>
+                      <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Addon.Name}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Addon.Name}"/>
+                        <TextBlock Classes="Caption" Text="{Binding Metadata}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Metadata}"/>
+                      </StackPanel>
+                      <Border Grid.Column="2" Classes="StatusBadge" Classes.status-on="{Binding Addon.IsEnabledInHierarchy}">
+                        <TextBlock Text="{Binding Status}"/>
+                      </Border>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                          IsVisible="{Binding !Rows.Length}">
+                <PathIcon Data="{StaticResource icon_conflict}" Width="36" Height="36" Opacity="0.45"/>
+                <TextBlock Text="{x:Static r:Texts.ToolEmptyConflictIgnoreMods}" Foreground="{DynamicResource color_text_secondary}"
+                           TextAlignment="Center" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Panel>
           </Border>
-        </DockPanel>
-        <Expander Grid.Row="2" HorizontalAlignment="Stretch" Header="{x:Static r:Texts.ConflictIgnoreLegacy}" IsVisible="{Binding HasLegacy}">
-          <ScrollViewer MaxHeight="170">
-            <ItemsControl ItemsSource="{Binding Legacy}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
-                  <Expander HorizontalAlignment="Stretch">
-                    <Expander.Header>
-                      <WrapPanel ItemSpacing="8">
-                        <TextBlock Text="{Binding Addon.Name}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Addon.ConflictIgnoringFiles.Count}" Classes="Caption" VerticalAlignment="Center"/>
-                        <Button Content="{x:Static r:Texts.RemoveAll}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveLegacy}" CommandParameter="{Binding}"/>
-                        <Button Content="{x:Static r:Texts.ConflictIgnoreConvert}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).Convert}" CommandParameter="{Binding}"/>
-                      </WrapPanel>
-                    </Expander.Header>
-                    <ItemsControl ItemsSource="{Binding Files}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+LegacyRule">
-                          <DockPanel Margin="0,2">
-                            <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Remove}"
-                                    Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveFile}"
-                                    CommandParameter="{Binding}"/>
-                            <SelectableTextBlock Text="{Binding File}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                          </DockPanel>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Expander>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </Expander>
-      </Grid>
-    </TabItem>
-  </TabControl>
+          <Border Grid.Column="1" Classes="Card" Padding="10" VerticalAlignment="Top">
+            <StackPanel Classes="SidePanel" Spacing="8">
+              <Button Classes="PropertyAction" Tag="{StaticResource icon_add}" Content="{x:Static r:Texts.ConflictIgnoreAddMods}"
+                      Click="AddMods"/>
+              <Button Classes="PropertyAction" Tag="{StaticResource icon_sync}" Content="{x:Static r:Texts.ConflictIgnoreRestore}"
+                      Command="{Binding Restore}" IsEnabled="{Binding !!Selected.Count}"/>
+              <Button Classes="PropertyAction" Tag="{StaticResource icon_sync}" Content="{x:Static r:Texts.ConflictIgnoreRestoreAll}"
+                      Click="RestoreAll" IsEnabled="{Binding !!Rows.Length}"/>
+              <Button Classes="PropertyAction" Tag="{StaticResource icon_arrow_right}" Content="{x:Static r:Texts.LocateAddon}"
+                      Command="{Binding Locate}" IsEnabled="{Binding CanLocate}"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem Header="{x:Static r:Texts.ConflictIgnoreRules}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" Margin="0,10,0,0">
+          <Border Classes="Card" Padding="14,10">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ConflictIgnoreSyntax}"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBox Text="{Binding Input}" AcceptsReturn="True" MinHeight="68" MaxHeight="110"/>
+                <Button Grid.Column="1" Classes="PropertyAction" Tag="{StaticResource icon_add}" Command="{Binding Submit}"
+                        Content="{x:Static r:Texts.ConflictIgnoreAdd}" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="*,170" ColumnSpacing="10">
+            <Border Classes="Card">
+              <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                <TextBox Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.ConflictIgnoreSearch}">
+                  <TextBox.InnerLeftContent>
+                    <PathIcon Data="{StaticResource icon_search}" Width="16" Height="16" Margin="8,0,0,0"
+                              Foreground="{DynamicResource color_text_secondary}"/>
+                  </TextBox.InnerLeftContent>
+                </TextBox>
+                <Panel Grid.Row="1">
+                  <ListBox Name="rules" Classes="ListRows" ItemsSource="{Binding Rules}" SelectedItems="{Binding SelectedRules}"
+                           SelectionMode="Multiple">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis"/>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                              IsVisible="{Binding !#rules.ItemCount}">
+                    <PathIcon Data="{StaticResource icon_sliders}" Width="36" Height="36" Opacity="0.45"/>
+                    <TextBlock Text="{x:Static r:Texts.ToolEmptyConflictIgnoreRules}" Foreground="{DynamicResource color_text_secondary}"
+                               TextAlignment="Center" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Panel>
+              </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="Card" Padding="10" VerticalAlignment="Top">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Classes="SidePanel" Spacing="8">
+                  <Button Classes="PropertyAction" Tag="{StaticResource icon_delete}" Content="{x:Static r:Texts.Remove}"
+                          Command="{Binding RemoveRules}" IsEnabled="{Binding !!SelectedRules.Count}"/>
+                  <Button Classes="PropertyAction" Tag="{StaticResource icon_broom}" Content="{x:Static r:Texts.ConflictIgnoreClear}"
+                          Click="ClearRules"/>
+                  <Button Classes="PropertyAction" Tag="{StaticResource icon_file_import}" Content="{x:Static r:Texts.ConflictIgnoreImport}"
+                          Click="Import"/>
+                  <Button Classes="PropertyAction" Tag="{StaticResource icon_file_export}" Content="{x:Static r:Texts.ConflictIgnoreExport}"
+                          Click="Export"/>
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+          </Grid>
+          <Expander Grid.Row="2" HorizontalAlignment="Stretch" Header="{x:Static r:Texts.ConflictIgnoreLegacy}" IsVisible="{Binding HasLegacy}">
+            <ScrollViewer MaxHeight="170">
+              <ItemsControl ItemsSource="{Binding Legacy}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                    <Expander HorizontalAlignment="Stretch">
+                      <Expander.Header>
+                        <WrapPanel ItemSpacing="8">
+                          <TextBlock Text="{Binding Addon.Name}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Addon.ConflictIgnoringFiles.Count}" Classes="Caption" VerticalAlignment="Center"/>
+                          <Button Content="{x:Static r:Texts.RemoveAll}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveLegacy}" CommandParameter="{Binding}"/>
+                          <Button Content="{x:Static r:Texts.ConflictIgnoreConvert}" Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).Convert}" CommandParameter="{Binding}"/>
+                        </WrapPanel>
+                      </Expander.Header>
+                      <ItemsControl ItemsSource="{Binding Files}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+LegacyRule">
+                            <DockPanel Margin="0,2">
+                              <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Remove}"
+                                      Command="{Binding $parent[Window].((vm:VpkConflictIgnoreManagerViewModel)DataContext).RemoveFile}"
+                                      CommandParameter="{Binding}"/>
+                              <SelectableTextBlock Text="{Binding File}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Expander>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Expander>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
 </Window>
