@@ -63,7 +63,7 @@ public static class AddonConflictUtils
         "addoninfo.txt", "addoninfo.jpg", "addonimage.jpg", "addonimage.vtf", 
         "sound/sound.cache", 
         "scripts/vscripts/mapspawn_addon.nut", "scripts/vscripts/response_testbed_addon.nut", "scripts/vscripts/scriptedmode_addon.nut", "scripts/vscripts/director_base_addon.nut"
-    ]);
+    ], StringComparer.OrdinalIgnoreCase);
 
     private static string[]? GetVpkFileList(string vpkPath)
     {
@@ -158,7 +158,7 @@ public static class AddonConflictUtils
                             VpkPath = vpkPath,
                             Entries = [addon],
                             Priority = addon.PriorityInHierarchy,
-                            IgnoredFiles = actualVpkAddon.ConflictIgnoringFiles.ToImmutableHashSet(),
+                            IgnoredFiles = actualVpkAddon.ConflictIgnoringFiles.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase),
                         });
                     }
                 }
@@ -207,8 +207,8 @@ public static class AddonConflictUtils
                     if (!priorityGroups.TryGetValue(priority, out var priorityGroup))
                     {
                         priorityGroup = (
-                            new Dictionary<string, VpkAddon>(StringComparer.Ordinal),
-                            new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal),
+                            new Dictionary<string, VpkAddon>(StringComparer.OrdinalIgnoreCase),
+                            new Dictionary<string, HashSet<VpkAddon>>(StringComparer.OrdinalIgnoreCase),
                             new Dictionary<VpkAddon, HashSet<string>>());
                         priorityGroups[priority] = priorityGroup;
                     }
@@ -251,13 +251,13 @@ public static class AddonConflictUtils
                 {
                     if (!addonToFiles.TryGetValue(targetAddon, out var files))
                     {
-                        files = new HashSet<string>(StringComparer.Ordinal);
+                        files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         addonToFiles[targetAddon] = files;
                     }
                     files.Add(file);
                 }
 
-                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal);
+                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>(StringComparer.OrdinalIgnoreCase);
                 var resultAddonToFiles = new Dictionary<VpkAddon, HashSet<string>>();
 
                 foreach (var (_, conflictAddonsByFile, addonToFiles) in priorityGroups.Values)
@@ -275,7 +275,7 @@ public static class AddonConflictUtils
                     {
                         if (!resultAddonToFiles.TryGetValue(addon, out var resultFiles))
                         {
-                            resultFiles = new HashSet<string>(StringComparer.Ordinal);
+                            resultFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                             resultAddonToFiles[addon] = resultFiles;
                         }
                         resultFiles.UnionWith(files);
@@ -283,7 +283,7 @@ public static class AddonConflictUtils
                 }
 
                 return new VpkAddonConflictResult(
-                    resultFileToAddons.Select(kvp => (kvp.Key, (IEnumerable<VpkAddon>)kvp.Value.ToArray())).ToDictionary(),
+                    resultFileToAddons.ToDictionary(kvp => kvp.Key, kvp => (IEnumerable<VpkAddon>)kvp.Value.ToArray(), StringComparer.OrdinalIgnoreCase),
                     resultAddonToFiles.Select(kvp => (kvp.Key, (IEnumerable<string>)kvp.Value.ToArray())).ToDictionary(),
                     vpkItems.Where(i => resultAddonToFiles.ContainsKey(i.Addon)).ToDictionary(i => i.Addon)
                 );
@@ -424,7 +424,7 @@ public class VpkAddonConflictResult
             return [];
         }
 
-        return GetConflictingFiles(addon1).Intersect(GetConflictingFiles(addon2));
+        return GetConflictingFiles(addon1).Intersect(GetConflictingFiles(addon2), StringComparer.OrdinalIgnoreCase);
     }
 
     public IEnumerable<VpkAddon> GetConflictingAddons(VpkAddon addon, string file)

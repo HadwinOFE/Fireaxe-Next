@@ -44,8 +44,23 @@ internal sealed class PushRecovery
 
     internal static bool HasJournal(string game) => Attributes(JournalPath(game)) != null;
 
-    internal static FileStream Acquire(string game) => new(JournalPath(game) + ".lock",
-        FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+    internal static IDisposable Acquire(string game) => new PushLock(JournalPath(game) + ".lock");
+
+    internal sealed class PushLock(string path) : IDisposable
+    {
+        private FileStream? _stream = new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        public void Dispose()
+        {
+            var stream = Interlocked.Exchange(ref _stream, null);
+            if (stream is null) return;
+            stream.Dispose();
+            // A subsequent owner may have acquired the file already.
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
 
     internal static PushRecovery Start(string game, byte[]? previousList,
         Dictionary<string, string> old, Dictionary<string, string> next)

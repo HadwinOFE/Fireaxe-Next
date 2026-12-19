@@ -323,24 +323,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
                 // Move the linked files.
                 if (Root.IsDirectoryPathSet && Name != NullName && parent.FileSystemPath is { } parentFilePath)
                 {
-                    // Move the content file first.
-                    if (RequireFile)
-                    {
-                        var contentFilePath = FullFilePath;
-                        if (FileSystemUtils.Exists(contentFilePath))
-                        {
-                            var newContentFilePath = Path.Join(parentFilePath, value + FileExtension);
-                            FileSystemUtils.Move(contentFilePath, newContentFilePath);
-                        }
-                    }
-
-                    // Move other linked files.
-                    foreach (var linkedFilePath in EnumerateLinkedFiles())
-                    {
-                        var extension = Path.GetExtension(linkedFilePath);
-                        var newLinkedFilePath = Path.Join(parentFilePath, value + extension);
-                        FileSystemUtils.Move(linkedFilePath, newLinkedFilePath);
-                    }
+                    MoveLinkedFiles(parentFilePath, value);
                 }
 
                 parentInternal.ChangeChildNameUnchecked(_name, value, this);
@@ -852,10 +835,53 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         var corePathNormalized = FileSystemUtils.NormalizePath(Path.Join(parentPath, Name));
         foreach (var path in Directory.EnumerateFileSystemEntries(parentPath))
         {
-            if (FileSystemUtils.NormalizePath(Path.ChangeExtension(path, null)) == corePathNormalized)
+            if (FileSystemUtils.NormalizePath(Path.ChangeExtension(path, null)).Equals(corePathNormalized, FileSystemUtils.PathComparison))
             {
                 yield return path;
             }
+        }
+    }
+
+    private void MoveLinkedFiles(string targetDirectory, string? newName = null)
+    {
+        var linkedFiles = EnumerateLinkedFiles().ToArray();
+        var contentPath = FullFilePath;
+        var normalizedContent = FileSystemUtils.NormalizePath(contentPath);
+        bool IsContent(string path) => FileSystemUtils.NormalizePath(path).Equals(normalizedContent, FileSystemUtils.PathComparison);
+        bool moveContent = (RequireFile || newName is null) && FileSystemUtils.Exists(contentPath);
+        List<(string Source, string Target)> moved = [];
+        try
+        {
+            if (moveContent)
+            {
+                // Preserve the original on-disk casing for rollback on Windows.
+                Move(linkedFiles.FirstOrDefault(IsContent) ?? contentPath, (newName ?? Name) + FileExtension);
+            }
+            foreach (var path in linkedFiles)
+            {
+                if (moveContent && IsContent(path)) continue;
+                Move(path, newName is null ? Path.GetFileName(path) : newName + Path.GetExtension(path));
+            }
+        }
+        catch
+        {
+            for (int i = moved.Count - 1; i >= 0; i--)
+            {
+                var (source, target) = moved[i];
+                try { FileSystemUtils.Move(target, source); }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Failed to roll back move from {Source} to {Target}.", source, target);
+                }
+            }
+            throw;
+        }
+
+        void Move(string source, string fileName)
+        {
+            string target = Path.Join(targetDirectory, fileName);
+            FileSystemUtils.Move(source, target);
+            moved.Add((source, target));
         }
     }
 
@@ -916,21 +942,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
             // Move the linked files.
             if (Root.IsDirectoryPathSet && Name != NullName && targetContainer.FileSystemPath is { } targetContainerFilePath)
             {
-                // Move the content file first.
-                var contentFilePath = FullFilePath;
-                if (FileSystemUtils.Exists(contentFilePath))
-                {
-                    var newContentFilePath = Path.Join(targetContainerFilePath, FileName);
-                    FileSystemUtils.Move(contentFilePath, newContentFilePath);
-                }
-
-                // Move other linked files.
-                foreach (var linkedFilePath in EnumerateLinkedFiles())
-                {
-                    var linkedFileName = Path.GetFileName(linkedFilePath);
-                    var newLinkedFilePath = Path.Join(targetContainerFilePath, linkedFileName);
-                    FileSystemUtils.Move(linkedFilePath, newLinkedFilePath);
-                }
+                MoveLinkedFiles(targetContainerFilePath);
             }
 
             if (targetGroup == null)

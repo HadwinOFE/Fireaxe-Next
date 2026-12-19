@@ -36,24 +36,22 @@ public static class AddonNodeSearchUtils
         {
             if (options.IsFlatten)
             {
-                int i = 0;
-                while (i < searchNodes.Count)
+                var flattened = new List<SearchNode>();
+                for (int i = 0; i < searchNodes.Count; i++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var node = searchNodes[i];
-                    foreach (var childNode in node.Children)
-                    {
-                        searchNodes.Add(childNode);
-                    }
+                    // Append children to preserve the original breadth-first order.
                     if (node.Kind == AddonNodeKindFilter.Group)
                     {
-                        searchNodes.RemoveAt(i);
+                        searchNodes.AddRange(node.Children);
                     }
                     else
                     {
-                        node.Children = [];
-                        i++;
+                        flattened.Add(node);
                     }
                 }
+                searchNodes = flattened;
             }
 
             IStringMatcher? stringMatcher;
@@ -290,7 +288,7 @@ public static class AddonNodeSearchUtils
             try
             {
                 var options = ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
-                _regex = new(pattern, options);
+                _regex = new(pattern, options, TimeSpan.FromMilliseconds(200));
             }
             catch (Exception ex)
             {
@@ -300,7 +298,15 @@ public static class AddonNodeSearchUtils
 
         public bool Match(string str)
         {
-            return _regex?.IsMatch(str) ?? false;
+            try
+            {
+                return _regex?.IsMatch(str) ?? false;
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                Log.Debug("Regular expression search timed out.");
+                return false;
+            }
         }
     }
 

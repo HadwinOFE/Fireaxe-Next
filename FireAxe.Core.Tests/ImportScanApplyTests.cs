@@ -278,6 +278,105 @@ public class ImportScanApplyTests
     }
 
     [Fact]
+    public async Task DiskScansSkipDirectoryLinksIncludingLoopsAndLinkedWorkshop()
+    {
+        using var library = new TempDirectory();
+        using var outside = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        await WriteWorkshopAsync(outside.Path, 123);
+        Directory.CreateDirectory(Path.Join(outside.Path, "empty"));
+        string linked = Path.Join(library.Path, "external.workshop");
+        Directory.CreateSymbolicLink(linked, outside.Path);
+        Directory.CreateSymbolicLink(Path.Join(library.Path, "loop"), library.Path);
+        string local = Path.Join(library.Path, "local.vpk");
+        await WriteFileAsync(local);
+
+        Assert.True(FileSystemUtils.IsReparsePoint(linked));
+        Assert.False(FileSystemUtils.IsReparsePoint(local));
+        Assert.False(FileSystemUtils.IsReparsePoint(Path.Join(library.Path, "missing")));
+        var plan = ImportScanner.Scan(ImportScanner.CreateSnapshot(root, null));
+        Assert.Equal(local, Assert.Single(plan.Items).SourcePath);
+        Assert.Equal(local, Assert.Single(root.EnumerateUserFileSystemEntries()));
+        Assert.DoesNotContain(FileSystemUtils.FindEmptyDirectories(library.Path),
+            path => path.Contains("external.workshop") || path.Contains("loop"));
+        Assert.Empty(FileSystemUtils.FindEmptyDirectories(linked));
+        Assert.Empty(ImportScanner.Scan(new ImportScanSnapshot(linked, null, [])).Items);
+    }
+
+    [Fact]
+    public async Task DiskScansStopAtDepth64WithoutDroppingSiblings()
+    {
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        var depth63 = Path.Join(library.Path, Path.Join(Enumerable.Repeat("d", 63).ToArray()));
+        var depth64 = Path.Join(depth63, "d");
+        var depth65 = Path.Join(depth64, "d");
+        var allowed = Path.Join(depth64, "ok.vpk");
+        var sibling = Path.Join(library.Path, "sibling.vpk");
+        await WriteFileAsync(allowed);
+        await WriteFileAsync(Path.Join(depth65, "too-deep.vpk"));
+        await WriteWorkshopAsync(Path.Join(depth64, "too-deep.workshop"), 31);
+        await WriteFileAsync(sibling);
+        string empty = Directory.CreateDirectory(Path.Join(depth63, "empty")).FullName;
+        string hidden = Directory.CreateDirectory(Path.Join(depth64, "empty")).FullName;
+
+        var plan = ImportScanner.Scan(ImportScanner.CreateSnapshot(root, null));
+        Assert.Equal(2, plan.Items.Count);
+        Assert.Contains(plan.Items, item => item.SourcePath == allowed);
+        Assert.Contains(plan.Items, item => item.SourcePath == sibling);
+        var entries = root.EnumerateUserFileSystemEntries().ToArray();
+        Assert.Contains(allowed, entries);
+        Assert.Contains(sibling, entries);
+        Assert.DoesNotContain(entries, path => path.StartsWith(depth65, StringComparison.Ordinal));
+        Assert.DoesNotContain(hidden, entries);
+        var emptyDirectories = FileSystemUtils.FindEmptyDirectories(library.Path).ToArray();
+        Assert.Contains(empty, emptyDirectories);
+        Assert.DoesNotContain(hidden, emptyDirectories);
+    }
+
+    [Fact]
+    public async Task ScanRecognizesMixedCaseWorkshopAndExcludesInternalDirectories()
+    {
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        using var block = root.BlockAutoCheck();
+        await WriteWorkshopAsync(Path.Join(library.Path, "Mod.WoRkShOp"), 123);
+        await WriteFileAsync(Path.Join(library.Path, ".ADDONROOTDIR", "private.vpk"));
+        await WriteFileAsync(Path.Join(library.Path, "group", ".AddonRootDir", "private.vpk"));
+        await WriteFileAsync(Path.Join(library.Path, ".ADDONROOT"));
+        await WriteFileAsync(Path.Join(library.Path, ".ADDONROOTVERSION"));
+
+        var snapshot = ImportScanner.CreateSnapshot(root, null);
+        var item = Assert.Single(ImportScanner.Scan(snapshot).Items);
+        Assert.Equal(ImportPlanItemKind.Workshop, item.Kind);
+        Assert.Equal(123UL, item.PublishedFileId);
+        Assert.Throws<OperationCanceledException>(() => ImportScanner.Scan(snapshot, new CancellationToken(true)));
+        if (OperatingSystem.IsWindows())
+            Assert.DoesNotContain(root.EnumerateUserFileSystemEntries(),
+                path => Path.GetRelativePath(library.Path, path).Contains(".addonroot", StringComparison.OrdinalIgnoreCase));
+        Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.ApplyImport(ImportScanner.Scan(snapshot)).Items).Addon);
+        Assert.Empty(ImportScanner.Scan(ImportScanner.CreateSnapshot(root, null)).Items);
+    }
+
+    [Fact]
+    public async Task UnreadableDirectoryIsNotMistakenForAnEmptyDirectory()
+    {
+        using var library = new TempDirectory();
+        await using var root = CreateRoot(library.Path);
+        var disappearing = Directory.CreateDirectory(Path.Join(library.Path, "gone"));
+        var visible = Directory.CreateDirectory(Path.Join(library.Path, "visible"));
+        await WriteFileAsync(Path.Join(visible.FullName, "visible.vpk"));
+        using var entries = root.EnumerateUserFileSystemEntries().GetEnumerator();
+        Assert.True(entries.MoveNext());
+        disappearing.Delete();
+        var remaining = new List<string>();
+        while (entries.MoveNext()) remaining.Add(entries.Current);
+        Assert.Contains(Path.Join(visible.FullName, "visible.vpk"), remaining);
+        Assert.Empty(FileSystemUtils.FindEmptyDirectories(disappearing.FullName));
+        Assert.Empty(ImportScanner.Scan(new ImportScanSnapshot(disappearing.FullName, null, [])).Items);
+    }
+
+    [Fact]
     public async Task Scan_CreatesNoGroups_ApplyImportsLocalAndWorkshop()
     {
         using var temp = new TempDirectory();

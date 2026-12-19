@@ -243,7 +243,7 @@ public static class FileSystemUtils
 
     public static string GetFullAndNormalizedPath(string path) => NormalizePath(Path.GetFullPath(path));
 
-    private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>
     /// Writes the text atomically: temp file in the same directory, flush to disk, then replace the target.
@@ -410,27 +410,73 @@ public static class FileSystemUtils
         return !Directory.EnumerateFileSystemEntries(dirPath).Any();
     }
 
+    internal const int MaxScanDepth = 64;
+
+    public static bool IsReparsePoint(string path) => CheckReparsePoint(path) == true;
+
+    private static bool? CheckReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not read attributes of {Path}.", path);
+            return null;
+        }
+    }
+
+    // Keep unreadable directories distinct from empty ones. Materialize one
+    // level so failures during enumeration are isolated to that directory.
+    internal static List<FileSystemInfo>? ReadDirectoryEntries(string path, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (CheckReparsePoint(path) != false) return null;
+        try
+        {
+            var entries = new List<FileSystemInfo>();
+            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                entries.Add(entry);
+            }
+            return entries;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Skipping unreadable directory {Path}.", path);
+            return null;
+        }
+    }
+
+    internal static bool ShouldScanChild(DirectoryInfo child, int parentDepth)
+    {
+        if (parentDepth >= MaxScanDepth)
+        {
+            Log.Warning("Skipping directory beyond scan depth limit: {Path}", child.FullName);
+            return false;
+        }
+        // The entry may have been replaced or removed since enumeration.
+        return CheckReparsePoint(child.FullName) == false;
+    }
+
     public static IEnumerable<string> FindEmptyDirectories(string dirPath)
     {
         ArgumentNullException.ThrowIfNull(dirPath);
 
-        var dirQueue = new Queue<string>();
-        foreach (string subDir in Directory.EnumerateDirectories(dirPath))
+        var dirQueue = new Queue<(string Path, int Depth)>();
+        dirQueue.Enqueue((dirPath, 0));
+        while (dirQueue.TryDequeue(out var current))
         {
-            dirQueue.Enqueue(subDir);
-        }
-
-        while (dirQueue.Count > 0)
-        {
-            string subDir = dirQueue.Dequeue();
-            if (IsDirectoryEmpty(subDir))
+            var entries = ReadDirectoryEntries(current.Path);
+            if (entries is null) continue;
+            if (current.Depth > 0 && entries.Count == 0)
             {
-                yield return subDir;
+                yield return current.Path;
                 continue;
             }
-            foreach (string subDir2 in Directory.EnumerateDirectories(subDir))
+            foreach (var child in entries.OfType<DirectoryInfo>())
             {
-                dirQueue.Enqueue(subDir2);
+                if (ShouldScanChild(child, current.Depth))
+                    dirQueue.Enqueue((Path.Join(current.Path, child.Name), current.Depth + 1));
             }
         }
     }
