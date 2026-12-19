@@ -159,6 +159,7 @@
 
           <!--push success message-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.ShowPushSuccessMessage}"
             u:FormItem.Label="{x:Static r:Texts.ShowPushSuccessMessage}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -166,6 +167,7 @@
 
           <!--ui animation-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.UiAnimation}"
             u:FormItem.Label="{x:Static r:Texts.UiAnimation}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -173,6 +175,7 @@
 
           <!--property panel animation (sub-toggle of interface animation)-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.PropertyPanelAnimation}"
             u:FormItem.Label="{x:Static r:Texts.PropertyPanelAnimation}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -183,6 +186,7 @@
         <!--update-->
         <u:FormGroup Header="{x:Static r:Texts.Update}">
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.CheckPrereleaseUpdates}"
             u:FormItem.Label="{x:Static r:Texts.CheckPrereleaseUpdates}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -208,6 +212,7 @@
         <u:FormGroup Header="{x:Static r:Texts.VpkAddonConflict}">
           <!--ignore Half Life 2 files for VPK addon conficts-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
             u:FormItem.Label="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -223,13 +228,21 @@
         <u:FormGroup Header="{x:Static r:Texts.Workshop}">
           <!--workshop item auto update-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+            AutomationProperties.Name="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+            AutomationProperties.HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
+            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                   HelpTitle="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                   HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--workshop update summary prompt-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
             u:FormItem.Label="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -237,10 +250,17 @@
 
           <!--auto detect workshop item link in clipboard-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+            AutomationProperties.Name="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+            AutomationProperties.HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
+            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                   HelpTitle="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                   HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--optional third-party display metadata source-->
           <ToggleSwitch
@@ -261,6 +281,7 @@
         <u:FormGroup Header="{x:Static r:Texts.Download}">
           <!--auto redownload-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.AutoRedownload}"
             u:FormItem.Label="{x:Static r:Texts.AutoRedownload}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -268,6 +289,7 @@
 
           <!--auto download on check-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.AutoDownloadOnCheck}"
             u:FormItem.Label="{x:Static r:Texts.AutoDownloadOnCheck}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""

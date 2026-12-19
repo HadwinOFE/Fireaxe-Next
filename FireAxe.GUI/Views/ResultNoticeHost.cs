@@ -55,7 +55,11 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         var report = new AddonImportResultViewModel(result);
         var kind = report.HasFailure ? NoticeKind.Warning : result.Items.Count == 0 ? NoticeKind.Info : NoticeKind.Success;
         _results.Enqueue(report.Message, kind, open: result.Items.Count == 0 ? null :
-            () => new AddonImportResultWindow { DataContext = report }.ShowDialog(_owner));
+            async () =>
+            {
+                try { await new AddonImportResultWindow { DataContext = report }.ShowDialog(_owner); }
+                catch (Exception ex) { await CommonMessageBoxes.ReportEventError(_owner, ex); }
+            });
         Present();
     }
 
@@ -94,6 +98,12 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
     }
 
     internal async void ShowDetails(ResultNoticeQueue.Entry entry)
+    {
+        try { await ShowDetailsAsync(entry); }
+        catch (Exception ex) { await CommonMessageBoxes.ReportEventError(_owner, ex); }
+    }
+
+    private async Task ShowDetailsAsync(ResultNoticeQueue.Entry entry)
     {
         if (entry.Closing || !_results.IsShown(entry)) return;
         if (entry.Open is { } open)
@@ -134,8 +144,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         catch (Exception ex)
         {
             batch.Undo();
-            Serilog.Log.Error(ex, "Could not complete addon deletion.");
-            if (_owner.IsVisible) await CommonMessageBoxes.ShowException(_owner, ex, Texts.DeletingAddons);
+            await CommonMessageBoxes.ReportEventError(_owner, ex, Texts.DeletingAddons);
         }
         finally { _owner.Closed -= OnClosed; }
     }

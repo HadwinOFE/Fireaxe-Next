@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:r="using:FireAxe.Resources"
-             x:Class="FireAxe.Views.ResultNoticeCard">
+             x:Class="FireAxe.Views.ResultNoticeCard"
+             AutomationProperties.LiveSetting="Polite">
   <Border Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
           BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
           BoxShadow="{StaticResource boxshadow_regular}">

@@ -9,6 +9,7 @@ using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Linq;
+using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Reactive.Disposables;
 using System.Reactive;
@@ -184,6 +185,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)
     {
+        // ReactiveUI delivers command failures separately on the UI scheduler,
+        // sometimes after the key event has returned.
+        Observable.Merge(viewModel.OpenDirectoryCommand.ThrownExceptions,
+            viewModel.OpenSettingsWindowCommand.ThrownExceptions)
+            .Subscribe(ex => _ = CommonMessageBoxes.ReportEventError(this, ex))
+            .DisposeWith(disposables);
+
         viewModel.WhenAnyValue(x => x.IsPushing)
             .Subscribe(_ => UpdatePushMotion())
             .DisposeWith(disposables);
@@ -270,15 +278,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>
         {
-            if (context.Input is PushRecoveryException recovery)
-            {
-                var message = Texts.ResourceManager.GetString("PushRecoveryPaused", Texts.Culture)!;
-                await CommonMessageBoxes.ShowError(this, message.FormatNoThrow(recovery.Journal), Texts.Warning);
-            }
-            else
-            {
-                await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
-            }
+            await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage,
+                context.Input is PushRecoveryException ? Texts.Warning : null);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowInvalidGamePathInteraction.RegisterHandler(async (context) =>
@@ -370,7 +371,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ConfirmOpenHigherVersionFileInteraction.RegisterHandler(async (context) =>
         {
             var path = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, $"{Texts.ConfirmOpenHigherVersionFileMessage}\n({path})", Texts.Warning);
+            bool confirm = await CommonMessageBoxes.ConfirmDanger(this, $"{Texts.ConfirmOpenHigherVersionFileMessage}\n({path})", Texts.Warning);
             context.SetOutput(confirm);
         })
         .DisposeWith(disposables);
@@ -419,7 +420,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ConfirmDeleteAddonsWithMissingFilesInteraction.RegisterHandler(async context =>
         {
             int count = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, Texts.ConfirmDeleteAddonsWithMissingFilesWithCount.FormatNoThrow(count));
+            bool confirm = await CommonMessageBoxes.ConfirmDanger(this, Texts.ConfirmDeleteAddonsWithMissingFilesWithCount.FormatNoThrow(count));
             context.SetOutput(confirm);
         }).DisposeWith(disposables);
         viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(context =>
@@ -435,6 +436,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)
+    {
+        try { HandleKeyDown(e); }
+        catch (Exception ex) { await CommonMessageBoxes.ReportEventError(this, ex); }
+    }
+
+    private void HandleKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
 
@@ -459,18 +466,18 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 #endif
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
         {
-            if (!vm.IsOpeningDirectory && ((System.Windows.Input.ICommand)vm.OpenDirectoryCommand).CanExecute(null))
+            if (!vm.IsOpeningDirectory && ((ICommand)vm.OpenDirectoryCommand).CanExecute(null))
             {
                 e.Handled = true;
-                await vm.OpenDirectoryCommand.Execute();
+                ((ICommand)vm.OpenDirectoryCommand).Execute(null);
             }
         }
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.OemComma)
         {
-            if (((System.Windows.Input.ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
+            if (((ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
             {
                 e.Handled = true;
-                await vm.OpenSettingsWindowCommand.Execute();
+                ((ICommand)vm.OpenSettingsWindowCommand).Execute(null);
             }
         }
     }

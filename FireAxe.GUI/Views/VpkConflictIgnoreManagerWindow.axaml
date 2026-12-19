@@ -85,7 +85,7 @@
       </TabStrip>
     </Border>
     <Panel Grid.Row="2">
-      <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #ignoredModsTab.IsSelected}">
+      <Panel IsVisible="{Binding #ignoredModsTab.IsSelected}">
         <Grid ColumnDefinitions="*,170" ColumnSpacing="10">
           <Border Classes="Card">
             <Panel>
@@ -132,7 +132,7 @@
           </Border>
         </Grid>
       </Panel>
-      <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #ignoreRulesTab.IsSelected}">
+      <Panel IsVisible="{Binding #ignoreRulesTab.IsSelected}">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
           <Border Classes="Card" Padding="14,10">
             <StackPanel Spacing="8">

@@ -1186,10 +1186,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public async void CheckUpdate(bool silenced)
     {
         if (_disposed) return;
-        if (!silenced) ManualUpdateRequested?.Invoke();
         AppUpdateCheckResult checkResult;
         try
         {
+            if (!silenced) ManualUpdateRequested?.Invoke();
             using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
                 AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled, token), lease.GenerationId);
@@ -1203,6 +1203,18 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             checkResult = new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.Unexpected };
         }
 
+        try { await PresentUpdateAsync(checkResult, silenced); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not present the update check result.");
+            if (silenced || _disposed) return;
+            try { await ShowExceptionInteraction.Handle(ex); }
+            catch (Exception error) { Log.Error(error, "Could not show update check error."); }
+        }
+    }
+
+    private async Task PresentUpdateAsync(AppUpdateCheckResult checkResult, bool silenced)
+    {
         switch (checkResult.Status)
         {
             case AppUpdateCheckStatus.Failed:

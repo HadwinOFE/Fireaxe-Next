@@ -29,7 +29,8 @@ internal static class AddonProblemExplanations
             ? error.Reason == NetworkError.Resume
                 ? ViewModels.ProxyDraft.Explain(error.Reason)
                 : Texts.WorkshopFailure_VpkCdn.FormatNoThrow(ViewModels.ProxyDraft.Explain(error.Reason, error.Status))
-            : Texts.AddonDownloadFailedProblemExplain.FormatNoThrow(problem.Exception?.GetType().Name ?? "null",
+            : Texts.AddonDownloadFailedProblemExplain.FormatNoThrow(problem.Exception == null ? string.Empty
+                : ObjectExplanationManager.Default.Get(problem.Exception, ExceptionExplanationScene.Notice),
                 problem.FilePath, Uri.TryCreate(problem.Url, UriKind.Absolute, out var uri) ? uri.Host : ""));
         manager.Register<AddonDownloadRequiredProblem>((problem, arg) => Texts.AddonDownloadRequiredProblemExplain);
         manager.Register<AddonUpdateAvailableProblem>((problem, arg) => Texts.AddonUpdateAvailableProblemExplain);

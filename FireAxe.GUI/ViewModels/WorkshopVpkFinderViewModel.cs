@@ -78,9 +78,11 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
                     IsGetTitleFailed = true;
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested) { }
+            catch (Exception ex)
             {
-                return;
+                Log.Error(ex, "Could not get Workshop title for {Id}.", PublishedFileId);
+                IsGetTitleFailed = true;
             }
         }
 

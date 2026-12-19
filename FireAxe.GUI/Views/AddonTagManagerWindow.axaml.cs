@@ -48,7 +48,7 @@ public partial class AddonTagManagerWindow : ReactiveWindow<AddonTagManagerViewM
         }).DisposeWith(disposables);
         viewModel.ConfirmDeleteTagCompletelyInteraction.RegisterHandler(async (context) =>
         {
-            context.SetOutput(await CommonMessageBoxes.Confirm(this, Texts.ConfirmDeleteTagCompletely, Texts.ConfirmDelete));
+            context.SetOutput(await CommonMessageBoxes.ConfirmDanger(this, Texts.ConfirmDeleteTagCompletely, Texts.ConfirmDelete));
         }).DisposeWith(disposables);
     }
 }

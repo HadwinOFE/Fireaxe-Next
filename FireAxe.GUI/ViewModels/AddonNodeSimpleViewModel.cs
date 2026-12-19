@@ -30,7 +30,6 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
     private ObservableAsPropertyHelper<bool>? _shouldShowImage = null;
     private ObservableAsPropertyHelper<bool>? _showGroupBadge = null;
 
-    private static readonly SemaphoreSlim s_imageLoadGate = new(4);
     public string? ImageError { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
 
     private object? _currentRefreshId = null;
@@ -404,11 +403,8 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             IsImageLoading = true;
             Image = null;
 
-            bool gateEntered = false;
             try
             {
-                await s_imageLoadGate.WaitAsync(cancellationToken);
-                gateEntered = true;
                 cancellationToken.ThrowIfCancellationRequested();
                 await PreviewPresentation.PublishAsync(
                     PreviewLoader.LoadAsync(_addonRoot, addon, ImageDecodingWidth, cancellationToken),
@@ -423,10 +419,6 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
             }
             finally
             {
-                if (gateEntered)
-                {
-                    s_imageLoadGate.Release();
-                }
                 if (refreshId == CurrentRefreshId)
                 {
                     IsImageLoading = false;

@@ -47,7 +47,7 @@ public partial class FileCleanerWindow : ReactiveWindow<FileCleanerViewModel>
 
         viewModel.ConfirmDeleteAllInteraction.RegisterHandler(async context =>
         {
-            bool confirm = await CommonMessageBoxes.Confirm(this, Texts.ConfirmDeleteAll);
+            bool confirm = await CommonMessageBoxes.ConfirmDanger(this, Texts.ConfirmDeleteAll);
             context.SetOutput(confirm);
         }).DisposeWith(disposables);
     }

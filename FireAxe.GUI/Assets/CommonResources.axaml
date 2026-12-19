@@ -23,7 +23,7 @@
       <!-- Text -->
       <SolidColorBrush x:Key="color_text">#FF1D2129</SolidColorBrush>
       <SolidColorBrush x:Key="color_text_secondary">#FF4E5969</SolidColorBrush>
-      <SolidColorBrush x:Key="color_text_disabled">#FFC9CDD4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_disabled">#FF86909C</SolidColorBrush>
       <SolidColorBrush x:Key="color_text_on_accent">#FFFFFFFF</SolidColorBrush>
 
       <!-- Surfaces -->
@@ -40,9 +40,9 @@
       <SolidColorBrush x:Key="color_border_subtle">#FFE5E6EB</SolidColorBrush>
 
       <!-- Accent (brand) -->
-      <SolidColorBrush x:Key="color_accent">#FF3370FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent">#FF2559D9</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF2F66EA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF1D48B5</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
       <!-- Item hover/pressed: Semi Fill0/Fill1 equivalents with alpha in the
@@ -79,7 +79,7 @@
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="color_text">#FF1D2129</SolidColorBrush>
       <SolidColorBrush x:Key="color_text_secondary">#FF4E5969</SolidColorBrush>
-      <SolidColorBrush x:Key="color_text_disabled">#FFC9CDD4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_text_disabled">#FF86909C</SolidColorBrush>
       <SolidColorBrush x:Key="color_text_on_accent">#FFFFFFFF</SolidColorBrush>
 
       <SolidColorBrush x:Key="color_surface">#FFFFFFFF</SolidColorBrush>
@@ -90,9 +90,9 @@
       <SolidColorBrush x:Key="color_border">#FFE5E6EB</SolidColorBrush>
       <SolidColorBrush x:Key="color_border_subtle">#FFE5E6EB</SolidColorBrush>
 
-      <SolidColorBrush x:Key="color_accent">#FF3370FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_hover">#FF4C82FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_active">#FF2B60E0</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent">#FF2559D9</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF2F66EA</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF1D48B5</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FFE8F0FF</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FFD6E4FF</SolidColorBrush>
       <!-- Item hover/pressed: Semi Fill0/Fill1 equivalents with alpha in the
@@ -139,9 +139,9 @@
       <SolidColorBrush x:Key="color_border">#FF484849</SolidColorBrush>
       <SolidColorBrush x:Key="color_border_subtle">#FF3C3C3D</SolidColorBrush>
 
-      <SolidColorBrush x:Key="color_accent">#FF4C82FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_hover">#FF6699FF</SolidColorBrush>
-      <SolidColorBrush x:Key="color_accent_active">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent">#FF265BD6</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_hover">#FF346CF1</SolidColorBrush>
+      <SolidColorBrush x:Key="color_accent_active">#FF1D48B5</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle">#FF2B3A5E</SolidColorBrush>
       <SolidColorBrush x:Key="color_accent_subtle_hover">#FF34466E</SolidColorBrush>
       <SolidColorBrush x:Key="color_item_hover">#1FFFFFFF</SolidColorBrush>

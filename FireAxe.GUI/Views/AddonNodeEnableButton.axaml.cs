@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Automation;
+using FireAxe.Resources;
 using Avalonia.Controls;
 using Avalonia.Media;
 using FireAxe.ViewModels;
@@ -28,19 +30,14 @@ public partial class AddonNodeEnableButton : ReactiveUserControl<AddonNodeSimple
             this.WhenAnyValue(x => x.ViewModel!.EnableState)
                 .Subscribe(enableState =>
                 {
-                    Geometry? iconData;
-                    if (enableState == AddonNodeEnableState.Enabled)
+                    var (iconData, label) = enableState switch
                     {
-                        iconData = iconEnabled;
-                    }
-                    else if (enableState == AddonNodeEnableState.EnabledSuppressed)
-                    {
-                        iconData = iconEnabledSuppressed;
-                    }
-                    else
-                    {
-                        iconData = iconDisabled;
-                    }
+                        AddonNodeEnableState.Enabled => (iconEnabled, Texts.AddonEnabled),
+                        AddonNodeEnableState.EnabledSuppressed => (iconEnabledSuppressed, Texts.AddonEnabledSuppressed),
+                        _ => (iconDisabled, Texts.AddonDisabled)
+                    };
+                    AutomationProperties.SetName(button, label);
+                    ToolTip.SetTip(button, label);
                     if (iconData != null)
                     {
                         icon.Data = iconData;
