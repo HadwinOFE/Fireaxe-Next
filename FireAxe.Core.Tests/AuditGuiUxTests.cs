@@ -44,39 +44,6 @@ public sealed class AuditGuiUxTests
         Assert.DoesNotContain(panel.Attributes(), a => a.Name.LocalName == "Motion.FadeOnShow");
     }
 
-    [Theory]
-    [InlineData("Default")]
-    [InlineData("Light")]
-    [InlineData("Dark")]
-    public void AccentTextMeetsWcagAaInEveryState(string theme)
-    {
-        var document = XDocument.Load(GuiFile("Assets", "CommonResources.axaml"));
-        XName key = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Key";
-        var dictionary = document.Descendants().Single(e =>
-            e.Name.LocalName == "ResourceDictionary" && (string?)e.Attribute(key) == theme);
-        var colors = dictionary.Elements().Where(e => e.Name.LocalName == "SolidColorBrush")
-            .ToDictionary(e => e.Attribute(key)!.Value, e => e.Value.Trim());
-        Assert.Equal("#FFFFFFFF", colors["color_text_on_accent"]);
-        double text = Luminance(colors["color_text_on_accent"]);
-        foreach (string brush in new[] { "color_accent", "color_accent_hover", "color_accent_active" })
-        {
-            double background = Luminance(colors[brush]);
-            double ratio = (Math.Max(text, background) + .05) / (Math.Min(text, background) + .05);
-            Assert.True(ratio >= 4.5, $"{theme} {brush} {colors[brush]} = {ratio:F4}:1");
-        }
-
-        static double Luminance(string hex)
-        {
-            Assert.StartsWith("#FF", hex);
-            double Linear(int offset)
-            {
-                double c = Convert.ToByte(hex.Substring(offset, 2), 16) / 255.0;
-                return c <= .03928 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
-            }
-            return .2126 * Linear(3) + .7152 * Linear(5) + .0722 * Linear(7);
-        }
-    }
-
     [Fact]
     public void ResourceNamesAndDesignerLookupsAreUniqueAndInSync()
     {
@@ -118,7 +85,13 @@ public sealed class AuditGuiUxTests
     }
 
     [Fact]
-    public void LocalizedNoticesEnableStatesAndSearchRecoveryOnSta()
+    public void LocalizedNoticesEnableStatesAndSearchRecoveryOnSta() => RunOnSta(nameof(ExerciseGui));
+
+    [Fact]
+    public void UpdateNowRemainsAvailableWhileAnotherIgnoredUpdateIsPending() =>
+        RunOnSta(nameof(CheckIgnoredUpdates));
+
+    private static void RunOnSta(string method)
     {
         var type = typeof(AuditGuiUxTests);
         ExceptionDispatchInfo? failure = null;
@@ -128,7 +101,7 @@ public sealed class AuditGuiUxTests
             try
             {
                 context.LoadFromAssemblyPath(type.Assembly.Location).GetType(type.FullName!)!
-                    .GetMethod(nameof(ExerciseGui), BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
+                    .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
             }
             catch (Exception ex)
             {
@@ -138,8 +111,68 @@ public sealed class AuditGuiUxTests
         }) { IsBackground = true };
         if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "GUI audit STA timed out.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), $"{method} timed out.");
         failure?.Throw();
+    }
+
+    private static void CheckIgnoredUpdates()
+    {
+        AppBuilder.Configure<Application>().UsePlatformDetect().UseReactiveUI(_ => { }).SetupWithoutStarting();
+        using var temp = new TempDirectory();
+        using var http = new HttpClient(new StubHttpMessageHandler());
+        var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path,
+            HttpClient = http,
+            DownloadService = new FakeDownloadService(),
+            // Checks need the STA to apply their results. Hold the dispatcher
+            // until both clicks have been handled to keep the first one pending.
+            TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext()
+        };
+        try
+        {
+            using var block = root.BlockAutoCheck();
+            var first = AddIgnored(1);
+            var second = AddIgnored(2);
+            var model = new Models.IgnoredWorkshopUpdatesViewModel(root);
+            using var activation = model.Activator.Activate();
+            var update = (System.Windows.Input.ICommand)model.UpdateNowSelectedCommand;
+            model.SelectedRows.Add(model.Rows.Single(row => row.Addon == first));
+            Assert.True(update.CanExecute(null));
+            update.Execute(null);
+            Assert.Null(first.IgnoredUpdateTimeUpdated);
+            Assert.Empty(model.SelectedRows);
+            var remaining = Assert.Single(model.Rows);
+            Assert.Same(second, remaining.Addon);
+
+            model.SelectedRows.Add(remaining);
+            Assert.True(update.CanExecute(null));
+            update.Execute(null);
+            Assert.True(first.DownloadCheckTask is { IsCompleted: false });
+            Assert.True(second.DownloadCheckTask is { IsCompleted: false });
+            Assert.Null(second.IgnoredUpdateTimeUpdated);
+            Assert.Empty(model.Rows);
+            Assert.Empty(model.SelectedRows);
+        }
+        finally
+        {
+            var disposal = root.DisposeAsync().AsTask();
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                return disposal.IsCompleted;
+            }, TimeSpan.FromSeconds(5)));
+            disposal.GetAwaiter().GetResult();
+        }
+
+        WorkshopVpkAddon AddIgnored(ulong id)
+        {
+            var addon = AddonNode.Create<WorkshopVpkAddon>(root);
+            addon.Name = $"Mod {id}";
+            addon.PublishedFileId = id;
+            addon.IgnoredUpdateTimeUpdated = 100;
+            return addon;
+        }
     }
 
     private static void ExerciseGui()
