@@ -1,225 +1,198 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:datatemplates="using:FireAxe.DataTemplates"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:r="using:FireAxe.Resources"
         xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
-        xmlns:r="using:FireAxe.Resources"
         xmlns:conv="using:FireAxe.ValueConverters"
-        xmlns:u="https://irihi.tech/ursa"
-        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.FileCleanerWindow"
         x:DataType="vm:FileCleanerViewModel"
-        Title="{x:Static r:Texts.FileCleaner}"
-        Width="700" Height="700"
-        WindowStartupLocation="CenterScreen">
+        Title="{x:Static r:Texts.FileCleaner}" Width="700" Height="700"
+        MinWidth="640" MinHeight="500" WindowStartupLocation="CenterScreen">
   <Design.DataContext>
     <vm:FileCleanerViewModelDesign/>
   </Design.DataContext>
-  <DockPanel Margin="10">
-    <StackPanel
-      DockPanel.Dock="Bottom"
-      Orientation="Vertical">
-      <DockPanel
-        Margin="0, 5, 0, 5"
-        LastChildFill="False">
-        <StackPanel
-          DockPanel.Dock="Left"
-          Orientation="Horizontal">
-          <TextBlock
-           Text="{x:Static r:Texts.TotalFileSizeColon}"
-           VerticalAlignment="Center"/>
-          <Control Width="5"/>
-          <TextBlock
-            Text="{Binding TotalFileSize, Converter={StaticResource converter_readable_bytes}, FallbackValue=0}"
-            VerticalAlignment="Center"/>
+  <Window.Styles>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+    </Style>
+    <Style Selector="v|AddonNodeEnableButton">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.Compact">
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_broom}" Title="{x:Static r:Texts.FileCleaner}"
+                        HelpText="{x:Static r:Texts.ToolHelpFileCleaner}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Border Background="{DynamicResource color_surface_3}" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="{x:Static r:Texts.TotalFileSizeColon}" Foreground="{DynamicResource color_text_secondary}"/>
+              <TextBlock Text="{Binding TotalFileSize, Converter={StaticResource converter_readable_bytes}, FallbackValue=0}"
+                         FontWeight="SemiBold"/>
+            </StackPanel>
+          </Border>
+          <Button Command="{Binding RetainAllCommand}" Classes="Compact"
+                  AutomationProperties.Name="{x:Static r:Texts.RetainAll}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_checkmark}"/>
+              <TextBlock Text="{x:Static r:Texts.RetainAll}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding DeleteAllCommand}" Classes="Compact"
+                  AutomationProperties.Name="{x:Static r:Texts.DeleteAll}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_delete}"/>
+              <TextBlock Text="{x:Static r:Texts.DeleteAll}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
-
-        <StackPanel
-          DockPanel.Dock="Right"
-          Orientation="Horizontal">
-          <Button
-            Command="{Binding RetainAllCommand}"
-            Content="{x:Static r:Texts.RetainAll}"/>
-          <Control Width="10"/>
-          <Button
-            Command="{Binding DeleteAllCommand}"
-            Content="{x:Static r:Texts.DeleteAll}"/>
-        </StackPanel>
-      </DockPanel>
-
-      <!--options-->
-      <u:Form LabelPosition="Left" LabelWidth="160" Margin="0, 5, 0, 5">
-        <u:FormGroup>
-          <!--global search-->
-          <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.GlobalSearch}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding IsGlobalSearch}"/>
-
-          <!--sources-->
-          <u:FormItem
-            u:FormItem.Label="{x:Static r:Texts.SearchSources}"
-            IsVisible="{Binding !IsGlobalSearch}">
-            <Button
-              Name="addSourceButton"
-              HorizontalAlignment="Left"
-              Content="{x:Static r:Texts.Add}"/>
-          </u:FormItem>
-        </u:FormGroup>
-      </u:Form>
-
-      <!--sources list (visibility follows the former sources panel)-->
-      <Border
-        IsVisible="{Binding !IsGlobalSearch}"
-        Margin="0, 5, 0, 5"
-        Classes="ListFrame"
-        MinHeight="75" MaxHeight="150">
-        <Panel>
-          <ScrollViewer>
-            <ItemsControl
-              ItemsSource="{Binding SourceAddonViewModels}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border
-                  BorderBrush="{DynamicResource color_border}"
-                  BorderThickness="1"
-                  CornerRadius="8"
-                  Padding="3"
-                  Margin="5">
-                  <StackPanel
-                    Orientation="Horizontal"
-                    Margin="5">
-                    <StackPanel.Styles>
-                      <Style Selector="v|AddonNodeEnableButton">
-                        <Setter Property="IsVisible" Value="False"/>
-                      </Style>
-                    </StackPanel.Styles>
-
-                    <v:AddonRefView/>
-                    <Button
-                      Command="{Binding Remove}"
-                      Background="{DynamicResource color_item_transparent}">
-                      <PathIcon Data="{StaticResource icon_dismiss}"/>
-                    </Button>
-                  </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal"/>
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-          </ScrollViewer>
-          <TextBlock
-            Classes="EmptyHint"
-            IsVisible="{Binding SourceAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
-        </Panel>
-      </Border>
-
-      <!--finding commands-->
-      <WrapPanel
-        Orientation="Horizontal"
-        HorizontalAlignment="Left"
-        VerticalAlignment="Center"
-        Margin="0, 5, 0, 5">
-        <WrapPanel.Styles>
-          <Style Selector="Button">
-            <Setter Property="Margin" Value="0, 5, 5, 5"/>
-          </Style>
-        </WrapPanel.Styles>
-        <Button
-          Content="{x:Static r:Texts.FindAllCleanable}"
-          Command="{Binding FindAllCleanableCommand}"/>
-        <Button
-          Content="{x:Static r:Texts.FindRedundantVpkFiles}"
-          Command="{Binding FindRedundantVpkFilesCommand}"/>
-        <Button
-          Content="{x:Static r:Texts.FindDownloadTempFiles}"
-          Command="{Binding FindDownloadTempFilesCommand}"/>
-        <Button
-          Content="{x:Static r:Texts.FindEmptyDirectories}"
-          Command="{Binding FindEmptyDirectoriesCommand}"/>
-      </WrapPanel>
-    </StackPanel>
-
-    <!--staged items-->
-    <Border
-      Classes="ListFrame"
-      Margin="0, 0, 0, 5">
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="12"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <ToggleSwitch IsChecked="{Binding IsGlobalSearch}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        OnContent="{x:Static r:Texts.GlobalSearch}" OffContent="{x:Static r:Texts.GlobalSearch}"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsGlobalSearch}">
+            <TextBlock Text="{x:Static r:Texts.SearchSources}" VerticalAlignment="Center"/>
+            <Button Name="addSourceButton"
+                    AutomationProperties.Name="{x:Static r:Texts.Add}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="16" Height="16" Data="{StaticResource icon_add}"/>
+                <TextBlock Text="{x:Static r:Texts.Add}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+        <Border CornerRadius="{StaticResource radius_md}" Background="{DynamicResource color_surface}"
+                BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="5" IsVisible="{Binding !IsGlobalSearch}">
+          <Panel MinHeight="44" MaxHeight="108">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding SourceAddonViewModels}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border CornerRadius="{StaticResource radius_md}" Background="{DynamicResource color_surface_2}">
+                      <Grid ColumnDefinitions="*,Auto" MaxWidth="268">
+                        <v:AddonRefView/>
+                        <Button Grid.Column="1" Classes="Compact Ghost" Command="{Binding Remove}" VerticalAlignment="Center"
+                                ToolTip.Tip="{x:Static r:Texts.Remove}" AutomationProperties.Name="{x:Static r:Texts.Remove}">
+                          <PathIcon Width="16" Height="16" Data="{StaticResource icon_dismiss}"/>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Text="{x:Static r:Texts.Empty}" Foreground="{DynamicResource color_text_secondary}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                       IsVisible="{Binding SourceAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+          </Panel>
+        </Border>
+        <WrapPanel ItemWidth="264" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center">
+          <WrapPanel.Styles>
+            <Style Selector="Button">
+              <Setter Property="HorizontalAlignment" Value="Stretch"/>
+              <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            </Style>
+          </WrapPanel.Styles>
+          <Button Command="{Binding FindAllCleanableCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FindAllCleanable}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_search}"/>
+              <TextBlock Text="{x:Static r:Texts.FindAllCleanable}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding FindRedundantVpkFilesCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FindRedundantVpkFiles}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_broom}"/>
+              <TextBlock Text="{x:Static r:Texts.FindRedundantVpkFiles}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding FindDownloadTempFilesCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FindDownloadTempFiles}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_download}"/>
+              <TextBlock Text="{x:Static r:Texts.FindDownloadTempFiles}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding FindEmptyDirectoriesCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FindEmptyDirectories}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_folder}"/>
+              <TextBlock Text="{x:Static r:Texts.FindEmptyDirectories}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="4"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
       <Panel>
-      <ScrollViewer>
-        <ItemsControl
-          ItemsSource="{Binding StagedItems}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border
-                BorderBrush="{DynamicResource color_border}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Margin="5"
-                Padding="2.5">
-                <DockPanel>
-                  <StackPanel
-                    DockPanel.Dock="Right"
-                    Orientation="Horizontal">
-                    <v:BusyIndicator
-                      Text="{x:Static r:Texts.Deleting}"
-                      v:Motion.FadeOnShow="True"
-                      IsVisible="{Binding IsDeleting}"
-                      VerticalAlignment="Center"/>
-                    <TextBlock
-                      Text="{x:Static r:Texts.DeletionFailed}"
-                      IsVisible="{Binding DeletionException, Converter={x:Static ObjectConverters.IsNotNull}}"
-                      Foreground="{DynamicResource color_warning}"
-                      VerticalAlignment="Center"/>
-                    <Control Width="5"/>
-                    <TextBlock
-                      Text="{Binding FileSize, Converter={StaticResource converter_readable_bytes}}"
-                      Foreground="{DynamicResource color_text_secondary}"
-                      VerticalAlignment="Center"/>
-                    <Control Width="5"/>
-                    <Button
-                      Command="{Binding ShowInFileExplorerCommand}"
-                      Background="{DynamicResource color_item_transparent}"
-                      ToolTip.Tip="{x:Static r:Texts.ShowInFileExplorer}">
-                      <PathIcon Data="{StaticResource icon_folder}"/>
-                    </Button>
-                    <Control Width="5"/>
-                    <Button
-                      Command="{Binding RetainCommand}"
-                      Content="{x:Static r:Texts.Retain}"/>
-                    <Control Width="5"/>
-                    <Button
-                      Command="{Binding DeleteCommand}"
-                      Content="{x:Static r:Texts.Delete}"/>
-                  </StackPanel>
-
-                  <SelectableTextBlock
-                    Text="{Binding RelativePath}"
-                    TextWrapping="Wrap"
-                    VerticalAlignment="Center"/>
-                </DockPanel>
-              </Border>
+        <ListBox Name="rows" Classes="ListRows" ItemsSource="{Binding StagedItems}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FileCleanerViewModel+StagedItem">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="34">
+                <SelectableTextBlock Text="{Binding RelativePath}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource color_surface_3}" CornerRadius="10" Padding="8,3"
+                          HorizontalAlignment="Right" IsVisible="{Binding FileSize, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding FileSize, Converter={StaticResource converter_readable_bytes}}"
+                               Foreground="{DynamicResource color_text_secondary}" FontSize="{StaticResource font_caption}"/>
+                  </Border>
+                  <v:BusyIndicator Text="{x:Static r:Texts.Deleting}" IsVisible="{Binding IsDeleting}" v:Motion.FadeOnShow="True"/>
+                  <Border IsVisible="{Binding DeletionException, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Background="{DynamicResource color_warning_subtle}" CornerRadius="10" Padding="8,3">
+                    <TextBlock Text="{x:Static r:Texts.DeletionFailed}" Foreground="{DynamicResource color_warning}"
+                               FontSize="{StaticResource font_caption}"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="Compact Ghost" Command="{Binding ShowInFileExplorerCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.ShowInFileExplorer}" AutomationProperties.Name="{x:Static r:Texts.ShowInFileExplorer}">
+                    <PathIcon Width="16" Height="16" Data="{StaticResource icon_folder}"/>
+                  </Button>
+                  <Button Command="{Binding RetainCommand}" Classes="Compact"
+                          AutomationProperties.Name="{x:Static r:Texts.Retain}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Width="16" Height="16" Data="{StaticResource icon_checkmark}"/>
+                      <TextBlock Text="{x:Static r:Texts.Retain}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Command="{Binding DeleteCommand}" Classes="Compact"
+                          AutomationProperties.Name="{x:Static r:Texts.Delete}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Width="16" Height="16" Data="{StaticResource icon_delete}"/>
+                      <TextBlock Text="{x:Static r:Texts.Delete}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Vertical"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-        </ItemsControl>
-      </ScrollViewer>
-      <TextBlock
-        Classes="EmptyHint"
-        IsVisible="{Binding StagedItems.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding #rows.ItemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}}">
+          <PathIcon Width="36" Height="36" Data="{StaticResource icon_broom}" Opacity="0.45"/>
+          <TextBlock Text="{x:Static r:Texts.ToolEmptyFileCleaner}" Foreground="{DynamicResource color_text_secondary}"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
       </Panel>
     </Border>
-  </DockPanel>
+  </Grid>
 </Window>
