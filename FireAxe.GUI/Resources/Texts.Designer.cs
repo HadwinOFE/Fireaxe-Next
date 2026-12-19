@@ -4790,5 +4790,28 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("DependencySearch", resourceCulture);
             }
         }
+
+        public static string ToolHelpProblemList => ResourceManager.GetString("ToolHelpProblemList", resourceCulture);
+        public static string ToolHelpTagManager => ResourceManager.GetString("ToolHelpTagManager", resourceCulture);
+        public static string ToolHelpDownloadList => ResourceManager.GetString("ToolHelpDownloadList", resourceCulture);
+        public static string ToolHelpIgnoredWorkshopUpdates => ResourceManager.GetString("ToolHelpIgnoredWorkshopUpdates", resourceCulture);
+        public static string ToolHelpVpkConflictIgnoreManager => ResourceManager.GetString("ToolHelpVpkConflictIgnoreManager", resourceCulture);
+        public static string ToolHelpVpkConflictList => ResourceManager.GetString("ToolHelpVpkConflictList", resourceCulture);
+        public static string ToolHelpDependencyTree => ResourceManager.GetString("ToolHelpDependencyTree", resourceCulture);
+        public static string ToolHelpWorkshopVpkFinder => ResourceManager.GetString("ToolHelpWorkshopVpkFinder", resourceCulture);
+        public static string ToolHelpFileCleaner => ResourceManager.GetString("ToolHelpFileCleaner", resourceCulture);
+        public static string ToolHelpAddonNameAutoSetter => ResourceManager.GetString("ToolHelpAddonNameAutoSetter", resourceCulture);
+        public static string ToolHelpFileNameFixer => ResourceManager.GetString("ToolHelpFileNameFixer", resourceCulture);
+        public static string ToolEmptyProblemList => ResourceManager.GetString("ToolEmptyProblemList", resourceCulture);
+        public static string ToolEmptyTagManager => ResourceManager.GetString("ToolEmptyTagManager", resourceCulture);
+        public static string ToolEmptyDownloadList => ResourceManager.GetString("ToolEmptyDownloadList", resourceCulture);
+        public static string ToolEmptyVpkConflictList => ResourceManager.GetString("ToolEmptyVpkConflictList", resourceCulture);
+        public static string ToolEmptyConflictIgnoreMods => ResourceManager.GetString("ToolEmptyConflictIgnoreMods", resourceCulture);
+        public static string ToolEmptyConflictIgnoreRules => ResourceManager.GetString("ToolEmptyConflictIgnoreRules", resourceCulture);
+        public static string ToolEmptyWorkshopVpkFinder => ResourceManager.GetString("ToolEmptyWorkshopVpkFinder", resourceCulture);
+        public static string ToolEmptyFileCleaner => ResourceManager.GetString("ToolEmptyFileCleaner", resourceCulture);
+        public static string ToolEmptyAddonNameAutoSetter => ResourceManager.GetString("ToolEmptyAddonNameAutoSetter", resourceCulture);
+        public static string ToolEmptyFileNameFixer => ResourceManager.GetString("ToolEmptyFileNameFixer", resourceCulture);
+        public static string ToolLocateThumbnailHint => ResourceManager.GetString("ToolLocateThumbnailHint", resourceCulture);
     }
 }

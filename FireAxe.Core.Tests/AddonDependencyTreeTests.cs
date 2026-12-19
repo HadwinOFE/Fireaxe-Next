@@ -1,5 +1,6 @@
 extern alias Gui;
 
+using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -7,6 +8,8 @@ using System.Runtime.Loader;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using ReactiveUI;
 using JumpMessage = Gui::FireAxe.AddonNodeJumpMessage;
 using Row = Gui::FireAxe.ViewModels.AddonDependencyTreeViewModel.Row;
@@ -15,6 +18,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI.Avalonia;
 using Xunit;
+using Xunit.Abstractions;
 using Texts = Gui::FireAxe.Resources.Texts;
 using GuiViews = Gui::FireAxe.Views;
 using Models = Gui::FireAxe.ViewModels;
@@ -22,7 +26,7 @@ using Graph = FireAxe.AddonDependencyGraph;
 
 namespace FireAxe.Core.Tests;
 
-public sealed class AddonDependencyTreeTests
+public sealed class AddonDependencyTreeTests(ITestOutputHelper output)
 {
     private sealed class Settings : IAddonRootParentSettings
     {
@@ -205,6 +209,82 @@ public sealed class AddonDependencyTreeTests
         Assert.False(loaded.IsAutoEnableDependenciesOnCheck);
     }
 
+    [Fact]
+    public void ToolResourcesAreCompleteInBothLanguages()
+    {
+        string[] required =
+        [
+            nameof(Texts.ToolHelpProblemList), nameof(Texts.ToolHelpTagManager),
+            nameof(Texts.ToolHelpDownloadList), nameof(Texts.ToolHelpIgnoredWorkshopUpdates),
+            nameof(Texts.ToolHelpVpkConflictIgnoreManager), nameof(Texts.ToolHelpVpkConflictList),
+            nameof(Texts.ToolHelpDependencyTree), nameof(Texts.ToolHelpWorkshopVpkFinder),
+            nameof(Texts.ToolHelpFileCleaner), nameof(Texts.ToolHelpAddonNameAutoSetter),
+            nameof(Texts.ToolHelpFileNameFixer), nameof(Texts.ToolEmptyProblemList),
+            nameof(Texts.ToolEmptyTagManager), nameof(Texts.ToolEmptyDownloadList),
+            nameof(Texts.ToolEmptyVpkConflictList), nameof(Texts.ToolEmptyConflictIgnoreMods),
+            nameof(Texts.ToolEmptyConflictIgnoreRules), nameof(Texts.ToolEmptyWorkshopVpkFinder),
+            nameof(Texts.ToolEmptyFileCleaner), nameof(Texts.ToolEmptyAddonNameAutoSetter),
+            nameof(Texts.ToolEmptyFileNameFixer), nameof(Texts.ToolLocateThumbnailHint),
+        ];
+        var properties = typeof(Texts).GetProperties(BindingFlags.Static | BindingFlags.Public)
+            .Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).Order().ToArray();
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("zh-Hans") })
+        {
+            // Disable fallback so an absent translation cannot be masked by English.
+            var set = Texts.ResourceManager.GetResourceSet(culture, true, false)!;
+            Assert.Equal(properties, set.Cast<DictionaryEntry>().Select(entry => (string)entry.Key).Order());
+            foreach (var key in required)
+                Assert.False(string.IsNullOrWhiteSpace(set.GetString(key)), $"{culture.Name} {key}");
+            Assert.Equal(culture == CultureInfo.InvariantCulture ? "Click thumbnail to locate mod" : "点击预览图定位此模组",
+                set.GetString(nameof(Texts.ToolLocateThumbnailHint)));
+        }
+    }
+
+    [Fact]
+    public async Task FiltersPreserveOnlyMatchingLinksAndRefreshStatesInPlace()
+    {
+        await using var root = Root();
+        using var block = root.BlockAutoCheck();
+        var a = Mod(root, "A", true);
+        var b = Mod(root, "B");
+        var c = Mod(root, "Search target");
+        a.AddDependentAddon(b.Id);
+        b.AddDependentAddon(c.Id);
+        b.AddDependentAddon(Guid.NewGuid());
+        var tree = new Models.AddonDependencyTreeViewModel(root) { Filter = 2 };
+        var rows = tree.VisibleRows;
+        var missing = Assert.Single(rows);
+        Assert.True(missing.IsMissing);
+        tree.Expand(missing);
+        tree.Expand(rows[1]);
+        Assert.Equal([null, b, a], rows.Select(row => row.Addon));
+        var user = rows[1];
+        user.Toggle();
+        Assert.Same(rows, tree.VisibleRows);
+        Assert.Same(user, rows[1]);
+        Assert.True(user.IsEnabledState);
+        tree.ToggleExpand(missing);
+        Assert.Same(missing, Assert.Single(rows));
+
+        tree.Direction = 1;
+        Assert.Equal(1, tree.VisibleRows.Single(row => row.Addon == b).ChildCount);
+        tree.Filter = 0;
+        tree.Search = c.Name;
+        Assert.Equal(1, tree.VisibleRows.Single(row => row.Addon == b).ChildCount);
+        tree.ClearSearch();
+        tree.Filter = 1;
+        rows = tree.VisibleRows;
+        var first = rows.Single(row => row.Addon == a);
+        tree.Expand(first);
+        var second = rows.Single(row => row.Parent == first);
+        second.Toggle();
+        Assert.Same(rows, tree.VisibleRows);
+        Assert.Same(second, rows[rows.IndexOf(first) + 1]);
+        Assert.True(second.IsDisabledState);
+        first.Toggle();
+        Assert.Empty(tree.VisibleRows);
+    }
+
     private sealed class ViewContext(string location) : AssemblyLoadContext("DependencyViews", isCollectible: true)
     {
         private readonly AssemblyDependencyResolver _resolver = new(location);
@@ -219,12 +299,13 @@ public sealed class AddonDependencyTreeTests
         var assembly = typeof(AddonDependencyTreeTests).Assembly;
         var context = new ViewContext(assembly.Location);
         ExceptionDispatchInfo? failure = null;
+        int realized = 0;
         var thread = new Thread(() =>
         {
             try
             {
-                context.LoadFromAssemblyPath(assembly.Location).GetType(typeof(AddonDependencyTreeTests).FullName!)!
-                    .GetMethod(nameof(Render), BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+                realized = (int)context.LoadFromAssemblyPath(assembly.Location).GetType(typeof(AddonDependencyTreeTests).FullName!)!
+                    .GetMethod(nameof(Render), BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null)!;
             }
             catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex.InnerException ?? ex); }
         });
@@ -233,9 +314,10 @@ public sealed class AddonDependencyTreeTests
         Assert.True(thread.Join(TimeSpan.FromSeconds(25)));
         context.Unload();
         failure?.Throw();
+        output.WriteLine($"500 roots at 940 × 660: {realized} realized ListBoxItem containers.");
     }
 
-    private static void Render()
+    private static int Render()
     {
         AppBuilder.Configure<Application>().UsePlatformDetect().UseReactiveUI(_ => { }).SetupWithoutStarting();
         var gui = typeof(Models.AddonDependencyTreeViewModel).Assembly;
@@ -302,18 +384,18 @@ public sealed class AddonDependencyTreeTests
         window.Show();
         Layout(window);
         tree.Filter = 1;
-        Assert.Equal(2, tree.Rows.Count);
+        Assert.Equal(2, tree.VisibleRows.Count);
         tree.Filter = 2;
-        Assert.Empty(tree.Rows);
+        Assert.Empty(tree.VisibleRows);
         c.AddDependentAddon(a.Id);
         c.AddDependentAddon(Guid.NewGuid());
         tree.Refresh();
-        Assert.Equal(4, tree.Rows.Count);
+        Assert.Equal(4, tree.VisibleRows.Count);
         Assert.True(tree.CanClean);
         tree.Direction = 1;
-        Assert.Equal(3, tree.Rows.Count);
+        Assert.Equal(3, tree.VisibleRows.Count);
         tree.Search = "no such mod";
-        Assert.Empty(tree.Rows);
+        Assert.Empty(tree.VisibleRows);
         Graph.CleanupDanglingDependencies(root);
         c.RemoveDependentAddon(a.Id);
         tree.Focus(b);
@@ -324,9 +406,11 @@ public sealed class AddonDependencyTreeTests
             tree.Search = direction == 0 ? "Alpha" : "Gamma";
             Layout(window);
             window.UpdateLayout();
-            var child = Assert.Single(Assert.Single(tree.Rows).Children);
+            Assert.Equal(2, tree.VisibleRows.Count);
+            var child = tree.VisibleRows[1];
+            Assert.Same(tree.VisibleRows[0], child.Parent);
             Assert.Same(direction == 0 ? a : c, child.Addon);
-            var items = window.GetVisualDescendants().OfType<TreeViewItem>().ToArray();
+            var items = window.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
             Assert.Contains(items, i => i.DataContext == child);
             var button = window.GetVisualDescendants().OfType<Button>()
                 .Single(x => x.DataContext == child && AutomationProperties.GetName(x) == Texts.DependencyUnlink);
@@ -339,16 +423,162 @@ public sealed class AddonDependencyTreeTests
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
             x => x.IsEffectivelyVisible && x.Text == Texts.DependencyLibraryEmpty);
         Assert.False(tree.HasFocus);
-        Assert.Empty(tree.Rows);
+        Assert.Empty(tree.VisibleRows);
         window.Close();
         root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        return CheckVirtualization();
+    }
+
+    private static int CheckVirtualization()
+    {
+        var root = Root();
+        using var block = root.BlockAutoCheck();
+        var mods = Enumerable.Range(0, 500).Select(i => Mod(root, $"Mod {i:D3}")).ToArray();
+        for (int i = 0; i < mods.Length; i++)
+            mods[i].AddDependentAddon(mods[(i + 1) % mods.Length].Id);
+
+        var tree = new Models.AddonDependencyTreeViewModel(root);
+        var window = new GuiViews.AddonDependencyTreeWindow
+        {
+            DataContext = tree, Width = 940, Height = 660, ShowInTaskbar = false, ShowActivated = false, Opacity = 0
+        };
+        window.Show();
+        Layout(window);
+        var view = window.FindControl<ListBox>("rows")!;
+        var rows = tree.VisibleRows;
+        Assert.Equal(500, rows.Count);
+        Assert.IsType<VirtualizingStackPanel>(view.ItemsPanelRoot);
+        var realized = view.GetVisualDescendants().OfType<ListBoxItem>().Count();
+        Assert.InRange(realized, 1, 59);
+        var created = typeof(Row).GetProperty("AreChildrenCreated", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var preview = typeof(Row).GetField("_preview", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(0, row.Depth);
+            Assert.Equal(1, row.ChildCount);
+            Assert.False(row.IsExpanded);
+            Assert.False((bool)created.GetValue(row)!);
+        });
+        Assert.InRange(rows.Count(row => preview.GetValue(row) != null), 1, 59);
+
+        var first = rows[0];
+        var next = rows[1];
+        var summary = tree.Summary;
+        view.SelectedIndex = 0;
+        Press(view, Key.Right);
+        Assert.Same(rows, tree.VisibleRows);
+        Assert.Equal(501, rows.Count);
+        Assert.Equal(summary, tree.Summary);
+        Assert.True(first.IsExpanded);
+        Assert.True((bool)created.GetValue(first)!);
+        var child = rows[1];
+        Assert.Equal(1, child.Depth);
+        Assert.Equal(new Thickness(22, 0, 0, 0), child.IndentMargin);
+        Assert.True(child.ShowGuide);
+        Assert.Same(first, child.Parent);
+        Assert.Same(next, rows[2]);
+        Assert.False((bool)created.GetValue(child)!);
+        Press(view, Key.Right);
+        Assert.Same(child, view.SelectedItem);
+        Press(view, Key.Left);
+        Assert.Same(first, view.SelectedItem);
+        tree.Expand(child);
+        Assert.Equal(2, rows[2].Depth);
+        Press(view, Key.Left);
+        Assert.False(first.IsExpanded);
+        Assert.Equal(500, rows.Count);
+        Assert.Same(next, rows[1]);
+        Assert.Same(first, view.SelectedItem);
+        Layout(window);
+        var arrow = view.GetVisualDescendants().OfType<ToggleButton>().Single(b => b.DataContext == first);
+        Assert.NotNull(((PathIcon)arrow.Content!).Data);
+        arrow.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        Assert.True(first.IsExpanded);
+        Assert.Equal(501, rows.Count);
+        arrow.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
+        Assert.Equal(500, rows.Count);
+        view.ScrollIntoView(rows.Count - 1);
+        Layout(window);
+        Assert.NotNull(view.ContainerFromIndex(rows.Count - 1));
+        Assert.InRange(view.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 59);
+        Assert.InRange(rows.Count(row => preview.GetValue(row) != null), 1, 59);
+        CheckHeader(window);
+        window.Close();
+        root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        return realized;
+    }
+
+    private static void Press(Control target, Key key)
+    {
+        var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key };
+        target.RaiseEvent(args);
+        Assert.True(args.Handled);
+    }
+
+    private static void CheckHeader(Window window)
+    {
+        var header = window.GetVisualDescendants().OfType<GuiViews.ToolWindowHeader>().Single();
+        var badge = header.FindControl<Border>("badge")!;
+        var target = header.FindControl<Border>("target")!;
+        var tip = header.FindControl<Popup>("tip")!;
+        var card = header.FindControl<Border>("card")!;
+        Assert.True(badge.IsEffectivelyVisible);
+        Assert.Equal(new Size(32, 32), badge.Bounds.Size);
+        Assert.NotNull(((PathIcon)badge.Child!).Data);
+        Assert.Contains(header.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Texts.DependencyTree);
+        Assert.True(target.IsEffectivelyVisible && target.Focusable);
+        Assert.Equal(new Size(24, 24), target.Bounds.Size);
+        Assert.Equal(new Size(16, 16), header.FindControl<Border>("ring")!.Bounds.Size);
+        Assert.Equal(Texts.DependencyTree, AutomationProperties.GetName(target));
+        Assert.Equal(Texts.ToolHelpDependencyTree, AutomationProperties.GetHelpText(target));
+        Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, tip.Placement);
+        var actions = Assert.IsType<StackPanel>(header.RightContent);
+        Assert.NotNull(((Button)actions.Children[0]).Command);
+        Assert.False(((Button)actions.Children[1]).IsEnabled);
+
+        GuiViews.Motion.Register(() => false, () => false);
+        target.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent) { NavigationMethod = NavigationMethod.Tab });
+        Layout(window);
+        Assert.True(tip.IsOpen);
+        Assert.False(card.FindAncestorOfType<OverlayPopupHost>()!.IsHitTestVisible);
+        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Texts.ToolHelpDependencyTree);
+        Assert.Equal(Texts.DependencyTree, header.FindControl<TextBlock>("tipTitle")!.Text);
+        Press(target, Key.Escape);
+        Assert.False(tip.IsOpen);
+        target.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent) { NavigationMethod = NavigationMethod.Pointer });
+        Assert.False(tip.IsOpen);
+        var pointer = new Avalonia.Input.Pointer(1, PointerType.Mouse, true);
+        var press = new PointerPressedEventArgs(target, pointer, window, default, 0,
+            PointerPointProperties.None, KeyModifiers.None, 1);
+        target.RaiseEvent(press);
+        Assert.True(press.Handled);
+        target.RaiseEvent(new PointerEventArgs(InputElement.PointerEnteredEvent, target, pointer, window,
+            default, 0, PointerPointProperties.None, KeyModifiers.None));
+        Assert.False(tip.IsOpen);
+        using (var delay = new CancellationTokenSource(TimeSpan.FromMilliseconds(450)))
+            Dispatcher.UIThread.MainLoop(delay.Token);
+        Assert.True(tip.IsOpen);
+        Press(window, Key.Escape);
+        Assert.False(tip.IsOpen);
+        GuiViews.Motion.Register(() => true, () => true);
+
+        header.Title = new string('W', 180);
+        header.HelpTitle = "Help";
+        Layout(window);
+        Assert.Equal(header.HelpTitle, AutomationProperties.GetName(target));
+        Assert.True(target.TranslatePoint(default, header)!.Value.X + target.Bounds.Width <=
+            actions.TranslatePoint(default, header)!.Value.X + 1);
+        header.HelpText = "  ";
+        header.IconData = null;
+        Assert.False(target.IsVisible);
+        Assert.False(badge.IsVisible);
     }
 
     private static void CheckTreeLayout(int width)
     {
         var root = Root();
         using var block = root.BlockAutoCheck();
-        var a = Mod(root, "Alpha", true);
+        var a = Mod(root, new string('M', 140), true, Mod(root, "Disabled parent"));
         var b = Mod(root, "Beta");
         var c = Mod(root, new string('W', 140), true, Mod(root, "Parent"));
         a.AddDependentAddon(b.Id);
@@ -358,7 +588,8 @@ public sealed class AddonDependencyTreeTests
         var tree = new Models.AddonDependencyTreeViewModel(root);
         var window = new GuiViews.AddonDependencyTreeWindow
         {
-            DataContext = tree, Width = width, Height = 660, ShowInTaskbar = false, ShowActivated = false, Opacity = 0
+            DataContext = tree, Width = width, Height = 660, ShowInTaskbar = false, ShowActivated = false, Opacity = 0,
+            RequestedThemeVariant = width == 760 ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light
         };
         window.Show();
         Layout(window);
@@ -372,28 +603,38 @@ public sealed class AddonDependencyTreeTests
             .Command!.Execute(null);
         Layout(window);
         Assert.True(string.IsNullOrEmpty(tree.Search));
-        Assert.NotEmpty(tree.Rows);
+        Assert.NotEmpty(tree.VisibleRows);
         Assert.False(empty.IsVisible);
 
         CheckBounds();
         tree.Focus(a);
         tree.Direction = 1;
-        var first = Assert.Single(tree.Rows);
-        var second = Assert.Single(first.Children);
-        var third = second.Children.Single(x => x.Addon == c);
-        third.Expanded = true;
-        Assert.True(Assert.Single(third.Children).IsCycle);
+        var first = tree.VisibleRows[0];
+        var second = tree.VisibleRows[1];
+        var third = tree.VisibleRows.Single(x => x.Addon == c);
+        Assert.True(first.IsExpanded);
+        Assert.True(second.IsExpanded);
+        Assert.Same(first, second.Parent);
+        Assert.Same(second, third.Parent);
+        Assert.False(third.IsExpanded);
+        third.IsExpanded = true;
+        var cycle = tree.VisibleRows.Single(x => x.Parent == third);
+        Assert.True(cycle.IsCycle);
+        Assert.False(cycle.CanExpand);
+        Assert.Equal(3, cycle.Depth);
         Assert.True(third.IsBlockedState);
         Assert.Equal("Parent", third.PathText);
         Layout(window);
         Assert.Equal(width, window.Bounds.Width);
         var controls = window.GetVisualDescendants().OfType<Control>().Where(x => x.IsEffectivelyVisible).ToArray();
-        var missing = second.Children.Single(x => x.IsMissing);
+        var missing = tree.VisibleRows.Single(x => x.IsMissing);
         Assert.Null(missing.Preview);
         Assert.Contains(controls, x => x.DataContext == missing && x.Classes.Contains("MissingPreview") && x.Bounds.Width == 44);
         Assert.DoesNotContain(controls, x => x.DataContext == missing && x.Classes.Contains("PreviewLocateButton"));
         Assert.Contains(controls, x => x is TextBlock t && t.Text == Texts.DependencyCycle);
         var preview = controls.OfType<Button>().Single(x => x.DataContext == third && x.Classes.Contains("PreviewLocateButton"));
+        var thumbnail = Assert.IsType<Models.CompactAddonPreviewViewModel>(third.Preview);
+        Assert.Equal(80, thumbnail.ImageDecodingWidth);
         Assert.Same(third.Preview, Assert.Single(preview.GetVisualDescendants().OfType<GuiViews.AddonIconView>()).DataContext);
         var name = controls.OfType<TextBlock>().Single(x => x.DataContext == third && x.Text == c.Name);
         double Left(Control x) => x.TranslatePoint(default, window)!.Value.X;
@@ -408,15 +649,38 @@ public sealed class AddonDependencyTreeTests
             .Command!.Execute(null);
         Assert.False(c.IsEnabled);
         Layout(window);
+        Assert.Same(third, tree.VisibleRows.Single(x => x.Addon == c));
+        Assert.Same(thumbnail, third.Preview);
+        Assert.True(third.IsExpanded);
+        Assert.Equal(Texts.DependencyOff, third.StatusText);
+        Assert.Equal(Texts.Enable, third.ToggleText);
+        var badge = controls.OfType<Border>().Single(x => x.DataContext == third && x.Classes.Contains("StatusBadge"));
+        Assert.Contains("status-off", badge.Classes);
+        Assert.Equal(Texts.DependencyOff, ((TextBlock)badge.Child!).Text);
         window.GetVisualDescendants().OfType<Button>().Single(x => x.DataContext is Row row && row.Addon == c
             && AutomationProperties.GetName(x) == Texts.Enable).Command!.Execute(null);
         Assert.True(c.IsEnabled);
+        Layout(window);
+        Assert.Contains("status-blocked", badge.Classes);
+        Assert.Equal(Texts.DependencyBlocked, third.StatusText);
+
+        // Exercise the widest combination at depth three: blocked, synced, cycle, both actions.
+        var reference = Reference(c);
+        b.AddDependentAddon(reference.Id);
+        tree.Refresh();
+        tree.Expand(tree.VisibleRows.Single(row => row.Addon == reference));
+        var synced = tree.VisibleRows.Single(row => row.IsSyncedFromSource);
+        Assert.True(synced.IsCycle && synced.IsBlockedState && synced.Depth == 3);
+        Layout(window);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.DataContext == synced && t.IsEffectivelyVisible && t.Text == Texts.DependencySync);
+        CheckBounds();
         window.Close();
         root.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
         void CheckBounds()
         {
-            var view = window.GetVisualDescendants().OfType<TreeView>().Single();
+            var view = window.FindControl<ListBox>("rows")!;
             var rows = view.GetVisualDescendants().OfType<Control>()
                 .Where(x => x.IsEffectivelyVisible && x.DataContext is Row);
             Assert.Contains(rows, x => x.Classes.Contains("Badge"));

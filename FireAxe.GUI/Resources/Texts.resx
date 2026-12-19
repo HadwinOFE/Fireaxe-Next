@@ -2150,4 +2150,70 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="DependencyGeneral" xml:space="preserve">
     <value>General</value>
   </data>
+  <data name="ToolHelpProblemList" xml:space="preserve">
+    <value>Review issues by type or by affected mod. Run a check after making changes to see what still needs attention.</value>
+  </data>
+  <data name="ToolHelpTagManager" xml:space="preserve">
+    <value>Create, rename or reorder tags. Deleting a tag completely also removes it from every mod.</value>
+  </data>
+  <data name="ToolHelpDownloadList" xml:space="preserve">
+    <value>Track download progress. Use the controls beside a task to pause, resume or cancel it.</value>
+  </data>
+  <data name="ToolHelpIgnoredWorkshopUpdates" xml:space="preserve">
+    <value>Review Workshop updates you skipped. Select a mod to update it now or stop ignoring the update.</value>
+  </data>
+  <data name="ToolHelpVpkConflictIgnoreManager" xml:space="preserve">
+    <value>Choose which mods or file paths to exclude from VPK conflict checks. Enter one path or wildcard pattern per line.</value>
+  </data>
+  <data name="ToolHelpVpkConflictList" xml:space="preserve">
+    <value>See which VPK mods contain the same files. Choose a preferred mod, disable a mod or ignore a known conflict.</value>
+  </data>
+  <data name="ToolHelpDependencyTree" xml:space="preserve">
+    <value>Switch views to see what a mod needs or which mods require it. Use the arrow keys to explore branches or click a thumbnail to locate a mod.</value>
+  </data>
+  <data name="ToolHelpWorkshopVpkFinder" xml:space="preserve">
+    <value>Scan a folder for Workshop VPK files. Review the results and remove unwanted entries before creating mods.</value>
+  </data>
+  <data name="ToolHelpFileCleaner" xml:space="preserve">
+    <value>Find redundant VPK files, temporary downloads and empty folders. Review the paths and mark anything you want to keep before deleting files.</value>
+  </data>
+  <data name="ToolHelpAddonNameAutoSetter" xml:space="preserve">
+    <value>Select mods and start looking up names. Review the suggestions and apply them individually or all at once.</value>
+  </data>
+  <data name="ToolHelpFileNameFixer" xml:space="preserve">
+    <value>Check for file names that can prevent mods from being found. Review the proposed names before applying the fixes.</value>
+  </data>
+  <data name="ToolEmptyProblemList" xml:space="preserve">
+    <value>No problems found</value>
+  </data>
+  <data name="ToolEmptyTagManager" xml:space="preserve">
+    <value>No tags yet. Create a tag to organize your mods.</value>
+  </data>
+  <data name="ToolEmptyDownloadList" xml:space="preserve">
+    <value>No downloads in the queue</value>
+  </data>
+  <data name="ToolEmptyVpkConflictList" xml:space="preserve">
+    <value>No matching VPK conflicts</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreMods" xml:space="preserve">
+    <value>No mods are excluded from conflict checks</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreRules" xml:space="preserve">
+    <value>No matching ignore rules</value>
+  </data>
+  <data name="ToolEmptyWorkshopVpkFinder" xml:space="preserve">
+    <value>Choose a folder to look for Workshop VPK files.</value>
+  </data>
+  <data name="ToolEmptyFileCleaner" xml:space="preserve">
+    <value>No items to clean. Scan for files and empty folders.</value>
+  </data>
+  <data name="ToolEmptyAddonNameAutoSetter" xml:space="preserve">
+    <value>Select mods and start a search to see suggested names.</value>
+  </data>
+  <data name="ToolEmptyFileNameFixer" xml:space="preserve">
+    <value>No file names need fixing</value>
+  </data>
+  <data name="ToolLocateThumbnailHint" xml:space="preserve">
+    <value>Click thumbnail to locate mod</value>
+  </data>
 </root>

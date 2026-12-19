@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FireAxe.Views.ToolWindowHeader"
+             x:Name="root">
+  <UserControl.Styles>
+    <Style Selector="Border#ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border#target:pointerover Border#ring, Border#target:focus-visible Border#ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+    <Border x:Name="badge" Width="32" Height="32" CornerRadius="9" Margin="0,0,10,0"
+            Background="{DynamicResource color_accent_subtle}"
+            IsVisible="{Binding #root.IconData, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Width="16" Height="16" Data="{Binding #root.IconData}" Foreground="{DynamicResource color_accent}"/>
+    </Border>
+    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Center">
+      <TextBlock Text="{Binding #root.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                 FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource color_text}"/>
+      <Border x:Name="target" Grid.Column="1" Width="24" Height="24" Margin="4,0,0,0"
+              Focusable="True" IsVisible="False" Background="{DynamicResource color_item_transparent}"
+              AutomationProperties.HelpText="{Binding #root.HelpText}">
+        <Border x:Name="ring" Width="16" Height="16" BorderThickness="1.2" IsHitTestVisible="False"
+                CornerRadius="{StaticResource radius_md}">
+          <PathIcon Width="6" Height="10" Data="{StaticResource icon_question}"
+                    Foreground="{Binding #ring.BorderBrush}"/>
+        </Border>
+      </Border>
+    </Grid>
+    <ContentPresenter Grid.Column="2" Content="{Binding #root.RightContent}" VerticalAlignment="Center"/>
+    <Popup x:Name="tip" PlacementTarget="{Binding #target}" Placement="BottomEdgeAlignedLeft"
+           ShouldUseOverlayLayer="True" PlacementConstraintAdjustment="FlipY,SlideX,SlideY"
+           TakesFocusFromNativeControl="False" IsLightDismissEnabled="False">
+      <Border x:Name="card" MaxWidth="340" Margin="12" Padding="14,12"
+              IsHitTestVisible="False" Opacity="0" Transitions="{DynamicResource motion_opacity_150}"
+              Background="{DynamicResource color_surface}" BorderBrush="{DynamicResource color_border}"
+              BorderThickness="1" CornerRadius="{StaticResource radius_lg}"
+              BoxShadow="{StaticResource boxshadow_regular}">
+        <StackPanel Spacing="8">
+          <TextBlock x:Name="tipTitle" TextWrapping="Wrap" FontWeight="SemiBold"
+                     FontSize="{StaticResource font_body}" Foreground="{DynamicResource color_text}"/>
+          <TextBlock Text="{Binding #root.HelpText}" TextWrapping="Wrap" LineHeight="20"
+                     FontSize="{StaticResource font_body_small}" Foreground="{DynamicResource color_text_secondary}"/>
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

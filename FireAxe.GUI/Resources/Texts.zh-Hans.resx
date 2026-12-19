@@ -2150,4 +2150,70 @@
   <data name="DependencyGeneral" xml:space="preserve">
     <value>常规</value>
   </data>
+  <data name="ToolHelpProblemList" xml:space="preserve">
+    <value>按问题类型或受影响的模组查看检查结果。处理后再次点击“检查”，确认还有哪些问题。</value>
+  </data>
+  <data name="ToolHelpTagManager" xml:space="preserve">
+    <value>新建、重命名标签或调整标签顺序。彻底删除标签会同时移除所有模组上的该标签。</value>
+  </data>
+  <data name="ToolHelpDownloadList" xml:space="preserve">
+    <value>查看下载进度。点击任务旁的按钮可暂停、继续或取消下载。</value>
+  </data>
+  <data name="ToolHelpIgnoredWorkshopUpdates" xml:space="preserve">
+    <value>查看已忽略的创意工坊更新。选中模组后可立即更新或取消忽略。</value>
+  </data>
+  <data name="ToolHelpVpkConflictIgnoreManager" xml:space="preserve">
+    <value>设置 VPK 冲突检查要忽略的模组或文件路径。每行输入一条路径或通配符规则。</value>
+  </data>
+  <data name="ToolHelpVpkConflictList" xml:space="preserve">
+    <value>查看哪些 VPK 模组包含同名同路径的文件。可以指定优先模组、禁用模组或忽略已知冲突。</value>
+  </data>
+  <data name="ToolHelpDependencyTree" xml:space="preserve">
+    <value>切换“前置依赖”和“被谁依赖”查看模组关系。用左右方向键展开或折叠分支，点击预览图可定位模组。</value>
+  </data>
+  <data name="ToolHelpWorkshopVpkFinder" xml:space="preserve">
+    <value>从文件夹中查找创意工坊 VPK 文件。核对搜索结果，移除不需要的条目后再创建模组。</value>
+  </data>
+  <data name="ToolHelpFileCleaner" xml:space="preserve">
+    <value>查找多余的 VPK 文件、下载临时文件和空文件夹。删除前请核对路径，对需要保留的项目点击“保留”。</value>
+  </data>
+  <data name="ToolHelpAddonNameAutoSetter" xml:space="preserve">
+    <value>选择目标模组并点击“开始”获取名称。核对建议名称后，可逐项应用或全部应用。</value>
+  </data>
+  <data name="ToolHelpFileNameFixer" xml:space="preserve">
+    <value>检查可能导致模组文件无法识别的文件名。核对建议的新名称后，点击“修复”批量重命名。</value>
+  </data>
+  <data name="ToolEmptyProblemList" xml:space="preserve">
+    <value>未发现问题</value>
+  </data>
+  <data name="ToolEmptyTagManager" xml:space="preserve">
+    <value>暂无标签。新建标签来整理模组。</value>
+  </data>
+  <data name="ToolEmptyDownloadList" xml:space="preserve">
+    <value>暂无下载任务</value>
+  </data>
+  <data name="ToolEmptyVpkConflictList" xml:space="preserve">
+    <value>没有符合条件的 VPK 冲突</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreMods" xml:space="preserve">
+    <value>暂无忽略冲突检查的模组</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreRules" xml:space="preserve">
+    <value>没有符合条件的忽略规则</value>
+  </data>
+  <data name="ToolEmptyWorkshopVpkFinder" xml:space="preserve">
+    <value>请选择文件夹，查找创意工坊 VPK 文件。</value>
+  </data>
+  <data name="ToolEmptyFileCleaner" xml:space="preserve">
+    <value>暂无可清理项目。可扫描文件和空文件夹。</value>
+  </data>
+  <data name="ToolEmptyAddonNameAutoSetter" xml:space="preserve">
+    <value>选择目标模组并开始获取名称后，建议名称将显示在这里。</value>
+  </data>
+  <data name="ToolEmptyFileNameFixer" xml:space="preserve">
+    <value>没有需要修复的文件名</value>
+  </data>
+  <data name="ToolLocateThumbnailHint" xml:space="preserve">
+    <value>点击预览图定位此模组</value>
+  </data>
 </root>

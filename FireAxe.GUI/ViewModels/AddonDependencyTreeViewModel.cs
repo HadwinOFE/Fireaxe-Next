@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
+using Avalonia;
 using FireAxe.Resources;
 using ReactiveUI;
 using Graph = FireAxe.AddonDependencyGraph;
@@ -13,7 +15,12 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     private int _direction;
     private int _filter;
     private string? _search;
-    private IReadOnlyList<Row> _rows = [];
+    private int _rootCount;
+    private HashSet<Guid>? _matches;
+    private HashSet<Guid>? _issues;
+    private readonly Dictionary<Guid, ChildCounts> _counts = [];
+    private readonly record struct ChildCounts(int Visible, int BeforeIssueFilter, int Active, int Total);
+    private bool Reverse => Direction == 0;
 
     public AddonDependencyTreeViewModel(AddonRoot root)
     {
@@ -28,11 +35,11 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     public string FocusText => string.Format(Texts.DependencyFocus, FocusAddon?.Name);
     public int MissingCount { get; private set; }
     public bool CanClean => MissingCount > 0;
-    public IReadOnlyList<Row> Rows => _rows;
-    public bool IsEmpty => Rows.Count == 0;
+    public ObservableCollection<Row> VisibleRows { get; private set; } = [];
+    public bool IsEmpty => VisibleRows.Count == 0;
     public bool HasSearch => !string.IsNullOrEmpty(Search);
     public bool HasActiveFilterOrSearch => Filter != 0 || !string.IsNullOrWhiteSpace(Search);
-    public string Summary => string.Format(Texts.DependencySummary, Rows.Count, MissingCount);
+    public string Summary => string.Format(Texts.DependencySummary, _rootCount, MissingCount);
     public void ClearSearch() => Search = string.Empty;
 
     public int Direction
@@ -95,15 +102,29 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     internal static string NameOf(AddonNode? node, Guid id) =>
         node?.Name ?? $"{Texts.DependencyMissing} {id.ToString("N")[..8]}";
 
+    private void UpdateSummary()
+    {
+        MissingCount = _graph.Roots(true).Where(id => _graph.Node(id) == null).Sum(id => _graph.Dependents(id).Count());
+        this.RaisePropertyChanged(nameof(MissingCount));
+        this.RaisePropertyChanged(nameof(CanClean));
+        this.RaisePropertyChanged(nameof(Summary));
+    }
+
+    private IEnumerable<Graph.Edge> Edges(Guid id) => Reverse ? _graph.Dependents(id) : _graph.Dependencies(id);
+    private Guid ChildId(Graph.Edge edge) => Reverse ? edge.Dependent.Id : edge.DependencyId;
+    private bool Matches(Guid id) => _matches == null || _matches.Contains(id);
+    private IEnumerable<Guid> Roots => FocusAddon == null ? _graph.Roots(Reverse) : [FocusAddon.Id];
+    private bool Include(Guid child, bool active) => (Filter != 1 || active) && Matches(child);
+    private bool PassesIssueFilter(Guid id) => _issues == null || _issues.Contains(id);
+
     private void Apply()
     {
         var graph = _graph;
-        bool reverse = Direction == 0;
-        var ids = graph.Roots(true).Concat(graph.Roots(false)).Distinct().ToArray();
-        MissingCount = ids.Where(id => graph.Node(id) == null).Sum(id => graph.Dependents(id).Count());
-        this.RaisePropertyChanged(nameof(MissingCount));
+        bool reverse = Reverse;
+        var query = Search?.Trim();
+        var ids = Filter == 2 || !string.IsNullOrEmpty(query)
+            ? graph.Roots(true).Concat(graph.Roots(false)).Distinct().ToArray() : [];
         this.RaisePropertyChanged(nameof(FocusAddon));
-        this.RaisePropertyChanged(nameof(CanClean));
         this.RaisePropertyChanged(nameof(FocusText));
         this.RaisePropertyChanged(nameof(HasFocus));
 
@@ -126,7 +147,6 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             }
         }
 
-        var query = Search?.Trim();
         HashSet<Guid>? matches = null;
         if (!string.IsNullOrEmpty(query))
         {
@@ -140,64 +160,204 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
                     if (matches.Add(parent)) queue.Enqueue(parent);
         }
 
-        bool active = Filter == 1;
-        bool Include(Graph.Branch b) => (!active || b.Link == null || graph.IsActive(b.Link))
-            && (keep == null || keep.Contains(b.Id)) && (matches == null || matches.Contains(b.Id));
-        int Score(Guid id) => (reverse ? graph.Dependents(id) : graph.Dependencies(id)).Count(graph.IsActive);
-        IEnumerable<Guid> roots = FocusAddon == null ? graph.Roots(reverse) : [FocusAddon.Id];
-        // Missing reverse roots need the full chain of users, even when those users have no issues.
-        bool MissingChild(Graph.Branch child) => matches == null || matches.Contains(child.Id);
-        _rows = roots.Where(id => !active || Score(id) > 0)
-            .OrderByDescending(Score).ThenByDescending(id => Adjacent(id, reverse).Count())
-            .Select(id => graph.Tree(id, reverse)).Where(Include)
-            .Select(b => new Row(this, graph, b, HasFocus ? 2 : 0,
-                reverse && graph.Node(b.Id) == null ? MissingChild : Include)).ToArray();
-        this.RaisePropertyChanged(nameof(Rows));
+        // Count once per node without copying any edges or materializing child rows.
+        // Reverse missing roots retain the full chain of users in the issues view.
+        _matches = matches;
+        _issues = keep;
+        _counts.Clear();
+        foreach (var id in graph.Roots(reverse))
+        {
+            int visible = 0, beforeIssueFilter = 0, active = 0, total = 0;
+            foreach (var edge in Edges(id))
+            {
+                total++;
+                bool isActive = graph.IsActive(edge);
+                if (isActive) active++;
+                var child = ChildId(edge);
+                if (!Include(child, isActive)) continue;
+                beforeIssueFilter++;
+                if (PassesIssueFilter(child)) visible++;
+            }
+            _counts[id] = new(visible, beforeIssueFilter, active, total);
+        }
+
+        var roots = Roots.Where(id => Matches(id) && PassesIssueFilter(id))
+            .Select(id => (Id: id, Counts: _counts.GetValueOrDefault(id)))
+            .Where(item => Filter != 1 || item.Counts.Active > 0)
+            .OrderByDescending(item => item.Counts.Active).ThenByDescending(item => item.Counts.Total)
+            .Select(item => new Row(this, item.Id));
+        VisibleRows = new(HasFocus ? roots.SelectMany(FocusedRows) : roots);
+        _rootCount = HasFocus ? Math.Min(1, VisibleRows.Count) : VisibleRows.Count;
+        UpdateSummary();
+        this.RaisePropertyChanged(nameof(VisibleRows));
         this.RaisePropertyChanged(nameof(IsEmpty));
         this.RaisePropertyChanged(nameof(HasSearch));
         this.RaisePropertyChanged(nameof(HasActiveFilterOrSearch));
-        this.RaisePropertyChanged(nameof(Summary));
     }
 
-    public sealed class Row
+    // Populate the two initial levels in display order, without repeatedly shifting siblings.
+    private IEnumerable<Row> FocusedRows(Row row)
+    {
+        yield return row;
+        if (row.Depth >= 2 || !row.CanExpand) yield break;
+        row.SetExpanded(true);
+        foreach (var child in CreateChildren(row))
+            foreach (var visible in FocusedRows(child))
+                yield return visible;
+    }
+
+    private IEnumerable<Row> CreateChildren(Row row)
+    {
+        foreach (var edge in Edges(row.Id))
+        {
+            var child = ChildId(edge);
+            if (Include(child, _graph.IsActive(edge)) && (row.InMissingChain || PassesIssueFilter(child)))
+                yield return new Row(this, child, row, edge);
+        }
+    }
+
+    public void ToggleExpand(Row row) => row.IsExpanded = !row.IsExpanded;
+
+    public void Expand(Row row)
+    {
+        if (!row.CanExpand || row.IsExpanded) return;
+        int index = VisibleRows.IndexOf(row);
+        if (index < 0) return;
+        row.SetExpanded(true);
+        foreach (var child in CreateChildren(row))
+            VisibleRows.Insert(++index, child);
+    }
+
+    public void Collapse(Row row)
+    {
+        if (!row.IsExpanded) return;
+        int index = VisibleRows.IndexOf(row);
+        if (index < 0) return;
+        row.SetExpanded(false);
+        int end = index + 1;
+        while (end < VisibleRows.Count && VisibleRows[end].Depth > row.Depth)
+            end++;
+        while (--end > index)
+            VisibleRows.RemoveAt(end);
+    }
+
+    private bool ActiveLinksChanged(Graph previous)
+    {
+        // A toggle can change enabled state without changing the active chain.
+        // Only inspect branches reachable in the current focus and search.
+        var visited = new HashSet<Guid>();
+        var pending = new Queue<Guid>(Roots.Where(Matches));
+        while (pending.TryDequeue(out var id))
+        {
+            if (!visited.Add(id)) continue;
+            var edges = Edges(id);
+            if ((!HasFocus || FocusAddon?.Id == id) && edges.Any(_graph.IsActive) != edges.Any(previous.IsActive))
+                return true;
+            foreach (var edge in edges)
+            {
+                var child = ChildId(edge);
+                if (!Matches(child)) continue;
+                if (_graph.IsActive(edge) != previous.IsActive(edge)) return true;
+                if (HasFocus && _graph.IsActive(edge)) pending.Enqueue(child);
+            }
+        }
+        return false;
+    }
+
+    private void RefreshStates()
+    {
+        if (!Root.IsValid) return;
+        var previous = _graph;
+        _graph = Graph.Build(Root);
+        if (Filter == 1 && ActiveLinksChanged(previous))
+        {
+            Apply();
+            return;
+        }
+        UpdateSummary();
+        foreach (var row in VisibleRows)
+            row.RefreshState();
+    }
+
+    public sealed class Row : ViewModelBase
     {
         private readonly AddonDependencyTreeViewModel _owner;
-        private readonly Lazy<Row[]> _children;
-        public IReadOnlyList<Row> Children => _children.Value;
+        private AddonNodeSimpleViewModel? _preview;
+        private bool _isExpanded;
+
+        internal Guid Id { get; }
+        internal bool InMissingChain { get; }
+        internal bool AreChildrenCreated { get; private set; }
+        public Row? Parent { get; }
+        public int Depth { get; }
+        public Thickness IndentMargin => new(Depth * 22, 0, 0, 0);
+        public bool ShowGuide => Depth > 0;
         public Graph.Edge? Link { get; }
         public AddonNode? Addon { get; }
         public bool HasAddon => Addon != null;
         public bool HasLink => Link != null;
-        public bool Expanded { get; set; }
         public string Name { get; }
-        private AddonNodeSimpleViewModel? _preview;
-        public AddonNodeSimpleViewModel? Preview => Addon == null ? null : _preview ??= new(Addon);
+        public AddonNodeSimpleViewModel? Preview => Addon == null ? null : _preview ??= new CompactAddonPreviewViewModel(Addon);
         public string? PathText { get; }
         public bool HasPathText => !string.IsNullOrEmpty(PathText);
-        public int ChildCount => Children.Count;
+        public int ChildCount { get; }
         public bool HasChildren => ChildCount > 0;
+        public bool CanExpand => HasChildren && !IsCycle;
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set
+            {
+                if (value) _owner.Expand(this);
+                else _owner.Collapse(this);
+            }
+        }
         public bool IsMissing => Addon == null;
         public bool IsEnabledState => Addon is { IsEnabledInHierarchy: true };
         public bool IsBlockedState => Addon is { IsEnabledInHierarchy: false, IsEnabled: true };
         public bool IsDisabledState => Addon is { IsEnabled: false };
         public bool IsSyncedFromSource => Link?.IsSyncedFromSource == true;
         public bool IsCycle { get; }
+        public string StatusText => Status(Addon, false);
         public string ToggleText => Addon?.IsEnabled == true ? Texts.Disable : Texts.Enable;
         public string? Hint => Link == null ? null : string.Format(Texts.DependencyEdge,
             Link.Dependent.Name, NameOf(Link.Dependency, Link.DependencyId));
 
-        internal Row(AddonDependencyTreeViewModel owner, Graph graph, Graph.Branch branch, int depth,
-            Func<Graph.Branch, bool> include)
+        internal Row(AddonDependencyTreeViewModel owner, Guid id, Row? parent = null, Graph.Edge? link = null)
         {
             _owner = owner;
-            Link = branch.Link;
-            Addon = graph.Node(branch.Id);
+            Id = id;
+            Parent = parent;
+            Link = link;
+            Addon = owner._graph.Node(id);
             Name = Addon?.Name ?? Texts.DependencyMissing;
-            PathText = Addon == null ? $"ID: {branch.Id.ToString("N")[..8]}" : Addon.Group?.NodePath;
-            IsCycle = branch.IsCycle;
-            Expanded = depth > 0 && !branch.IsCycle;
-            _children = new(() => branch.Children.Where(include)
-                .Select(b => new Row(owner, graph, b, depth - 1, include)).ToArray());
+            PathText = Addon == null ? $"ID: {id.ToString("N")[..8]}" : Addon.Group?.NodePath;
+            InMissingChain = parent?.InMissingChain ?? (IsMissing && owner.Reverse);
+            if (parent != null)
+            {
+                parent.AreChildrenCreated = true;
+                Depth = parent.Depth + 1;
+                for (var ancestor = parent; ancestor != null; ancestor = ancestor.Parent)
+                {
+                    if (ancestor.Id != id) continue;
+                    IsCycle = true;
+                    break;
+                }
+            }
+            if (!IsCycle && owner._counts.TryGetValue(id, out var counts))
+                ChildCount = InMissingChain ? counts.BeforeIssueFilter : counts.Visible;
+        }
+
+        internal void SetExpanded(bool value) =>
+            this.RaiseAndSetIfChanged(ref _isExpanded, value, nameof(IsExpanded));
+
+        internal void RefreshState()
+        {
+            this.RaisePropertyChanged(nameof(IsEnabledState));
+            this.RaisePropertyChanged(nameof(IsBlockedState));
+            this.RaisePropertyChanged(nameof(IsDisabledState));
+            this.RaisePropertyChanged(nameof(StatusText));
+            this.RaisePropertyChanged(nameof(ToggleText));
         }
 
         public void Jump()
@@ -207,8 +367,9 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
 
         public void Toggle()
         {
-            if (Addon is { IsValid: true, IsPendingDeletion: false }) Addon.IsEnabled = !Addon.IsEnabled;
-            _owner.Refresh();
+            if (Addon is not { IsValid: true, IsPendingDeletion: false }) return;
+            Addon.IsEnabled = !Addon.IsEnabled;
+            _owner.RefreshStates();
         }
     }
 }

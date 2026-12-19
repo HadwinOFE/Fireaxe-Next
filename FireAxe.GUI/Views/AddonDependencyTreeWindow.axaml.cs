@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using FireAxe.Resources;
 using FireAxe.ViewModels;
@@ -13,6 +14,7 @@ public partial class AddonDependencyTreeWindow : Window
     public AddonDependencyTreeWindow()
     {
         InitializeComponent();
+        rows.AddHandler(KeyDownEvent, NavigateTree, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) =>
         {
             _registration?.Dispose();
@@ -20,6 +22,34 @@ public partial class AddonDependencyTreeWindow : Window
                 _registration = model.Root.RegisterInvalidHandler(Close);
         };
         Closed += (_, _) => _registration?.Dispose();
+    }
+
+    private void NavigateTree(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Right or Key.Left) ||
+            DataContext is not AddonDependencyTreeViewModel model ||
+            rows.SelectedItem is not AddonDependencyTreeViewModel.Row row) return;
+
+        e.Handled = true;
+        if (e.Key == Key.Right)
+        {
+            if (!row.IsExpanded)
+                model.Expand(row);
+            else if (rows.SelectedIndex + 1 < model.VisibleRows.Count &&
+                     model.VisibleRows[rows.SelectedIndex + 1].Parent == row)
+                SelectRow(rows.SelectedIndex + 1);
+        }
+        else if (row.IsExpanded)
+            model.Collapse(row);
+        else if (row.Parent != null)
+            SelectRow(model.VisibleRows.IndexOf(row.Parent));
+
+        void SelectRow(int index)
+        {
+            rows.SelectedIndex = index;
+            rows.ScrollIntoView(index);
+            rows.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
+        }
     }
 
     private async void Unlink(object? sender, RoutedEventArgs e)
