@@ -3,6 +3,7 @@
         xmlns:r="using:FireAxe.Resources"
         xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:me="using:FireAxe.MarkupExtensions"
         xmlns:conv="using:FireAxe.ValueConverters"
         x:Class="FireAxe.Views.FileCleanerWindow"
         x:DataType="vm:FileCleanerViewModel"
@@ -23,6 +24,20 @@
     <Style Selector="Button.Compact">
       <Setter Property="Padding" Value="7,4"/>
       <Setter Property="MinHeight" Value="28"/>
+    </Style>
+    <Style Selector="Button#sortDirection">
+      <Setter Property="(ToolTip.Tip)" Value="{x:Static r:Texts.Descending}"/>
+      <Setter Property="(AutomationProperties.Name)" Value="{x:Static r:Texts.Descending}"/>
+    </Style>
+    <Style Selector="Button#sortDirection.ascending">
+      <Setter Property="(ToolTip.Tip)" Value="{x:Static r:Texts.Ascending}"/>
+      <Setter Property="(AutomationProperties.Name)" Value="{x:Static r:Texts.Ascending}"/>
+    </Style>
+    <Style Selector="Button#sortDirection > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_arrow_down}"/>
+    </Style>
+    <Style Selector="Button#sortDirection.ascending > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_arrow_up}"/>
     </Style>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
@@ -141,8 +156,22 @@
     </Border>
     <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="4"
             Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
-      <Panel>
-        <ListBox Name="rows" Classes="ListRows" ItemsSource="{Binding StagedItems}"
+      <Grid RowDefinitions="Auto,*">
+        <Border Padding="10,4,6,8" BorderBrush="{DynamicResource color_border_subtle}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Classes="Caption" VerticalAlignment="Center"
+                       Text="{Binding StagedItems.Count, StringFormat={x:Static r:Texts.FileCleanerItemCount}}"/>
+            <TextBlock Grid.Column="1" Classes="Caption" VerticalAlignment="Center" Text="{x:Static r:Texts.SortMethodLabel}"/>
+            <ComboBox Grid.Column="2" Classes="EnumComboBox" MinWidth="144" VerticalAlignment="Center"
+                      ItemsSource="{Binding Source={me:EnumValues {x:Type vm:FileCleanerSortMethod}}}"
+                      SelectedItem="{Binding SortMethod}" AutomationProperties.Name="{x:Static r:Texts.SortMethodLabel}"/>
+            <Button Grid.Column="3" Name="sortDirection" Classes="Compact" Classes.ascending="{Binding IsAscendingOrder}"
+                    Command="{Binding ToggleOrderDirectionCommand}" VerticalAlignment="Center">
+              <PathIcon Width="16" Height="16"/>
+            </Button>
+          </Grid>
+        </Border>
+        <ListBox Grid.Row="1" Name="rows" Classes="ListRows" ItemsSource="{Binding StagedItems}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
                  BorderThickness="0" Padding="0">
           <ListBox.ItemTemplate>
@@ -186,13 +215,13 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <StackPanel Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
+        <StackPanel Grid.Row="1" Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
                     IsVisible="{Binding #rows.ItemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}}">
           <PathIcon Width="36" Height="36" Data="{StaticResource icon_broom}" Opacity="0.45"/>
           <TextBlock Text="{x:Static r:Texts.ToolEmptyFileCleaner}" Foreground="{DynamicResource color_text_secondary}"
                      TextAlignment="Center" TextWrapping="Wrap"/>
         </StackPanel>
-      </Panel>
+      </Grid>
     </Border>
   </Grid>
 </Window>

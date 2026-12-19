@@ -954,6 +954,18 @@
   <data name="FileCleaner" xml:space="preserve">
     <value>文件清理器</value>
   </data>
+  <data name="FileCleanerItemCount" xml:space="preserve">
+    <value>共 {0} 项</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_FileSize" xml:space="preserve">
+    <value>文件大小</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_RelativePath" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_LastWriteTime" xml:space="preserve">
+    <value>修改时间</value>
+  </data>
   <data name="Retain" xml:space="preserve">
     <value>保留</value>
   </data>

@@ -13,6 +13,14 @@
         MinWidth="680" MinHeight="550"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
+    <Style Selector="TabStripItem">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <Style Selector="TabStripItem:selected">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+    </Style>
     <Style Selector="Border.Card">
       <Setter Property="CornerRadius" Value="{StaticResource radius_lg}"/>
       <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
@@ -67,12 +75,18 @@
       <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
     </Style>
   </Window.Styles>
-  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
     <v:ToolWindowHeader IconData="{StaticResource icon_conflict}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
                         HelpText="{x:Static r:Texts.ToolHelpVpkConflictIgnoreManager}"/>
-    <TabControl Grid.Row="1">
-      <TabItem Header="{x:Static r:Texts.ConflictIgnoreMods}">
-        <Grid ColumnDefinitions="*,170" ColumnSpacing="10" Margin="0,10,0,0">
+    <Border Grid.Row="1" Classes="Card" Padding="14,10">
+      <TabStrip SelectedIndex="0" VerticalAlignment="Center">
+        <TabStripItem Name="ignoredModsTab" Content="{x:Static r:Texts.ConflictIgnoreMods}"/>
+        <TabStripItem Name="ignoreRulesTab" Content="{x:Static r:Texts.ConflictIgnoreRules}"/>
+      </TabStrip>
+    </Border>
+    <Panel Grid.Row="2">
+      <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #ignoredModsTab.IsSelected}">
+        <Grid ColumnDefinitions="*,170" ColumnSpacing="10">
           <Border Classes="Card">
             <Panel>
               <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding Selected}" SelectionMode="Multiple">
@@ -117,9 +131,9 @@
             </StackPanel>
           </Border>
         </Grid>
-      </TabItem>
-      <TabItem Header="{x:Static r:Texts.ConflictIgnoreRules}">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" Margin="0,10,0,0">
+      </Panel>
+      <Panel v:Motion.FadeOnShow="True" IsVisible="{Binding #ignoreRulesTab.IsSelected}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
           <Border Classes="Card" Padding="14,10">
             <StackPanel Spacing="8">
               <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.ConflictIgnoreSyntax}"/>
@@ -205,7 +219,7 @@
             </ScrollViewer>
           </Expander>
         </Grid>
-      </TabItem>
-    </TabControl>
+      </Panel>
+    </Panel>
   </Grid>
 </Window>

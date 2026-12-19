@@ -16,6 +16,13 @@ using Serilog;
 
 namespace FireAxe.ViewModels;
 
+public enum FileCleanerSortMethod
+{
+    FileSize,
+    RelativePath,
+    LastWriteTime,
+}
+
 public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValidity
 {
     public class StagedItem : ReactiveObject
@@ -34,14 +41,19 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
 
             try
             {
-                if (File.Exists(path))
+                if (path.Length > 0 && new FileInfo(path) is { Exists: true } file)
                 {
-                    FileSize = new FileInfo(path).Length;
+                    FileSize = file.Length;
+                    LastWriteTime = file.LastWriteTimeUtc;
+                }
+                else if (path.Length > 0 && new DirectoryInfo(path) is { Exists: true } directory)
+                {
+                    LastWriteTime = directory.LastWriteTimeUtc;
                 }
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Exception occurred during getting the size of the file: {FilePath}", path);
+                Log.Error(ex, "Failed to read metadata for {FilePath}", path);
             }
 
             DeleteCommand = ReactiveCommand.Create(Delete, this.WhenAnyValue(x => x.IsDeleting).Select(isDeleting => !isDeleting));
@@ -53,7 +65,9 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
 
         public string RelativePath { get; }
 
-        public long? FileSize { get; } = null;
+        public long? FileSize { get; }
+
+        public DateTime? LastWriteTime { get; }
 
         public bool IsDeleting
         {
@@ -143,6 +157,8 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
     private readonly ReadOnlyObservableCollection<SourceAddonViewModel> _sourceAddonViewModels;
 
     private bool _isGlobalSearch = true;
+    private FileCleanerSortMethod _sortMethod = FileCleanerSortMethod.FileSize;
+    private bool _isAscendingOrder;
 
     private readonly ObservableAsPropertyHelper<long> _totalFileSize;
 
@@ -152,7 +168,13 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
 
         AddonRoot = addonRoot;
 
-        _stagedItemsReadOnly = new(_stagedItems);
+        var comparer = this.WhenAnyValue(x => x.SortMethod, x => x.IsAscendingOrder, CreateComparer);
+        _stagedItems.ToObservableChangeSet()
+            .Sort(comparer)
+            .Bind(out _stagedItemsReadOnly)
+            .Subscribe();
+        ToggleOrderDirectionCommand = ReactiveCommand.Create(() => { IsAscendingOrder = !IsAscendingOrder; });
+
         _sourceAddonIdsReadOnly = new(_sourceAddonIds);
 
         _sourceAddonIds.ToObservableChangeSet()
@@ -235,6 +257,47 @@ public class FileCleanerViewModel : ViewModelBase, IActivatableViewModel, IValid
     public AddonRoot AddonRoot { get; }
 
     public ReadOnlyObservableCollection<StagedItem> StagedItems => _stagedItemsReadOnly;
+
+    public FileCleanerSortMethod SortMethod
+    {
+        get => _sortMethod;
+        set => this.RaiseAndSetIfChanged(ref _sortMethod, value);
+    }
+
+    public bool IsAscendingOrder
+    {
+        get => _isAscendingOrder;
+        set => this.RaiseAndSetIfChanged(ref _isAscendingOrder, value);
+    }
+
+    public ReactiveCommand<RxVoid, RxVoid> ToggleOrderDirectionCommand { get; }
+
+    private static IComparer<StagedItem> CreateComparer(FileCleanerSortMethod method, bool ascending)
+    {
+        int CompareValues<T>(T? left, T? right) where T : struct, IComparable<T>
+        {
+            if (!left.HasValue || !right.HasValue)
+                return right.HasValue.CompareTo(left.HasValue);
+            return ascending ? left.Value.CompareTo(right.Value) : right.Value.CompareTo(left.Value);
+        }
+
+        return Comparer<StagedItem>.Create((left, right) =>
+        {
+            int result = method switch
+            {
+                FileCleanerSortMethod.FileSize => CompareValues(left.FileSize, right.FileSize),
+                FileCleanerSortMethod.LastWriteTime => CompareValues(left.LastWriteTime, right.LastWriteTime),
+                _ => 0,
+            };
+            if (result != 0) return result;
+
+            // Equal sizes and timestamps always use ascending paths, even in descending order.
+            var paths = StringComparer.OrdinalIgnoreCase;
+            return method == FileCleanerSortMethod.RelativePath && !ascending
+                ? paths.Compare(right.RelativePath, left.RelativePath)
+                : paths.Compare(left.RelativePath, right.RelativePath);
+        });
+    }
 
     public ReadOnlyObservableCollection<Guid> SourceAddonIds => _sourceAddonIdsReadOnly;
 

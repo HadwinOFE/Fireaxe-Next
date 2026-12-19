@@ -4791,6 +4791,10 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string FileCleanerItemCount => ResourceManager.GetString("FileCleanerItemCount", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_FileSize => ResourceManager.GetString("Enum_FileCleanerSortMethod_FileSize", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_RelativePath => ResourceManager.GetString("Enum_FileCleanerSortMethod_RelativePath", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_LastWriteTime => ResourceManager.GetString("Enum_FileCleanerSortMethod_LastWriteTime", resourceCulture);
         public static string ToolHelpProblemList => ResourceManager.GetString("ToolHelpProblemList", resourceCulture);
         public static string ToolHelpTagManager => ResourceManager.GetString("ToolHelpTagManager", resourceCulture);
         public static string ToolHelpDownloadList => ResourceManager.GetString("ToolHelpDownloadList", resourceCulture);

@@ -954,6 +954,18 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="FileCleaner" xml:space="preserve">
     <value>File Cleaner</value>
   </data>
+  <data name="FileCleanerItemCount" xml:space="preserve">
+    <value>Items: {0}</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_FileSize" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_RelativePath" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_LastWriteTime" xml:space="preserve">
+    <value>Date modified</value>
+  </data>
   <data name="Retain" xml:space="preserve">
     <value>Retain</value>
   </data>

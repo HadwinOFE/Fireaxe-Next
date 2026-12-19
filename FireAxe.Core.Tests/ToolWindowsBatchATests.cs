@@ -288,8 +288,14 @@ public sealed class ToolWindowsBatchATests
     private static void CheckIgnoreManager(Window window)
     {
         var model = Assert.IsType<Models.VpkConflictIgnoreManagerViewModel>(window.DataContext);
-        var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabControl>());
-        var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
+        var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabStrip>());
+        Assert.Collection(tabs.Items.Cast<TabStripItem>(),
+            tab => Assert.Equal(Texts.ConflictIgnoreMods, tab.Content),
+            tab => Assert.Equal(Texts.ConflictIgnoreRules, tab.Content));
+        Assert.Equal(0, tabs.SelectedIndex);
+        var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(), l => l.IsEffectivelyVisible);
+        var rules = window.FindControl<ListBox>("rules")!;
+        Assert.False(rules.IsEffectivelyVisible);
         Assert.Same(model.Selected, list.SelectedItems);
         Assert.Equal(2, CheckPreviews(list, 42));
         var badges = list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("StatusBadge"));
@@ -297,7 +303,9 @@ public sealed class ToolWindowsBatchATests
 
         tabs.SelectedIndex = 1;
         Layout(window);
-        var rules = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(), l => l.IsEffectivelyVisible);
+        Assert.False(list.IsEffectivelyVisible);
+        Assert.True(rules.IsEffectivelyVisible);
+        Assert.Same(model.SelectedRules, rules.SelectedItems);
         Assert.IsType<VirtualizingStackPanel>(rules.ItemsPanelRoot);
         var empty = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Texts.ToolEmptyConflictIgnoreRules);
         model.Settings.CustomVpkConflictIgnoreRules = ["materials/" + new string('m', 150) + ".vmt"];
@@ -311,6 +319,10 @@ public sealed class ToolWindowsBatchATests
         model.Search = "";
         tabs.SelectedIndex = 0;
         Layout(window);
+        Assert.True(list.IsEffectivelyVisible);
+        Assert.False(rules.IsEffectivelyVisible);
+        Assert.Equal(2, list.SelectedItems!.Count);
+        CheckBounds(window);
     }
 
     private static int CheckPreviews(ListBox list, int size)

@@ -1,10 +1,13 @@
 extern alias Gui;
 
 using System.Globalization;
+using System.Reactive.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Loader;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
@@ -15,6 +18,7 @@ using SteamDatabase.ValvePak;
 using Xunit;
 using AppSettings = Gui::FireAxe.AppSettings;
 using Models = Gui::FireAxe.ViewModels;
+using SortMethod = Gui::FireAxe.ViewModels.FileCleanerSortMethod;
 using Texts = Gui::FireAxe.Resources.Texts;
 using GuiViews = Gui::FireAxe.Views;
 
@@ -31,6 +35,65 @@ public sealed class ToolWindowsBatchBTests
 
         protected override Assembly? Load(AssemblyName name) =>
             _resolver.ResolveAssemblyToPath(name) is { } file ? LoadFromAssemblyPath(file) : null;
+    }
+
+    [Fact]
+    public async Task FileCleanerSortsCachedMetadataAndKeepsScansAndRetentionInSync()
+    {
+        using var temp = new TempDirectory();
+        await using var root = new AddonRoot { DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default };
+        var cleaner = new Models.FileCleanerViewModel(root);
+        var items = cleaner.StagedItems;
+        // Enter through the same staging path as a scan, including a file lost before metadata lookup.
+        var stage = typeof(Models.FileCleanerViewModel).GetMethod("TryAddStagedItem",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Func<string, bool>>(cleaner);
+        var time = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        void StageFile(string name, int size, int day)
+        {
+            string path = Path.Join(temp.Path, name);
+            File.WriteAllBytes(path, new byte[size]);
+            File.SetLastWriteTimeUtc(path, time.AddDays(day));
+            Assert.True(stage(path));
+        }
+        void AssertOrder(params string[] paths) => Assert.Equal(paths, items.Select(item => item.RelativePath));
+
+        StageFile("delta", 2, 0);
+        StageFile("Bravo", 4, 1);
+        StageFile("alpha", 2, 1);
+        Directory.CreateDirectory(Path.Join(temp.Path, "Echo")).LastWriteTimeUtc = time.AddDays(3);
+        Assert.Equal(1, cleaner.FindEmptyDirectories());
+        Assert.True(stage(Path.Join(temp.Path, "charlie")));
+        Assert.Equal(SortMethod.FileSize, cleaner.SortMethod);
+        Assert.False(cleaner.IsAscendingOrder);
+        AssertOrder("Bravo", "alpha", "delta", "charlie", "Echo");
+        Assert.Null(items[^1].FileSize);
+        Assert.Equal(time.AddDays(3), items[^1].LastWriteTime);
+        Assert.Null(items[^2].LastWriteTime);
+        Assert.Equal(8, cleaner.TotalFileSize);
+        await cleaner.ToggleOrderDirectionCommand.Execute();
+        AssertOrder("alpha", "delta", "Bravo", "charlie", "Echo");
+
+        cleaner.SortMethod = SortMethod.RelativePath;
+        AssertOrder("alpha", "Bravo", "charlie", "delta", "Echo");
+        cleaner.IsAscendingOrder = false;
+        AssertOrder("Echo", "delta", "charlie", "Bravo", "alpha");
+
+        File.SetLastWriteTimeUtc(Path.Join(temp.Path, "delta"), time.AddDays(5));
+        cleaner.SortMethod = SortMethod.LastWriteTime;
+        AssertOrder("Echo", "alpha", "Bravo", "delta", "charlie");
+        cleaner.IsAscendingOrder = true;
+        AssertOrder("delta", "alpha", "Bravo", "Echo", "charlie");
+        Directory.CreateDirectory(Path.Join(temp.Path, "foxtrot")).LastWriteTimeUtc = time.AddDays(2);
+        Assert.Equal(1, cleaner.FindEmptyDirectories());
+        Assert.Equal(0, cleaner.FindEmptyDirectories());
+        AssertOrder("delta", "alpha", "Bravo", "foxtrot", "Echo", "charlie");
+        Assert.Equal(8, cleaner.TotalFileSize);
+        await items[2].RetainCommand.Execute();
+        AssertOrder("delta", "alpha", "foxtrot", "Echo", "charlie");
+        Assert.Equal(4, cleaner.TotalFileSize);
+        await cleaner.RetainAllCommand.Execute();
+        Assert.Empty(items);
+        Assert.Equal(0, cleaner.TotalFileSize);
     }
 
     [Fact]
@@ -138,16 +201,41 @@ public sealed class ToolWindowsBatchBTests
         }
         var cleaner = new Models.FileCleanerViewModel(root);
         var cleanerWindow = new GuiViews.FileCleanerWindow { DataContext = cleaner };
+        Assert.Equal(640, cleanerWindow.MinWidth);
         Check(cleanerWindow, minimum, Texts.ToolEmptyFileCleaner, () =>
         {
+            AssertVisibleText(cleanerWindow, string.Format(Texts.FileCleanerItemCount, 0));
             Directory.CreateDirectory(Path.Join(directory, longName + "-unused"));
             Assert.True(cleaner.FindEmptyDirectories() > 0);
             cleaner.IsGlobalSearch = false;
             cleaner.AddSourceAddon(addon.Id);
-        }, _ =>
+        }, list =>
         {
             Assert.True(cleanerWindow.FindControl<Button>("addSourceButton")!.IsEffectivelyVisible);
             AssertVisibleText(cleanerWindow, Texts.GlobalSearch);
+            AssertVisibleText(cleanerWindow, string.Format(Texts.FileCleanerItemCount, list.ItemCount));
+            Assert.Equal(addon.Id, Assert.Single(cleaner.SourceAddonViewModels).AddonId);
+            var sort = Assert.Single(cleanerWindow.GetVisualDescendants().OfType<ComboBox>());
+            var direction = cleanerWindow.FindControl<Button>("sortDirection")!;
+            Assert.True(sort.IsEffectivelyVisible && direction.IsEffectivelyVisible);
+            Assert.Contains("EnumComboBox", sort.Classes);
+            Assert.Equal(Enum.GetValues<SortMethod>(), sort.Items.Cast<SortMethod>());
+            Assert.Equal(SortMethod.FileSize, sort.SelectedItem);
+            Assert.Equal(Texts.SortMethodLabel, AutomationProperties.GetName(sort));
+            Assert.Same(cleaner.ToggleOrderDirectionCommand, direction.Command);
+            var icon = Assert.IsType<PathIcon>(direction.Content);
+            Assert.Same(cleanerWindow.FindResource("icon_arrow_down"), icon.Data);
+            Assert.Equal(Texts.Descending, AutomationProperties.GetName(direction));
+            Assert.Equal(Texts.Descending, ToolTip.GetTip(direction));
+            sort.SelectedItem = SortMethod.LastWriteTime;
+            new ButtonAutomationPeer(direction).Invoke();
+            Layout(cleanerWindow);
+            Assert.Equal(SortMethod.LastWriteTime, cleaner.SortMethod);
+            Assert.True(cleaner.IsAscendingOrder);
+            Assert.Same(cleanerWindow.FindResource("icon_arrow_up"), icon.Data);
+            Assert.Equal(Texts.Ascending, AutomationProperties.GetName(direction));
+            Assert.Equal(Texts.Ascending, ToolTip.GetTip(direction));
+            CheckBounds(cleanerWindow);
         });
 
         using var setter = new Models.AddonNameAutoSetterViewModel(root);
@@ -251,7 +339,7 @@ public sealed class ToolWindowsBatchBTests
     {
         var content = (Control)window.Content!;
         foreach (var control in content.GetVisualDescendants().OfType<Control>()
-                     .Where(x => x.IsEffectivelyVisible && x is Button or TextBlock))
+                     .Where(x => x.IsEffectivelyVisible && x is Button or TextBlock or ComboBox))
         {
             var label = control as TextBlock;
             if (label != null && string.IsNullOrEmpty(label.Text)) continue;
