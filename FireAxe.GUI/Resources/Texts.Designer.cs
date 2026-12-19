@@ -4823,5 +4823,8 @@ namespace FireAxe.Resources {
         public static string RestartAndUpdate => ResourceManager.GetString("RestartAndUpdate", resourceCulture);
         public static string DownloadAndUpdate => ResourceManager.GetString("DownloadAndUpdate", resourceCulture);
         public static string GoToReleasePage => ResourceManager.GetString("GoToReleasePage", resourceCulture);
+        public static string CheckForAnnouncements => ResourceManager.GetString("CheckForAnnouncements", resourceCulture);
+        public static string NoActiveAnnouncements => ResourceManager.GetString("NoActiveAnnouncements", resourceCulture);
+        public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

@@ -2,6 +2,7 @@ extern alias Gui;
 
 using System.Collections.Specialized;
 using System.Globalization;
+using System.Net;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Loader;
@@ -224,23 +225,18 @@ public sealed class AuditGuiUxTests
     public void StartupAnnouncementsRespectDismissalsAndSeverityOnSta() => RunOnSta(nameof(CheckAnnouncements));
 
     [Fact]
-    public void UpdateWindowRequiresConsentAndCleansUpStagingOnSta() => RunOnSta(nameof(CheckAppUpdate));
+    public void HelpMenuReplaysDismissedAnnouncementsAndRetriesFailuresOnSta() => RunOnSta(nameof(CheckManualAnnouncements));
 
-    private sealed class UpdateRoutes(HttpClient http) : IProxyGenerationProvider, IProxyLease, INoRedirectLease
-    {
-        public IProxyLease Acquire() => this;
-        public IProxyLease Retain() => this;
-        public ProxyGenerationId GenerationId => new(1);
-        public ProxyRoute Route => new(ProxyMode.Direct, null);
-        public HttpClient Http => http;
-        public HttpMessageInvoker NoRedirect => http;
-        public void Dispose() { }
-    }
+    [Fact]
+    public void OlderStartupAnnouncementsCannotReplaceManualResultsOnSta() => RunOnSta(nameof(CheckAnnouncementRace));
+
+    [Fact]
+    public void UpdateWindowRequiresConsentAndCleansUpStagingOnSta() => RunOnSta(nameof(CheckAppUpdate));
 
     private static AppSettings LoadSettings(string path) => (AppSettings)Activator.CreateInstance(typeof(AppSettings),
         BindingFlags.NonPublic | BindingFlags.Instance, null, [path, null], null)!;
 
-    private static void WithMainWindow(AppSettings settings, StubHttpMessageHandler handler,
+    private static void WithMainWindow(AppSettings settings, HttpMessageHandler handler,
         Action<GuiViews.MainWindow, Models.MainWindowViewModel> check)
     {
         using var http = new HttpClient(handler);
@@ -391,6 +387,146 @@ public sealed class AuditGuiUxTests
             using var saved = LoadSettings(temp.Path);
             Assert.True(saved.DismissedAnnouncementIds.SetEquals(["old", "first", "second"]));
         });
+    }
+
+    private sealed class AnnouncementHandler : HttpMessageHandler
+    {
+        public Queue<Task<HttpResponseMessage>> Responses { get; } = new();
+        public CancellationToken LastToken { get; private set; }
+
+        public void Respond(string body, HttpStatusCode status = HttpStatusCode.OK)
+            => Responses.Enqueue(Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) }));
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(AppAnnouncementService.DefaultAnnouncementsUrl, request.RequestUri!.AbsoluteUri);
+            LastToken = cancellationToken;
+            return Responses.Dequeue().WaitAsync(cancellationToken);
+        }
+    }
+
+    private const string ReplayFeed = """
+        {"schemaVersion":1,"announcements":[
+          {"id":"old","enabled":true,"titleZh":"曾经忽略"},
+          {"id":"next","enabled":true,"titleZh":"下一条"}
+        ]}
+        """;
+
+    private static void CheckManualAnnouncements()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        settings.DismissAnnouncement("old");
+        var handler = new AnnouncementHandler();
+        handler.Respond(ReplayFeed);
+        handler.Respond(ReplayFeed);
+        handler.Respond("""{"schemaVersion":1,"announcements":[]}""");
+        handler.Respond("", HttpStatusCode.InternalServerError);
+        handler.Respond(ReplayFeed);
+        WithMainWindow(settings, handler, (window, main) =>
+        {
+            var help = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Flyout is MenuFlyout
+                && b.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == Texts.Help));
+            var menu = Assert.IsType<MenuFlyout>(help.Flyout);
+            menu.ShowAt(help);
+            Dispatcher.UIThread.RunJobs();
+            var entries = menu.Items.OfType<MenuItem>().ToList();
+            var item = Assert.Single(entries, i => i.Header as string == Texts.CheckForAnnouncements);
+            Assert.Equal(Texts.CancelUpdateCheck, entries[entries.IndexOf(item) - 1].Header);
+            Assert.Same(main.CheckAnnouncementsCommand, item.Command);
+            var icon = Assert.IsType<PathIcon>(item.Icon);
+            Assert.Same(window.FindResource("icon_announcement"), icon.Data);
+            Assert.True(icon.Data!.Bounds.Width > 0 && icon.Data.Bounds.Height > 0);
+            int requests = 0;
+            main.ManualAnnouncementsRequested += () => requests++;
+            item.Command!.Execute(null);
+            menu.Hide();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("old", main.CurrentAnnouncement?.Id);
+            Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
+            Assert.True(window.FindControl<Border>("announcementBanner")!.IsEffectivelyVisible);
+            main.CheckAnnouncements();
+            Dispatcher.UIThread.RunJobs();
+            var dismiss = window.FindControl<Button>("dismissAnnouncement")!;
+            Click(dismiss);
+            Assert.Equal("next", main.CurrentAnnouncement?.Id);
+            Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
+            Click(dismiss);
+            Assert.Null(main.CurrentAnnouncement);
+
+            IEnumerable<GuiViews.ResultNoticeCard> Notices(string text) =>
+                window.GetVisualDescendants().OfType<GuiViews.ResultNoticeCard>()
+                    .Where(card => AutomationProperties.GetName(card) == text);
+            main.CheckAnnouncements();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Single(Notices(Texts.NoActiveAnnouncements));
+            main.CheckAnnouncements();
+            Dispatcher.UIThread.RunJobs();
+            var failure = Assert.Single(Notices(Texts.FailedToGetAnnouncements));
+            Click(failure.FindControl<Button>("retry")!);
+            Assert.Empty(Notices(Texts.FailedToGetAnnouncements));
+            Assert.Equal("old", main.CurrentAnnouncement?.Id);
+            Assert.Equal(5, requests);
+            Assert.Empty(handler.Responses);
+            Assert.False(main.IsCheckingAnnouncements);
+            using var saved = LoadSettings(temp.Path);
+            Assert.True(saved.DismissedAnnouncementIds.SetEquals(["old", "next"]));
+        });
+    }
+
+    private static void CheckAnnouncementRace()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        var handler = new AnnouncementHandler();
+        var startup = new TaskCompletionSource<HttpResponseMessage>();
+        var manual = new TaskCompletionSource<HttpResponseMessage>();
+        handler.Responses.Enqueue(startup.Task);
+        handler.Responses.Enqueue(manual.Task);
+        handler.Responses.Enqueue(new TaskCompletionSource<HttpResponseMessage>().Task);
+        WithMainWindow(settings, handler, (window, main) =>
+        {
+            // Keep a handle to the silent request so we can wait for its UI continuation.
+            var silent = (Task)typeof(Models.MainWindowViewModel)
+                .GetMethod("FetchAnnouncementsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(main, [false])!;
+            Assert.False(main.IsCheckingAnnouncements);
+            main.CheckAnnouncements();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(main.IsCheckingAnnouncements);
+            Assert.False(((System.Windows.Input.ICommand)main.CheckAnnouncementsCommand).CanExecute(null));
+            main.CheckAnnouncements();
+            Assert.Single(handler.Responses);
+            manual.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ReplayFeed) });
+            WaitUntil(() => !main.IsCheckingAnnouncements);
+            Assert.Equal("old", main.CurrentAnnouncement?.Id);
+            startup.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"schemaVersion":1,"announcements":[{"id":"stale","enabled":true,"titleEn":"Old"}]}""")
+            });
+            WaitUntil(() => silent.IsCompleted);
+            Assert.True(silent.IsCompletedSuccessfully);
+            main.DismissCurrentAnnouncement();
+            Assert.Equal("next", main.CurrentAnnouncement?.Id);
+            main.DismissCurrentAnnouncement();
+            Assert.Null(main.CurrentAnnouncement);
+            main.CheckAnnouncements();
+            Assert.True(main.IsCheckingAnnouncements);
+            main.Dispose();
+            WaitUntil(() => !main.IsCheckingAnnouncements);
+            Assert.True(handler.LastToken.IsCancellationRequested);
+            Assert.Empty(window.GetVisualDescendants().OfType<GuiViews.ResultNoticeCard>());
+        });
+
+        static void WaitUntil(Func<bool> done) => Assert.True(SpinWait.SpinUntil(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            return done();
+        }, TimeSpan.FromSeconds(5)));
     }
 
     private static void CheckAppUpdate()

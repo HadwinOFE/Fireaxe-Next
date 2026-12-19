@@ -83,6 +83,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly AppUpdateSession _appUpdate;
     private readonly CancellationTokenSource _announcementCancellation = new();
     private readonly Queue<AppAnnouncement> _announcements = new();
+    private int _announcementRequestVersion;
 
     // Guards the workshop update summary prompt against stacking when a
     // manual check finishes while the first-check prompt is still open.
@@ -268,6 +269,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         OpenAboutWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenAboutWindow());
         CheckUpdateCommand = ReactiveCommand.Create(() => CheckUpdate(false));
+        CheckAnnouncementsCommand = ReactiveCommand.CreateFromTask(() => FetchAnnouncementsAsync(manual: true),
+            this.WhenAnyValue(x => x.IsCheckingAnnouncements, checking => !checking));
         OpenLogDirectoryCommand = ReactiveCommand.Create(Utils.OpenLogDirectory);
         DismissGamePathBannerCommand = ReactiveCommand.Create(() =>
         {
@@ -419,6 +422,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
     public event Action? ManualUpdateRequested;
+    public event Action? ManualAnnouncementsRequested;
+
+    public bool IsCheckingAnnouncements
+    {
+        get;
+        private set => this.RaiseAndSetIfChanged(ref field, value);
+    }
 
     public bool IsAppUpdateProgressVisible
     {
@@ -585,15 +595,66 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsAnnouncementWarning => CurrentAnnouncement?.Severity == "warning";
     public string AnnouncementLinkText => CurrentAnnouncement?.LinkText ?? Texts.Details;
 
-    private async Task FetchAnnouncementsAsync()
+    public void CheckAnnouncements()
     {
-        var items = await AppAnnouncementService.FetchAsync(_routes, AppGlobal.CurrentAppVersion,
-            AppGlobal.PreferChinese, _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix,
-            _announcementCancellation.Token);
-        if (_disposed) return;
-        foreach (var item in items)
-            if (!_appSettings.DismissedAnnouncementIds.Contains(item.Id)) _announcements.Enqueue(item);
-        NotifyAnnouncementChanged();
+        if (!_disposed && !IsCheckingAnnouncements) _ = FetchAnnouncementsAsync(manual: true);
+    }
+
+    private async Task FetchAnnouncementsAsync(bool manual = false)
+    {
+        if (_disposed || IsCheckingAnnouncements) return;
+        // A manual refresh supersedes a still-pending startup request.
+        int version = ++_announcementRequestVersion;
+        try
+        {
+            if (manual)
+            {
+                IsCheckingAnnouncements = true;
+                ManualAnnouncementsRequested?.Invoke();
+            }
+
+            AppAnnouncementFetchResult result;
+            try
+            {
+                result = await AppAnnouncementService.FetchDetailedAsync(_routes, AppGlobal.CurrentAppVersion,
+                    AppGlobal.PreferChinese, _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix,
+                    _announcementCancellation.Token);
+            }
+            catch (OperationCanceledException) when (_disposed) { return; }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not retrieve announcements.");
+                result = new(false, [], AppUpdateFailure.Unexpected);
+            }
+            if (_disposed || version != _announcementRequestVersion) return;
+
+            if (!result.Succeeded)
+            {
+                if (manual) await ShowCheckAnnouncementsFailedInteraction.Handle(result);
+                return;
+            }
+            if (result.Announcements.Count == 0)
+            {
+                if (manual) await ShowNoActiveAnnouncementsInteraction.Handle(Unit.Default);
+                return;
+            }
+
+            // Manual checks replay the current feed without changing future startup dismissals.
+            if (manual) _announcements.Clear();
+            var queued = _announcements.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var item in result.Announcements)
+                if ((manual || !_appSettings.DismissedAnnouncementIds.Contains(item.Id)) && queued.Add(item.Id))
+                    _announcements.Enqueue(item);
+            NotifyAnnouncementChanged();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not present announcements.");
+        }
+        finally
+        {
+            if (manual) IsCheckingAnnouncements = false;
+        }
     }
 
     private void NotifyAnnouncementChanged()
@@ -691,6 +752,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> CheckUpdateCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> CheckAnnouncementsCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> OpenLogDirectoryCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> DismissGamePathBannerCommand { get; }
@@ -720,6 +783,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<string, bool> ShowInvalidGamePathInteraction { get; } = new();
 
     public Interaction<AppUpdateCheckResult, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
+
+    public Interaction<Unit, Unit> ShowNoActiveAnnouncementsInteraction { get; } = new();
+
+    public Interaction<AppAnnouncementFetchResult, Unit> ShowCheckAnnouncementsFailedInteraction { get; } = new();
 
     public Interaction<AppUpdateCheckResult, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
 
@@ -766,7 +833,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             if (_appSettings.IsAutoCheckAppUpdateEnabled)
             {
                 CheckUpdate(true);
-                _ = FetchAnnouncementsAsync();
+                _ = FetchAnnouncementsAsync(manual: false);
             }
 
             // Try to open the LastOpenDirectory.

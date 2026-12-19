@@ -2343,4 +2343,13 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="GoToReleasePage" xml:space="preserve">
     <value>Visit release page</value>
   </data>
+  <data name="CheckForAnnouncements" xml:space="preserve">
+    <value>Check for announcements</value>
+  </data>
+  <data name="NoActiveAnnouncements" xml:space="preserve">
+    <value>No active announcements.</value>
+  </data>
+  <data name="FailedToGetAnnouncements" xml:space="preserve">
+    <value>Failed to get announcements.</value>
+  </data>
 </root>

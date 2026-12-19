@@ -4,6 +4,17 @@ using Xunit;
 
 namespace FireAxe.Core.Tests;
 
+internal sealed class UpdateRoutes(HttpClient http) : IProxyGenerationProvider, IProxyLease, INoRedirectLease
+{
+    public IProxyLease Acquire() => this;
+    public IProxyLease Retain() => this;
+    public ProxyGenerationId GenerationId => new(1);
+    public ProxyRoute Route => new(ProxyMode.Direct, null);
+    public HttpClient Http => http;
+    public HttpMessageInvoker NoRedirect => http;
+    public void Dispose() { }
+}
+
 public class AppUpdateCheckerTests
 {
     private static AppVersion V(string s)
@@ -89,6 +100,119 @@ public class AppUpdateCheckerTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body) });
+    }
+
+    private const string AnnouncementFeed = """
+        {"schemaVersion":1,"announcements":[{"id":"id1","enabled":true,"titleZh":"公告","titleEn":"News"}]}
+        """;
+
+    private static async Task<AppAnnouncementFetchResult> FetchAnnouncements(HttpMessageHandler handler,
+        GitHubMirrorMode mode = GitHubMirrorMode.Official, CancellationToken token = default, string? url = null)
+    {
+        using var client = new HttpClient(handler);
+        return await AppAnnouncementService.FetchDetailedAsync(new UpdateRoutes(client), V("0.8.6"),
+            true, mode, null, token, url);
+    }
+
+    [Fact]
+    public async Task AnnouncementFetchReturnsLocalizedItems()
+    {
+        var result = await FetchAnnouncements(new StatusHandler(HttpStatusCode.OK, AnnouncementFeed));
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Failure);
+        Assert.Equal(new AppAnnouncement("id1", "info", "公告", "", null, null), Assert.Single(result.Announcements));
+    }
+
+    [Theory]
+    [InlineData("""{"schemaVersion":1,"announcements":[]}""")]
+    [InlineData("""{"schemaVersion":1,"announcements":[{"id":"x","enabled":false,"titleEn":"Disabled"}]}""")]
+    [InlineData("""{"schemaVersion":1,"announcements":[{"id":"x","enabled":true,"titleEn":"New","minVersion":"1.0"}]}""")]
+    public async Task ValidEmptyAnnouncementFeedDoesNotRetry(string json)
+    {
+        var handler = new StubHttpMessageHandler().MapThrow("ghfast.top").Map("gist.githubusercontent.com", HttpStatusCode.OK, json);
+        var result = await FetchAnnouncements(handler, GitHubMirrorMode.GhFastTop);
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Failure);
+        Assert.Empty(result.Announcements);
+        Assert.Equal(0, handler.Hits("ghfast.top"));
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("[]")]
+    [InlineData("""{"announcements":[]}""")]
+    [InlineData("""{"schemaVersion":"1","announcements":[]}""")]
+    [InlineData("""{"schemaVersion":2,"announcements":[]}""")]
+    [InlineData("""{"schemaVersion":1}""")]
+    [InlineData("""{"schemaVersion":1,"announcements":{}}""")]
+    public async Task MalformedAnnouncementFeedIsNotASuccessfulEmptyResult(string json)
+    {
+        var result = await FetchAnnouncements(new StatusHandler(HttpStatusCode.OK, json));
+        Assert.False(result.Succeeded);
+        Assert.Equal(AppUpdateFailure.InvalidResponse, result.Failure);
+        Assert.Empty(result.Announcements);
+    }
+
+    [Fact]
+    public async Task AnnouncementFailurePreservesHttpStatus()
+    {
+        var result = await FetchAnnouncements(new StatusHandler(HttpStatusCode.InternalServerError, "private body"));
+        Assert.False(result.Succeeded);
+        Assert.Equal(AppUpdateFailure.Http, result.Failure);
+        Assert.Equal(HttpStatusCode.InternalServerError, result.ResponseStatus);
+        Assert.DoesNotContain("private body", result.ToString());
+    }
+
+    [Fact]
+    public async Task AnnouncementFailuresDistinguishTimeoutNetworkAndCancellation()
+    {
+        foreach (var (error, reason) in new (Exception, AppUpdateFailure)[]
+        {
+            (new TimeoutException(), AppUpdateFailure.Timeout),
+            (new OperationCanceledException(), AppUpdateFailure.Timeout),
+            (new HttpRequestException(), AppUpdateFailure.Network),
+            (new IOException(), AppUpdateFailure.Network),
+            (new NetworkFailure(NetworkError.InvalidContent), AppUpdateFailure.Network),
+            (new InvalidOperationException(), AppUpdateFailure.Unexpected)
+        })
+        {
+            var result = await FetchAnnouncements(new ErrorHandler(error));
+            Assert.False(result.Succeeded);
+            Assert.Equal(reason, result.Failure);
+        }
+
+        var handler = new StubHttpMessageHandler().Map("github", HttpStatusCode.OK, AnnouncementFeed);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            FetchAnnouncements(handler, GitHubMirrorMode.GhFastTop, new CancellationToken(true)));
+        Assert.Equal(0, handler.Hits("github"));
+        var invalid = await FetchAnnouncements(new ErrorHandler(new InvalidOperationException()), url: "https://example.com/");
+        Assert.False(invalid.Succeeded);
+        Assert.Equal(AppUpdateFailure.InvalidResponse, invalid.Failure);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    public async Task AnnouncementMirrorRecoversFromInvalidJsonOrHttpErrors(HttpStatusCode status)
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map("ghfast.top", HttpStatusCode.OK, AnnouncementFeed)
+            .Map("gist.githubusercontent.com", status, "invalid");
+        var result = await FetchAnnouncements(handler, GitHubMirrorMode.GhFastTop);
+        Assert.True(result.Succeeded);
+        Assert.Equal("id1", Assert.Single(result.Announcements).Id);
+        Assert.Equal(1, handler.Hits("gist.githubusercontent.com"));
+        Assert.Equal(1, handler.Hits("ghfast.top"));
+    }
+
+    [Fact]
+    public async Task AnnouncementMirrorFailureCannotBecomeSuccess()
+    {
+        var handler = new StubHttpMessageHandler().MapThrow("ghfast.top").MapThrow("gist.githubusercontent.com");
+        var result = await FetchAnnouncements(handler, GitHubMirrorMode.GhFastTop);
+        Assert.False(result.Succeeded);
+        Assert.Equal(AppUpdateFailure.Network, result.Failure);
+        Assert.Equal(1, handler.Hits("ghfast.top"));
     }
 
     [Fact]

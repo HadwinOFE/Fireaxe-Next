@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace FireAxe.Views;
 
 internal enum NoticeKind { Success, Info, Warning }
-internal enum NoticeOperation { Update, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert }
+internal enum NoticeOperation { Update, Announcement, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert }
 
 // Measured in DIP and monotonic milliseconds. No UI timers or controls in the queue.
 internal sealed class ResultNoticeQueue

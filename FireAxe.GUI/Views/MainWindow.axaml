@@ -362,6 +362,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.CheckForAnnouncements}" Command="{Binding CheckAnnouncementsCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_announcement}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.OpenLogDirectory}" Command="{Binding OpenLogDirectoryCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_log}"/>

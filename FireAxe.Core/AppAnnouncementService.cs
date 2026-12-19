@@ -1,10 +1,17 @@
 using Serilog;
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 
 namespace FireAxe;
 
 public sealed record AppAnnouncement(string Id, string Severity, string Title, string Body, string? LinkUrl, string? LinkText);
+
+public sealed record AppAnnouncementFetchResult(
+    bool Succeeded,
+    IReadOnlyList<AppAnnouncement> Announcements,
+    AppUpdateFailure? Failure = null,
+    HttpStatusCode? ResponseStatus = null);
 
 public static class AppAnnouncementService
 {
@@ -13,7 +20,16 @@ public static class AppAnnouncementService
     public static IReadOnlyList<AppAnnouncement> ParseAnnouncements(
         string json, AppVersion currentVersion, DateTimeOffset nowUtc, bool preferChinese)
     {
-        if (string.IsNullOrWhiteSpace(json)) return [];
+        TryParseAnnouncements(json, currentVersion, nowUtc, preferChinese, out var announcements);
+        return announcements;
+    }
+
+    internal static bool TryParseAnnouncements(
+        string json, AppVersion currentVersion, DateTimeOffset nowUtc, bool preferChinese,
+        out IReadOnlyList<AppAnnouncement> announcements)
+    {
+        announcements = [];
+        if (string.IsNullOrWhiteSpace(json)) return false;
         try
         {
             using var document = JsonDocument.Parse(json);
@@ -22,7 +38,7 @@ public static class AppAnnouncementService
                 || !root.TryGetProperty("schemaVersion", out var schema) || schema.ValueKind != JsonValueKind.Number
                 || !schema.TryGetInt32(out int version) || version != 1
                 || !root.TryGetProperty("announcements", out var items) || items.ValueKind != JsonValueKind.Array)
-                return [];
+                return false;
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var result = new List<AppAnnouncement>();
@@ -45,12 +61,13 @@ public static class AppAnnouncementService
                 string? Localized(string key) => Text(item, key + (preferChinese ? "Zh" : "En"))
                     ?? Text(item, key + (preferChinese ? "En" : "Zh"));
             }
-            return result;
+            announcements = result;
+            return true;
         }
         catch (JsonException)
         {
             Log.Debug("Invalid announcements JSON.");
-            return [];
+            return false;
         }
     }
 
@@ -82,8 +99,19 @@ public static class AppAnnouncementService
         IProxyGenerationProvider routes, AppVersion currentVersion, bool preferChinese, GitHubMirrorMode mirrorMode,
         string? customMirrorPrefix, CancellationToken cancellationToken, string? urlOverride = null)
     {
+        var result = await FetchDetailedAsync(routes, currentVersion, preferChinese, mirrorMode,
+            customMirrorPrefix, cancellationToken, urlOverride).ConfigureAwait(false);
+        return result.Announcements;
+    }
+
+    public static async Task<AppAnnouncementFetchResult> FetchDetailedAsync(
+        IProxyGenerationProvider routes, AppVersion currentVersion, bool preferChinese, GitHubMirrorMode mirrorMode,
+        string? customMirrorPrefix, CancellationToken cancellationToken, string? urlOverride = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Uri.TryCreate(urlOverride ?? DefaultAnnouncementsUrl, UriKind.Absolute, out var official)
-            || !AppUpdateChannel.IsAllowedGitHubHost(official)) return [];
+            || !AppUpdateChannel.IsAllowedGitHubHost(official))
+            return new(false, [], AppUpdateFailure.InvalidResponse);
 
         try
         {
@@ -95,29 +123,43 @@ public static class AppAnnouncementService
             {
                 using var direct = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
                 if (mirror != official) direct.CancelAfter(TimeSpan.FromSeconds(5));
-                return await FetchFromAsync(official, null, direct.Token).ConfigureAwait(false);
+                var result = await FetchFromAsync(official, null, direct.Token).ConfigureAwait(false);
+                timeout.Token.ThrowIfCancellationRequested();
+                if (result.Succeeded || mirror == official) return result;
             }
             catch (Exception ex) when (mirror != official && !timeout.IsCancellationRequested)
             {
                 Log.Debug("Announcement request failed ({Reason}), retrying via mirror.", NetworkFailure.Classify(ex).Reason);
-                return await FetchFromAsync(mirror, AppUpdateChannel.ResolveMirrorPrefix(mirrorMode, customMirrorPrefix),
-                    timeout.Token).ConfigureAwait(false);
             }
+            timeout.Token.ThrowIfCancellationRequested();
+            return await FetchFromAsync(mirror, AppUpdateChannel.ResolveMirrorPrefix(mirrorMode, customMirrorPrefix),
+                timeout.Token).ConfigureAwait(false);
 
-            async Task<IReadOnlyList<AppAnnouncement>> FetchFromAsync(Uri target, string? prefix, CancellationToken token)
+            async Task<AppAnnouncementFetchResult> FetchFromAsync(Uri target, string? prefix, CancellationToken token)
             {
                 using var response = await AppUpdateChannel.GetAsync(lease, target,
                     uri => AppUpdateChannel.IsAllowedTarget(uri, prefix), token).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
+                token.ThrowIfCancellationRequested();
+                if (!response.IsSuccessStatusCode)
+                    return new(false, [], AppUpdateFailure.Http, response.StatusCode);
                 await response.Content.LoadIntoBufferAsync(256 * 1024, token).ConfigureAwait(false);
                 string json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
-                return ParseAnnouncements(json, currentVersion, DateTimeOffset.UtcNow, preferChinese);
+                bool parsed = TryParseAnnouncements(json, currentVersion, DateTimeOffset.UtcNow, preferChinese, out var items);
+                token.ThrowIfCancellationRequested();
+                return parsed ? new(true, items) : new(false, [], AppUpdateFailure.InvalidResponse);
             }
         }
         catch (Exception ex)
         {
-            Log.Debug("Could not retrieve announcements ({Reason}).", NetworkFailure.Classify(ex).Reason);
-            return [];
+            cancellationToken.ThrowIfCancellationRequested();
+            var failure = ex switch
+            {
+                OperationCanceledException or TimeoutException => AppUpdateFailure.Timeout,
+                NetworkFailure or HttpRequestException or IOException => AppUpdateFailure.Network,
+                _ => AppUpdateFailure.Unexpected
+            };
+            Log.Debug("Could not retrieve announcements ({Reason}).", failure);
+            return new(false, [], failure);
         }
     }
 }

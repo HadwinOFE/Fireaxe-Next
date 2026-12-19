@@ -323,17 +323,36 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
             .DisposeWith(disposables);
 
-        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(context =>
-        {
-            string details = context.Input.Failure switch
+        static string CheckFailureDetails(AppUpdateFailure? failure, System.Net.HttpStatusCode? status)
+            => failure switch
             {
-                AppUpdateFailure.Http when context.Input.ResponseStatus is { } code =>
-                    Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
+                AppUpdateFailure.Http when status is { } code => Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
                 AppUpdateFailure.Network => Texts.NetworkRequestExceptionMessage,
                 AppUpdateFailure.Timeout => Texts.UpdateCheckTimeout,
                 AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
                 _ => Texts.UpdateCheckUnexpected,
             };
+
+        void ClearAnnouncements() => _notices.ClearOperation(NoticeOperation.Announcement);
+        viewModel.ManualAnnouncementsRequested += ClearAnnouncements;
+        Disposable.Create(() => viewModel.ManualAnnouncementsRequested -= ClearAnnouncements)
+            .DisposeWith(disposables);
+        viewModel.ShowNoActiveAnnouncementsInteraction.RegisterHandler(context =>
+        {
+            _notices.Enqueue(Texts.NoActiveAnnouncements, NoticeKind.Info);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ShowCheckAnnouncementsFailedInteraction.RegisterHandler(context =>
+        {
+            string details = CheckFailureDetails(context.Input.Failure, context.Input.ResponseStatus);
+            _notices.ShowOperation(NoticeOperation.Announcement, Texts.FailedToGetAnnouncements, details,
+                viewModel.CheckAnnouncements);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+
+        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(context =>
+        {
+            string details = CheckFailureDetails(context.Input.Failure, context.Input.ResponseStatus);
             _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details,
                 () => viewModel.CheckUpdate(false), () => CommonMessageBoxes.ShowUpdateFailure(this, details));
             context.SetOutput(Unit.Default);

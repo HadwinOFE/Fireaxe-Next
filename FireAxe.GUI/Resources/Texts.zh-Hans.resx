@@ -2343,4 +2343,13 @@
   <data name="GoToReleasePage" xml:space="preserve">
     <value>前往发布页</value>
   </data>
+  <data name="CheckForAnnouncements" xml:space="preserve">
+    <value>获取最新公告</value>
+  </data>
+  <data name="NoActiveAnnouncements" xml:space="preserve">
+    <value>当前暂无最新公告。</value>
+  </data>
+  <data name="FailedToGetAnnouncements" xml:space="preserve">
+    <value>获取最新公告失败</value>
+  </data>
 </root>

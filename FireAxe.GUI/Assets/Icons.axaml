@@ -226,6 +226,17 @@
   <StreamGeometry x:Key="icon_selection_mark">
     M0 3.8 L1.3 2.5 L3.4 4.6 L7.8 .2 L9.1 1.5 L3.4 7.2 Z
   </StreamGeometry>
+  <StreamGeometry x:Key="icon_announcement">
+    M1 10 Q1 7 4 7 H8 L16.5 2.3 Q18 1.5 18 3.2 V18.8 Q18 20.5 16.5 19.7
+    L9 15.55 L10.45 20.7 Q10.85 22.2 9.3 22.2 H6.1 Q5.1 22.2 4.85 21.2
+    L3.15 14.9 Q1 14.45 1 12 Z
+    M4 8.8 Q2.8 8.8 2.8 10 V12 Q2.8 13.2 4 13.2 H7.3 V8.8 Z
+    M9.1 8.45 V13.55 L16.2 17.45 V4.55 Z
+    M5.05 15 L6.5 20.4 H8.5 L7.05 15 Z
+    M19.5 7.1 L21.9 4.7 L23.15 5.95 L20.75 8.35 Z
+    M20 10.1 H23.5 V11.9 H20 Z
+    M19.5 14.9 L20.75 13.65 L23.15 16.05 L21.9 17.3 Z
+  </StreamGeometry>
   <StreamGeometry x:Key="icon_log">
     M3 4 Q3 1 6 1 H18 Q21 1 21 4 V20 Q21 23 18 23 H6 Q3 23 3 20 Z
     M4.8 4 V20 Q4.8 21.2 6 21.2 H18 Q19.2 21.2 19.2 20 V4
