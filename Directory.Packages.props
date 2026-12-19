@@ -12,6 +12,8 @@
     <PackageVersion Include="ValvePak" Version="4.0.0.142" />
 
     <!-- FireAxe.GUI -->
+    <!-- Review Avalonia, Semi.Avalonia, Irihi.Ursa and ReactiveUI.Avalonia together.
+         Check the SkiaSharp and System.Reactive pins against Avalonia.Skia and DynamicData on upgrades. -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="Avalonia" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />

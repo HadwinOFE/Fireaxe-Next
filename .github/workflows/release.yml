@@ -7,17 +7,19 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-win:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           lfs: true
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
 
@@ -85,6 +87,11 @@ jobs:
             throw "Unexpected .pdb files found in publish output: $($pdbs.FullName -join ', ')"
           }
 
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          $helpText = & .\publish\win-x64\FireAxeNext.exe --diagnose-routes --help | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "FireAxeNext.exe smoke test exited with code $LASTEXITCODE." }
+          if ([string]::IsNullOrWhiteSpace($helpText)) { throw "FireAxeNext.exe returned no help text." }
+
       - name: Package and checksum
         shell: pwsh
         run: |
@@ -94,8 +101,13 @@ jobs:
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path $PWD "$zipName.sha256"), "$hash  $zipName`n", $utf8NoBom)
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip
+
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: FireAxe Next ${{ steps.ver.outputs.tag }}
