@@ -1,3 +1,35 @@
+# v0.8.7
+
+2026-12-20
+
+## 中文
+
+- **应用内校验更新、下载加速与软件公告。** 启动时默认静默检查新版本并获取软件公告（可在设置中关闭），也可随时从「帮助」菜单手动检查更新或获取最新公告。发现新版本时，更新窗口会按当前语言展示本版亮点，并支持应用内下载、核对 SHA-256 后自动替换并重启。
+  设置新增 GitHub 下载加速渠道（官方直连、`gh-proxy.com`、`ghfast.top` 与自定义 HTTPS 镜像前缀）。版本信息与 SHA-256 校验值优先从 GitHub 官方获取，仅在官方校验源不可达且经你确认后，才会改用所选镜像校验。顶部公告横幅支持手动重放、失败重试与「不再提示」。
+- **主列表新增快捷筛选条、结果计数与多选批量面板。** 可按启用状态、模组类型，以及有问题、有更新、有冲突快速筛选并实时查看匹配数量，使用快捷筛选时会自动展开当前范围，筛选条的显隐会记住你的设置。
+  选中多项后，右侧自动切换为批量操作面板，集中显示类型、启用状态与已知大小汇总，支持一次性启用/禁用（含仅操作分组）、设置优先级、补齐或移除标签、移动、创建引用、工坊转本地、切换 VPK 冲突检查以及移入回收站或永久删除。
+- **双向模组依赖树与可选自动启用依赖。** 新增虚拟化的「模组依赖树」窗口，可在「前置依赖」与「被谁依赖」之间切换，按全部有关联、活跃启用链路或循环/缺失问题筛选，用方向键展开或折叠分支、点击缩略图定位模组，并支持解除依赖（含引用同步处理）与一键清理全库失效依赖。
+  设置新增「检查时自动启用依赖项」（默认开启）；关闭后检查仅提示问题，不再自动启用已禁用的依赖项。
+- **VPK 冲突忽略规则与冲突处理更顺手。** 新增「管理 VPK 冲突忽略规则」窗口，支持按整个模组（含其全部引用）忽略冲突，或按精确路径、`目录/`、`*.bik` 等通配符配置全局忽略路径规则，并支持 `.txt` 导入导出与旧单模组清单转换。
+  VPK 冲突列表新增名称/路径搜索与文件分类筛选（模型、材质、音效、脚本、地图、其他），可直接针对生效入口执行「设为优先」「禁用」「全局忽略」或「仅此模组忽略」。
+- **统一工具窗口体验与细节打磨。** 问题列表、标签管理、下载列表、已忽略工坊更新、VPK 冲突列表与忽略管理、模组依赖树、工坊 VPK 查找器、文件清理器、自动命名和文件名修复统一了顶部帮助说明、空状态提示、虚拟化列表与点击缩略图定位。文件清理器支持按大小、路径与修改时间实时排序；清除库缓存仅清理孤立工坊原图；工坊下载期间仍保持「立即更新」可用。
+- **独立配置目录自动迁移。** FireAxe Next 现将设置与日志独立保存在 `Documents\FireAxe Next\`，不再与原版共用 `Documents\FireAxe\`。首次启动时若目标设置不存在，会自动从旧目录复制 `Settings.json` 与 VPK 冲突忽略清单，原目录保持不变，同机同账号下已加密的 Steam API 密钥和代理密码可直接沿用。
+- **安全、可靠性与发布链全面加固。** 加固工坊重定向、下载限流、暂停/恢复与 VPK 解析，优化推送恢复、目录扫描、链接文件移动、冲突结果防陈旧与有界正则搜索。高版本目录打开提示、含子项的删除确认、带日志路径与一键复制的错误弹窗，以及键盘与屏幕阅读器无障碍支持也一并改进。CI 与发布工作流已锁定 Action 提交哈希，并新增依赖漏洞审计、单文件发布冒烟检查与发布包构建来源证明（Attestation）。
+
+## English
+
+- **Verified in-app updates, GitHub mirrors, and announcements.** FireAxe Next now checks for new versions and software announcements quietly on startup (can be disabled in Settings), and adds manual update and announcement checks in the Help menu. The update window shows localized release highlights and can download, verify the SHA-256 checksum, replace the executable, and restart automatically.
+  Settings now includes a GitHub download mirror option (official direct, `gh-proxy.com`, `ghfast.top`, or a custom HTTPS prefix). Release metadata and SHA-256 checksums are fetched from official GitHub sources first; falling back to mirror checksum verification requires your explicit confirmation. Startup announcements support manual replay, retry, and dismissal.
+- **Explorer quick filters, match counts, and a batch selection panel.** Filter the list by enable state, mod kind, problems, updates, or conflicts with live match counts and automatic flattening; quick filter bar visibility is remembered across sessions.
+  Selecting multiple items switches the side panel to batch controls showing composition, state, and size summaries, with bulk actions for recursive enable/disable (including groups only), priority, tags, moving, creating references, converting Workshop items to local, toggling VPK conflict checks, and recycling or permanent deletion.
+- **Bidirectional mod dependency tree and optional auto-enable on check.** A new virtualized Mod Dependency Tree window lets you switch between required dependencies and dependents, filter by all links, active chains, or cycles/missing mods, expand or collapse branches with arrow keys, click thumbnails to locate items, unlink edges (including synced references), and clean up broken dependencies across the library.
+  A new "Auto-enable dependencies on check" setting (enabled by default) can be turned off so checks report issues without enabling disabled dependencies automatically.
+- **VPK conflict ignore rules and richer conflict actions.** A new Conflict Ignore Manager lets you ignore whole mods (along with their references) or define global path rules using exact paths, `folder/`, and wildcards like `*.bik`, with `.txt` import/export and migration from legacy per-mod ignore lists.
+  The VPK Conflict List adds name/path search, file category filters (models, materials, sounds, scripts, maps, other), and direct actions on effective entries to prefer, disable, ignore globally, or ignore for a single mod.
+- **Unified tool windows and quality-of-life improvements.** Problem List, Tag Manager, Download List, Ignored Workshop Updates, VPK Conflict List & Ignore Manager, Dependency Tree, Workshop VPK Finder, File Cleaner, Auto Name Setter, and File Name Fixer now share consistent help headers, empty states, virtualized lists, and clickable thumbnail locate actions. File Cleaner supports live sorting by size, path, and modified time; clearing library caches prunes only orphaned Workshop originals; and Update Now stays available during Workshop downloads.
+- **Automatic migration to a dedicated settings folder.** FireAxe Next now stores settings and logs under `Documents\FireAxe Next\` instead of sharing `Documents\FireAxe\`. On first launch without an existing target `Settings.json`, it copies settings and VPK conflict ignore lists from the legacy folder without altering it; DPAPI-encrypted Steam API keys and proxy passwords carry over on the same PC and Windows account.
+- **Security, reliability, accessibility, and release pipeline hardening.** Hardened Workshop redirects, download limits, pause/resume handling, VPK parsing, push recovery, directory scans, linked file moves, stale conflict discarding, and bounded regex search. Improved higher-version directory warnings, descendant counts in delete confirmations, error dialogs with log paths and copy-details actions, and keyboard/screen-reader accessibility. CI and release workflows now pin Action commits and add vulnerable package checks, single-file CLI smoke checks, and build provenance attestations.
+
 # v0.8.6
 
 2026-12-18

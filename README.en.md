@@ -30,6 +30,9 @@ Drop a `.vpk`, `.zip`, `.rar`, or `.7z` file into the window. FireAxe Next extra
 | Local import | VPK drag and drop was requested | Drop VPKs or ZIP, RAR and 7z archives |
 | Workshop updates | Update rules | Review updates together: update all, later, or skip this version |
 | Push feedback | Dismiss the success dialog | Brief success notification; details on failure |
+| Filtering & batch controls | No quick filter bar or batch panel | Quick filter bar, live match counts, and multi-select batch panel (state, priority, tags, move, conflict ignore, etc.) |
+| Dependencies & conflicts | Basic conflict listing | Workshop dependency checks, bidirectional dependency tree, VPK conflict ignore rules (whole mod or global wildcards), and prefer/disable actions |
+| Proxy & app updates | No hot-swappable proxy or in-app updater | Hot-swappable proxies with 3-way tests, verified in-app updates (optional mirrors), and announcements |
 
 Groups, references, priorities, and VPK conflict detection carry over from the original. See [Migrating from FireAxe](#migrating-from-fireaxe) if you already have a library.
 
@@ -46,12 +49,14 @@ Upstream discussions: [VPK drag and drop #36](https://github.com/ktxiaok/FireAxe
 The release is not code-signed, so Windows may show a SmartScreen warning. Check that the download came from this project's GitHub Releases. In PowerShell, run the following in your download folder, replacing the filename with the one you downloaded:
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.7-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the full hash with the first value in the matching `.zip.sha256` file, ignoring case. Do not run the app if the values differ. A matching checksum verifies the download against the published hash; it does not establish publisher identity.
 
 </details>
+
+From v0.8.7 onward, future updates can be downloaded, SHA-256 verified, and installed in-app (with optional GitHub download mirrors in Settings; official checksums are checked first). Release archives also include GitHub build provenance attestations.
 
 **System requirements:** Windows x64. We recommend a supported Windows 11 release. If you use Windows 10, check [Microsoft's .NET 10 compatibility list](https://learn.microsoft.com/en-us/dotnet/core/install/windows). Windows 7 and 8.1 are not supported. Push needs write access to `left4dead2/addons` and `left4dead2/addonlist.txt`, plus permission to create symbolic links. NTFS is recommended. If link creation is blocked, follow the prompt to enable [Windows Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) or restart as administrator and try Push again.
 
@@ -66,15 +71,15 @@ Compare the full hash with the first value in the matching `.zip.sha256` file, i
 
 ### Keep different setups ready to play
 
-Group campaigns, weapon skins, and just-for-fun mods separately. Switch groups while keeping your individual selections, or reference an existing mod from another group without keeping a second copy. Push links the chosen files into the game rather than copying your whole library.
+Group campaigns, weapon skins, and just-for-fun mods separately. Switch groups while keeping your individual selections, or reference an existing mod from another group without keeping a second copy. Push links the chosen files into the game rather than copying your whole library. Use the quick filter bar to find mods, then select several and use the batch panel to enable or disable them, change priorities, edit tags, or move them together.
 
 ### Fill in missing map parts and update on your schedule
 
-FireAxe Next checks dependencies declared by the Workshop author. It reuses parts already in your library and downloads missing ones after you confirm. If the author didn't declare a part, add it manually. You can also convert a downloaded Workshop item to a local mod.
+FireAxe Next checks dependencies declared by the Workshop author. It reuses parts already in your library and downloads missing ones after you confirm. If the author didn't declare a part, add it manually. You can also convert a downloaded Workshop item to a local mod. Use the bidirectional Mod Dependency Tree to inspect required dependencies and dependents, locate linked mods, or clean up broken dependencies.
 
 ### Check for conflicts before launching
 
-The VPK conflict list flags files that share the same name across mods. Use it to see what may override what, then adjust mod or group priorities before pushing.
+The VPK conflict list flags files that share the same name across mods. Filter by file category, then mark a mod as preferred or disable it directly in the list. For expected conflicts, use VPK conflict ignore rules to ignore an entire mod or define global path rules with wildcards.
 
 <details>
 <summary>See the download list and VPK conflict list</summary>
@@ -87,7 +92,7 @@ The VPK conflict list flags files that share the same name across mods. Use it t
 
 ## Migrating from FireAxe
 
-FireAxe Next builds on [ktxiaok's FireAxe](https://github.com/ktxiaok/FireAxe). It uses the same `.addonroot` library format. Next stores its own settings in `Documents\FireAxe Next\Settings.json`. If that file is missing at startup, Next automatically copies settings and VPK conflict ignore lists from `Documents\FireAxe`. It leaves the original directory untouched and preserves existing files. Encrypted Steam API keys and proxy passwords carry over on the same PC under the same Windows account.
+FireAxe Next builds on [ktxiaok's FireAxe](https://github.com/ktxiaok/FireAxe). It uses the same `.addonroot` library format. When you upgrade from the original FireAxe or FireAxe Next v0.8.6 or earlier, Next checks for `Documents\FireAxe Next\Settings.json` at startup. If it is missing, Next automatically copies `Settings.json` and VPK conflict ignore lists from `Documents\FireAxe` to `Documents\FireAxe Next`, leaving the original directory untouched. DPAPI-encrypted Steam API keys and proxy passwords carry over on the same PC under the same Windows account.
 
 Close the original before launching Next; in most cases your existing library can be opened directly. **Back up the whole library and settings before saving with Next for the first time.** Do not manage the same library from both versions at the same time; use your backup if you switch back.
 
@@ -122,9 +127,20 @@ Regular deletion sends files to the Windows Recycle Bin. After confirming perman
 </details>
 
 <details>
+<summary>What if Steam Workshop or GitHub is slow or unreachable?</summary>
+
+In Settings, switch between a direct connection, the system proxy, or a custom HTTP proxy with optional authentication without restarting. The connection test shows separate rows for the Steam API, preview CDN, and mod file CDN. You can also run `FireAxeNext.exe --diagnose-routes` to diagnose connection problems.
+
+Workshop features contact Steam by default. You can enable a third-party source for public Workshop metadata in Settings. It is off by default and never receives your Steam API key. Mod files still download only from official Steam CDNs. For GitHub downloads, choose a direct connection, `gh-proxy.com`, `ghfast.top`, or a custom HTTPS mirror prefix.
+
+</details>
+
+<details>
 <summary>Do I need a Steam API key? Are logs uploaded?</summary>
 
-A key is optional. The Steam API key and proxy password are encrypted locally using Windows DPAPI. Workshop features contact Steam by default, and the app checks GitHub for FireAxe Next releases. An optional third-party source for public Workshop details is available in Settings (off by default, never receives your Steam API key, and mod files still download exclusively from official Steam CDNs). The app does not collect usage telemetry or upload logs automatically. Logs are stored under `Documents\FireAxe Next\Logs`.
+A key is optional. Windows DPAPI encrypts your Steam API key and proxy password locally. Workshop link detection runs locally and never uploads clipboard contents. The app does not collect usage telemetry or upload logs automatically. Logs are stored under `Documents\FireAxe Next\Logs`.
+
+At startup, the app quietly checks GitHub Releases for updates and fetches announcements from a public GitHub Gist. You can disable these checks in Settings and still check for updates and announcements manually from the Help menu. Even with an optional GitHub download mirror, the app fetches release metadata and SHA-256 checksums from official GitHub sources first. It uses a mirror checksum only if the official source is unreachable and you explicitly confirm.
 
 </details>
 
