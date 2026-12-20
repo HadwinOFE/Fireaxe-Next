@@ -2,13 +2,13 @@
   <img src="Images/AppLogo.png" width="72" height="72" alt="FireAxe Next">
 </p>
 <h1 align="center">FireAxe Next</h1>
-<p align="center"><strong>A Windows mod manager for Left 4 Dead 2.</strong><br>
+<p align="center"><strong>Manage Left 4 Dead 2 mods hierarchically by group.</strong><br>
 Drop in VPKs and archives, switch mod groups, and handle Workshop updates in one place.</p>
 <p align="center">
   <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="Images/button-download.svg" width="168" height="45" alt="Download for Windows x64"></a>
 </p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="README.md">简体中文</a>
+  <a href="#quick-start">Quick start</a> · <a href="https://github.com/ktxiaok/FireAxe">Upstream (ktxiaok/FireAxe)</a> · <a href="README.md">简体中文</a>
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725" alt="Windows x64"> <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&amp;color=68E0CB&amp;labelColor=101725" alt="Latest release"></a> <a href="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml"><img src="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10.0"> <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
