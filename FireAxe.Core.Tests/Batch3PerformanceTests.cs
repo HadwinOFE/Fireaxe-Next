@@ -536,6 +536,29 @@ public sealed class Batch3PerformanceTests
     }
 
     [Fact]
+    public async Task DirectoryEvictionIsScopedAndDisposalReleasesRemainingEntries()
+    {
+        using var temp = new TempDirectory();
+        using var http = new HttpClient(new StubHttpMessageHandler());
+        await using var root = new AddonRoot { TaskScheduler = TaskScheduler.Default, HttpClient = http, DirectoryPath = temp.Path };
+        string first = Directory.CreateDirectory(Path.Join(temp.Path, "Lib")).FullName;
+        string second = Directory.CreateDirectory(Path.Join(temp.Path, "Lib2")).FullName;
+        string a = Path.Join(first, "a.vpk"), b = Path.Join(second, "b.vpk");
+        foreach (string file in new[] { a, b })
+        {
+            WriteVpk(file, ("scripts/example.txt", [1]));
+            VpkArchiveCache.InspectOrRead(file);
+            Assert.True(VpkArchiveCache.TryGetCachedFiles(file, out _));
+        }
+        Assert.Equal(1, VpkArchiveCache.RemoveByDirectoryPrefix(Path.Join(first, ".")));
+        Assert.Equal(0, VpkArchiveCache.RemoveByDirectoryPrefix(first));
+        Assert.False(VpkArchiveCache.TryGetCachedFiles(a, out _));
+        Assert.True(VpkArchiveCache.TryGetCachedFiles(b, out _));
+        await root.DisposeAsync();
+        Assert.False(VpkArchiveCache.TryGetCachedFiles(b, out _));
+    }
+
+    [Fact]
     public async Task AddonRoot_AsyncSaveSkipsUnchangedContent_AndPrunesStaleAddonInfoCache()
     {
         using var temp = new TempDirectory();
@@ -574,6 +597,12 @@ public sealed class Batch3PerformanceTests
         var asyncSave3 = ((ISaveable)root).CaptureAsyncSaveAction();
         await asyncSave3!(CancellationToken.None);
         Assert.Equal(2, root.WrittenSaveCount);
+
+        // Equal-length edits still change the UTF-8 digest.
+        using (root.BlockAutoCheck()) root.Nodes.Single().Name = "updated";
+        await ((ISaveable)root).CaptureAsyncSaveAction()!(CancellationToken.None);
+        Assert.Equal(3, root.WrittenSaveCount);
+        Assert.Contains("updated", File.ReadAllText(Path.Join(temp.Path, AddonRoot.SaveFileName)));
 
         await root.DisposeAsync();
     }

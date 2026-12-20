@@ -126,7 +126,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private readonly AddonNodeContainerService _containerService;
     private readonly WorkshopDetailsBatcher _workshopDetailsBatcher;
     private readonly object _saveIoLock = new();
-    private string? _lastSavedContent = null;
+    private (int Length, string Sha256Hex)? _lastSavedContent;
+
+    private static (int Length, string Sha256Hex) Fingerprint(string content)
+        => (content.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(content))));
 
     private int _blockAutoCheck = 0;
     
@@ -1554,7 +1557,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        _lastSavedContent = rawContent;
+        _lastSavedContent = rawContent == null ? null : Fingerprint(rawContent);
         RequestSave = rawContent is null;
         _saveAllowed = true;
     }
@@ -1612,13 +1615,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
             string content = Serialize(save);
             string savePath = Path.Join(dirPath, SaveFileName);
+            var fingerprint = Fingerprint(content);
             if (!(skipIfUnchanged
-                && _lastSavedContent is not null
-                && string.Equals(content, _lastSavedContent, StringComparison.Ordinal)
+                && _lastSavedContent == fingerprint
                 && File.Exists(savePath)))
             {
                 WriteSaveContentToDirectory(dirPath, content);
-                _lastSavedContent = content;
+                _lastSavedContent = fingerprint;
                 WrittenSaveCount++;
             }
             else
@@ -1787,7 +1790,11 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             _disposed = true;
             NotifyChanged(nameof(IsValid));
 
-            await TaskUtils.WhenAllIgnoreCanceled(tasks).ConfigureAwait(false);
+            try { await TaskUtils.WhenAllIgnoreCanceled(tasks).ConfigureAwait(false); }
+            finally
+            {
+                if (IsDirectoryPathSet) VpkArchiveCache.RemoveByDirectoryPrefix(DirectoryPath);
+            }
         }
     }
 
