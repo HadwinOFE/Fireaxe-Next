@@ -19,7 +19,7 @@ public partial class AppUpdateWindow : Window
     private async void ConfirmMirror(object? sender, RoutedEventArgs e) => await Model.DownloadAsync(confirmMirror: true);
     private void CancelDownload(object? sender, RoutedEventArgs e) => Model.CancelDownload();
     private async void Install(object? sender, RoutedEventArgs e) => await Model.InstallAsync();
-    private void OpenRelease(object? sender, RoutedEventArgs e) => Close(UpdateRequestReply.GoToDownload);
+    private void OpenRelease(object? sender, RoutedEventArgs e) => Utils.OpenWebsite(Model.ReleaseUrl);
     private void Ignore(object? sender, RoutedEventArgs e)
     {
         if (!Model.CanIgnore) return;

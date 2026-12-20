@@ -2369,4 +2369,7 @@
   </data>
   <data name="UpdateCheckRateLimited" xml:space="preserve"><value>当前网络或共享代理触发了 GitHub 访问限流。请稍后或切换节点重试，也可直接前往发布页面查看。</value></data>
   <data name="ProxyRateLimited" xml:space="preserve"><value>GitHub 访问限流，请稍后或切换节点重试</value></data>
+  <data name="UpdateNotesUnavailableRateLimited" xml:space="preserve">
+    <value>当前触发 GitHub 访问限流，暂未能加载更新说明，可点击下方“前往发布页”查看。</value>
+  </data>
 </root>

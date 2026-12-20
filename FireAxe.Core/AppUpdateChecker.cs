@@ -188,7 +188,8 @@ public sealed record AppUpdateCheckResult(
     long? PackageSizeBytes = null,
     string? PackageSha256 = null,
     string? Sha256AssetUrl = null,
-    bool IsMetadataFromOfficialSource = true)
+    bool IsMetadataFromOfficialSource = true,
+    bool IsNotesUnavailableDueToRateLimit = false)
 {
     // Never pass response bodies, request headers or exception messages to notifications.
     public AppUpdateFailure? Failure { get; init; }
@@ -573,7 +574,8 @@ public static class AppUpdateChecker
             string assetName = $"FireAxe-Next-{rawVer}-win-x64.zip";
             string package = $"{releases}/download/{tag}/{assetName}";
             return new(AppUpdateCheckStatus.UpdateAvailable, tag, candidate, target.AbsoluteUri,
-                PackageDownloadUrl: package, Sha256AssetUrl: package + ".sha256");
+                PackageDownloadUrl: package, Sha256AssetUrl: package + ".sha256",
+                IsNotesUnavailableDueToRateLimit: true);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)

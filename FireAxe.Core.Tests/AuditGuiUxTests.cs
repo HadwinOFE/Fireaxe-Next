@@ -53,7 +53,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(744, english.Length);
+        Assert.Equal(745, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -613,6 +613,16 @@ public sealed class AuditGuiUxTests
         foreach (string culture in new[] { "zh-Hans", "en" })
         {
             Texts.Culture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            const string release = "https://github.com/HadwinOFE/Fireaxe-Next/releases/tag/v0.8.7";
+            using var limited = Create(update with
+            {
+                ReleaseBody = null, ReleaseHtmlUrl = release, IsNotesUnavailableDueToRateLimit = true
+            });
+            Assert.Equal(release, limited.ReleaseUrl);
+            Assert.Equal(Texts.UpdateNotesUnavailableRateLimited, limited.ReleaseNotes);
+            using var empty = Create(update with { ReleaseBody = null });
+            Assert.Equal(Gui::FireAxe.AppGlobal.GithubReleasesUrl, empty.ReleaseUrl);
+            Assert.Equal(Texts.UpdateNotesEmpty, empty.ReleaseNotes);
             foreach (var reason in Enum.GetValues<AppSelfUpdateBlockReason>())
             {
                 using var model = Create(reason == AppSelfUpdateBlockReason.None ? update with { PackageDownloadUrl = null } : update, reason);
@@ -666,7 +676,8 @@ public sealed class AuditGuiUxTests
         Assert.False(Directory.Exists(late));
 
         pending = new();
-        using var ready = Create(update);
+        // Utils blocks non-HTTP URLs so the real click handler can run without launching a browser.
+        using var ready = Create(update with { ReleaseHtmlUrl = "about:blank" });
         var window = new GuiViews.AppUpdateWindow { DataContext = ready };
         ShowHidden(window);
         Click(window.FindControl<Button>("downloadUpdate")!);
@@ -676,6 +687,9 @@ public sealed class AuditGuiUxTests
         Click(window.FindControl<Button>("confirmMirror")!);
         Assert.Equal([true, false, true], calls);
         Assert.True(ready.IsDownloading);
+        Click(Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.GoToReleasePage));
+        Assert.True(window.IsVisible && ready.IsDownloading);
+        Assert.False(token.IsCancellationRequested);
         string staging = Directory.CreateDirectory(Path.Join(temp.Path, "staging")).FullName;
         File.WriteAllText(Path.Join(staging, "dummy"), "pending");
         pending.SetResult(new(PrepareStatus.Ready, staging));

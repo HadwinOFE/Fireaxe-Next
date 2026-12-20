@@ -140,6 +140,7 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
         using var lease = server.Acquire();
         var update = await AppUpdateChecker.CheckAsync(lease, "https://api.github.com/repos/HadwinOFE/Fireaxe-Next",
             default, false, GitHubMirrorMode.Official, null, default);
+        Assert.True(update.IsNotesUnavailableDueToRateLimit);
         Assert.Equal(Package, update.PackageDownloadUrl);
         Assert.Equal(Checksum, update.Sha256AssetUrl);
         Assert.Null(update.PackageSha256);

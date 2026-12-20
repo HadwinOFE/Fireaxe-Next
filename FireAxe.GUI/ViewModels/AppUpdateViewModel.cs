@@ -48,7 +48,12 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
         _needsMetadataConfirmation = !update.IsMetadataFromOfficialSource;
         VersionChange = $"{AppGlobal.CurrentAppVersion} → {update.LatestTagName}";
         ReleaseNoteEntries = AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(update.ReleaseBody, AppGlobal.PreferChinese);
-        if (ReleaseNoteEntries.Count == 0) ReleaseNoteEntries = [new(null, Texts.UpdateNotesEmpty, false)];
+        ReleaseUrl = update.ReleaseHtmlUrl ?? AppGlobal.GithubReleasesUrl;
+        if (ReleaseNoteEntries.Count == 0)
+        {
+            var message = update.IsNotesUnavailableDueToRateLimit ? Texts.UpdateNotesUnavailableRateLimited : Texts.UpdateNotesEmpty;
+            ReleaseNoteEntries = [new(null, message, false)];
+        }
         ReleaseNotes = AppUpdateChecker.FormatReleaseNotes(ReleaseNoteEntries) ?? Texts.UpdateNotesEmpty;
         Error = string.IsNullOrWhiteSpace(update.PackageDownloadUrl) ? Texts.UpdatePackageMissing : blockReason switch
         {
@@ -67,6 +72,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
     public string VersionChange { get; }
     public IReadOnlyList<ReleaseNoteEntry> ReleaseNoteEntries { get; }
     public string ReleaseNotes { get; }
+    public string ReleaseUrl { get; }
     public string MirrorWarning { get; }
     public bool HasMirror { get; }
     public bool CanDownload { get; }
