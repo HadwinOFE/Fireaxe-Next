@@ -186,6 +186,7 @@ public sealed class ToolWindowsBatchATests
     {
         var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabStrip>());
         Assert.Equal(2, tabs.ItemCount);
+        VpkAddonConflictProblem? addedProblem = null;
         var conflicts = window.DataContext as Models.VpkAddonConflictListViewModel;
         if (conflicts != null)
         {
@@ -214,7 +215,8 @@ public sealed class ToolWindowsBatchATests
         {
             var model = Assert.IsType<Models.AddonProblemListViewModel>(window.DataContext);
             var addon = model.AddonRoot.Nodes.OfType<LocalVpkAddon>().First();
-            addon.AddProblem(new VpkAddonConflictProblem(addon));
+            addedProblem = new VpkAddonConflictProblem(addon);
+            addon.AddProblem(addedProblem);
         }
         foreach (var index in new[] { 0, 1 })
         {
@@ -233,6 +235,8 @@ public sealed class ToolWindowsBatchATests
                     v => v.IsEffectivelyVisible && v.DataContext is Models.VpkAddonConflictingDetailsViewModel);
             CheckBounds(window);
         }
+        // The same model is exercised again at the minimum width.
+        addedProblem?.Invalidate();
     }
 
     private static void CheckDownloads(Window window)
