@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -37,6 +38,44 @@ public static class PreviewFiles
         lock (Sync)
             return File.Exists(path) && (url == null || url.Length > 0
                 && (!File.Exists(path + ".source") || File.ReadAllText(path + ".source") == Hash(url)));
+    }
+
+    public static int PruneOrphanOriginals(string cacheDirectory, IReadOnlySet<ulong> activePublishedFileIds)
+    {
+        const string prefix = "workshop_image_";
+        const string suffix = ".source";
+        int removed = 0;
+        if (!Directory.Exists(cacheDirectory)) return 0;
+        try
+        {
+            foreach (string path in Directory.EnumerateFiles(cacheDirectory, prefix + "*"))
+            {
+                string name = Path.GetFileName(path);
+                if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                bool source = name.EndsWith(suffix, StringComparison.Ordinal);
+                var digits = name.AsSpan(prefix.Length);
+                if (source) digits = digits[..^suffix.Length];
+                if (!ulong.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id)
+                    || activePublishedFileIds.Contains(id)) continue;
+
+                lock (Sync)
+                {
+                    try
+                    {
+                        string original = source ? path[..^suffix.Length] : path;
+                        if (File.Exists(original))
+                        {
+                            File.Delete(original);
+                            removed++;
+                        }
+                        File.Delete(original + suffix);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return removed;
     }
 
     // Legacy originals predate source metadata. Associate the first known URL

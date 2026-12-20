@@ -40,6 +40,28 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ThrowingChangeHandlerDoesNotHoldLockOrInterruptCommitAndDrain()
+    {
+        var queue = _root.Deletions;
+        var deleted = Add<RefAddonNode>();
+        var kept = Add<LocalVpkAddon>();
+        var notifications = new List<(bool Locked, bool Pending)>();
+        queue.Changed += () => throw new InvalidOperationException("observer");
+        queue.Changed += () => notifications.Add((Monitor.IsEntered(queue.SyncRoot), queue.HasPending));
+
+        var batch = queue.Begin([deleted, kept], DeletionMode.Missing)!;
+        File.WriteAllText(kept.FullFilePath, "recovered");
+        Assert.True(await queue.DrainAsync());
+        var result = await batch.Completion;
+        Assert.Equal(1, result.Deleted);
+        Assert.Equal(1, result.Skipped);
+        Assert.Empty(result.Failures);
+        Assert.False(deleted.IsValid);
+        Assert.False(kept.IsPendingDeletion);
+        Assert.Equal([(false, true), (false, false)], notifications);
+    }
+
+    [Fact]
     public async Task UndoKeepsOriginalFilesNodesReferencesAndSave()
     {
         var group = Add<AddonGroup>();

@@ -188,8 +188,14 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         {
             if (ResolvePath(addon) is not { } path) return;
             int edge = model.ImageDecodingWidth;
-            using var decoder = await Task.Run(() => AnimatedImageDecoder.TryOpen(path, edge), token);
-            if (decoder is null) return;
+            using var decoder = await Task.Run(() =>
+            {
+                var opened = AnimatedImageDecoder.TryOpen(path, edge);
+                if (!token.IsCancellationRequested) return opened;
+                opened?.Dispose();
+                return null;
+            }, token);
+            if (decoder is null || token.IsCancellationRequested) return;
             while (!token.IsCancellationRequested)
             {
                 int delay = await Task.Run(() => decoder.TryAdvance(out int ms) ? ms : 0, token);

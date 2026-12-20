@@ -4,6 +4,8 @@ using FireAxe.Resources;
 using FireAxe.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -152,7 +154,7 @@ public static class CommonMessageBoxes
         WorkshopVpkAddon.DeleteRedundantVpkFilesReport report)
     {
         if (!report.IsEmpty)
-            return await Confirm(owner, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage
+            return await ConfirmDanger(owner, Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage
                 .FormatNoThrow(report.Files.Count, Utils.GetReadableBytes(report.TotalFileSize)));
 
         var message = Texts.WorkshopVpkAddonDeleteRedundantVpkFilesReportEmptyMessage;
@@ -171,7 +173,7 @@ public static class CommonMessageBoxes
         return Task.CompletedTask;
     }
 
-    // Delete confirmations only: Enter / Esc / closing the window all mean
+    // Destructive confirmations: Enter / Esc / closing the window all mean
     // "No" (default button), Yes is the red button that must be chosen
     // explicitly.
     public static Task<bool> ConfirmDanger(Window ownerWindow, string message, string? title = null)
@@ -188,6 +190,64 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
+    internal static Task<bool> ConfirmOpenHigherVersionDirectory(Window ownerWindow, string directoryPath,
+        Version fileVersion, Version currentVersion)
+    {
+        static string Format(Version version) => "v" + (version.Revision <= 0 && version.Build >= 0
+            ? version.ToString(3) : version.ToString());
+
+        var icon = new PathIcon { Width = 14, Height = 14 };
+        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_warning");
+        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
+        var badge = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new(12), Child = icon,
+            Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
+        };
+        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_warning");
+        var detail = new TextBlock { Text = Texts.ConfirmOpenHigherVersionFileDetail, TextWrapping = TextWrapping.Wrap };
+        detail[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_text_secondary");
+        var header = new StackPanel { Spacing = 4 };
+        header.Children.Add(new TextBlock
+        {
+            Text = Texts.ConfirmOpenHigherVersionFileMessage, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap
+        });
+        header.Children.Add(detail);
+        var grid = new Grid
+        {
+            ColumnDefinitions = new("Auto,*"), RowDefinitions = new("Auto,Auto,Auto"), ColumnSpacing = 12, RowSpacing = 6
+        };
+        void AddRow(int row, string label, string value, bool warn = false)
+        {
+            var caption = new TextBlock { Text = label };
+            caption[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_text_secondary");
+            var text = new SelectableTextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+            if (warn)
+            {
+                text.FontWeight = FontWeight.SemiBold;
+                text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_warning");
+            }
+            Grid.SetRow(caption, row);
+            Grid.SetRow(text, row);
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(caption);
+            grid.Children.Add(text);
+        }
+        AddRow(0, Texts.HigherVersionDirectoryLabel, directoryPath);
+        AddRow(1, Texts.HigherVersionFileVersionLabel, Format(fileVersion), true);
+        AddRow(2, Texts.HigherVersionCurrentVersionLabel, Format(currentVersion));
+        var card = new Border { Child = grid, BorderThickness = new(1), CornerRadius = new(8), Padding = new(12, 10) };
+        card[!Border.BackgroundProperty] = new DynamicResourceExtension("color_surface_2");
+        card[!Border.BorderBrushProperty] = new DynamicResourceExtension("color_border");
+        var body = new StackPanel { Spacing = 12, Children = { new DockPanel { Children = { badge, header } }, card } };
+        var context = new CustomDialogContext<bool>();
+        var proceed = CreateDialogButton(Texts.ContinueAnyway, context, true, isDefault: false);
+        proceed.Classes.Add("Danger");
+        var cancel = CreateDialogButton(Texts.Cancel, context, false, isDefault: true);
+        return ShowCustomDialogAsync(ownerWindow, Texts.Warning,
+            CreateDialogContent(body, null, [proceed, cancel], context, false), context);
+    }
+
     internal static Task<bool> ConfirmRedownload(Window owner)
     {
         var context = new CustomDialogContext<bool>();
@@ -197,6 +257,28 @@ public static class CommonMessageBoxes
             CreateDialogButton(Texts.Later, context, false, isDefault: true)
         ], context, false);
         return ShowCustomDialogAsync(owner, Texts.Download, content, context);
+    }
+
+    internal static async Task Unlink(Window window, AddonNode dependent, Guid id, string name)
+    {
+        if (!dependent.IsValid) return;
+        var mode = DependencyUnlinkMode.DirectOnly;
+        if (AddonDependencyGraph.SyncSource(dependent, id) is { } source)
+        {
+            var context = new CustomDialogContext<DependencyUnlinkMode>();
+            var message = string.Format(Texts.DependencyEdge, dependent.Name, name) + "\n\n"
+                + string.Format(Texts.DependencyWarning, source.Name);
+            var content = CreateDialogContent(message, null,
+            [
+                CreateDialogButton(Texts.DependencySource, context, DependencyUnlinkMode.RemoveFromSource),
+                CreateDialogButton(Texts.DependencyLocal, context, DependencyUnlinkMode.DisableRefSyncAndRemove),
+                CreateDialogButton(Texts.Cancel, context, mode, isDefault: true)
+            ], context, mode);
+            mode = await ShowCustomDialogAsync(window, Texts.DependencyUnlink, content, context);
+            if (mode == DependencyUnlinkMode.DirectOnly || !dependent.IsValid ||
+                AddonDependencyGraph.SyncSource(dependent, id) != source) return;
+        }
+        AddonDependencyGraph.UnlinkDependency(dependent, id, mode);
     }
 
     public static Task<SaveFailureChoice> GetSaveFailureChoice(Window owner, bool settings, Exception error)
@@ -295,7 +377,74 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(exception);
 
-        return ShowError(ownerWindow, CombineMessageAndException(message, exception), title);
+        string details = exception.ToString();
+        string summary = ExceptionExplanations.Summary(exception);
+        string reason = ObjectExplanationManager.Default.Get(exception, ExceptionExplanationScene.Notice);
+        if (reason == summary || reason == details) reason = Texts.ExceptionOccurMessage;
+        var body = new StackPanel { Spacing = 8 };
+        if (!string.IsNullOrWhiteSpace(message))
+            body.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new SelectableTextBlock { Text = reason, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new TextBlock
+        {
+            Text = $"{exception.GetType().Name}: {summary}",
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1
+        });
+        body.Children.Add(new SelectableTextBlock
+        {
+            Text = Texts.ExceptionLogHint.FormatNoThrow(App.GetLogDirectoryPath()),
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var expander = new Expander
+        {
+            Header = Texts.Details,
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new ScrollViewer
+            {
+                MaxHeight = 180,
+                Content = new SelectableTextBlock { Text = details, TextWrapping = TextWrapping.Wrap }
+            }
+        };
+        var copy = new Button { Content = Texts.CopyErrorDetails };
+        copy.Click += async (_, _) =>
+        {
+            try
+            {
+                var clipboard = TopLevel.GetTopLevel(ownerWindow)?.Clipboard;
+                if (clipboard == null)
+                {
+                    copy.Content = Texts.CopyErrorDetailsFailed;
+                    return;
+                }
+                await clipboard.SetTextAsync(details);
+                copy.Content = Texts.ErrorDetailsCopied;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not copy error details.");
+                copy.Content = Texts.CopyErrorDetailsFailed;
+            }
+        };
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(new ScrollViewer { Content = body, MaxHeight = 240 }, expander,
+            [copy, CreateDialogButton(Texts.Ok, context, true, isDefault: true)], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title ?? Texts.Error, content, context);
+    }
+
+    // An event handler can fail while its window is closing or the dialog itself is unavailable.
+    internal static async Task ReportEventError(Control source, Exception error, string? message = null,
+        [System.Runtime.CompilerServices.CallerMemberName] string handler = "")
+    {
+        Log.Error(error, "Failed to handle {Handler} on {Control}.", handler, source.GetType().Name);
+        try
+        {
+            if (TopLevel.GetTopLevel(source) is Window { IsVisible: true } owner)
+                await ShowException(owner, error, message);
+        }
+        catch (Exception ex) { Log.Error(ex, "Could not display the error in {Handler}.", handler); }
     }
 
     public static Task ShowInfo(Window ownerWindow, string message, string? title = null)
@@ -341,22 +490,28 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
-    // Update prompt with custom GoToDownload/Ignore buttons, formerly a
-    // custom dialog in MainWindow. GoToDownload is
-    // the default (Enter) button; Esc / closing the window yields None
-    // (not Ignore), so dismissing it does not suppress the version.
-    public static Task<UpdateRequestReply> GetUpdateRequestReply(Window ownerWindow, string version)
+    internal static async Task ShowUpdateFailure(Window owner, string reason)
     {
-        ArgumentNullException.ThrowIfNull(ownerWindow);
-        ArgumentNullException.ThrowIfNull(version);
-
-        var context = new CustomDialogContext<UpdateRequestReply>();
-        var content = CreateDialogContent(string.Format(Texts.NewVersionAvailable, version), null,
+        var icon = new PathIcon { Width = 14, Height = 14 };
+        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_dismiss");
+        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
+        var badge = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new Avalonia.CornerRadius(12),
+            Child = icon, Margin = new Avalonia.Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
+        };
+        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_danger");
+        var body = new DockPanel();
+        body.Children.Add(badge);
+        body.Children.Add(new TextBlock { Text = reason, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        var context = new CustomDialogContext<bool>();
+        var content = CreateDialogContent(body, null,
         [
-            CreateDialogButton(Texts.GoToDownload, context, UpdateRequestReply.GoToDownload, isDefault: true),
-            CreateDialogButton(Texts.Ignore, context, UpdateRequestReply.Ignore),
-        ], context, UpdateRequestReply.None);
-        return ShowCustomDialogAsync(ownerWindow, Texts.Update, content, context);
+            CreateDialogButton(Texts.OpenReleasesPage, context, true),
+            CreateDialogButton(Texts.Close, context, false, isDefault: true),
+        ], context, false);
+        if (await ShowCustomDialogAsync(owner, Texts.FailedToGetLatestVersion, content, context))
+            Utils.OpenWebsite(AppGlobal.GithubReleasesUrl);
     }
 
     // Workshop update summary prompt (#52): lists the first 10 items with

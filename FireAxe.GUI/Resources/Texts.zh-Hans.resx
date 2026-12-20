@@ -160,7 +160,7 @@
     <value>检测到你复制了一个创意工坊物品链接（{0}）。你想要创建一个创意工坊模组吗？</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkInClipboard" xml:space="preserve">
-    <value>自动检测剪切板内的创意工坊链接</value>
+    <value>自动检测剪贴板中的工坊链接</value>
   </data>
   <data name="AutoRedownload" xml:space="preserve">
     <value>自动重新下载</value>
@@ -214,13 +214,28 @@
     <value>确认删除</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>将选中项移入回收站？</value>
+    <value>确定删除选中的 {0} 项吗？首项为“{1}”。相关文件将移入回收站。</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>你确定要彻底删除选中的标签吗？</value>
   </data>
   <data name="ConfirmOpenHigherVersionFileMessage" xml:space="preserve">
-    <value>正在打开高版本的文件。这将会导致文件信息丢失。你确定要继续吗？</value>
+    <value>此模组目录由更高版本的 FireAxe Next 保存。</value>
+  </data>
+  <data name="ConfirmOpenHigherVersionFileDetail" xml:space="preserve">
+    <value>使用当前版本继续打开可能导致新版本的数据或配置丢失，建议先更新软件后再打开。</value>
+  </data>
+  <data name="HigherVersionDirectoryLabel" xml:space="preserve">
+    <value>目录路径</value>
+  </data>
+  <data name="HigherVersionFileVersionLabel" xml:space="preserve">
+    <value>目录版本</value>
+  </data>
+  <data name="HigherVersionCurrentVersionLabel" xml:space="preserve">
+    <value>当前版本</value>
+  </data>
+  <data name="ContinueAnyway" xml:space="preserve">
+    <value>仍然继续</value>
   </data>
   <data name="ConflictIgnoringFiles" xml:space="preserve">
     <value>冲突忽略文件</value>
@@ -265,7 +280,7 @@
     <value>确认永久删除</value>
   </data>
   <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
-    <value>永久删除选中项？文件不会移入回收站。</value>
+    <value>确定永久删除选中的 {0} 项吗？首项为“{1}”。相关文件将永久删除，不会移入回收站。</value>
   </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>（包括所有模组中的标签）</value>
@@ -422,6 +437,9 @@
   </data>
   <data name="IgnoreAll" xml:space="preserve">
     <value>忽略全部</value>
+  </data>
+  <data name="ShowQuickFilterBar" xml:space="preserve">
+    <value>显示快捷筛选条</value>
   </data>
   <data name="IgnoreCase" xml:space="preserve">
     <value>忽略大小写</value>
@@ -785,7 +803,7 @@
     <value>确认</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage" xml:space="preserve">
-    <value>发现了总大小为{1}的{0}个多余的VPK文件。每个模组的目录只会保留一个最新的VPK文件。你确定要继续吗？</value>
+    <value>确定删除 {0} 个多余的 VPK 文件（共 {1}）吗？每个模组目录只保留最新的 VPK 文件，其余文件将移入回收站。</value>
   </data>
   <data name="DeleteRedundantVpkFiles" xml:space="preserve">
     <value>删除多余的VPK文件</value>
@@ -915,9 +933,6 @@
   <data name="ExportFailed" xml:space="preserve">
     <value>导出 .addonroot 文件失败。</value>
   </data>
-  <data name="SaveAddonRootFileSuccess" xml:space="preserve">
-    <value>已成功保存.addonroot文件“{0}”。</value>
-  </data>
   <data name="FileNameExists" xml:space="preserve">
     <value>已存在相同名称的文件。</value>
   </data>
@@ -950,6 +965,18 @@
   </data>
   <data name="FileCleaner" xml:space="preserve">
     <value>文件清理器</value>
+  </data>
+  <data name="FileCleanerItemCount" xml:space="preserve">
+    <value>共 {0} 项</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_FileSize" xml:space="preserve">
+    <value>文件大小</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_RelativePath" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_LastWriteTime" xml:space="preserve">
+    <value>修改时间</value>
   </data>
   <data name="Retain" xml:space="preserve">
     <value>保留</value>
@@ -994,7 +1021,7 @@
     <value>已找到{0}项。</value>
   </data>
   <data name="ConfirmDeleteAll" xml:space="preserve">
-    <value>你确定要删除全部项吗？</value>
+    <value>确定删除列表中的全部项吗？这些项将移入回收站。</value>
   </data>
   <data name="AddonNameAutoSetter" xml:space="preserve">
     <value>模组名称自动设置器</value>
@@ -1089,9 +1116,6 @@
   <data name="ValueMustBeInteger" xml:space="preserve">
     <value>值必须是整数。</value>
   </data>
-  <data name="InvalidUri" xml:space="preserve">
-    <value>无效的URI</value>
-  </data>
   <data name="FileMustBeInCurrentDirectory" xml:space="preserve">
     <value>文件必须要在当前目录中。</value>
   </data>
@@ -1129,7 +1153,9 @@
     <value>该工坊物品的本地文件缺失，本次检查未自动下载。可在该物品的详情面板点击“立即下载更新”手动下载，或在设置中开启自动下载。</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
-    <value>下载失败 ({0})。文件路径：{1}。URL：{2}。</value>
+    <value>下载失败。{0}
+文件路径：{1}
+主机：{2}</value>
   </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>下载失败</value>
@@ -1475,12 +1501,6 @@
   <data name="LicenseColon" xml:space="preserve">
     <value>许可证：</value>
   </data>
-  <data name="WebProxyChangedRestartMessage" xml:space="preserve">
-    <value>代理设置已更改，需要重启应用后生效。</value>
-  </data>
-  <data name="RestartNow" xml:space="preserve">
-    <value>立即重启</value>
-  </data>
   <data name="AddonListCorruptedMessage" xml:space="preserve">
     <value>无法解析“{0}”（已备份至“{1}”）。为防止丢失手动配置的模组条目，本次推送已中止。</value>
   </data>
@@ -1489,8 +1509,7 @@
 {3}</value>
   </data>
   <data name="PushRecoveryPaused" xml:space="preserve">
-    <value>推送已暂停。无法确认上次推送的状态或安全完成恢复。启动游戏前请检查 addonlist.txt、addons 目录和日志。请保留临时文件及以下恢复清单。
-{0}</value>
+    <value>检测到上次推送未完成或文件被外部修改，推送恢复已暂停。请核对游戏目录中的 addonlist.txt 与符号链接，确认无误后可手动移除“{0}”，再重新推送。</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
@@ -1819,5 +1838,533 @@
     <value>开启后，将优先通过第三方接口（steamworkshopdownloader.io）获取工坊模组详情与更新信息；失败或缺失时自动回退到 Steam 官方接口。无需配置 Steam API 密钥，部分国内网络环境下可能更稳定。
 
 仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
+  </data>
+  <data name="ConflictIgnoreManager" xml:space="preserve">
+    <value>管理 VPK 冲突忽略规则</value>
+  </data>
+  <data name="ConflictIgnoreHint" xml:space="preserve">
+    <value>可忽略整个模组或指定 VPK 内部路径。</value>
+  </data>
+  <data name="ConflictIgnoreAddon" xml:space="preserve">
+    <value>忽略 VPK 冲突检查</value>
+  </data>
+  <data name="ConflictIgnoreTooltip" xml:space="preserve">
+    <value>跳过此模组及其所有引用，不改变推送设置。</value>
+  </data>
+  <data name="ConflictIgnoreMods" xml:space="preserve">
+    <value>忽略冲突检查的模组</value>
+  </data>
+  <data name="ConflictIgnoreRules" xml:space="preserve">
+    <value>全局忽略路径规则</value>
+  </data>
+  <data name="ConflictIgnoreAddMods" xml:space="preserve">
+    <value>添加模组…</value>
+  </data>
+  <data name="ConflictIgnoreRestore" xml:space="preserve">
+    <value>恢复检查</value>
+  </data>
+  <data name="ConflictIgnoreRestoreAll" xml:space="preserve">
+    <value>全部恢复</value>
+  </data>
+  <data name="ConflictIgnoreConfirm" xml:space="preserve">
+    <value>恢复所有已忽略模组的冲突检查？</value>
+  </data>
+  <data name="ConflictIgnoreOn" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="ConflictIgnoreOff" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="ConflictIgnoreLocal" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="ConflictIgnoreWorkshop" xml:space="preserve">
+    <value>创意工坊</value>
+  </data>
+  <data name="ConflictIgnoreSyntax" xml:space="preserve">
+    <value>每行一条，支持精确路径、目录/、*.bik。* 可跨目录，? 匹配单个非斜杠字符，# 开头为注释。</value>
+  </data>
+  <data name="ConflictIgnoreSearch" xml:space="preserve">
+    <value>搜索规则</value>
+  </data>
+  <data name="ConflictIgnoreAdd" xml:space="preserve">
+    <value>添加规则</value>
+  </data>
+  <data name="ConflictIgnoreClear" xml:space="preserve">
+    <value>清空规则</value>
+  </data>
+  <data name="ConflictIgnoreClearConfirm" xml:space="preserve">
+    <value>清空所有全局路径规则？</value>
+  </data>
+  <data name="ConflictIgnoreImport" xml:space="preserve">
+    <value>导入 .txt…</value>
+  </data>
+  <data name="ConflictIgnoreExport" xml:space="preserve">
+    <value>导出 .txt…</value>
+  </data>
+  <data name="ConflictIgnoreLegacy" xml:space="preserve">
+    <value>单模组文件忽略清单</value>
+  </data>
+  <data name="ConflictIgnoreConvert" xml:space="preserve">
+    <value>改为忽略整个模组并清空清单</value>
+  </data>
+  <data name="ConflictIgnoreGlobal" xml:space="preserve">
+    <value>全局忽略</value>
+  </data>
+  <data name="ConflictIgnoreOnly" xml:space="preserve">
+    <value>仅此模组忽略</value>
+  </data>
+  <data name="ConflictIgnorePriority" xml:space="preserve">
+    <value>优先级 {0}</value>
+  </data>
+  <data name="ConflictIgnorePrefer" xml:space="preserve">
+    <value>设为优先</value>
+  </data>
+  <data name="ConflictIgnoreDisable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="ConflictIgnoreFind" xml:space="preserve">
+    <value>搜索模组名称或路径</value>
+  </data>
+  <data name="ConflictIgnoreAll" xml:space="preserve">
+    <value>全部类型</value>
+  </data>
+  <data name="ConflictIgnoreModels" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="ConflictIgnoreMaterials" xml:space="preserve">
+    <value>材质</value>
+  </data>
+  <data name="ConflictIgnoreSounds" xml:space="preserve">
+    <value>音效</value>
+  </data>
+  <data name="ConflictIgnoreScripts" xml:space="preserve">
+    <value>脚本</value>
+  </data>
+  <data name="ConflictIgnoreMaps" xml:space="preserve">
+    <value>地图</value>
+  </data>
+  <data name="ConflictIgnoreOther" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="ConflictIgnoreEntries" xml:space="preserve">
+    <value>操作作用于最高优先级相同的所有生效入口，包括引用。</value>
+  </data>
+  <data name="QuickFilterEnabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="QuickFilterDisabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="QuickFilterAll" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="QuickFilterProblems" xml:space="preserve">
+    <value>有问题</value>
+  </data>
+  <data name="QuickFilterUpdates" xml:space="preserve">
+    <value>有更新</value>
+  </data>
+  <data name="QuickFilterConflicts" xml:space="preserve">
+    <value>有冲突</value>
+  </data>
+  <data name="QuickFilterWorkshop" xml:space="preserve">
+    <value>工坊</value>
+  </data>
+  <data name="QuickFilterLocal" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="QuickFilterGroup" xml:space="preserve">
+    <value>分组</value>
+  </data>
+  <data name="QuickFilterReference" xml:space="preserve">
+    <value>引用</value>
+  </data>
+  <data name="QuickFilterState" xml:space="preserve">
+    <value>启用状态</value>
+  </data>
+  <data name="QuickFilterKind" xml:space="preserve">
+    <value>模组类型</value>
+  </data>
+  <data name="QuickFilterMatches" xml:space="preserve">
+    <value>匹配 {0} / 共 {1} 项</value>
+  </data>
+  <data name="QuickFilterTotal" xml:space="preserve">
+    <value>共 {0} 项</value>
+  </data>
+  <data name="QuickFilterReset" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="BatchPanelTitle" xml:space="preserve">
+    <value>已选择 {0} 项</value>
+  </data>
+  <data name="BatchPanelComposition" xml:space="preserve">
+    <value>工坊 {0} · 本地 {1} · 分组 {2} · 引用 {3}</value>
+  </data>
+  <data name="BatchPanelSummary" xml:space="preserve">
+    <value>已启用 {0} · 已禁用 {1} · 已知大小 {2}</value>
+  </data>
+  <data name="BatchPanelRemove" xml:space="preserve">
+    <value>全部拥有 · 移除</value>
+  </data>
+  <data name="BatchPanelComplete" xml:space="preserve">
+    <value>部分拥有 · 补齐</value>
+  </data>
+  <data name="BatchPanelState" xml:space="preserve">
+    <value>启用状态（含子项）</value>
+  </data>
+  <data name="BatchPanelEnable" xml:space="preserve">
+    <value>全部启用</value>
+  </data>
+  <data name="BatchPanelDisable" xml:space="preserve">
+    <value>全部禁用</value>
+  </data>
+  <data name="BatchPanelGroupsOn" xml:space="preserve">
+    <value>仅启用所有分组</value>
+  </data>
+  <data name="BatchPanelGroupsOff" xml:space="preserve">
+    <value>仅禁用所有分组</value>
+  </data>
+  <data name="BatchPanelPriority" xml:space="preserve">
+    <value>优先级</value>
+  </data>
+  <data name="BatchPanelApply" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="BatchPanelTags" xml:space="preserve">
+    <value>标签</value>
+  </data>
+  <data name="BatchPanelAdd" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="BatchPanelMove" xml:space="preserve">
+    <value>移动</value>
+  </data>
+  <data name="BatchPanelReference" xml:space="preserve">
+    <value>基于所选创建引用模组</value>
+  </data>
+  <data name="BatchPanelConvert" xml:space="preserve">
+    <value>转为本地模组</value>
+  </data>
+  <data name="BatchPanelRecycle" xml:space="preserve">
+    <value>删除（移入回收站）</value>
+  </data>
+  <data name="BatchPanelDelete" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="DependencyTree" xml:space="preserve">
+    <value>模组依赖树</value>
+  </data>
+  <data name="DependencyAuto" xml:space="preserve">
+    <value>检查时自动启用依赖项</value>
+  </data>
+  <data name="DependencyAutoHelp" xml:space="preserve">
+    <value>检查时自动启用已启用模组所需的依赖项。关闭后仅提示问题，已禁用的依赖项将保持禁用。</value>
+  </data>
+  <data name="DependencyCounts" xml:space="preserve">
+    <value>依赖项（依赖 {0} · 被依赖 {1}）</value>
+  </data>
+  <data name="DependencyForward" xml:space="preserve">
+    <value>前置依赖</value>
+  </data>
+  <data name="DependencyReverse" xml:space="preserve">
+    <value>被谁依赖</value>
+  </data>
+  <data name="DependencyView" xml:space="preserve">
+    <value>在依赖树中查看</value>
+  </data>
+  <data name="DependencyEmpty" xml:space="preserve">
+    <value>没有其他模组依赖此项目</value>
+  </data>
+  <data name="DependencyActiveHint" xml:space="preserve">
+    <value>检查时，已启用的依赖方可能自动启用此项。</value>
+  </data>
+  <data name="DependencyChainHint" xml:space="preserve">
+    <value>已启用的上游模组可能通过依赖链自动启用此项。</value>
+  </data>
+  <data name="DependencyOn" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="DependencyOff" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="DependencyBlocked" xml:space="preserve">
+    <value>父分组禁用</value>
+  </data>
+  <data name="DependencySync" xml:space="preserve">
+    <value>引用同步</value>
+  </data>
+  <data name="DependencyUnlink" xml:space="preserve">
+    <value>解除</value>
+  </data>
+  <data name="DependencyEdge" xml:space="preserve">
+    <value>从「{0}」的前置依赖中移除「{1}」。</value>
+  </data>
+  <data name="DependencyWarning" xml:space="preserve">
+    <value>此引用从「{0}」同步该依赖。从源模组解除会影响所有同步引用，也可以关闭此引用的依赖同步并仅解除此处的关联。</value>
+  </data>
+  <data name="DependencySource" xml:space="preserve">
+    <value>从源模组解除</value>
+  </data>
+  <data name="DependencyLocal" xml:space="preserve">
+    <value>关闭同步并仅解除此引用</value>
+  </data>
+  <data name="DependencyAll" xml:space="preserve">
+    <value>全部有关联</value>
+  </data>
+  <data name="DependencyActive" xml:space="preserve">
+    <value>仅活跃启用链路</value>
+  </data>
+  <data name="DependencyIssues" xml:space="preserve">
+    <value>仅循环或缺失</value>
+  </data>
+  <data name="DependencyCleanup" xml:space="preserve">
+    <value>清理失效依赖</value>
+  </data>
+  <data name="DependencyConfirm" xml:space="preserve">
+    <value>确定清理全库的 {0} 条失效依赖吗？</value>
+  </data>
+  <data name="DependencyResult" xml:space="preserve">
+    <value>已清理 {0} 条失效依赖，涉及 {1} 个模组。</value>
+  </data>
+  <data name="DependencyFocus" xml:space="preserve">
+    <value>当前聚焦：{0}</value>
+  </data>
+  <data name="DependencyLibrary" xml:space="preserve">
+    <value>查看全库</value>
+  </data>
+  <data name="DependencyMissing" xml:space="preserve">
+    <value>缺失模组</value>
+  </data>
+  <data name="DependencyCycle" xml:space="preserve">
+    <value>循环依赖</value>
+  </data>
+  <data name="DependencyLocateHint" xml:space="preserve">
+    <value>点击预览图定位此模组</value>
+  </data>
+  <data name="DependencySummary" xml:space="preserve">
+    <value>根项 {0} · 失效依赖 {1}</value>
+  </data>
+  <data name="DependencyLibraryEmpty" xml:space="preserve">
+    <value>全库暂无依赖关系</value>
+  </data>
+  <data name="DependencyLibraryHint" xml:space="preserve">
+    <value>在模组详情中设置依赖关系后，即可在这里查看。</value>
+  </data>
+  <data name="DependencyNoMatches" xml:space="preserve">
+    <value>没有匹配的依赖关系</value>
+  </data>
+  <data name="DependencyNoMatchesHint" xml:space="preserve">
+    <value>请更换搜索词或将筛选条件切换为「全部有关联」。</value>
+  </data>
+  <data name="DependencyLocate" xml:space="preserve">
+    <value>定位</value>
+  </data>
+  <data name="DependencySearch" xml:space="preserve">
+    <value>搜索名称或路径</value>
+  </data>
+  <data name="DependencyGeneral" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="ToolHelpProblemList" xml:space="preserve">
+    <value>按问题类型或受影响的模组查看检查结果。处理后再次点击“检查”，确认还有哪些问题。</value>
+  </data>
+  <data name="ToolHelpTagManager" xml:space="preserve">
+    <value>新建、重命名标签或调整标签顺序。彻底删除标签会同时移除所有模组上的该标签。</value>
+  </data>
+  <data name="ToolHelpDownloadList" xml:space="preserve">
+    <value>查看下载进度。点击任务旁的按钮可暂停、继续或取消下载。</value>
+  </data>
+  <data name="ToolHelpIgnoredWorkshopUpdates" xml:space="preserve">
+    <value>查看已忽略的创意工坊更新。选中模组后可立即更新或取消忽略。</value>
+  </data>
+  <data name="ToolHelpVpkConflictIgnoreManager" xml:space="preserve">
+    <value>设置 VPK 冲突检查要忽略的模组或文件路径。每行输入一条路径或通配符规则。</value>
+  </data>
+  <data name="ToolHelpVpkConflictList" xml:space="preserve">
+    <value>查看哪些 VPK 模组包含同名同路径的文件。可以指定优先模组、禁用模组或忽略已知冲突。</value>
+  </data>
+  <data name="ToolHelpDependencyTree" xml:space="preserve">
+    <value>切换“前置依赖”和“被谁依赖”查看模组关系。用左右方向键展开或折叠分支，点击预览图可定位模组。</value>
+  </data>
+  <data name="ToolHelpWorkshopVpkFinder" xml:space="preserve">
+    <value>从文件夹中查找创意工坊 VPK 文件。核对搜索结果，移除不需要的条目后再创建模组。</value>
+  </data>
+  <data name="ToolHelpFileCleaner" xml:space="preserve">
+    <value>查找多余的 VPK 文件、下载临时文件和空文件夹。删除前请核对路径，对需要保留的项目点击“保留”。</value>
+  </data>
+  <data name="ToolHelpAddonNameAutoSetter" xml:space="preserve">
+    <value>选择目标模组并点击“开始”获取名称。核对建议名称后，可逐项应用或全部应用。</value>
+  </data>
+  <data name="ToolHelpFileNameFixer" xml:space="preserve">
+    <value>检查可能导致模组文件无法识别的文件名。核对建议的新名称后，点击“修复”批量重命名。</value>
+  </data>
+  <data name="ToolEmptyProblemList" xml:space="preserve">
+    <value>未发现问题</value>
+  </data>
+  <data name="ToolEmptyTagManager" xml:space="preserve">
+    <value>暂无标签。新建标签来整理模组。</value>
+  </data>
+  <data name="ToolEmptyDownloadList" xml:space="preserve">
+    <value>暂无下载任务</value>
+  </data>
+  <data name="ToolEmptyVpkConflictList" xml:space="preserve">
+    <value>没有符合条件的 VPK 冲突</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreMods" xml:space="preserve">
+    <value>暂无忽略冲突检查的模组</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreRules" xml:space="preserve">
+    <value>没有符合条件的忽略规则</value>
+  </data>
+  <data name="ToolEmptyWorkshopVpkFinder" xml:space="preserve">
+    <value>请选择文件夹，查找创意工坊 VPK 文件。</value>
+  </data>
+  <data name="ToolEmptyFileCleaner" xml:space="preserve">
+    <value>暂无可清理项目。可扫描文件和空文件夹。</value>
+  </data>
+  <data name="ToolEmptyAddonNameAutoSetter" xml:space="preserve">
+    <value>选择目标模组并开始获取名称后，建议名称将显示在这里。</value>
+  </data>
+  <data name="ToolEmptyFileNameFixer" xml:space="preserve">
+    <value>没有需要修复的文件名</value>
+  </data>
+  <data name="ToolLocateThumbnailHint" xml:space="preserve">
+    <value>点击预览图定位此模组</value>
+  </data>
+  <data name="ConfirmDeleteWithDescendants" xml:space="preserve">
+    <value>确定删除选中的 {0} 项及分组内另外 {2} 个子项吗？首项为“{1}”。相关文件将移入回收站。</value>
+  </data>
+  <data name="ConfirmPermanentDeleteWithDescendants" xml:space="preserve">
+    <value>确定永久删除选中的 {0} 项及分组内另外 {2} 个子项吗？首项为“{1}”。相关文件将永久删除，不会移入回收站。</value>
+  </data>
+  <data name="FileIOExceptionMessage" xml:space="preserve">
+    <value>无法读写文件。请检查文件路径、访问权限和磁盘可用空间。</value>
+  </data>
+  <data name="ExceptionLogHint" xml:space="preserve">
+    <value>如需进一步排查，请查看 {0} 中的日志。</value>
+  </data>
+  <data name="CopyErrorDetails" xml:space="preserve">
+    <value>复制错误详情</value>
+  </data>
+  <data name="ErrorDetailsCopied" xml:space="preserve">
+    <value>已复制错误详情</value>
+  </data>
+  <data name="CopyErrorDetailsFailed" xml:space="preserve">
+    <value>复制失败，点击重试</value>
+  </data>
+  <data name="AddonEnabled" xml:space="preserve">
+    <value>已启用，点击可禁用</value>
+  </data>
+  <data name="AddonEnabledSuppressed" xml:space="preserve">
+    <value>已启用，受上级分组抑制，点击可禁用</value>
+  </data>
+  <data name="AddonDisabled" xml:space="preserve">
+    <value>已禁用，点击可启用</value>
+  </data>
+  <data name="WorkshopItemAutoUpdateHelp" xml:space="preserve">
+    <value>为使用默认更新策略的工坊模组开启自动更新。可在单个模组中覆盖此设置。如需在检查时下载更新，请同时开启“检查时自动下载”。</value>
+  </data>
+  <data name="AutoDetectWorkshopItemLinkInClipboardHelp" xml:space="preserve">
+    <value>仅在本地识别工坊链接格式，绝不上传剪贴板内容。添加模组前会征求你的确认。</value>
+  </data>
+  <data name="AutoCheckAppUpdate" xml:space="preserve">
+    <value>启动时自动检查软件更新</value>
+  </data>
+  <data name="AutoCheckAppUpdateHelp" xml:space="preserve">
+    <value>启动时静默检查新版本并获取软件公告。关闭后仍可在菜单中手动检查更新。</value>
+  </data>
+  <data name="GitHubMirrorChannel" xml:space="preserve">
+    <value>GitHub 下载加速渠道</value>
+  </data>
+  <data name="GitHubMirrorHelp" xml:space="preserve">
+    <value>所选渠道用于加速安装包下载。版本信息和 SHA-256 校验值优先从 GitHub 官方获取。仅在官方校验源不可达且你确认后，才会使用镜像校验。</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Official" xml:space="preserve">
+    <value>官方直连（跟随代理设置）</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhProxyCom" xml:space="preserve">
+    <value>gh-proxy.com</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhFastTop" xml:space="preserve">
+    <value>ghfast.top</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Custom" xml:space="preserve">
+    <value>自定义镜像前缀</value>
+  </data>
+  <data name="CustomMirrorPrefix" xml:space="preserve">
+    <value>自定义镜像前缀</value>
+  </data>
+  <data name="CustomMirrorInvalid" xml:space="preserve">
+    <value>请输入以 https:// 开头的公共域名，不能包含用户信息、查询参数或片段。无效前缀不会保存。</value>
+  </data>
+  <data name="OpenReleasesPage" xml:space="preserve">
+    <value>打开发布页面</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="DismissAnnouncement" xml:space="preserve">
+    <value>不再提示</value>
+  </data>
+  <data name="AppUpdateAvailable" xml:space="preserve">
+    <value>发现新版本</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="UpdateNotesEmpty" xml:space="preserve">
+    <value>此版本暂无更新说明。</value>
+  </data>
+  <data name="UpdatePackageMissing" xml:space="preserve">
+    <value>当前版本暂不支持应用内下载，请前往发布页。</value>
+  </data>
+  <data name="UpdateHostUnsupported" xml:space="preserve">
+    <value>调试或托管运行时无法自更新，请前往发布页下载。</value>
+  </data>
+  <data name="UpdateExecutableMissing" xml:space="preserve">
+    <value>找不到当前程序的可执行文件，请前往发布页下载。</value>
+  </data>
+  <data name="UpdateDirectoryReadOnly" xml:space="preserve">
+    <value>当前程序目录不可写，请前往发布页下载。</value>
+  </data>
+  <data name="UpdateNoMirror" xml:space="preserve">
+    <value>官方校验源当前不可达，且未选择有效镜像，请前往发布页。</value>
+  </data>
+  <data name="UpdateMirrorWarning" xml:space="preserve">
+    <value>官方校验源当前不可达。继续将改用所选镜像 {0} 校验文件。请仅在信任此镜像时确认。</value>
+  </data>
+  <data name="ConfirmMirrorIntegrity" xml:space="preserve">
+    <value>确认使用镜像校验</value>
+  </data>
+  <data name="UpdateIntegrityFailed" xml:space="preserve">
+    <value>SHA-256 校验失败，已停止更新。请前往发布页下载安装包。</value>
+  </data>
+  <data name="UpdateInvalidPackage" xml:space="preserve">
+    <value>安装包无效或无法安全解压，请前往发布页重新下载。</value>
+  </data>
+  <data name="UpdateDownloadFailed" xml:space="preserve">
+    <value>下载失败，请检查网络连接或前往发布页下载。</value>
+  </data>
+  <data name="UpdateInstallFailed" xml:space="preserve">
+    <value>无法启动安装程序，请重试或前往发布页。</value>
+  </data>
+  <data name="RestartAndUpdate" xml:space="preserve">
+    <value>立即重启并更新</value>
+  </data>
+  <data name="DownloadAndUpdate" xml:space="preserve">
+    <value>立即下载并更新</value>
+  </data>
+  <data name="GoToReleasePage" xml:space="preserve">
+    <value>前往发布页</value>
+  </data>
+  <data name="CheckForAnnouncements" xml:space="preserve">
+    <value>获取最新公告</value>
+  </data>
+  <data name="NoActiveAnnouncements" xml:space="preserve">
+    <value>当前暂无最新公告。</value>
+  </data>
+  <data name="FailedToGetAnnouncements" xml:space="preserve">
+    <value>获取最新公告失败</value>
   </data>
 </root>

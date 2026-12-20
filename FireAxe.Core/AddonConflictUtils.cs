@@ -63,7 +63,7 @@ public static class AddonConflictUtils
         "addoninfo.txt", "addoninfo.jpg", "addonimage.jpg", "addonimage.vtf", 
         "sound/sound.cache", 
         "scripts/vscripts/mapspawn_addon.nut", "scripts/vscripts/response_testbed_addon.nut", "scripts/vscripts/scriptedmode_addon.nut", "scripts/vscripts/director_base_addon.nut"
-    ]);
+    ], StringComparer.OrdinalIgnoreCase);
 
     private static string[]? GetVpkFileList(string vpkPath)
     {
@@ -98,6 +98,7 @@ public static class AddonConflictUtils
     {
         internal required VpkAddon Addon { get; init; }
         internal required string VpkPath { get; init; }
+        internal List<AddonNode> Entries { get; init; } = [];
         internal required int Priority { get; init; }
         internal required IReadOnlySet<string> IgnoredFiles { get; init; }
     }
@@ -125,19 +126,24 @@ public static class AddonConflictUtils
             {
                 actualAddon = addon;
             }
-            if (actualAddon is VpkAddon actualVpkAddon)
+            if (actualAddon is VpkAddon { IsConflictCheckIgnored: false } actualVpkAddon)
             {
                 if (actualVpkAddon.VpkFilePath is { } vpkPath)
                 {
                     if (itemIndexByAddon.TryGetValue(actualVpkAddon, out var existingIndex))
                     {
                         var existingItem = items[existingIndex];
-                        if (addon.PriorityInHierarchy > existingItem.Priority)
+                        if (addon.PriorityInHierarchy == existingItem.Priority)
+                        {
+                            existingItem.Entries.Add(addon);
+                        }
+                        else if (addon.PriorityInHierarchy > existingItem.Priority)
                         {
                             items[existingIndex] = new VpkConflictSnapshotItem
                             {
                                 Addon = existingItem.Addon,
                                 VpkPath = existingItem.VpkPath,
+                                Entries = [addon],
                                 Priority = addon.PriorityInHierarchy,
                                 IgnoredFiles = existingItem.IgnoredFiles,
                             };
@@ -150,8 +156,9 @@ public static class AddonConflictUtils
                         {
                             Addon = actualVpkAddon,
                             VpkPath = vpkPath,
+                            Entries = [addon],
                             Priority = addon.PriorityInHierarchy,
-                            IgnoredFiles = actualVpkAddon.ConflictIgnoringFiles.ToImmutableHashSet(),
+                            IgnoredFiles = actualVpkAddon.ConflictIgnoringFiles.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase),
                         });
                     }
                 }
@@ -200,8 +207,8 @@ public static class AddonConflictUtils
                     if (!priorityGroups.TryGetValue(priority, out var priorityGroup))
                     {
                         priorityGroup = (
-                            new Dictionary<string, VpkAddon>(StringComparer.Ordinal),
-                            new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal),
+                            new Dictionary<string, VpkAddon>(StringComparer.OrdinalIgnoreCase),
+                            new Dictionary<string, HashSet<VpkAddon>>(StringComparer.OrdinalIgnoreCase),
                             new Dictionary<VpkAddon, HashSet<string>>());
                         priorityGroups[priority] = priorityGroup;
                     }
@@ -244,13 +251,13 @@ public static class AddonConflictUtils
                 {
                     if (!addonToFiles.TryGetValue(targetAddon, out var files))
                     {
-                        files = new HashSet<string>(StringComparer.Ordinal);
+                        files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         addonToFiles[targetAddon] = files;
                     }
                     files.Add(file);
                 }
 
-                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>(StringComparer.Ordinal);
+                var resultFileToAddons = new Dictionary<string, HashSet<VpkAddon>>(StringComparer.OrdinalIgnoreCase);
                 var resultAddonToFiles = new Dictionary<VpkAddon, HashSet<string>>();
 
                 foreach (var (_, conflictAddonsByFile, addonToFiles) in priorityGroups.Values)
@@ -268,7 +275,7 @@ public static class AddonConflictUtils
                     {
                         if (!resultAddonToFiles.TryGetValue(addon, out var resultFiles))
                         {
-                            resultFiles = new HashSet<string>(StringComparer.Ordinal);
+                            resultFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                             resultAddonToFiles[addon] = resultFiles;
                         }
                         resultFiles.UnionWith(files);
@@ -276,8 +283,9 @@ public static class AddonConflictUtils
                 }
 
                 return new VpkAddonConflictResult(
-                    resultFileToAddons.Select(kvp => (kvp.Key, (IEnumerable<VpkAddon>)kvp.Value.ToArray())).ToDictionary(),
-                    resultAddonToFiles.Select(kvp => (kvp.Key, (IEnumerable<string>)kvp.Value.ToArray())).ToDictionary()
+                    resultFileToAddons.ToDictionary(kvp => kvp.Key, kvp => (IEnumerable<VpkAddon>)kvp.Value.ToArray(), StringComparer.OrdinalIgnoreCase),
+                    resultAddonToFiles.Select(kvp => (kvp.Key, (IEnumerable<string>)kvp.Value.ToArray())).ToDictionary(),
+                    vpkItems.Where(i => resultAddonToFiles.ContainsKey(i.Addon)).ToDictionary(i => i.Addon)
                 );
             },
             cancellationToken
@@ -298,10 +306,55 @@ public class VpkAddonConflictResult
     private readonly IReadOnlyDictionary<string, IEnumerable<VpkAddon>> _fileToAddons;
     private readonly IReadOnlyDictionary<VpkAddon, IEnumerable<string>> _addonToFiles;
 
-    internal VpkAddonConflictResult(IReadOnlyDictionary<string, IEnumerable<VpkAddon>> fileToAddons, IReadOnlyDictionary<VpkAddon, IEnumerable<string>> addonToFiles)
+    internal VpkAddonConflictResult(IReadOnlyDictionary<string, IEnumerable<VpkAddon>> fileToAddons, IReadOnlyDictionary<VpkAddon, IEnumerable<string>> addonToFiles,
+        IReadOnlyDictionary<VpkAddon, AddonConflictUtils.VpkConflictSnapshotItem>? items = null)
     {
         _fileToAddons = fileToAddons;
         _addonToFiles = addonToFiles;
+        _items = items ?? ImmutableDictionary<VpkAddon, AddonConflictUtils.VpkConflictSnapshotItem>.Empty;
+    }
+
+    private readonly IReadOnlyDictionary<VpkAddon, AddonConflictUtils.VpkConflictSnapshotItem> _items;
+
+    public int GetEffectivePriority(VpkAddon addon) =>
+        _items.TryGetValue(addon, out var item) ? item.Priority : addon.PriorityInHierarchy;
+
+    public IReadOnlyList<AddonNode> GetEffectiveEntries(VpkAddon addon) =>
+        _items.TryGetValue(addon, out var item) ? item.Entries.AsReadOnly() : [];
+
+    public bool TryPrioritize(VpkAddon addon) => Resolve(addon, true);
+
+    public bool TryDisable(VpkAddon addon) => Resolve(addon, false);
+
+    private bool Resolve(VpkAddon addon, bool prioritize)
+    {
+        if (!addon.IsValid || addon.IsConflictCheckIgnored || !_items.TryGetValue(addon, out var item))
+            return false;
+
+        // Only change the tied highest entries. Lower references belong to other plans.
+        var entries = item.Entries.Distinct().ToArray();
+        if (entries.Length == 0 || entries.Any(node => !node.IsValid || !node.IsEnabledInHierarchy
+            || node.PriorityInHierarchy != item.Priority
+            || (node is RefAddonNode reference && reference.ActualSourceAddon != addon)))
+            return false;
+
+        // The same file may conflict in multiple priority groups. Move above
+        // the highest opponent shown for any of this addon's conflict files.
+        long delta = 0;
+        if (prioritize)
+        {
+            int maxPriority = GetConflictingFiles(addon).SelectMany(GetConflictingAddons)
+                .Max(GetEffectivePriority);
+            delta = (long)maxPriority + 1 - item.Priority;
+            if (maxPriority == int.MaxValue || entries.Any(node => node.Priority + delta > int.MaxValue))
+                return false;
+        }
+        foreach (var entry in entries)
+        {
+            if (prioritize) entry.Priority = (int)(entry.Priority + delta);
+            else entry.IsEnabled = false;
+        }
+        return true;
     }
 
     public bool HasConflict => _addonToFiles.Count > 0;
@@ -348,7 +401,7 @@ public class VpkAddonConflictResult
                     {
                         foreach (var addon2 in addons)
                         {
-                            if (addon2 != addon && addon2.PriorityInHierarchy == addon.PriorityInHierarchy)
+                            if (addon2 != addon && GetEffectivePriority(addon2) == GetEffectivePriority(addon))
                             {
                                 yield return addon2;
                             }
@@ -366,12 +419,12 @@ public class VpkAddonConflictResult
         ArgumentNullException.ThrowIfNull(addon1);
         ArgumentNullException.ThrowIfNull(addon2);
 
-        if (addon1.PriorityInHierarchy != addon2.PriorityInHierarchy)
+        if (GetEffectivePriority(addon1) != GetEffectivePriority(addon2))
         {
             return [];
         }
 
-        return GetConflictingFiles(addon1).Intersect(GetConflictingFiles(addon2));
+        return GetConflictingFiles(addon1).Intersect(GetConflictingFiles(addon2), StringComparer.OrdinalIgnoreCase);
     }
 
     public IEnumerable<VpkAddon> GetConflictingAddons(VpkAddon addon, string file)
@@ -379,8 +432,8 @@ public class VpkAddonConflictResult
         ArgumentNullException.ThrowIfNull(addon);
         ArgumentNullException.ThrowIfNull(file);
 
-        var priority = addon.PriorityInHierarchy;
-        return GetConflictingAddons(file).Where(addon0 => addon0 != addon && addon0.PriorityInHierarchy == priority);
+        var priority = GetEffectivePriority(addon);
+        return GetConflictingAddons(file).Where(addon0 => addon0 != addon && GetEffectivePriority(addon0) == priority);
     }
 
     public IEnumerable<(VpkAddon Addon, IEnumerable<string> Files)> GetConflictingAddonsWithFiles(VpkAddon addon)

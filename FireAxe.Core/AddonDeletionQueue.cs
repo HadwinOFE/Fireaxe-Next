@@ -1,3 +1,5 @@
+using Serilog;
+
 namespace FireAxe;
 
 public enum DeletionMode { Recycle, Permanent, Missing }
@@ -12,22 +14,40 @@ public sealed class AddonDeletionQueue
     internal AddonDeletionQueue(AddonRoot root) => _root = root;
     public event Action? Changed;
     private int _blocked;
-    internal bool HasPending => _batches.Count != 0;
+    internal bool HasPending
+    {
+        get { lock (_batches) return _batches.Count != 0; }
+    }
 
     public IDisposable BlockNew()
     {
-        _blocked++;
+        lock (_batches) _blocked++;
         bool released = false;
         return DisposableUtils.Create(() =>
         {
-            if (!released) _blocked--;
-            released = true;
+            lock (_batches)
+            {
+                if (!released) _blocked--;
+                released = true;
+            }
         });
     }
 
     public Batch? Begin(IEnumerable<AddonNode> nodes, DeletionMode mode)
     {
-        lock (_batches) return BeginCore(nodes, mode);
+        Batch? batch;
+        lock (_batches) batch = BeginCore(nodes, mode);
+        if (batch != null) NotifyChanged();
+        return batch;
+    }
+
+    private void NotifyChanged()
+    {
+        foreach (var handler in Delegate.EnumerateInvocationList(Changed))
+        {
+            try { handler(); }
+            catch (Exception ex) { Log.Error(ex, "Deletion queue change handler failed."); }
+        }
     }
 
     private Batch? BeginCore(IEnumerable<AddonNode> nodes, DeletionMode mode)
@@ -42,12 +62,6 @@ public sealed class AddonDeletionQueue
         _batches.Add(batch);
         foreach (var node in targets) node.PendingDeletion = true;
         batch.Start();
-        try { Changed?.Invoke(); }
-        catch
-        {
-            batch.Undo();
-            throw;
-        }
         return batch;
 
         bool HasSelectedAncestor(AddonNode node)
@@ -132,12 +146,14 @@ public sealed class AddonDeletionQueue
             }
             finally
             {
+                bool notify;
                 lock (_queue._batches)
                 {
                     foreach (var target in _targets) target.Node.PendingDeletion = false;
                     _queue._batches.Remove(this);
-                    if (_targets.Any(t => t.Node.IsValid)) _queue.Changed?.Invoke();
+                    notify = _targets.Any(t => t.Node.IsValid);
                 }
+                if (notify) _queue.NotifyChanged();
             }
         }
 

@@ -3,10 +3,14 @@ using Serilog;
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace FireAxe;
+
+public sealed record ReleaseNoteEntry(string? Title, string Body, bool IsBullet);
 
 public readonly record struct AppVersion(int Major, int Minor, int Patch, string? Prerelease = null) : IComparable<AppVersion>
 {
@@ -177,7 +181,13 @@ public sealed record AppUpdateCheckResult(
     AppUpdateCheckStatus Status,
     string? LatestTagName = null,
     AppVersion? LatestVersion = null,
-    string? ReleaseHtmlUrl = null)
+    string? ReleaseHtmlUrl = null,
+    string? ReleaseBody = null,
+    string? PackageDownloadUrl = null,
+    long? PackageSizeBytes = null,
+    string? PackageSha256 = null,
+    string? Sha256AssetUrl = null,
+    bool IsMetadataFromOfficialSource = true)
 {
     // Never pass response bodies, request headers or exception messages to notifications.
     public AppUpdateFailure? Failure { get; init; }
@@ -217,7 +227,7 @@ public static class AppUpdateChecker
             }
             if (candidate > currentVersion)
             {
-                return new(AppUpdateCheckStatus.UpdateAvailable, tagName, candidate, NormalizeReleaseUrl((string?)jobj["html_url"]));
+                return CreateUpdate(jobj, tagName!, candidate);
             }
             return new(AppUpdateCheckStatus.UpToDate);
         }
@@ -237,7 +247,7 @@ public static class AppUpdateChecker
             var array = JArray.Parse(json);
             string? bestTag = null;
             AppVersion bestVersion = default;
-            string? bestUrl = null;
+            JObject? bestRelease = null;
             foreach (var token in array)
             {
                 if (token is not JObject release)
@@ -261,12 +271,12 @@ public static class AppUpdateChecker
                 {
                     bestTag = tagName;
                     bestVersion = candidate;
-                    bestUrl = (string?)release["html_url"];
+                    bestRelease = release;
                 }
             }
-            if (bestTag is not null && bestVersion > currentVersion)
+            if (bestRelease != null && bestTag is not null && bestVersion > currentVersion)
             {
-                return new(AppUpdateCheckStatus.UpdateAvailable, bestTag, bestVersion, NormalizeReleaseUrl(bestUrl));
+                return CreateUpdate(bestRelease, bestTag, bestVersion);
             }
             return new(AppUpdateCheckStatus.UpToDate);
         }
@@ -277,10 +287,46 @@ public static class AppUpdateChecker
         }
     }
 
-    private static string? NormalizeReleaseUrl(string? url)
+    private static AppUpdateCheckResult CreateUpdate(JObject release, string tag, AppVersion candidate)
     {
+        var result = new AppUpdateCheckResult(AppUpdateCheckStatus.UpdateAvailable, tag, candidate,
+            NormalizeReleaseUrl(release["html_url"]), LimitUtf8(Text(release["body"]), 64 * 1024));
+        if (release["assets"] is not JArray assets) return result;
+
+        string tagged = $"FireAxe-Next-{tag.Trim().TrimStart('v', 'V')}-win-x64.zip";
+        string canonical = $"FireAxe-Next-{candidate}-win-x64.zip";
+        foreach (var asset in assets.OfType<JObject>())
+        {
+            string? name = Text(asset["name"]);
+            if (name != tagged && name != canonical) continue;
+            string? url = NormalizeReleaseUrl(asset["browser_download_url"]);
+            if (url == null) continue;
+
+            string? digest = Text(asset["digest"]);
+            string? hash = digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true
+                && IsSha256(digest[7..]) ? digest[7..].ToLowerInvariant() : null;
+            string? checksum = assets.OfType<JObject>()
+                .Where(a => Text(a["name"]) == name + ".sha256")
+                .Select(a => NormalizeReleaseUrl(a["browser_download_url"]))
+                .FirstOrDefault(u => u != null);
+            return result with
+            {
+                PackageDownloadUrl = url,
+                PackageSizeBytes = asset["size"] is JValue { Value: long size } && size >= 0 ? size : null,
+                PackageSha256 = hash,
+                Sha256AssetUrl = checksum
+            };
+        }
+        return result;
+    }
+
+    private static string? Text(JToken? token) => (token as JValue)?.Value as string;
+
+    private static string? NormalizeReleaseUrl(JToken? value)
+    {
+        string? url = Text(value);
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            && uri.Scheme == Uri.UriSchemeHttps
+            && AppUpdateChannel.IsHttps(uri)
             && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
         {
             return url;
@@ -288,24 +334,187 @@ public static class AppUpdateChecker
         return null;
     }
 
+    private static string? LimitUtf8(string? text, int maxBytes)
+    {
+        if (text == null || Encoding.UTF8.GetByteCount(text) <= maxBytes) return text;
+        Encoding.UTF8.GetEncoder().Convert(text, new byte[maxBytes], true, out int charsUsed, out _, out _);
+        return text[..charsUsed];
+    }
+
+    private static readonly Regex Heading = new(@"^(#{1,3})[ \t]+(.+?)[ \t]*#*[ \t]*$", RegexOptions.NonBacktracking);
+    private static readonly Regex Separator = new(@"^(?:\*\*(?:English\b|中文\b|Full Changelog\*\*)|-{3,}$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Links = new(@"\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)", RegexOptions.NonBacktracking);
+    private static readonly Regex BoldTitle = new(@"^(?:\*\*(.+?)\*\*|__(.+?)__)(.*)$", RegexOptions.NonBacktracking);
+    private static readonly Regex Images = new(@"!\[[^\]\r\n]*\]\((?:[^()\r\n]|\([^()\r\n]*\))*\)|<img\b[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+    private static IEnumerable<string> SelectNotes(string[] lines, bool chinese)
+    {
+        int best = 4, start = 0, level = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var heading = Heading.Match(lines[i].Trim());
+            if (!heading.Success) continue;
+            int rank = heading.Groups[2].Value.ToLowerInvariant() switch
+            {
+                "本版亮点" or "更新亮点" or "主要更新" or "更新内容" or "本版更新" or "版本亮点" => chinese ? 0 : 2,
+                "highlights" or "what's changed" or "what's new" or "key changes" => chinese ? 2 : 0,
+                "中文" or "简体中文" or "变更" => chinese ? 1 : 3,
+                "english" or "changelog" => chinese ? 3 : 1,
+                _ => 4
+            };
+            if (rank >= best) continue;
+            best = rank;
+            start = i + 1;
+            level = heading.Groups[1].Length;
+            if (best == 0) break;
+        }
+
+        foreach (string line in lines.Skip(start))
+        {
+            string trimmed = line.Trim();
+            var next = Heading.Match(trimmed);
+            if (level > 0 && (Separator.IsMatch(trimmed) || next.Success && next.Groups[1].Length <= level)) yield break;
+            if (level == 0 && Separator.IsMatch(trimmed)) continue;
+            yield return line;
+        }
+    }
+
+    private static string PlainText(string text)
+    {
+        text = Links.Replace(text, "$1").Replace("`", "").Replace("**", "").Replace("~~", "");
+        text = Regex.Replace(text, @"(?<!\w)__(.+?)__(?!\w)", "$1");
+        return Regex.Replace(text, @"\*([^*]+)\*", "$1").Trim();
+    }
+
+    public static IReadOnlyList<ReleaseNoteEntry> ExtractLocalizedReleaseNoteEntries(string? rawBody, bool preferChinese)
+    {
+        if (string.IsNullOrEmpty(rawBody)) return [];
+        var lines = LimitUtf8(rawBody, 64 * 1024)!.ReplaceLineEndings("\n").Split('\n');
+        var entries = new List<ReleaseNoteEntry>();
+        var body = new StringBuilder();
+        string? title = null;
+        bool bullet = false, blank = false;
+
+        void Flush()
+        {
+            if (body.Length > 0 || title != null) entries.Add(new(title, body.ToString(), bullet));
+            body.Clear();
+            title = null;
+            bullet = false;
+        }
+
+        foreach (string line in SelectNotes(lines, preferChinese))
+        {
+            string text = Regex.Replace(Images.Replace(line, "").Trim(), @"^(?:>\s*|#{1,6}\s+)+", "", RegexOptions.NonBacktracking);
+            if (text.StartsWith("```", StringComparison.Ordinal)) continue;
+            if (text.Length == 0)
+            {
+                blank = true;
+                continue;
+            }
+
+            if (text is ['-' or '*' or '+', ' ' or '\t', ..])
+            {
+                Flush();
+                bullet = true;
+                text = text[2..].TrimStart();
+                var match = BoldTitle.Match(text);
+                if (match.Success)
+                {
+                    title = PlainText(match.Groups[1].Value + match.Groups[2].Value);
+                    text = match.Groups[3].Value;
+                }
+            }
+            else if (bullet ? !char.IsWhiteSpace(line[0]) : blank) Flush();
+
+            text = PlainText(text);
+            if (text.Length > 0)
+            {
+                if (body.Length > 0) body.Append(blank ? "\n\n" : " ");
+                body.Append(text);
+            }
+            blank = false;
+        }
+        Flush();
+        return entries;
+    }
+
+    public static string? ExtractLocalizedReleaseNotes(string? rawBody, bool preferChinese)
+    {
+        return FormatReleaseNotes(ExtractLocalizedReleaseNoteEntries(rawBody, preferChinese));
+    }
+
+    public static string? FormatReleaseNotes(IReadOnlyList<ReleaseNoteEntry> entries)
+    {
+        string notes = string.Join("\n\n", entries.Select(entry =>
+            (entry.IsBullet ? "• " : "") + $"{entry.Title} {entry.Body}".Trim()));
+        return entries.Count == 0 ? null : LimitUtf8(notes, 16 * 1024);
+    }
+
+    internal static bool IsSha256(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
+
+    public static bool TryParseSha256File(string content, string expectedFileName, out string sha256Hex)
+    {
+        sha256Hex = "";
+        string line = content.Trim().TrimStart('\uFEFF');
+        if (line.Length < 64 || !IsSha256(line[..64]) || line.IndexOfAny(['\r', '\n']) >= 0) return false;
+        if (line.Length > 64)
+        {
+            if (line[64] is not (' ' or '\t')) return false;
+            string name = line[64..].TrimStart();
+            if (name.StartsWith('*')) name = name[1..];
+            name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
+            if (name.Length == 0 || !name.Equals(expectedFileName, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        sha256Hex = line[..64].ToLowerInvariant();
+        return true;
+    }
+
     internal static string Endpoint(string githubApiBaseUrl, bool includePrerelease)
         => githubApiBaseUrl.TrimEnd('/') + (includePrerelease ? "/releases?per_page=20" : "/releases/latest");
 
-    public static async Task<AppUpdateCheckResult> CheckAsync(
+    public static Task<AppUpdateCheckResult> CheckAsync(
         HttpClient httpClient,
         string githubApiBaseUrl,
         AppVersion currentVersion,
         bool includePrerelease,
         CancellationToken cancellationToken)
+        => CheckAsync(httpClient, githubApiBaseUrl, currentVersion, includePrerelease,
+            GitHubMirrorMode.Official, null, cancellationToken);
+
+    public static async Task<AppUpdateCheckResult> CheckAsync(
+        HttpClient httpClient, string githubApiBaseUrl, AppVersion currentVersion, bool includePrerelease,
+        GitHubMirrorMode mirrorMode, string? customMirrorPrefix, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(githubApiBaseUrl);
 
         string endpoint = Endpoint(githubApiBaseUrl, includePrerelease);
+        var result = await RequestAsync(httpClient, endpoint, currentVersion, includePrerelease, cancellationToken)
+            .ConfigureAwait(false);
+        if (result.Failure is not (AppUpdateFailure.Network or AppUpdateFailure.Timeout or AppUpdateFailure.Http)
+            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var official)) return result;
+
+        // A download-only mirror cannot be assumed to support api.github.com.
+        var mirror = AppUpdateChannel.RewriteDownloadUrl(official, mirrorMode, customMirrorPrefix);
+        if (mirror == official) return result;
+        var fallback = await RequestAsync(httpClient, mirror.AbsoluteUri, currentVersion, includePrerelease, cancellationToken, isMirror: true)
+            .ConfigureAwait(false);
+        return fallback.Status == AppUpdateCheckStatus.Failed ? result : fallback;
+    }
+
+    private static async Task<AppUpdateCheckResult> RequestAsync(HttpClient httpClient, string endpoint,
+        AppVersion currentVersion, bool includePrerelease, CancellationToken cancellationToken, bool isMirror = false)
+    {
         try
         {
-            using var response = await httpClient.GetAsync(endpoint, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(httpClient.Timeout);
+            using var response = await httpClient.GetAsync(endpoint, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            if (!isMirror && response.StatusCode == HttpStatusCode.NotFound)
             {
                 // No stable release exists yet (only pre-releases): nothing to offer.
                 return new(AppUpdateCheckStatus.UpToDate);
@@ -319,10 +528,18 @@ public static class AppUpdateChecker
                     ResponseStatus = response.StatusCode,
                 };
             }
-            string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return includePrerelease
+            await response.Content.LoadIntoBufferAsync(2 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
+            string json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+            var result = includePrerelease
                 ? SelectFromReleasesListJson(json, currentVersion, true)
                 : SelectFromLatestReleaseJson(json, currentVersion);
+            var source = response.RequestMessage?.RequestUri;
+            if (source == null) Uri.TryCreate(httpClient.BaseAddress, endpoint, out source);
+            return result with
+            {
+                IsMetadataFromOfficialSource = !isMirror && source is { IsAbsoluteUri: true, Host: "api.github.com", IsDefaultPort: true }
+                    && AppUpdateChannel.IsHttps(source)
+            };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

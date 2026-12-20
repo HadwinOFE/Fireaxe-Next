@@ -18,7 +18,7 @@
   
   <Grid
     Name="rootGrid"
-    RowDefinitions="Auto, Auto, *"
+    RowDefinitions="Auto, Auto, Auto, *"
     ColumnDefinitions="*, Auto, 400">
     <Grid
       RowDefinitions="Auto"
@@ -196,11 +196,40 @@
       </StackPanel>
     </DockPanel>
 
+    <Grid Grid.Row="2" IsVisible="{Binding IsQuickFilterBarVisible}" Margin="3,0,5,5" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+      <WrapPanel>
+        <WrapPanel.Styles>
+          <Style Selector="ToggleButton">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="2"/>
+          </Style>
+          <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+            <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+          </Style>
+        </WrapPanel.Styles>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterEnabled}" IsChecked="{Binding EnabledOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterProblems}" IsChecked="{Binding ProblemsOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterUpdates}" IsChecked="{Binding UpdatesOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterConflicts}" IsChecked="{Binding ConflictsOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterWorkshop}" IsChecked="{Binding WorkshopOnly, Mode=TwoWay}"/>
+        <ToggleButton Content="{x:Static r:Texts.QuickFilterLocal}" IsChecked="{Binding LocalOnly, Mode=TwoWay}"/>
+      </WrapPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+        <TextBlock Text="{Binding ResultCount}" VerticalAlignment="Center" FontSize="12"/>
+        <Button Content="{x:Static r:Texts.QuickFilterReset}" Padding="6,3" MinHeight="26"
+                IsVisible="{Binding HasActiveFilters}" Command="{Binding ClearSearchAndFilterCommand}"/>
+      </StackPanel>
+    </Grid>
+
     <!--container view-->
     <Border
       Name="nodesContainerBorder"
       DragDrop.AllowDrop="True"
-      Grid.Row="2"
+      Grid.Row="3"
       Grid.Column="0"
       Classes="Panel"
       CornerRadius="{StaticResource radius_xl}"
@@ -316,7 +345,7 @@
                 </Style>
               </StackPanel.Styles>
               <Grid
-                RowDefinitions="Auto, Auto, Auto, Auto, Auto"
+                RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto"
                 ColumnDefinitions="Auto, *">
                 <TextBlock
                   Grid.Row="0" Grid.Column="0"
@@ -346,14 +375,31 @@
                   Grid.Row="3" Grid.Column="1"
                   IsChecked="{Binding IsFilterEnabled}"/>
 
+                <TextBlock Grid.Row="4" Text="{x:Static r:Texts.ShowQuickFilterBar}"/>
+                <CheckBox Grid.Row="4" Grid.Column="1" IsChecked="{Binding IsQuickFilterBarVisible, Mode=TwoWay}"/>
+
                 <TextBlock
-                  Grid.Row="4" Grid.Column="0"
+                  Grid.Row="5" Grid.Column="0"
                   Text="{x:Static r:Texts.TagFilterMode}"/>
                 <ComboBox
-                  Grid.Row="4" Grid.Column="1"
+                  Grid.Row="5" Grid.Column="1"
                   ItemsSource="{Binding Source={me:EnumValues {x:Type local:AddonTagFilterMode}}}"
                   Classes="EnumComboBox"
                   SelectedItem="{Binding TagFilterMode}"/>
+                <TextBlock Grid.Row="6" Text="{x:Static r:Texts.QuickFilterState}"/>
+                <ComboBox Grid.Row="6" Grid.Column="1" SelectedIndex="{Binding EnableIndex, Mode=TwoWay}">
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterAll}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterEnabled}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterDisabled}"/>
+                </ComboBox>
+                <TextBlock Grid.Row="7" Text="{x:Static r:Texts.QuickFilterKind}"/>
+                <ComboBox Grid.Row="7" Grid.Column="1" SelectedIndex="{Binding KindIndex, Mode=TwoWay}">
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterAll}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterWorkshop}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterLocal}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterGroup}"/>
+                  <ComboBoxItem Content="{x:Static r:Texts.QuickFilterReference}"/>
+                </ComboBox>
               </Grid>
               <StackPanel
                 Orientation="Vertical"
@@ -629,50 +675,103 @@
       <!--context menu-->
       <Border.ContextMenu>
         <ContextMenu>
-          <MenuItem Header="{x:Static r:Texts.Refresh}" Command="{Binding Refresh}"/>
+          <MenuItem Header="{x:Static r:Texts.Refresh}" Command="{Binding Refresh}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sync}"/></MenuItem.Icon>
+          </MenuItem>
 
           <Separator/>
 
           <MenuItem Header="{x:Static r:Texts.New}">
-            <MenuItem Header="{x:Static r:Texts.Group}" Command="{Binding NewGroupCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.ReferenceAddon}" Command="{Binding NewRefAddonCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.WorkshopAddon}" Command="{Binding NewWorkshopAddonCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.WorkshopCollection}" Command="{Binding NewWorkshopCollectionCommand}"/>
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_add}"/></MenuItem.Icon>
+            <MenuItem Header="{x:Static r:Texts.Group}" Command="{Binding NewGroupCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.ReferenceAddon}" Command="{Binding NewRefAddonCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_link}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.WorkshopAddon}" Command="{Binding NewWorkshopAddonCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_steam}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.WorkshopCollection}" Command="{Binding NewWorkshopCollectionCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_collection}"/></MenuItem.Icon>
+            </MenuItem>
           </MenuItem>
-          <MenuItem Header="{x:Static r:Texts.CreateRefAddonsBasedOnSelectedAddons}" Command="{Binding CreateRefAddonsBasedOnSelectedCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.CreateRefAddonsBasedOnSelectedAddons}" Command="{Binding CreateRefAddonsBasedOnSelectedCommand}">
+            <MenuItem.Icon>
+              <Grid Width="16" Height="16">
+                <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_link}"/>
+                <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+              </Grid>
+            </MenuItem.Icon>
+          </MenuItem>
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.Enable}" Command="{Binding EnableCommand}"/>
-          <MenuItem Header="{x:Static r:Texts.Disable}" Command="{Binding DisableCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.Enable}" Command="{Binding EnableCommand}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_enabled}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.Disable}" Command="{Binding DisableCommand}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_disabled}"/></MenuItem.Icon>
+          </MenuItem>
           <MenuItem Header="{x:Static r:Texts.EnableRecursively}" IsEnabled="{Binding HasSelection}">
-            <MenuItem Header="{x:Static r:Texts.EnableGroupsOnly}" Command="{Binding EnableGroupsRecursivelyCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.EnableAllItems}" Command="{Binding EnableRecursivelyCommand}"/>
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_enable_recursive}"/></MenuItem.Icon>
+            <MenuItem Header="{x:Static r:Texts.EnableGroupsOnly}" Command="{Binding EnableGroupsRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.EnableAllItems}" Command="{Binding EnableRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_enabled}"/></MenuItem.Icon>
+            </MenuItem>
           </MenuItem>
           <MenuItem Header="{x:Static r:Texts.DisableRecursively}" IsEnabled="{Binding HasSelection}">
-            <MenuItem Header="{x:Static r:Texts.DisableGroupsOnly}" Command="{Binding DisableGroupsRecursivelyCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.DisableAllItems}" Command="{Binding DisableRecursivelyCommand}"/>
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_disable_recursive}"/></MenuItem.Icon>
+            <MenuItem Header="{x:Static r:Texts.DisableGroupsOnly}" Command="{Binding DisableGroupsRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder_close}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.DisableAllItems}" Command="{Binding DisableRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_disabled}"/></MenuItem.Icon>
+            </MenuItem>
           </MenuItem>
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.Move}" Command="{Binding MoveCommand}" InputGesture="Ctrl+X"/>
-          <MenuItem Header="{x:Static r:Texts.MoveHere}" Command="{Binding MoveHereCommand}" InputGesture="Ctrl+V"/>
-          <MenuItem Header="{x:Static r:Texts.CancelMove}" Command="{Binding CancelMoveCommand}"/>
+          <MenuItem Header="{x:Static r:Texts.Move}" Command="{Binding MoveCommand}" InputGesture="Ctrl+X">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_cut}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.MoveHere}" Command="{Binding MoveHereCommand}" InputGesture="Ctrl+V">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_move_here}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.CancelMove}" Command="{Binding CancelMoveCommand}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/></MenuItem.Icon>
+          </MenuItem>
 
           <Separator/>
 
-          <MenuItem Header="{x:Static r:Texts.Delete}" Command="{Binding DeleteCommand}" InputGesture="Delete"/>
-          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding PermanentDeleteCommand}" InputGesture="Shift+Delete"/>
+          <MenuItem Header="{x:Static r:Texts.Delete}" Command="{Binding DeleteCommand}" InputGesture="Delete">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.PermanentDelete}" Command="{Binding PermanentDeleteCommand}" InputGesture="Shift+Delete">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete_forever}"/></MenuItem.Icon>
+          </MenuItem>
           
           <Separator/>
 
           <MenuItem Header="{x:Static r:Texts.More}">
-            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToDefaultRecursively}" Command="{Binding SetAutoUpdateStrategyToDefaultRecursivelyCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToEnabledRecursively}" Command="{Binding SetAutoUpdateStrategyToEnabledRecursivelyCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToDisabledRecursively}" Command="{Binding SetAutoUpdateStrategyToDisabledRecursivelyCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.OpenWorkshopPage}" Command="{Binding OpenWorkshopPageCommand}"/>
-            <MenuItem Header="{x:Static r:Texts.ConvertToLocalAddon}" Command="{Binding ConvertSelectionToLocalAddonsCommand}"/>
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_more}"/></MenuItem.Icon>
+            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToDefaultRecursively}" Command="{Binding SetAutoUpdateStrategyToDefaultRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sliders}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToEnabledRecursively}" Command="{Binding SetAutoUpdateStrategyToEnabledRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sync}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.SetAutoUpdateStrategyToDisabledRecursively}" Command="{Binding SetAutoUpdateStrategyToDisabledRecursivelyCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.OpenWorkshopPage}" Command="{Binding OpenWorkshopPageCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_steam}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{x:Static r:Texts.ConvertToLocalAddon}" Command="{Binding ConvertSelectionToLocalAddonsCommand}">
+              <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}"/></MenuItem.Icon>
+            </MenuItem>
           </MenuItem>
         </ContextMenu>
       </Border.ContextMenu>
@@ -680,7 +779,7 @@
 
 
     <GridSplitter Name="detailsSplitter"
-      Grid.Row="0" Grid.Column="1" Grid.RowSpan="3"
+      Grid.Row="0" Grid.Column="1" Grid.RowSpan="4"
       ResizeDirection="Columns"
       Width="4"/>
     
@@ -688,7 +787,7 @@
     <Border Name="detailsPane"
       Grid.Row="0"
       Grid.Column="2"
-      Grid.RowSpan="3"
+      Grid.RowSpan="4"
       Classes="Panel"
       CornerRadius="{StaticResource radius_xl}"
       ClipToBounds="True"
@@ -716,30 +815,14 @@
             TextAlignment="Center"
             TextWrapping="Wrap"/>
         </StackPanel>
-      <ScrollViewer>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                    IsVisible="{Binding IsMultipleSelection, FallbackValue=False}"
+                    v:Motion.FadeOnShow="True" v:Motion.FadeDuration="200"
+                    v:Motion.IsPropertyPanelFade="True">
+        <v:AddonBatchSelectionView DataContext="{Binding Batch}"/>
+      </ScrollViewer>
+      <ScrollViewer IsVisible="{Binding IsSingleSelection, FallbackValue=False}">
         <Panel>
-          <StackPanel
-            Orientation="Vertical"
-            Margin="16, 48, 16, 16"
-            Spacing="8"
-            v:Motion.FadeOnShow="True"
-            v:Motion.FadeDuration="200"
-            v:Motion.IsPropertyPanelFade="True"
-            IsVisible="{Binding IsMultipleSelection, FallbackValue=False}">
-            <TextBlock
-              Text="{Binding SelectedNodes.Count, StringFormat={x:Static r:Texts.MultipleItemsSelected}}"
-              FontSize="{DynamicResource font_body_large}"
-              FontWeight="SemiBold"
-              TextAlignment="Center"/>
-            <TextBlock
-              Text="{Binding SelectionNames}"
-              Foreground="{DynamicResource color_text_secondary}"
-              TextAlignment="Center"
-              TextWrapping="Wrap"
-              MaxLines="12"
-              TextTrimming="CharacterEllipsis"/>
-          </StackPanel>
-
           <Panel Margin="10">
             <Panel
               IsVisible="{Binding IsSingleSelection, FallbackValue=False}"

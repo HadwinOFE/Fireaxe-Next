@@ -8,6 +8,7 @@ using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Enumeration;
 using System.Text;
@@ -112,6 +113,9 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private Task? _checkTask = null; 
     private CancellationTokenSource? _checkVpkConflictsCts = null;
     private Task<VpkAddonConflictResult>? _checkVpkConflictsTask = null;
+    private long _conflictTopologyVersion;
+    private volatile bool _conflictRescanNeeded;
+    private bool _disposing;
 
     private TaskScheduler? _taskScheduler = null;
 
@@ -269,7 +273,18 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public bool IsAutoCheckEnabled => _blockAutoCheck == 0;
 
-    public IAddonRootParentSettings? ParentSettings { get; set; } = null;
+    public IAddonRootParentSettings? ParentSettings
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value)) return;
+            field = value;
+            InvalidateConflictTopology();
+        }
+    }
+
+    public bool IsAutoEnableDependenciesOnCheck => ParentSettings?.IsAutoEnableDependenciesOnCheck ?? true;
 
     public bool IsAutoUpdateWorkshopItem => ParentSettings?.IsAutoUpdateWorkshopItem ?? false;
 
@@ -518,7 +533,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         this.ThrowIfInvalid();
 
-        if (CheckVpkAddonConflictsTask is { } task)
+        if (CheckVpkAddonConflictsTask is { IsCompleted: false } task)
         {
             return task;
         }
@@ -526,76 +541,101 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         _checkVpkConflictsCts ??= new();
         var cancellationToken = _checkVpkConflictsCts.Token;
 
-        // Snapshot on the calling (scheduler) thread, scan in the
-        // background, apply on the scheduler. Stale conflict state is
-        // invalidated in the apply phase, not before the scan.
+        // Capture and apply on the model scheduler. Only the frozen snapshot
+        // goes to the background scanner.
+        _conflictRescanNeeded = false;
+        long scanVersion = Volatile.Read(ref _conflictTopologyVersion);
+        var settings = VpkAddonConflictCheckSettings;
         var snapshot = AddonConflictUtils.CreateSnapshot(Nodes);
-        var rawTask = AddonConflictUtils.ScanConflictsAsync(snapshot, VpkAddonConflictCheckSettings, cancellationToken);
+        var rawTask = AddonConflictUtils.ScanConflictsAsync(snapshot, settings, cancellationToken);
+        var completion = new TaskCompletionSource<VpkAddonConflictResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CheckVpkAddonConflictsTask = completion.Task;
+        _ = rawTask.ContinueWith(FinishScanAsync, TaskScheduler).Unwrap();
+        return completion.Task;
 
-        var addonTaskCreator = this.GetValidTaskCreator();
-
-        var checkTask = Task.Run(async () =>
+        async Task FinishScanAsync(Task<VpkAddonConflictResult> scan)
         {
-            var conflictResult = await rawTask.ConfigureAwait(false);
-            await addonTaskCreator.StartNew(self =>
+            try
             {
-                foreach (var addon in self.GetDescendants())
+                VpkAddonConflictResult result;
+                try
                 {
-                    if (addon is VpkAddon vpkAddon)
-                    {
-                        vpkAddon.InvalidateProblem<VpkAddonConflictProblem>();
-                        vpkAddon._conflictingAddonIdsWithFiles.Clear();
-                        vpkAddon._conflictingFilesWithAddonIds.Clear();
-                    }
+                    result = await scan;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!IsValid || _disposing) throw new OperationCanceledException(cancellationToken);
+
+                    // Parent settings have no change event. The GUI replaces its rule
+                    // set. Ignore providers constructing a fresh set on every read.
+                    var rules = VpkAddonConflictCheckSettings.IgnoringFileSet;
+                    if (!ReferenceEquals(rules, settings.IgnoringFileSet)
+                        && ReferenceEquals(rules, VpkAddonConflictCheckSettings.IgnoringFileSet))
+                        InvalidateConflictTopology();
+
+                    if (Volatile.Read(ref _conflictTopologyVersion) == scanVersion)
+                        ApplyConflictResult(result);
+                }
+                finally
+                {
+                    if (CheckVpkAddonConflictsTask == completion.Task)
+                        CheckVpkAddonConflictsTask = null;
                 }
 
-                if (conflictResult.HasConflict)
-                {
-                    foreach (var vpkAddon in conflictResult.ConflictingAddons)
-                    {
-                        vpkAddon.SetProblem(new VpkAddonConflictProblem(vpkAddon));
-
-                        vpkAddon._conflictingFilesWithAddonIds.Clear();
-                        foreach (var (file, addons) in conflictResult.GetConflictingFilesWithAddons(vpkAddon))
-                        {
-                            vpkAddon._conflictingFilesWithAddonIds.Add((file, addons.Select(addon => addon.Id).ToArray()));
-                        }
-
-                        vpkAddon._conflictingAddonIdsWithFiles.Clear();
-                        foreach (var (addon, files) in conflictResult.GetConflictingAddonsWithFiles(vpkAddon))
-                        {
-                            vpkAddon._conflictingAddonIdsWithFiles.Add((addon.Id, files));
-                        }
-                    }
-                }
-            }).ConfigureAwait(false);
-            return conflictResult;
-        }, cancellationToken);
-        CheckVpkAddonConflictsTask = checkTask;
-        checkTask.ContinueWith(_ =>
-        {
-            if (CheckVpkAddonConflictsTask == checkTask)
-            {
-                CheckVpkAddonConflictsTask = null;
+                // Coalesce all edits since the snapshot. Awaiters of this scan
+                // must receive the current result, too.
+                cancellationToken.ThrowIfCancellationRequested();
+                if (IsValid && !_disposing && (_conflictRescanNeeded || Volatile.Read(ref _conflictTopologyVersion) != scanVersion))
+                    result = await CheckVpkAddonConflictsAsync();
+                completion.TrySetResult(result);
             }
-
-            if (checkTask.Exception is { } ex)
+            catch (OperationCanceledException ex)
             {
+                completion.TrySetCanceled(ex.CancellationToken);
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
                 Log.Error(ex, "Exception occurred during checking VPK conflicts.");
             }
-        }, TaskScheduler);
-        return checkTask;
+        }
+    }
+
+    private void ApplyConflictResult(VpkAddonConflictResult result)
+    {
+        foreach (var addon in this.GetDescendants().OfType<VpkAddon>().ToArray())
+        {
+            if (!addon.IsValid || addon.IsConflictCheckIgnored) continue;
+            addon.InvalidateProblem<VpkAddonConflictProblem>();
+            addon._conflictingAddonIdsWithFiles.Clear();
+            addon._conflictingFilesWithAddonIds.Clear();
+        }
+
+        foreach (var addon in result.ConflictingAddons)
+        {
+            if (!addon.IsValid || addon.IsConflictCheckIgnored) continue;
+            addon.SetProblem(new VpkAddonConflictProblem(addon));
+            foreach (var (file, addons) in result.GetConflictingFilesWithAddons(addon))
+                addon._conflictingFilesWithAddonIds.Add((file, addons.Select(other => other.Id).ToArray()));
+            foreach (var (other, files) in result.GetConflictingAddonsWithFiles(addon))
+                addon._conflictingAddonIdsWithFiles.Add((other.Id, files));
+        }
+    }
+
+    private void InvalidateConflictTopology()
+    {
+        Interlocked.Increment(ref _conflictTopologyVersion);
+        if (CheckVpkAddonConflictsTask != null) _conflictRescanNeeded = true;
     }
 
     public void CancelCheckVpkConflicts()
     {
-        CheckVpkAddonConflictsTask = null;
+        _conflictRescanNeeded = false;
         if (_checkVpkConflictsCts is not null)
         {
             _checkVpkConflictsCts.Cancel();
             _checkVpkConflictsCts.Dispose();
             _checkVpkConflictsCts = null;
         }
+        CheckVpkAddonConflictsTask = null;
     }
 
     private abstract class ImportItem
@@ -926,11 +966,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     private IEnumerable<(string Name, string Target, int Priority)> EffectivePushPlan()
     {
-        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy()))
+        var targets = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy())
+            .OrderByDescending(node => node.PriorityInHierarchy))
         {
             if (addon.IsPendingDeletion) continue;
             var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
-            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target))
+            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target)
+                && targets.Add(FileSystemUtils.GetFullAndNormalizedPath(target)))
                 yield return (addon.NodePath, target, addon.PriorityInHierarchy);
         }
     }
@@ -981,7 +1024,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     public string ComputeEffectivePushPlanSignature() => PlanSignature(GamePath, EffectivePushPlan());
 
     private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
-        => TargetSignature(gamePath, plan.OrderByDescending(item => item.Priority).Select(item => item.Target));
+        => TargetSignature(gamePath, plan.Select(item => item.Target));
 
     private static string TargetSignature(string gamePath, IEnumerable<string> targets)
     {
@@ -1299,46 +1342,25 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             yield break;
         }
-        var dirPath = DirectoryPath;
-
-        foreach (var path in Directory.EnumerateFileSystemEntries(dirPath))
+        var comparison = FileSystemUtils.PathComparison;
+        var dirQueue = new Queue<(string Path, int Depth)>();
+        dirQueue.Enqueue((DirectoryPath, 0));
+        while (dirQueue.TryDequeue(out var current))
         {
-            var name = Path.GetFileName(path);
-            if (name != SaveFileName && name != VersionFileName && name != AddonRootDirectoryName)
+            var entries = FileSystemUtils.ReadDirectoryEntries(current.Path);
+            if (entries is null) continue;
+            foreach (var entry in entries)
             {
-                yield return path;
-            }
-        }
-
-        bool ShouldEnterDirectory(string path)
-            => TryGetNodeByPath(ConvertFilePathToNodePath(path)) is null or AddonGroup;
-
-        var dirQueue = new Queue<string>();
-        foreach (var topDirPath in Directory.EnumerateDirectories(dirPath))
-        {
-            var topDirName = Path.GetFileName(topDirPath);
-            if (topDirName != AddonRootDirectoryName && ShouldEnterDirectory(topDirPath))
-            {
-                dirQueue.Enqueue(topDirPath);
-            }
-        }
-
-        while (dirQueue.Count > 0)
-        {
-            var subDirPath = dirQueue.Dequeue();
-
-            foreach (var subDirPath2 in Directory.EnumerateDirectories(subDirPath))
-            {
-                yield return subDirPath2;
-                if (ShouldEnterDirectory(subDirPath2))
+                if (entry.Name.Equals(AddonRootDirectoryName, comparison)
+                    || entry.Name.Equals(SaveFileName, comparison) || entry.Name.Equals(VersionFileName, comparison))
+                    continue;
+                if (entry is DirectoryInfo child)
                 {
-                    dirQueue.Enqueue(subDirPath2);
+                    if (!FileSystemUtils.ShouldScanChild(child, current.Depth)) continue;
+                    if (TryGetNodeByPath(ConvertFilePathToNodePath(child.FullName)) is null or AddonGroup)
+                        dirQueue.Enqueue((child.FullName, current.Depth + 1));
                 }
-            }
-
-            foreach (var filePath in Directory.EnumerateFiles(subDirPath))
-            {
-                yield return filePath;
+                yield return entry.FullName;
             }
         }
     }
@@ -1738,6 +1760,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     {
         if (!_disposed)
         {
+            _disposing = true;
             using var blockDeletion = Deletions.BlockNew();
             await Deletions.DrainAsync();
             BlockAutoCheck();
@@ -1851,13 +1874,36 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     void IAddonNodeContainerInternal.NotifyDescendantNodeMoved(AddonNode node)
     {
+        InvalidateConflictTopology();
         DescendantNodeMoved?.Invoke(node);
     }
 
     internal void NotifyDescendantNodeCreated(AddonNode node)
     {
+        node.PropertyChanged += OnConflictNodeChanged;
+        if (node is VpkAddon vpk)
+            ((INotifyCollectionChanged)vpk.ConflictIgnoringFiles).CollectionChanged += OnConflictIgnoringFilesChanged;
+        InvalidateConflictTopology();
         DescendantNodeCreated?.Invoke(node);
     }
+
+    private void OnConflictNodeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is AddonNode { IsValid: false } node)
+        {
+            node.PropertyChanged -= OnConflictNodeChanged;
+            if (node is VpkAddon vpk)
+                ((INotifyCollectionChanged)vpk.ConflictIgnoringFiles).CollectionChanged -= OnConflictIgnoringFilesChanged;
+            InvalidateConflictTopology();
+        }
+        else if (e.PropertyName is nameof(AddonNode.IsEnabled) or nameof(AddonNode.IsEnabledInHierarchy)
+            or nameof(AddonNode.Priority) or nameof(AddonNode.Id) or nameof(RefAddonNode.SourceAddonId)
+            or nameof(VpkAddon.IsConflictCheckIgnored) or nameof(VpkAddon.VpkFilePath))
+            InvalidateConflictTopology();
+    }
+
+    private void OnConflictIgnoringFilesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        => InvalidateConflictTopology();
 
     internal void NotifyDescendantNodeDestructionStarted(AddonNode node)
     {

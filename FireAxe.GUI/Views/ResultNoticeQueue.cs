@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace FireAxe.Views;
 
 internal enum NoticeKind { Success, Info, Warning }
-internal enum NoticeOperation { Update, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert }
+internal enum NoticeOperation { Update, Announcement, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert }
 
 // Measured in DIP and monotonic milliseconds. No UI timers or controls in the queue.
 internal sealed class ResultNoticeQueue
@@ -30,6 +31,7 @@ internal sealed class ResultNoticeQueue
         public NoticeOperation? Operation { get; init; }
         public NoticeKind Kind { get; init; }
         public string? Details { get; init; }
+        public Func<Task>? OpenDetails { get; internal set; }
         public string? ActionLabel { get; init; }
         public Action? Open { get; internal set; }
         internal Action? Commit { get; set; }
@@ -41,6 +43,7 @@ internal sealed class ResultNoticeQueue
             Undo = null;
             Retry = null;
             Open = null;
+            OpenDetails = null;
             var commit = Commit;
             Commit = null;
             commit?.Invoke();
@@ -79,7 +82,8 @@ internal sealed class ResultNoticeQueue
         _items.Add(new Entry(text, Lifetime) { Kind = kind, Details = details, ActionLabel = actionLabel, Open = open });
     }
 
-    public void SetOperation(NoticeOperation operation, string text, string? details = null, Action? retry = null)
+    public void SetOperation(NoticeOperation operation, string text, string? details = null,
+        Action? retry = null, Func<Task>? openDetails = null)
     {
         ClearOperation(operation);
         _items.Add(new Entry(text, Lifetime)
@@ -87,6 +91,7 @@ internal sealed class ResultNoticeQueue
             Operation = operation,
             Kind = details is null ? NoticeKind.Success : NoticeKind.Warning,
             Details = details,
+            OpenDetails = openDetails,
             Retry = retry
         });
     }

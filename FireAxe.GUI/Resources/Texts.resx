@@ -160,7 +160,7 @@
     <value>It is detected that you copied a workshop item link ({0}). Would you like to create a workshop addon?</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkInClipboard" xml:space="preserve">
-    <value>Auto detect workshop item link in Clipboard</value>
+    <value>Detect Workshop links in the clipboard</value>
   </data>
   <data name="AutoRedownload" xml:space="preserve">
     <value>Auto redownload items</value>
@@ -214,13 +214,28 @@
     <value>Confirm Delete</value>
   </data>
   <data name="ConfirmDeleteMessage" xml:space="preserve">
-    <value>Move the selected items to the Recycle Bin?</value>
+    <value>Move the files for {0} selected item(s) to the Recycle Bin? The first item is “{1}”.</value>
   </data>
   <data name="ConfirmDeleteTagCompletely" xml:space="preserve">
     <value>Are you sure you want to delete the selected tags completely?</value>
   </data>
   <data name="ConfirmOpenHigherVersionFileMessage" xml:space="preserve">
-    <value>Higher version of files are opening. This will cause file information loss. Are you sure you want to continue?</value>
+    <value>This mod directory was saved by a newer version of FireAxe Next.</value>
+  </data>
+  <data name="ConfirmOpenHigherVersionFileDetail" xml:space="preserve">
+    <value>Opening it with the current version may cause newer data or settings to be lost. Updating the app first is recommended.</value>
+  </data>
+  <data name="HigherVersionDirectoryLabel" xml:space="preserve">
+    <value>Directory</value>
+  </data>
+  <data name="HigherVersionFileVersionLabel" xml:space="preserve">
+    <value>Directory version</value>
+  </data>
+  <data name="HigherVersionCurrentVersionLabel" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="ContinueAnyway" xml:space="preserve">
+    <value>Continue anyway</value>
   </data>
   <data name="ConflictIgnoringFiles" xml:space="preserve">
     <value>Conflict Ignoring Files</value>
@@ -265,7 +280,7 @@
     <value>Confirm Permanent Delete</value>
   </data>
   <data name="ConfirmPermanentDeleteMessage" xml:space="preserve">
-    <value>Permanently delete the selected items and bypass the Recycle Bin?</value>
+    <value>Permanently delete {0} selected item(s)? The first item is “{1}”. Files will bypass the Recycle Bin.</value>
   </data>
   <data name="DeleteTagCompletelyTip" xml:space="preserve">
     <value>(Include tags in all addons)</value>
@@ -422,6 +437,9 @@
   </data>
   <data name="IgnoreAll" xml:space="preserve">
     <value>Ignore All</value>
+  </data>
+  <data name="ShowQuickFilterBar" xml:space="preserve">
+    <value>Show Quick Filter Bar</value>
   </data>
   <data name="IgnoreCase" xml:space="preserve">
     <value>Ignore Case</value>
@@ -785,7 +803,7 @@ Try turning it off if tiles display or scroll incorrectly. Table view is unaffec
     <value>Confirm</value>
   </data>
   <data name="WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage" xml:space="preserve">
-    <value>{0} redundant VPK file(s) with a total size of {1} were found. Each addon's directory will retain only the latest VPK file. Are you sure you want to proceed? </value>
+    <value>Move {0} redundant VPK file(s) totaling {1} to the Recycle Bin? Each mod will keep only its latest VPK file.</value>
   </data>
   <data name="DeleteRedundantVpkFiles" xml:space="preserve">
     <value>Delete Redundant VPK files</value>
@@ -915,9 +933,6 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="ExportFailed" xml:space="preserve">
     <value>Could not export .addonroot file.</value>
   </data>
-  <data name="SaveAddonRootFileSuccess" xml:space="preserve">
-    <value>The .addonroot file "{0}" saved successfully.</value>
-  </data>
   <data name="FileNameExists" xml:space="preserve">
     <value>A file with the same name already exists.</value>
   </data>
@@ -950,6 +965,18 @@ Addons that are currently pushed to the game need to be pushed again after conve
   </data>
   <data name="FileCleaner" xml:space="preserve">
     <value>File Cleaner</value>
+  </data>
+  <data name="FileCleanerItemCount" xml:space="preserve">
+    <value>Items: {0}</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_FileSize" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_RelativePath" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="Enum_FileCleanerSortMethod_LastWriteTime" xml:space="preserve">
+    <value>Date modified</value>
   </data>
   <data name="Retain" xml:space="preserve">
     <value>Retain</value>
@@ -994,7 +1021,7 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>{0} items found.</value>
   </data>
   <data name="ConfirmDeleteAll" xml:space="preserve">
-    <value>Are you sure you want to delete all the items?</value>
+    <value>Delete all listed items? They will be moved to the Recycle Bin.</value>
   </data>
   <data name="AddonNameAutoSetter" xml:space="preserve">
     <value>Addon Name Auto Setter</value>
@@ -1089,9 +1116,6 @@ Addons that are currently pushed to the game need to be pushed again after conve
   <data name="ValueMustBeInteger" xml:space="preserve">
     <value>The value must be an integer.</value>
   </data>
-  <data name="InvalidUri" xml:space="preserve">
-    <value>Invalid URI</value>
-  </data>
   <data name="FileMustBeInCurrentDirectory" xml:space="preserve">
     <value>The file must be in the current directory.</value>
   </data>
@@ -1129,7 +1153,9 @@ Addons that are currently pushed to the game need to be pushed again after conve
     <value>The workshop item's local file is missing and was not downloaded during the check. Click "Download update now" in the item's details panel to download it, or enable automatic download in Settings.</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain" xml:space="preserve">
-    <value>Download Failed ({0}). File Path: {1}. URL: {2}.</value>
+    <value>Download failed. {0}
+File: {1}
+Host: {2}</value>
   </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>Download Failed</value>
@@ -1475,12 +1501,6 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   <data name="LicenseColon" xml:space="preserve">
     <value>License: </value>
   </data>
-  <data name="WebProxyChangedRestartMessage" xml:space="preserve">
-    <value>Proxy settings have changed. Restart the application to apply them.</value>
-  </data>
-  <data name="RestartNow" xml:space="preserve">
-    <value>Restart Now</value>
-  </data>
   <data name="AddonListCorruptedMessage" xml:space="preserve">
     <value>Failed to parse "{0}" (backed up to "{1}"). Push was aborted to avoid losing manually configured addon entries.</value>
   </data>
@@ -1489,8 +1509,7 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
 {3}</value>
   </data>
   <data name="PushRecoveryPaused" xml:space="preserve">
-    <value>Push paused. The last push could not be verified or safely recovered. Check addonlist.txt, addons and the log before starting the game. Keep temporary files and this recovery journal:
-{0}</value>
+    <value>Push recovery paused because the previous push was interrupted or files were changed externally. Check addonlist.txt and the symbolic links in the game directory. Once you have verified them, you can manually remove “{0}” and push again.</value>
   </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
@@ -1819,5 +1838,533 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>FireAxe first requests Workshop mod details and updates from steamworkshopdownloader.io and falls back to the Steam API for failed or missing results. No Steam API key is required. This may be more reliable on some networks in China.
 
 Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
+  </data>
+  <data name="ConflictIgnoreManager" xml:space="preserve">
+    <value>Manage VPK Conflict Ignore Rules</value>
+  </data>
+  <data name="ConflictIgnoreHint" xml:space="preserve">
+    <value>Exclude mods or paths from VPK conflict checks.</value>
+  </data>
+  <data name="ConflictIgnoreAddon" xml:space="preserve">
+    <value>Ignore VPK conflicts</value>
+  </data>
+  <data name="ConflictIgnoreTooltip" xml:space="preserve">
+    <value>Skip this mod and all references to it. Its push settings stay unchanged.</value>
+  </data>
+  <data name="ConflictIgnoreMods" xml:space="preserve">
+    <value>Excluded mods</value>
+  </data>
+  <data name="ConflictIgnoreRules" xml:space="preserve">
+    <value>Global path rules</value>
+  </data>
+  <data name="ConflictIgnoreAddMods" xml:space="preserve">
+    <value>Add mods…</value>
+  </data>
+  <data name="ConflictIgnoreRestore" xml:space="preserve">
+    <value>Restore checks</value>
+  </data>
+  <data name="ConflictIgnoreRestoreAll" xml:space="preserve">
+    <value>Restore all</value>
+  </data>
+  <data name="ConflictIgnoreConfirm" xml:space="preserve">
+    <value>Restore conflict checks for all excluded mods?</value>
+  </data>
+  <data name="ConflictIgnoreOn" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="ConflictIgnoreOff" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="ConflictIgnoreLocal" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="ConflictIgnoreWorkshop" xml:space="preserve">
+    <value>Workshop</value>
+  </data>
+  <data name="ConflictIgnoreSyntax" xml:space="preserve">
+    <value>One per line. Use an exact path, folder/ or *.bik. * spans folders, ? matches one non-slash character. # starts a comment line.</value>
+  </data>
+  <data name="ConflictIgnoreSearch" xml:space="preserve">
+    <value>Search rules</value>
+  </data>
+  <data name="ConflictIgnoreAdd" xml:space="preserve">
+    <value>Add rules</value>
+  </data>
+  <data name="ConflictIgnoreClear" xml:space="preserve">
+    <value>Clear rules</value>
+  </data>
+  <data name="ConflictIgnoreClearConfirm" xml:space="preserve">
+    <value>Remove all global path rules?</value>
+  </data>
+  <data name="ConflictIgnoreImport" xml:space="preserve">
+    <value>Import .txt…</value>
+  </data>
+  <data name="ConflictIgnoreExport" xml:space="preserve">
+    <value>Export .txt…</value>
+  </data>
+  <data name="ConflictIgnoreLegacy" xml:space="preserve">
+    <value>Per-mod file exclusions</value>
+  </data>
+  <data name="ConflictIgnoreConvert" xml:space="preserve">
+    <value>Exclude entire mod and clear list</value>
+  </data>
+  <data name="ConflictIgnoreGlobal" xml:space="preserve">
+    <value>Ignore globally</value>
+  </data>
+  <data name="ConflictIgnoreOnly" xml:space="preserve">
+    <value>Ignore for this mod</value>
+  </data>
+  <data name="ConflictIgnorePriority" xml:space="preserve">
+    <value>Priority {0}</value>
+  </data>
+  <data name="ConflictIgnorePrefer" xml:space="preserve">
+    <value>Prioritize</value>
+  </data>
+  <data name="ConflictIgnoreDisable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="ConflictIgnoreFind" xml:space="preserve">
+    <value>Search mod names or paths</value>
+  </data>
+  <data name="ConflictIgnoreAll" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="ConflictIgnoreModels" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="ConflictIgnoreMaterials" xml:space="preserve">
+    <value>Materials</value>
+  </data>
+  <data name="ConflictIgnoreSounds" xml:space="preserve">
+    <value>Sounds</value>
+  </data>
+  <data name="ConflictIgnoreScripts" xml:space="preserve">
+    <value>Scripts</value>
+  </data>
+  <data name="ConflictIgnoreMaps" xml:space="preserve">
+    <value>Maps</value>
+  </data>
+  <data name="ConflictIgnoreOther" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="ConflictIgnoreEntries" xml:space="preserve">
+    <value>Applies to all tied highest-priority entries, including references.</value>
+  </data>
+  <data name="QuickFilterEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="QuickFilterDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="QuickFilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="QuickFilterProblems" xml:space="preserve">
+    <value>Problems</value>
+  </data>
+  <data name="QuickFilterUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="QuickFilterConflicts" xml:space="preserve">
+    <value>Conflicts</value>
+  </data>
+  <data name="QuickFilterWorkshop" xml:space="preserve">
+    <value>Workshop</value>
+  </data>
+  <data name="QuickFilterLocal" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="QuickFilterGroup" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="QuickFilterReference" xml:space="preserve">
+    <value>Reference</value>
+  </data>
+  <data name="QuickFilterState" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="QuickFilterKind" xml:space="preserve">
+    <value>Mod type</value>
+  </data>
+  <data name="QuickFilterMatches" xml:space="preserve">
+    <value>{0} / {1} matched</value>
+  </data>
+  <data name="QuickFilterTotal" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="QuickFilterReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="BatchPanelTitle" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="BatchPanelComposition" xml:space="preserve">
+    <value>Workshop {0} · Local {1} · Groups {2} · References {3}</value>
+  </data>
+  <data name="BatchPanelSummary" xml:space="preserve">
+    <value>Enabled {0} · Disabled {1} · Known size {2}</value>
+  </data>
+  <data name="BatchPanelRemove" xml:space="preserve">
+    <value>All · Remove</value>
+  </data>
+  <data name="BatchPanelComplete" xml:space="preserve">
+    <value>Some · Add to all</value>
+  </data>
+  <data name="BatchPanelState" xml:space="preserve">
+    <value>State (including children)</value>
+  </data>
+  <data name="BatchPanelEnable" xml:space="preserve">
+    <value>Enable all</value>
+  </data>
+  <data name="BatchPanelDisable" xml:space="preserve">
+    <value>Disable all</value>
+  </data>
+  <data name="BatchPanelGroupsOn" xml:space="preserve">
+    <value>Enable groups only</value>
+  </data>
+  <data name="BatchPanelGroupsOff" xml:space="preserve">
+    <value>Disable groups only</value>
+  </data>
+  <data name="BatchPanelPriority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="BatchPanelApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BatchPanelTags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="BatchPanelAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="BatchPanelMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="BatchPanelReference" xml:space="preserve">
+    <value>Create references from selection</value>
+  </data>
+  <data name="BatchPanelConvert" xml:space="preserve">
+    <value>Convert to local mods</value>
+  </data>
+  <data name="BatchPanelRecycle" xml:space="preserve">
+    <value>Move to Recycle Bin</value>
+  </data>
+  <data name="BatchPanelDelete" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
+  <data name="DependencyTree" xml:space="preserve">
+    <value>Mod Dependency Tree</value>
+  </data>
+  <data name="DependencyAuto" xml:space="preserve">
+    <value>Auto-Enable Dependencies During Checks</value>
+  </data>
+  <data name="DependencyAutoHelp" xml:space="preserve">
+    <value>Checks automatically enable dependencies required by enabled mods. Turn this off to report disabled dependencies without enabling them.</value>
+  </data>
+  <data name="DependencyCounts" xml:space="preserve">
+    <value>Dependencies ({0} out · {1} in)</value>
+  </data>
+  <data name="DependencyForward" xml:space="preserve">
+    <value>Prerequisites</value>
+  </data>
+  <data name="DependencyReverse" xml:space="preserve">
+    <value>Required By</value>
+  </data>
+  <data name="DependencyView" xml:space="preserve">
+    <value>View in Dependency Tree</value>
+  </data>
+  <data name="DependencyEmpty" xml:space="preserve">
+    <value>No other mods require this item.</value>
+  </data>
+  <data name="DependencyActiveHint" xml:space="preserve">
+    <value>An enabled mod may enable this item during checks.</value>
+  </data>
+  <data name="DependencyChainHint" xml:space="preserve">
+    <value>An enabled mod may enable this item through a chain of dependencies.</value>
+  </data>
+  <data name="DependencyOn" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="DependencyOff" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="DependencyBlocked" xml:space="preserve">
+    <value>Parent disabled</value>
+  </data>
+  <data name="DependencySync" xml:space="preserve">
+    <value>Synced</value>
+  </data>
+  <data name="DependencyUnlink" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="DependencyEdge" xml:space="preserve">
+    <value>Remove “{1}” from the prerequisites of “{0}”.</value>
+  </data>
+  <data name="DependencyWarning" xml:space="preserve">
+    <value>This reference inherits the dependency from “{0}”. Removing it at the source affects all synced references. You can also stop syncing dependencies for this reference only.</value>
+  </data>
+  <data name="DependencySource" xml:space="preserve">
+    <value>Unlink at Source</value>
+  </data>
+  <data name="DependencyLocal" xml:space="preserve">
+    <value>Stop Syncing and Unlink Here</value>
+  </data>
+  <data name="DependencyAll" xml:space="preserve">
+    <value>All Connections</value>
+  </data>
+  <data name="DependencyActive" xml:space="preserve">
+    <value>Active Chains</value>
+  </data>
+  <data name="DependencyIssues" xml:space="preserve">
+    <value>Cycles or Missing Mods</value>
+  </data>
+  <data name="DependencyCleanup" xml:space="preserve">
+    <value>Remove Missing Links</value>
+  </data>
+  <data name="DependencyConfirm" xml:space="preserve">
+    <value>Remove all {0} missing dependency links across the library?</value>
+  </data>
+  <data name="DependencyResult" xml:space="preserve">
+    <value>Removed {0} links from {1} mods.</value>
+  </data>
+  <data name="DependencyFocus" xml:space="preserve">
+    <value>Focused on {0}</value>
+  </data>
+  <data name="DependencyLibrary" xml:space="preserve">
+    <value>View Library</value>
+  </data>
+  <data name="DependencyMissing" xml:space="preserve">
+    <value>Missing mod</value>
+  </data>
+  <data name="DependencyCycle" xml:space="preserve">
+    <value>Cycle</value>
+  </data>
+  <data name="DependencyLocateHint" xml:space="preserve">
+    <value>Click thumbnail to locate mod</value>
+  </data>
+  <data name="DependencySummary" xml:space="preserve">
+    <value>Roots {0} · Missing links {1}</value>
+  </data>
+  <data name="DependencyLibraryEmpty" xml:space="preserve">
+    <value>No dependencies in this library</value>
+  </data>
+  <data name="DependencyLibraryHint" xml:space="preserve">
+    <value>Set dependencies in mod details to see them here.</value>
+  </data>
+  <data name="DependencyNoMatches" xml:space="preserve">
+    <value>No matching dependencies</value>
+  </data>
+  <data name="DependencyNoMatchesHint" xml:space="preserve">
+    <value>Try a different search or select all links.</value>
+  </data>
+  <data name="DependencyLocate" xml:space="preserve">
+    <value>Locate</value>
+  </data>
+  <data name="DependencySearch" xml:space="preserve">
+    <value>Search by name or path</value>
+  </data>
+  <data name="DependencyGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="ToolHelpProblemList" xml:space="preserve">
+    <value>Review issues by type or by affected mod. Run a check after making changes to see what still needs attention.</value>
+  </data>
+  <data name="ToolHelpTagManager" xml:space="preserve">
+    <value>Create, rename or reorder tags. Deleting a tag completely also removes it from every mod.</value>
+  </data>
+  <data name="ToolHelpDownloadList" xml:space="preserve">
+    <value>Track download progress. Use the controls beside a task to pause, resume or cancel it.</value>
+  </data>
+  <data name="ToolHelpIgnoredWorkshopUpdates" xml:space="preserve">
+    <value>Review Workshop updates you skipped. Select a mod to update it now or stop ignoring the update.</value>
+  </data>
+  <data name="ToolHelpVpkConflictIgnoreManager" xml:space="preserve">
+    <value>Choose which mods or file paths to exclude from VPK conflict checks. Enter one path or wildcard pattern per line.</value>
+  </data>
+  <data name="ToolHelpVpkConflictList" xml:space="preserve">
+    <value>See which VPK mods contain the same files. Choose a preferred mod, disable a mod or ignore a known conflict.</value>
+  </data>
+  <data name="ToolHelpDependencyTree" xml:space="preserve">
+    <value>Switch views to see what a mod needs or which mods require it. Use the arrow keys to explore branches or click a thumbnail to locate a mod.</value>
+  </data>
+  <data name="ToolHelpWorkshopVpkFinder" xml:space="preserve">
+    <value>Scan a folder for Workshop VPK files. Review the results and remove unwanted entries before creating mods.</value>
+  </data>
+  <data name="ToolHelpFileCleaner" xml:space="preserve">
+    <value>Find redundant VPK files, temporary downloads and empty folders. Review the paths and mark anything you want to keep before deleting files.</value>
+  </data>
+  <data name="ToolHelpAddonNameAutoSetter" xml:space="preserve">
+    <value>Select mods and start looking up names. Review the suggestions and apply them individually or all at once.</value>
+  </data>
+  <data name="ToolHelpFileNameFixer" xml:space="preserve">
+    <value>Check for file names that can prevent mods from being found. Review the proposed names before applying the fixes.</value>
+  </data>
+  <data name="ToolEmptyProblemList" xml:space="preserve">
+    <value>No problems found</value>
+  </data>
+  <data name="ToolEmptyTagManager" xml:space="preserve">
+    <value>No tags yet. Create a tag to organize your mods.</value>
+  </data>
+  <data name="ToolEmptyDownloadList" xml:space="preserve">
+    <value>No downloads in the queue</value>
+  </data>
+  <data name="ToolEmptyVpkConflictList" xml:space="preserve">
+    <value>No matching VPK conflicts</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreMods" xml:space="preserve">
+    <value>No mods are excluded from conflict checks</value>
+  </data>
+  <data name="ToolEmptyConflictIgnoreRules" xml:space="preserve">
+    <value>No matching ignore rules</value>
+  </data>
+  <data name="ToolEmptyWorkshopVpkFinder" xml:space="preserve">
+    <value>Choose a folder to look for Workshop VPK files.</value>
+  </data>
+  <data name="ToolEmptyFileCleaner" xml:space="preserve">
+    <value>No items to clean. Scan for files and empty folders.</value>
+  </data>
+  <data name="ToolEmptyAddonNameAutoSetter" xml:space="preserve">
+    <value>Select mods and start a search to see suggested names.</value>
+  </data>
+  <data name="ToolEmptyFileNameFixer" xml:space="preserve">
+    <value>No file names need fixing</value>
+  </data>
+  <data name="ToolLocateThumbnailHint" xml:space="preserve">
+    <value>Click thumbnail to locate mod</value>
+  </data>
+  <data name="ConfirmDeleteWithDescendants" xml:space="preserve">
+    <value>Delete {0} selected item(s) and {2} additional item(s) inside the selected groups? The first selected item is “{1}”. Files will be moved to the Recycle Bin.</value>
+  </data>
+  <data name="ConfirmPermanentDeleteWithDescendants" xml:space="preserve">
+    <value>Permanently delete {0} selected item(s) and {2} additional item(s) inside the selected groups? The first selected item is “{1}”. Files will bypass the Recycle Bin.</value>
+  </data>
+  <data name="FileIOExceptionMessage" xml:space="preserve">
+    <value>Could not read or write the file. Check the path, access permissions and available disk space.</value>
+  </data>
+  <data name="ExceptionLogHint" xml:space="preserve">
+    <value>For more information, check the logs in {0}.</value>
+  </data>
+  <data name="CopyErrorDetails" xml:space="preserve">
+    <value>Copy error details</value>
+  </data>
+  <data name="ErrorDetailsCopied" xml:space="preserve">
+    <value>Details copied</value>
+  </data>
+  <data name="CopyErrorDetailsFailed" xml:space="preserve">
+    <value>Copy failed. Try again</value>
+  </data>
+  <data name="AddonEnabled" xml:space="preserve">
+    <value>Enabled. Activate to disable.</value>
+  </data>
+  <data name="AddonEnabledSuppressed" xml:space="preserve">
+    <value>Enabled but blocked by a disabled parent group. Activate to disable.</value>
+  </data>
+  <data name="AddonDisabled" xml:space="preserve">
+    <value>Disabled. Activate to enable.</value>
+  </data>
+  <data name="WorkshopItemAutoUpdateHelp" xml:space="preserve">
+    <value>Use automatic updates by default for Workshop mods. Individual mods can override this setting. To download updates during checks, also enable “Auto download on check”.</value>
+  </data>
+  <data name="AutoDetectWorkshopItemLinkInClipboardHelp" xml:space="preserve">
+    <value>FireAxe Next only checks the format of Workshop links locally. It never uploads clipboard contents. You will be asked before a mod is added.</value>
+  </data>
+  <data name="AutoCheckAppUpdate" xml:space="preserve">
+    <value>Check for app updates at startup</value>
+  </data>
+  <data name="AutoCheckAppUpdateHelp" xml:space="preserve">
+    <value>Silently check for new versions and fetch announcements at startup. You can always check for updates from the menu.</value>
+  </data>
+  <data name="GitHubMirrorChannel" xml:space="preserve">
+    <value>GitHub download source</value>
+  </data>
+  <data name="GitHubMirrorHelp" xml:space="preserve">
+    <value>The selected mirror speeds up package downloads. FireAxe Next checks GitHub first for version information and SHA-256 checksums. If the official source is unavailable, using a mirror for verification requires your confirmation.</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Official" xml:space="preserve">
+    <value>GitHub (use proxy settings)</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhProxyCom" xml:space="preserve">
+    <value>gh-proxy.com</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_GhFastTop" xml:space="preserve">
+    <value>ghfast.top</value>
+  </data>
+  <data name="Enum_GitHubMirrorMode_Custom" xml:space="preserve">
+    <value>Custom mirror prefix</value>
+  </data>
+  <data name="CustomMirrorPrefix" xml:space="preserve">
+    <value>Custom mirror prefix</value>
+  </data>
+  <data name="CustomMirrorInvalid" xml:space="preserve">
+    <value>Enter a public HTTPS URL without credentials, a query or a fragment. Invalid prefixes are not saved.</value>
+  </data>
+  <data name="OpenReleasesPage" xml:space="preserve">
+    <value>Open releases page</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="DismissAnnouncement" xml:space="preserve">
+    <value>Don’t show again</value>
+  </data>
+  <data name="AppUpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>What’s new</value>
+  </data>
+  <data name="UpdateNotesEmpty" xml:space="preserve">
+    <value>No release notes are available for this version.</value>
+  </data>
+  <data name="UpdatePackageMissing" xml:space="preserve">
+    <value>In-app download is unavailable for this version. Visit the release page to download it.</value>
+  </data>
+  <data name="UpdateHostUnsupported" xml:space="preserve">
+    <value>This development or hosted session cannot update itself. Download the app from the release page.</value>
+  </data>
+  <data name="UpdateExecutableMissing" xml:space="preserve">
+    <value>The app executable was not found. Download the app from the release page.</value>
+  </data>
+  <data name="UpdateDirectoryReadOnly" xml:space="preserve">
+    <value>The app folder is read-only. Download the update from the release page.</value>
+  </data>
+  <data name="UpdateNoMirror" xml:space="preserve">
+    <value>The official checksum is unavailable and no valid mirror is selected. Visit the release page.</value>
+  </data>
+  <data name="UpdateMirrorWarning" xml:space="preserve">
+    <value>The official checksum is unavailable. Continuing will trust the checksum from {0}. Only proceed if you trust this mirror.</value>
+  </data>
+  <data name="ConfirmMirrorIntegrity" xml:space="preserve">
+    <value>Verify using this mirror</value>
+  </data>
+  <data name="UpdateIntegrityFailed" xml:space="preserve">
+    <value>SHA-256 verification failed. The update was stopped. Download the package from the release page.</value>
+  </data>
+  <data name="UpdateInvalidPackage" xml:space="preserve">
+    <value>The package is invalid or could not be extracted safely. Download it from the release page.</value>
+  </data>
+  <data name="UpdateDownloadFailed" xml:space="preserve">
+    <value>Download failed. Check your connection or download from the release page.</value>
+  </data>
+  <data name="UpdateInstallFailed" xml:space="preserve">
+    <value>Could not start the installer. Try again or visit the release page.</value>
+  </data>
+  <data name="RestartAndUpdate" xml:space="preserve">
+    <value>Restart now and update</value>
+  </data>
+  <data name="DownloadAndUpdate" xml:space="preserve">
+    <value>Download and update now</value>
+  </data>
+  <data name="GoToReleasePage" xml:space="preserve">
+    <value>Visit release page</value>
+  </data>
+  <data name="CheckForAnnouncements" xml:space="preserve">
+    <value>Check for announcements</value>
+  </data>
+  <data name="NoActiveAnnouncements" xml:space="preserve">
+    <value>No active announcements.</value>
+  </data>
+  <data name="FailedToGetAnnouncements" xml:space="preserve">
+    <value>Failed to get announcements.</value>
   </data>
 </root>

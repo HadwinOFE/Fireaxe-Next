@@ -1,0 +1,236 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:v="using:FireAxe.Views"
+        xmlns:vm="using:FireAxe.ViewModels"
+        x:Class="FireAxe.Views.AddonDependencyTreeWindow"
+        x:DataType="vm:AddonDependencyTreeViewModel"
+        Title="{x:Static r:Texts.DependencyTree}" Width="940" Height="660"
+        MinWidth="760" MinHeight="500" WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="TabStripItem">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <Style Selector="TabStripItem:selected">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+    <Style Selector="Border.Badge">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.Badge > TextBlock">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-on">
+      <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-on > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-off">
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-off > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-blocked">
+      <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-blocked > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-missing">
+      <Setter Property="Background" Value="{DynamicResource color_danger_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.status-missing > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
+    <Style Selector="ToggleButton.Branch > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_arrow_right}"/>
+    </Style>
+    <Style Selector="ToggleButton.Branch:checked > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_arrow_down}"/>
+    </Style>
+    <Style Selector="Button.RowAction">
+      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_dependency_branch}" Title="{x:Static r:Texts.DependencyTree}"
+                        HelpText="{x:Static r:Texts.ToolHelpDependencyTree}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding Refresh}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_sync}"/>
+              <TextBlock Text="{x:Static r:Texts.Refresh}"/>
+            </StackPanel>
+          </Button>
+          <Button IsEnabled="{Binding CanClean}" Click="Cleanup">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_broom}"/>
+              <TextBlock Text="{x:Static r:Texts.DependencyCleanup}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}" Padding="14,10"
+            BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <TabStrip SelectedIndex="{Binding Direction, Mode=TwoWay}">
+            <TabStripItem Content="{x:Static r:Texts.DependencyReverse}"/>
+            <TabStripItem Content="{x:Static r:Texts.DependencyForward}"/>
+          </TabStrip>
+          <TextBlock Grid.Column="1" Classes="Caption" Text="{Binding Summary}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBox Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.DependencySearch}">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{StaticResource icon_search}" Width="16" Height="16" Margin="8,0,0,0"
+                        Foreground="{DynamicResource color_text_secondary}"/>
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <Button Command="{Binding ClearSearch}" IsVisible="{Binding HasSearch}"
+                      ToolTip.Tip="{x:Static r:Texts.ClearSearch}" AutomationProperties.Name="{x:Static r:Texts.ClearSearch}"
+                      Background="{DynamicResource color_item_transparent}" Padding="4" Margin="0,0,4,0"
+                      MinWidth="0" MinHeight="0" Width="24" Height="24">
+                <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <ComboBox Grid.Column="1" SelectedIndex="{Binding Filter, Mode=TwoWay}" MinWidth="185">
+            <ComboBoxItem Content="{x:Static r:Texts.DependencyAll}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.DependencyActive}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.DependencyIssues}"/>
+          </ComboBox>
+        </Grid>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="2" IsVisible="{Binding HasFocus}" Padding="12,8" CornerRadius="10"
+            Background="{DynamicResource color_accent_subtle}" BorderBrush="{DynamicResource color_accent}" BorderThickness="1">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <PathIcon Data="{StaticResource icon_dependency_branch}" Width="16" Height="16" Foreground="{DynamicResource color_accent}"/>
+        <TextBlock Grid.Column="1" Text="{Binding FocusText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <Button Grid.Column="2" Content="{x:Static r:Texts.DependencyLibrary}" Command="{Binding ClearFocus}" MinHeight="28"/>
+      </Grid>
+    </Border>
+    <Border Grid.Row="3" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}" Padding="8"
+            BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <Panel>
+        <StackPanel Name="EmptyState" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+          <PathIcon Data="{StaticResource icon_dependency_branch}" Width="36" Height="36" Opacity="0.45" Margin="0,0,0,6"/>
+          <TextBlock Text="{x:Static r:Texts.DependencyLibraryEmpty}" IsVisible="{Binding !HasActiveFilterOrSearch}"
+                     HorizontalAlignment="Center" FontWeight="SemiBold"/>
+          <TextBlock Text="{x:Static r:Texts.DependencyLibraryHint}" IsVisible="{Binding !HasActiveFilterOrSearch}"
+                     HorizontalAlignment="Center" Classes="Caption"/>
+          <TextBlock Text="{x:Static r:Texts.DependencyNoMatches}" IsVisible="{Binding HasActiveFilterOrSearch}"
+                     HorizontalAlignment="Center" FontWeight="SemiBold"/>
+          <TextBlock Text="{x:Static r:Texts.DependencyNoMatchesHint}" IsVisible="{Binding HasActiveFilterOrSearch}"
+                     HorizontalAlignment="Center" Classes="Caption"/>
+        </StackPanel>
+        <ListBox x:Name="rows" ItemsSource="{Binding VisibleRows}" IsVisible="{Binding !IsEmpty}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              <Setter Property="Padding" Value="4,0"/>
+              <Setter Property="Margin" Value="0,1"/>
+              <Setter Property="CornerRadius" Value="10"/>
+              <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+            </Style>
+            <Style Selector="ListBoxItem:pointerover">
+              <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+            </Style>
+            <Style Selector="ListBoxItem:selected">
+              <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+            </Style>
+            <Style Selector="ListBoxItem:pressed">
+              <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:AddonDependencyTreeViewModel+Row">
+              <Grid ColumnDefinitions="Auto,24,44,*,Auto" ColumnSpacing="6" MinHeight="50" Margin="0,3,4,3">
+                <Border Width="1" Margin="{Binding IndentMargin}" IsVisible="{Binding ShowGuide}"
+                        Background="{DynamicResource color_border}"/>
+                <ToggleButton Grid.Column="1" Classes="Branch" IsVisible="{Binding CanExpand}"
+                              IsChecked="{Binding IsExpanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
+                              Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0" BorderThickness="0"
+                              Background="{DynamicResource color_item_transparent}" VerticalAlignment="Center">
+                  <PathIcon Width="14" Height="14" Foreground="{DynamicResource color_text_secondary}"/>
+                </ToggleButton>
+                <Button Grid.Column="2" Classes="PreviewLocateButton" IsVisible="{Binding HasAddon}" Cursor="Hand"
+                        Command="{Binding Jump}" Padding="3" CornerRadius="10" Width="44" Height="44"
+                        ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.DependencyLocate}">
+                  <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                </Button>
+                <Border Grid.Column="2" Classes="MissingPreview" Width="44" Height="44" CornerRadius="10" IsVisible="{Binding IsMissing}"
+                        Background="{DynamicResource color_warning_subtle}" BorderBrush="{DynamicResource color_warning}" BorderThickness="1">
+                  <PathIcon Width="18" Height="18" Data="{StaticResource icon_warning}" Foreground="{DynamicResource color_warning}"/>
+                </Border>
+                <StackPanel Grid.Column="3" Margin="4,0" VerticalAlignment="Center" Spacing="2">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                    <TextBlock FontWeight="SemiBold" FontSize="13.5" Text="{Binding Name}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                    <Border Grid.Column="1" Classes="Badge" IsVisible="{Binding HasChildren}" Background="{DynamicResource color_surface_3}">
+                      <TextBlock Text="{Binding ChildCount}"/>
+                    </Border>
+                  </Grid>
+                  <TextBlock Classes="Caption" Text="{Binding PathText}" IsVisible="{Binding HasPathText}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Classes="Badge StatusBadge" Classes.status-on="{Binding IsEnabledState}"
+                          Classes.status-off="{Binding IsDisabledState}" Classes.status-blocked="{Binding IsBlockedState}"
+                          Classes.status-missing="{Binding IsMissing}">
+                    <TextBlock Text="{Binding StatusText}"/>
+                  </Border>
+                  <Border Classes="Badge" IsVisible="{Binding IsSyncedFromSource}" Background="{DynamicResource color_accent_subtle}">
+                    <TextBlock Text="{x:Static r:Texts.DependencySync}" Foreground="{DynamicResource color_accent}"/>
+                  </Border>
+                  <Border Classes="Badge" IsVisible="{Binding IsCycle}" Background="{DynamicResource color_danger_subtle}">
+                    <TextBlock Text="{x:Static r:Texts.DependencyCycle}" Foreground="{DynamicResource color_danger}"/>
+                  </Border>
+                  <Button Classes="RowAction" IsVisible="{Binding HasAddon}" Command="{Binding Toggle}" AutomationProperties.Name="{Binding ToggleText}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <PathIcon Width="14" Height="14" IsVisible="{Binding IsDisabledState}" Data="{StaticResource icon_enabled}"/>
+                      <PathIcon Width="14" Height="14" IsVisible="{Binding !IsDisabledState}" Data="{StaticResource icon_disabled}"/>
+                      <TextBlock Text="{Binding ToggleText}"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="RowAction" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Hint}"
+                          AutomationProperties.Name="{x:Static r:Texts.DependencyUnlink}" Click="Unlink">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <PathIcon Width="14" Height="14" Data="{StaticResource icon_dismiss}"/>
+                      <TextBlock Text="{x:Static r:Texts.DependencyUnlink}"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </Border>
+  </Grid>
+</Window>

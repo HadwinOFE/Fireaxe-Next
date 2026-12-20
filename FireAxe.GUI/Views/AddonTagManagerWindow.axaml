@@ -1,60 +1,107 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
+        xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:conv="using:FireAxe.ValueConverters"
-        mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="600"
         x:Class="FireAxe.Views.AddonTagManagerWindow"
         x:DataType="vm:AddonTagManagerViewModel"
-        Title="{x:Static r:Texts.TagManager}"
-        Width="400" Height="600"
-        WindowStartupLocation="CenterScreen">
-  <DockPanel
-    Margin="10">
-    <StackPanel
-      DockPanel.Dock="Right"
-      Orientation="Vertical"
-      Margin="5, 0, 0, 0" Classes="SidePanel">
-      <Button
-        Content="{x:Static r:Texts.Refresh}"
-        Command="{Binding RefreshCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.New}"
-        Command="{Binding AddCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.Rename}"
-        Command="{Binding RenameCommand}"/>
-      <Panel Margin="10"/>
-      <Button
-        Content="{x:Static r:Texts.Delete}"
-        Command="{Binding DeleteCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.DeleteCompletely}"
-        Command="{Binding DeleteCompletelyCommand}"
-        ToolTip.Tip="{x:Static r:Texts.DeleteTagCompletelyTip}"/>
-      <Panel Margin="10"/>
-      <Button
-        Content="{x:Static r:Texts.MoveUp}"
-        Command="{Binding MoveUpCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.MoveDown}"
-        Command="{Binding MoveDownCommand}"/>
-    </StackPanel>
-    
-    <Border Classes="ListFrame">
+        Title="{x:Static r:Texts.TagManager}" Width="520" Height="620"
+        MinWidth="460" MinHeight="440" WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+    </Style>
+    <Style Selector="StackPanel.Actions > Button">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,*" ColumnDefinitions="*,Auto" RowSpacing="10" ColumnSpacing="10">
+    <v:ToolWindowHeader Grid.ColumnSpan="2" IconData="{StaticResource icon_tag}" Title="{x:Static r:Texts.TagManager}"
+                        HelpText="{x:Static r:Texts.ToolHelpTagManager}">
+      <v:ToolWindowHeader.RightContent>
+        <Button Command="{Binding RefreshCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.Refresh}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_sync}"/>
+            <TextBlock Text="{x:Static r:Texts.Refresh}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="4"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
       <Panel>
-        <ListBox
-          Classes="ListRows"
-          ItemsSource="{Binding MainWindowViewModel.AddonRoot.CustomTags}"
-          SelectedItems="{Binding SelectedTags}"
-          SelectionMode="Multiple">
+        <ListBox Name="rows" Classes="ListRows" ItemsSource="{Binding MainWindowViewModel.AddonRoot.CustomTags}"
+                 SelectedItems="{Binding SelectedTags}" SelectionMode="Multiple"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock
-          Classes="EmptyHint"
-          IsVisible="{Binding MainWindowViewModel.AddonRoot.CustomTags.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+        <StackPanel Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding #rows.ItemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}}">
+          <PathIcon Width="36" Height="36" Data="{StaticResource icon_tag}" Opacity="0.45"/>
+          <TextBlock Text="{x:Static r:Texts.ToolEmptyTagManager}" Foreground="{DynamicResource color_text_secondary}"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
       </Panel>
     </Border>
-  </DockPanel>
+    <Border Grid.Row="1" Grid.Column="1" CornerRadius="{StaticResource radius_lg}" Padding="10"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Classes="Actions" Spacing="8">
+        <Button Command="{Binding AddCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.New}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_add}"/>
+            <TextBlock Text="{x:Static r:Texts.New}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding RenameCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.Rename}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_edit}"/>
+            <TextBlock Text="{x:Static r:Texts.Rename}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Separator/>
+        <Button Command="{Binding MoveUpCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.MoveUp}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_arrow_up}"/>
+            <TextBlock Text="{x:Static r:Texts.MoveUp}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding MoveDownCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.MoveDown}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_arrow_down}"/>
+            <TextBlock Text="{x:Static r:Texts.MoveDown}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Separator/>
+        <Button Command="{Binding DeleteCommand}"
+                AutomationProperties.Name="{x:Static r:Texts.Delete}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_delete}"/>
+            <TextBlock Text="{x:Static r:Texts.Delete}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding DeleteCompletelyCommand}" ToolTip.Tip="{x:Static r:Texts.DeleteTagCompletelyTip}"
+                AutomationProperties.Name="{x:Static r:Texts.DeleteCompletely}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource icon_delete_forever}"/>
+            <TextBlock Text="{x:Static r:Texts.DeleteCompletely}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+  </Grid>
 </Window>

@@ -1,5 +1,6 @@
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using FireAxe.Resources;
@@ -26,6 +27,9 @@ public partial class ResultNoticeCard : UserControl
     internal ResultNoticeCard(ResultNoticeQueue.Entry entry, ResultNoticeHost host) : this()
     {
         message.Text = entry.Text;
+        AutomationProperties.SetName(this, entry.Text);
+        if (entry.Kind == NoticeKind.Warning)
+            AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
         if (entry.Commit != null) ToolTip.SetTip(message, entry.Text);
         undo.IsVisible = entry.Undo != null;
         undo.Click += (_, _) => host.Undo(entry);

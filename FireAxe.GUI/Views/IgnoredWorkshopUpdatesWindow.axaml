@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
-        xmlns:conv="using:FireAxe.ValueConverters"
+        xmlns:v="using:FireAxe.Views"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.IgnoredWorkshopUpdatesWindow"
         x:DataType="vm:IgnoredWorkshopUpdatesViewModel"
@@ -13,22 +13,45 @@
         MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
-    <!-- Two-line rows need more breathing room than the shared single-line
-         ListRows padding (8,4); override locally, other windows keep it. -->
-    <Style Selector="ListBox.ListRows > ListBoxItem">
-      <Setter Property="Padding" Value="12, 8"/>
+    <Style Selector="StackPanel.SidePanel > Button">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
     </Style>
-    <!-- Status badge: AddonTagView geometry, subtle token colors per state.
-         In-progress uses the base surface_3 / text_secondary colors. -->
+    <Style Selector="ListBox.ListRows">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="4,4,10,4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
     <Style Selector="Border.StatusBadge">
-      <Setter Property="Padding" Value="10, 4"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
     </Style>
     <Style Selector="Border.StatusBadge > TextBlock">
       <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.StatusBadge.status-newer">
       <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
@@ -55,90 +78,67 @@
       <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
     </Style>
   </Window.Styles>
-  <DockPanel
-    Margin="10">
-    <StackPanel
-      DockPanel.Dock="Right"
-      Orientation="Vertical"
-      Width="150"
-      Margin="5, 0, 0, 0" Classes="SidePanel">
-      <Button
-        Content="{x:Static r:Texts.Refresh}"
-        MinHeight="32"
-        Command="{Binding RefreshCommand}"/>
-      <Panel Margin="10"/>
-      <Button
-        Content="{x:Static r:Texts.UpdateNow}"
-        MinHeight="32"
-        Command="{Binding UpdateNowSelectedCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.CancelIgnore}"
-        MinHeight="32"
-        Command="{Binding CancelIgnoreSelectedCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.CancelAllIgnores}"
-        MinHeight="32"
-        Command="{Binding CancelAllIgnoresCommand}"/>
-      <Panel Margin="10"/>
-      <Button
-        Content="{x:Static r:Texts.LocateAddon}"
-        MinHeight="32"
-        Command="{Binding LocateSelectedCommand}"/>
-      <Button
-        Content="{x:Static r:Texts.OpenWorkshopPage}"
-        MinHeight="32"
-        Command="{Binding OpenWorkshopPageSelectedCommand}"/>
-    </StackPanel>
-
-    <Border Classes="ListFrame">
-      <Panel>
-        <ListBox
-          Classes="ListRows"
-          ItemsSource="{Binding Rows}"
-          SelectedItems="{Binding SelectedRows}"
-          SelectionMode="Multiple">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:IgnoredWorkshopUpdatesViewModel+RowViewModel">
-              <Grid ColumnDefinitions="*, Auto" RowDefinitions="Auto, Auto" RowSpacing="4">
-                <TextBlock
-                  Text="{Binding Name}"
-                  ToolTip.Tip="{Binding Name}"
-                  FontSize="{DynamicResource font_body}"
-                  FontWeight="SemiBold"
-                  MaxLines="1"
-                  TextTrimming="CharacterEllipsis"
-                  VerticalAlignment="Center"/>
-                <!-- Right margin 8 keeps the badge clear of the overlay
-                     scrollbar; left margin separates it from the name. -->
-                <Border
-                  Grid.Column="1"
-                  Classes="StatusBadge"
-                  Classes.status-newer="{Binding IsStatusNewer}"
-                  Classes.status-pending="{Binding IsStatusPending}"
-                  Classes.status-in-progress="{Binding IsStatusInProgress}"
-                  Classes.status-unknown="{Binding IsStatusUnknown}"
-                  Classes.status-no-marker="{Binding IsStatusNoMarker}"
-                  Margin="8, 0, 8, 0"
-                  VerticalAlignment="Top">
-                  <TextBlock Text="{Binding StatusText}"/>
-                </Border>
-                <TextBlock
-                  Grid.Row="1"
-                  Grid.ColumnSpan="2"
-                  Classes="Caption"
-                  Text="{Binding MetadataText}"
-                  ToolTip.Tip="{Binding MetadataText}"
-                  MaxLines="1"
-                  TextTrimming="CharacterEllipsis"/>
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock
-          Classes="EmptyHint"
-          Text="{x:Static r:Texts.IgnoredWorkshopUpdatesEmptyHint}"
-          IsVisible="{Binding Rows.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
-      </Panel>
-    </Border>
-  </DockPanel>
+  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_ignore}" Title="{x:Static r:Texts.IgnoredWorkshopUpdates}"
+                        HelpText="{x:Static r:Texts.ToolHelpIgnoredWorkshopUpdates}">
+      <v:ToolWindowHeader.RightContent>
+        <Button Classes="PropertyAction" Tag="{StaticResource icon_sync}" Content="{x:Static r:Texts.Refresh}"
+                Command="{Binding RefreshCommand}"/>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <Border CornerRadius="{StaticResource radius_lg}" Padding="8"
+              Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+        <Panel>
+          <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding SelectedRows}" SelectionMode="Multiple">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:IgnoredWorkshopUpdatesViewModel+RowViewModel">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <Button Classes="PreviewLocateButton" Command="{Binding Locate}" Cursor="Hand"
+                          Width="44" Height="44" Padding="3" CornerRadius="10"
+                          ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.LocateAddon}">
+                    <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                  </Button>
+                  <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="{DynamicResource font_body}"
+                               FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="Caption" Text="{Binding MetadataText}" ToolTip.Tip="{Binding MetadataText}"
+                               MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <Border Grid.Column="2" Classes="StatusBadge" MaxWidth="154"
+                          Classes.status-newer="{Binding IsStatusNewer}" Classes.status-pending="{Binding IsStatusPending}"
+                          Classes.status-in-progress="{Binding IsStatusInProgress}" Classes.status-unknown="{Binding IsStatusUnknown}"
+                          Classes.status-no-marker="{Binding IsStatusNoMarker}">
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" TextAlignment="Center"/>
+                  </Border>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                      IsVisible="{Binding !HasRows}">
+            <PathIcon Data="{StaticResource icon_ignore}" Width="36" Height="36" Opacity="0.45"/>
+            <TextBlock Text="{x:Static r:Texts.IgnoredWorkshopUpdatesEmptyHint}" Foreground="{DynamicResource color_text_secondary}"
+                       TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Panel>
+      </Border>
+      <Border Grid.Column="1" CornerRadius="{StaticResource radius_lg}" Padding="10" VerticalAlignment="Top"
+              Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+        <StackPanel Classes="SidePanel" MinWidth="144" MaxWidth="190" Spacing="8">
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_download}" Content="{x:Static r:Texts.UpdateNow}"
+                  Command="{Binding UpdateNowSelectedCommand}"/>
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_dismiss}" Content="{x:Static r:Texts.CancelIgnore}"
+                  Command="{Binding CancelIgnoreSelectedCommand}"/>
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_delete}" Content="{x:Static r:Texts.CancelAllIgnores}"
+                  Command="{Binding CancelAllIgnoresCommand}"/>
+          <Border Classes="ActionDivider" Margin="0,2"/>
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_arrow_right}" Content="{x:Static r:Texts.LocateAddon}"
+                  Command="{Binding LocateSelectedCommand}"/>
+          <Button Classes="PropertyAction" Tag="{StaticResource icon_steam}" Content="{x:Static r:Texts.OpenWorkshopPage}"
+                  Command="{Binding OpenWorkshopPageSelectedCommand}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
 </Window>

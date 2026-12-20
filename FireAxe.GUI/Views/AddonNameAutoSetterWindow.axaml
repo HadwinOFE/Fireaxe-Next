@@ -1,198 +1,162 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:r="using:FireAxe.Resources"
         xmlns:v="using:FireAxe.Views"
         xmlns:vm="using:FireAxe.ViewModels"
-        xmlns:r="using:FireAxe.Resources"
         xmlns:conv="using:FireAxe.ValueConverters"
-        xmlns:u="https://irihi.tech/ursa"
-        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
         x:Class="FireAxe.Views.AddonNameAutoSetterWindow"
         x:DataType="vm:AddonNameAutoSetterViewModel"
-        Title="{x:Static r:Texts.AddonNameAutoSetter}"
-        Width="700" Height="700"
-        WindowStartupLocation="CenterScreen">
-  <DockPanel Margin="10">
-    <StackPanel
-      DockPanel.Dock="Bottom"
-      Margin="0, 5, 0, 5">
-
-      <!--buttons-->
-      <DockPanel
-        LastChildFill="False">
-        <StackPanel
-          DockPanel.Dock="Left"
-          Orientation="Horizontal">
-          <Button
-            Command="{Binding StartCommand}"
-            Content="{x:Static r:Texts.Start}"/>
-          <Control Width="10"/>
-          <Button
-            Command="{Binding RetryAllCommand}"
-            Content="{x:Static r:Texts.Retry}"/>
+        Title="{x:Static r:Texts.AddonNameAutoSetter}" Width="700" Height="700"
+        MinWidth="660" MinHeight="500" WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CornerRadius" Value="{StaticResource radius_md}"/>
+    </Style>
+    <Style Selector="v|AddonNodeEnableButton">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.Compact">
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_wand}" Title="{x:Static r:Texts.AddonNameAutoSetter}"
+                        HelpText="{x:Static r:Texts.ToolHelpAddonNameAutoSetter}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Classes="Primary" Padding="7,4" MinHeight="28" Command="{Binding StartCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.Start}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_play}"
+                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
+              <TextBlock Text="{x:Static r:Texts.Start}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding RetryAllCommand}" Classes="Compact"
+                  AutomationProperties.Name="{x:Static r:Texts.Retry}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_sync}"/>
+              <TextBlock Text="{x:Static r:Texts.Retry}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="Compact" Command="{Binding RemoveAllCommand}" Content="{x:Static r:Texts.RemoveAll}"/>
+          <Button Command="{Binding ApplyAllCommand}" Classes="Compact"
+                  AutomationProperties.Name="{x:Static r:Texts.ApplyAll}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{StaticResource icon_checkmark}"/>
+              <TextBlock Text="{x:Static r:Texts.ApplyAll}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
-
-        <StackPanel
-          DockPanel.Dock="Right"
-          Orientation="Horizontal">
-          <Button
-            Command="{Binding RemoveAllCommand}"
-            Content="{x:Static r:Texts.RemoveAll}"/>
-          <Control Width="10"/>
-          <Button
-            Command="{Binding ApplyAllCommand}"
-            Content="{x:Static r:Texts.ApplyAll}"/>
-        </StackPanel>
-      </DockPanel>
-
-      <Control Height="10"/>
-
-      <!--options-->
-      <u:Form LabelPosition="Left" LabelWidth="200">
-        <u:FormGroup>
-          <!--ForceUseWorkshopTitle-->
-          <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.ForceUseWorkshopTitle}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding ForceUseWorkshopTitle}"/>
-
-          <!--targets-->
-          <Button
-            Name="addTargetButton"
-            u:FormItem.Label="{x:Static r:Texts.Targets}"
-            HorizontalAlignment="Left"
-            Content="{x:Static r:Texts.Add}"/>
-        </u:FormGroup>
-      </u:Form>
-      <Control Height="10"/>
-      <Border
-        Classes="ListFrame"
-        MinHeight="100"
-        MaxHeight="200">
-        <Panel>
-        <ScrollViewer>
-          <ItemsControl
-            ItemsSource="{Binding TargetAddonViewModels}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border
-                  BorderBrush="{DynamicResource color_border}"
-                  BorderThickness="1"
-                  CornerRadius="8"
-                  Margin="5"
-                  Padding="2.5">
-                  <StackPanel Orientation="Horizontal">
-                    <StackPanel.Styles>
-                      <Style Selector="v|AddonNodeEnableButton">
-                        <Setter Property="IsVisible" Value="False"/>
-                      </Style>
-                    </StackPanel.Styles>
-                    <v:AddonRefView/>
-                    <Button
-                      Command="{Binding Remove}"
-                      Background="{DynamicResource color_item_transparent}">
-                      <PathIcon
-                        Data="{StaticResource icon_dismiss}"/>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="12"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <ToggleSwitch IsChecked="{Binding ForceUseWorkshopTitle}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        OnContent="{x:Static r:Texts.ForceUseWorkshopTitle}" OffContent="{x:Static r:Texts.ForceUseWorkshopTitle}"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{x:Static r:Texts.Targets}" VerticalAlignment="Center"/>
+            <Button Name="addTargetButton"
+                    AutomationProperties.Name="{x:Static r:Texts.Add}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="16" Height="16" Data="{StaticResource icon_add}"/>
+                <TextBlock Text="{x:Static r:Texts.Add}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+        <Border CornerRadius="{StaticResource radius_md}" Background="{DynamicResource color_surface}"
+                BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="5">
+          <Panel MinHeight="44" MaxHeight="108">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding TargetAddonViewModels}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border CornerRadius="{StaticResource radius_md}" Background="{DynamicResource color_surface_2}">
+                      <Grid ColumnDefinitions="*,Auto" MaxWidth="268">
+                        <v:AddonRefView/>
+                        <Button Grid.Column="1" Classes="Compact Ghost" Command="{Binding Remove}" VerticalAlignment="Center"
+                                ToolTip.Tip="{x:Static r:Texts.Remove}" AutomationProperties.Name="{x:Static r:Texts.Remove}">
+                          <PathIcon Width="16" Height="16" Data="{StaticResource icon_dismiss}"/>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Text="{x:Static r:Texts.Empty}" Foreground="{DynamicResource color_text_secondary}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                       IsVisible="{Binding TargetAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+          </Panel>
+        </Border>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="4"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <Panel>
+        <ListBox Name="rows" Classes="ListRows" ItemsSource="{Binding JobViewModels}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:AddonNameAutoSetJobViewModel">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel VerticalAlignment="Center" Spacing="5">
+                  <v:AddonRefView/>
+                  <TextBox Text="{Binding TargetName}" TextWrapping="Wrap" IsVisible="{Binding IsSucceeded}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" MaxWidth="224" Spacing="6">
+                  <Border IsVisible="{Binding SetNameErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Background="{DynamicResource color_warning_subtle}" CornerRadius="10" Padding="8,3">
+                    <TextBlock Text="{Binding SetNameErrorMessage}" TextWrapping="Wrap"
+                               FontSize="{StaticResource font_caption}" Foreground="{DynamicResource color_warning}"/>
+                  </Border>
+                  <Border IsVisible="{Binding IsFailed}" Background="{DynamicResource color_warning_subtle}"
+                          CornerRadius="10" Padding="8,3" HorizontalAlignment="Right">
+                    <TextBlock Text="{x:Static r:Texts.FailedToGetName}" TextWrapping="Wrap"
+                               FontSize="{StaticResource font_caption}" Foreground="{DynamicResource color_warning}"/>
+                  </Border>
+                  <v:BusyIndicator Text="{x:Static r:Texts.GettingName}" IsVisible="{Binding IsRunning}"
+                                   HorizontalAlignment="Right" v:Motion.FadeOnShow="True"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <Button Classes="Compact" CommandParameter="{Binding}"
+                            Command="{Binding $parent[v:AddonNameAutoSetterWindow].((vm:AddonNameAutoSetterViewModel)ViewModel).RemoveJobViewModel}"
+                            AutomationProperties.Name="{x:Static r:Texts.Remove}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Width="16" Height="16" Data="{StaticResource icon_dismiss}"/>
+                        <TextBlock Text="{x:Static r:Texts.Remove}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ApplyCommand}" Classes="Compact"
+                            AutomationProperties.Name="{x:Static r:Texts.Apply}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Width="16" Height="16" Data="{StaticResource icon_checkmark}"/>
+                        <TextBlock Text="{x:Static r:Texts.Apply}" VerticalAlignment="Center"/>
+                      </StackPanel>
                     </Button>
                   </StackPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel Orientation="Horizontal"/>
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
-        </ScrollViewer>
-        <TextBlock
-          Classes="EmptyHint"
-          IsVisible="{Binding TargetAddonViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
-        </Panel>
-      </Border>
-    </StackPanel>
-
-    <Border
-      Classes="ListFrame"
-      Margin="0, 5, 0, 5"
-      Padding="5">
-      <Panel>
-      <ScrollViewer>
-        <ItemsControl
-          ItemsSource="{Binding JobViewModels}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border
-                BorderBrush="{DynamicResource color_border}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Margin="5"
-                Padding="2.5">
-                <DockPanel>
-                  <DockPanel.Styles>
-                    <Style Selector="v|AddonNodeEnableButton">
-                      <Setter Property="IsVisible" Value="False"/>
-                    </Style>
-                  </DockPanel.Styles>
-                  <StackPanel
-                    DockPanel.Dock="Right"
-                    Orientation="Horizontal"
-                    Margin="15, 0, 0, 0">
-                    <TextBlock
-                      Text="{Binding SetNameErrorMessage}"
-                      IsVisible="{Binding SetNameErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                      VerticalAlignment="Center"
-                      Foreground="{DynamicResource color_warning}"/>                   
-                    <TextBlock
-                      Text="{x:Static r:Texts.FailedToGetName}"
-                      IsVisible="{Binding IsFailed}"
-                      VerticalAlignment="Center"
-                      Foreground="{DynamicResource color_warning}"/>
-                    <v:BusyIndicator
-                      Text="{x:Static r:Texts.GettingName}"
-                      v:Motion.FadeOnShow="True"
-                      IsVisible="{Binding IsRunning}"
-                      VerticalAlignment="Center"/>
-                    <Control Width="5"/>
-                    <Button
-                      Command="{Binding $parent[v:AddonNameAutoSetterWindow].((vm:AddonNameAutoSetterViewModel)ViewModel).RemoveJobViewModel}"
-                      CommandParameter="{Binding}"
-                      Content="{x:Static r:Texts.Remove}"/>
-                    <Control Width="5"/>
-                    <Button
-                      Command="{Binding ApplyCommand}"
-                      Content="{x:Static r:Texts.Apply}"/>
-                  </StackPanel>
-
-                  <DockPanel>
-                    <v:AddonRefView DockPanel.Dock="Left"/>
-                    <Control DockPanel.Dock="Left" Width="5"/>
-                    <TextBox
-                      Text="{Binding TargetName}"
-                      TextWrapping="Wrap"
-                      IsVisible="{Binding IsSucceeded}"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Center"/>
-                  </DockPanel>
-                </DockPanel>
-              </Border>
+                </StackPanel>
+              </Grid>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Vertical"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-        </ItemsControl>
-      </ScrollViewer>
-      <TextBlock
-        Classes="EmptyHint"
-        IsVisible="{Binding JobViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=True}"/>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Name="EmptyState" Spacing="10" Margin="16" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding #rows.ItemCount, Converter={x:Static conv:CollectionConverters.IsEmpty}}">
+          <PathIcon Width="36" Height="36" Data="{StaticResource icon_wand}" Opacity="0.45"/>
+          <TextBlock Text="{x:Static r:Texts.ToolEmptyAddonNameAutoSetter}" Foreground="{DynamicResource color_text_secondary}"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
       </Panel>
     </Border>
-  </DockPanel>
+  </Grid>
 </Window>

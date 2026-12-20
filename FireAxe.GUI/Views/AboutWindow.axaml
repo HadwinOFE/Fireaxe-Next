@@ -82,7 +82,8 @@
         Text="{x:Static r:Texts.GitHubRepoColon}"/>
       <HyperlinkButton
         Name="repoHyperlink"
-        Content="{x:Static local:AppGlobal.GithubRepoLink}"
+        Content="HadwinOFE/Fireaxe-Next"
+        ToolTip.Tip="{x:Static local:AppGlobal.GithubRepoLink}"
         Padding="0"
         VerticalAlignment="Center"/>
     </StackPanel>
@@ -94,6 +95,7 @@
         Text="{x:Static r:Texts.BasedOnUpstreamColon}"/>
       <HyperlinkButton
         Name="upstreamRepoHyperlink"
+        ToolTip.Tip="{x:Static local:AppGlobal.UpstreamGithubRepoLink}"
         Content="ktxiaok/FireAxe (KtOrangeeK)"
         Padding="0"
         VerticalAlignment="Center"/>

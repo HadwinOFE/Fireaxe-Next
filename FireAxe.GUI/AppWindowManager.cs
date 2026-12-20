@@ -2,6 +2,7 @@
 using FireAxe.ViewModels;
 using FireAxe.Views;
 using System;
+using System.ComponentModel;
 
 namespace FireAxe;
 
@@ -19,6 +20,8 @@ public class AppWindowManager : IAppWindowManager
     private WindowReference<AddonTagManagerWindow>? _tagManagerWindowRef = null;
     private WindowReference<AddonProblemListWindow>? _problemListWindowRef = null;
     private WindowReference<IgnoredWorkshopUpdatesWindow>? _ignoredWorkshopUpdatesWindowRef = null;
+    private WindowReference<AddonDependencyTreeWindow>? _dependencyTree;
+    private WindowReference<VpkConflictIgnoreManagerWindow>? _ignoreManager;
     private WindowReference<VpkAddonConflictListWindow>? _vpkConflictListWindowRef = null;
 
     public AppWindowManager(AppSettings settings, DownloadItemListViewModel downloadItemListViewModel, IProxyGenerationProvider routes)
@@ -120,6 +123,33 @@ public class AppWindowManager : IAppWindowManager
         });
     }
 
+    public void OpenDependencyTreeWindow(AddonNode? focusAddon = null)
+    {
+        if (MainWindowViewModel is not { AddonRoot: { } root } main) return;
+        OpenWindow(ref _dependencyTree, () =>
+        {
+            var window = new AddonDependencyTreeWindow { DataContext = new AddonDependencyTreeViewModel(root) };
+            void RootChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+            }
+            main.PropertyChanged += RootChanged;
+            window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+            return window;
+        });
+        if (_dependencyTree?.Get()?.DataContext is AddonDependencyTreeViewModel model)
+            model.Focus(focusAddon);
+    }
+
+    public void OpenVpkConflictIgnoreManager()
+    {
+        if (MainWindowViewModel?.AddonRoot is not { } root) return;
+        OpenWindow(ref _ignoreManager, () => new VpkConflictIgnoreManagerWindow
+        {
+            DataContext = new VpkConflictIgnoreManagerViewModel(root, _settings)
+        });
+    }
+
     public void OpenVpkConflictListWindow()
     {
         var addonRoot = MainWindowViewModel?.AddonRoot;
@@ -129,7 +159,7 @@ public class AppWindowManager : IAppWindowManager
         }
         OpenWindow(ref _vpkConflictListWindowRef, () => new VpkAddonConflictListWindow
         {
-            DataContext = new VpkAddonConflictListViewModel(addonRoot)
+            DataContext = new VpkAddonConflictListViewModel(addonRoot, this)
         });
     }
 

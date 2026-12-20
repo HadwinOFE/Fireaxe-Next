@@ -30,6 +30,9 @@
 | 本地导入 | 拖放 VPK 是上游需求 | 直接拖入 VPK、ZIP、RAR、7z |
 | 工坊模组更新 | 有更新策略 | 集中处理：全部更新、稍后或忽略此版本 |
 | 推送反馈 | 成功后手动关弹窗 | 成功仅通知，失败有明细 |
+| 筛选与批量 | 无快捷筛选条与批量操作面板 | 快捷筛选条、结果计数与多选批量操作面板（启停、优先级、标签、移动、冲突忽略等） |
+| 依赖与冲突 | 仅列出基础冲突 | 工坊依赖检查、双向模组依赖树、VPK 冲突忽略规则（整模组/全局通配符路径）与冲突窗直接设优先/禁用 |
+| 代理与更新 | 无热切换代理与应用内自更新 | 代理热切换与三路连接测试、应用内校验自更新（含可选镜像）与软件公告 |
 
 分组、引用、优先级和 VPK 冲突检测延续自原版；已有模组库的处理方式见[从原版 FireAxe 迁移](#从原版-fireaxe-迁移)。
 
@@ -46,12 +49,14 @@
 发布包未做代码签名，Windows 可能显示 SmartScreen 提醒。先确认下载来自本项目的 GitHub Releases，再在下载目录打开 PowerShell，将下面的文件名换成实际下载的 ZIP：
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.7-win-x64.zip -Algorithm SHA256
 ```
 
 将输出的 Hash 与同版本 `.zip.sha256` 文件开头的校验值对比，忽略大小写。对不上就不要运行。校验值只能确认下载包与发布方公布的哈希一致，不等同于代码签名。
 
 </details>
+
+自 v0.8.7 起，后续版本可在应用内直接下载、核对 SHA-256 并自动替换重启（可在设置中选择 GitHub 下载加速渠道，优先使用官方校验值）。正式压缩包同时附带 GitHub 构建来源证明（Attestation）。
 
 **系统要求：** Windows x64，推荐 Windows 11。不支持 Windows 7 / 8.1。Windows 10 用户请先核对 [.NET 10 支持的版本](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows)。推送时需要写入游戏的 `left4dead2/addons` 和 `left4dead2/addonlist.txt`，并创建符号链接，推荐使用 NTFS。只有建链接权限不足时，才需要按提示开启 [Windows 开发者模式](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)或以管理员身份重启后再推送。
 
@@ -66,15 +71,15 @@ Get-FileHash .\FireAxe-Next-0.8.6-win-x64.zip -Algorithm SHA256
 
 ### 给不同玩法各建一套模组
 
-把战役地图、武器皮肤和整活模组分开，想换一套时按组启用。用「仅启用／禁用所有分组」可以保留组内每个模组的勾选；同一个模组也可以用引用放进多套搭配，不占第二份文件。推送用符号链接接入游戏，也不用把整个库再复制一遍。
+把战役地图、武器皮肤和整活模组分开，想换一套时按组启用。用「仅启用／禁用所有分组」可以保留组内每个模组的勾选；同一个模组也可以用引用放进多套搭配，不占第二份文件。推送用符号链接接入游戏，也不用把整个库再复制一遍。用快捷筛选条找出目标模组，多选后即可在批量操作面板中统一启停、调整优先级、修改标签或移动模组。
 
 ### 补齐地图分包，按自己的节奏更新
 
-FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确认后再下载。库里已有的分包会复用；作者未声明的分包需要手动添加。工坊更新可集中处理，也可以稍后再更或忽略当前版本。已下载的工坊模组可转为本地模组。
+FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确认后再下载。库里已有的分包会复用；作者未声明的分包需要手动添加。工坊更新可集中处理，也可以稍后再更或忽略当前版本。已下载的工坊模组可转为本地模组。在双向「模组依赖树」中，你可以查看前置依赖和被谁依赖、定位关联模组或清理失效依赖。
 
 ### 进游戏前先找冲突
 
-冲突列表会标出多个 VPK 包含同名文件的情况。你可以检查相互覆盖的模组，再调整模组或分组优先级。推送完全成功时无需点「确定」；部分失败仍会显示详情。
+VPK 冲突列表会标出多个模组中的同名文件。按文件类别筛选后，可直接在列表中将模组设为优先或禁用。对于预期内的冲突，可在 VPK 冲突忽略规则中忽略整个模组，或用通配符设置全局忽略路径。
 
 <details>
 <summary>查看下载列表与 VPK 冲突列表</summary>
@@ -87,7 +92,9 @@ FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确�
 
 ## 从原版 FireAxe 迁移
 
-FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式和「文档」下的 `FireAxe/Settings.json` 设置位置。先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
+FireAxe Next 延续了 [ktxiaok 的 FireAxe](https://github.com/ktxiaok/FireAxe)，沿用 `.addonroot` 模组库格式。从原版 FireAxe 或 FireAxe Next v0.8.6 及更早版本升级时，若启动时 `Documents\FireAxe Next` 中没有 `Settings.json`，Next 会自动从 `Documents\FireAxe` 复制 `Settings.json` 和 VPK 冲突忽略清单，原目录保持不变。在同一台电脑上使用同一 Windows 账号时，DPAPI 加密的 Steam API 密钥和代理密码可直接沿用。
+
+先关闭原版，再启动 Next，通常可以直接打开原库。**第一次用 Next 保存前，建议备份整个库目录和设置文件**。不要让两个版本同时操作同一个库；如果要退回原版，请用备份。
 
 ## 常见问题
 
@@ -120,9 +127,20 @@ FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找
 </details>
 
 <details>
+<summary>创意工坊或 GitHub 连接不畅怎么办？</summary>
+
+在「设置」中可随时切换直连、系统代理或自定义 HTTP 代理（支持身份验证），无需重启。连接测试分三行显示 Steam API、预览图 CDN 和模组文件 CDN 的结果，也可运行 `FireAxeNext.exe --diagnose-routes` 排查连接问题。
+
+工坊默认连接 Steam。你也可以在「设置」中启用第三方公开工坊信息源（默认关闭）。程序不会向该信息源发送 Steam API 密钥，模组文件仍仅从 Steam 官方 CDN 下载。GitHub 下载可选官方直连、`gh-proxy.com`、`ghfast.top` 或自定义 HTTPS 镜像前缀。
+
+</details>
+
+<details>
 <summary>Steam API 密钥必须填写吗？会上传日志吗？</summary>
 
-密钥可选，不填也能使用。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。工坊功能默认访问 Steam，检查程序更新访问 GitHub；设置中可按需开启第三方公开工坊信息源（默认关闭，不发送 Steam API 密钥，模组文件仍仅从官方 Steam CDN 下载）。本项目不收集使用情况遥测，也不会自动上传日志；日志保存在「文档」下的 `FireAxe/Logs`。
+密钥可选。Steam API 密钥和代理密码用 Windows DPAPI 按当前用户在本机加密。剪贴板中的工坊链接仅在本机识别，剪贴板内容不会上传。本项目不收集使用情况遥测，也不会自动上传日志。日志保存在 `Documents\FireAxe Next\Logs`。
+
+启动时默认静默检查 GitHub Releases 更新并从公开的 GitHub Gist 获取公告。可在「设置」中关闭，仍可从「帮助」菜单手动检查更新或获取公告。即使选择了 GitHub 下载镜像，版本信息和 SHA-256 校验值也优先从 GitHub 官方获取。仅在官方校验源不可达且经你明确确认后，才会使用镜像校验值。
 
 </details>
 

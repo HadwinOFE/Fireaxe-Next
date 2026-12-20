@@ -14,6 +14,22 @@
         WindowStartupLocation="CenterScreen"
         Width="1145" Height="700">
   <Window.Styles>
+    <Style Selector="Border.Announcement">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+      <Style Selector="^ PathIcon">
+        <Setter Property="Data" Value="{StaticResource icon_info}"/>
+        <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+      </Style>
+      <Style Selector="^.warning">
+        <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
+        <Style Selector="^ PathIcon">
+          <Setter Property="Data" Value="{StaticResource icon_warning}"/>
+          <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+        </Style>
+      </Style>
+    </Style>
     <!-- Modern header toolbar buttons (ghost with subtle hover) -->
     <Style Selector="Button.HeaderButton">
       <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>
@@ -189,9 +205,24 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.ConflictIgnoreManager}" Command="{Binding OpenIgnoreManagerCommand}">
+                  <MenuItem.Icon>
+                    <Grid Width="16" Height="16">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"
+                                Clip="M0 0 H16 V6 H11 A5 5 0 0 0 6 11 V16 H0 Z"/>
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    </Grid>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}">
@@ -331,6 +362,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.CheckForAnnouncements}" Command="{Binding CheckAnnouncementsCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_announcement}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.OpenLogDirectory}" Command="{Binding OpenLogDirectoryCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_log}"/>
@@ -423,6 +459,31 @@
           <PathIcon Data="{StaticResource icon_dismiss}" Width="14" Height="14"/>
         </Button>
       </Grid>
+    </Border>
+
+    <Border DockPanel.Dock="Top" x:Name="announcementHost" ClipToBounds="True" IsVisible="False">
+      <Border x:Name="announcementBanner" Classes="Announcement" BorderThickness="0,0,0,1" Padding="12,8">
+        <Border.RenderTransform><TranslateTransform Y="0"/></Border.RenderTransform>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+          <PathIcon Width="18" Height="18" VerticalAlignment="Center"/>
+          <ScrollViewer Grid.Column="1" MaxHeight="96" VerticalAlignment="Center">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Title}" TextWrapping="Wrap" FontWeight="SemiBold"
+                         Foreground="{DynamicResource color_text}"
+                         IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Text="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Body}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text}"
+                         IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Body, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </ScrollViewer>
+          <Button Grid.Column="2" x:Name="announcementLink" Content="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkText, TargetNullValue={x:Static r:Texts.Details}}"
+                  ToolTip.Tip="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkUrl}"
+                  Command="{Binding OpenAnnouncementLink}" VerticalAlignment="Center" MaxWidth="180"
+                  IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <Button Grid.Column="3" Classes="Ghost" x:Name="dismissAnnouncement" VerticalAlignment="Center"
+                  Content="{x:Static r:Texts.DismissAnnouncement}" Command="{Binding DismissCurrentAnnouncement}"/>
+        </Grid>
+      </Border>
     </Border>
 
     <!-- ============ Status bar ============ -->

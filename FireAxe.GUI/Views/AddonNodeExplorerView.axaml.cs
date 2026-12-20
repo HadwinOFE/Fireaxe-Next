@@ -21,6 +21,7 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Windows.Input;
 
 namespace FireAxe.Views;
 
@@ -257,6 +258,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
         void Undo()
         {
             int restored = change.Undo();
+            if (restored > 0) ViewModel?.RefreshStateFilters();
             string message = restored == change.ChangedCount
                 ? Texts.RecursiveRestored.FormatNoThrow(restored)
                 : Texts.RecursivePartialUndo.FormatNoThrow(restored, change.ChangedCount - restored);
@@ -266,6 +268,15 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private void ConnectViewModel(AddonNodeExplorerViewModel viewModel, CompositeDisposable disposables)
     {
+        // ReactiveUI delivers command failures separately on the UI scheduler,
+        // sometimes after the key event has returned.
+        Observable.Merge(viewModel.MoveCommand.ThrownExceptions,
+            viewModel.MoveHereCommand.ThrownExceptions,
+            viewModel.PermanentDeleteCommand.ThrownExceptions,
+            viewModel.DeleteCommand.ThrownExceptions)
+            .Subscribe(ex => _ = CommonMessageBoxes.ReportEventError(this, ex))
+            .DisposeWith(disposables);
+
         ArrangeDetails();
         Disposable.Create(() => _tileAnchor = default).DisposeWith(disposables);
         Observable.Merge<RecursiveEnableChange>(viewModel.EnableGroupsRecursivelyCommand,
@@ -335,14 +346,17 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         viewModel.ConfirmDeleteInteraction.RegisterHandler(async (context) =>
         {
-            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmDeleteMessage, Texts.ConfirmDelete);
-            context.SetOutput(result);
-        }).DisposeWith(disposables);
-
-        viewModel.ConfirmPermanentDeleteInteraction.RegisterHandler(async (context) =>
-        {
-            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), Texts.ConfirmPermanentDeleteMessage, Texts.ConfirmPermanentDelete);
-            context.SetOutput(result);
+            var (selected, descendants, firstName, permanent) = context.Input;
+            string format = (permanent, descendants > 0) switch
+            {
+                (true, true) => Texts.ConfirmPermanentDeleteWithDescendants,
+                (true, false) => Texts.ConfirmPermanentDeleteMessage,
+                (false, true) => Texts.ConfirmDeleteWithDescendants,
+                (false, false) => Texts.ConfirmDeleteMessage
+            };
+            context.SetOutput(await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(),
+                format.FormatNoThrow(selected, firstName, descendants),
+                permanent ? Texts.ConfirmPermanentDelete : Texts.ConfirmDelete));
         }).DisposeWith(disposables);
 
         viewModel.ShowMoveExceptionInteraction.RegisterHandler(async context =>
@@ -409,7 +423,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         viewModel.ConfirmConvertToLocalBatchInteraction.RegisterHandler(async context =>
         {
-            bool result = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
+            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
             context.SetOutput(result);
         }).DisposeWith(disposables);
 
@@ -1067,19 +1081,21 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
-        _fileDragGeneration++;
-        SetFileDropOverlayVisible(false);
-        if (!IsFileDropImportEnabled || ViewModel is not { } viewModel || viewModel.Imports.IsBlocked)
+        try
         {
-            return;
+            _fileDragGeneration++;
+            SetFileDropOverlayVisible(false);
+            if (!IsFileDropImportEnabled || ViewModel is not { } viewModel || viewModel.Imports.IsBlocked) return;
+            var filePaths = GetDroppedFilePaths(e).ToArray();
+            if (filePaths.Length == 0) return;
+
+            e.Handled = true;
+            await viewModel.ImportDroppedFilesAsync(filePaths);
         }
-        var filePaths = GetDroppedFilePaths(e).ToArray();
-        if (filePaths.Length == 0)
+        catch (Exception ex)
         {
-            return;
+            await CommonMessageBoxes.ReportEventError(this, ex, Texts.ImportErrorMessage);
         }
-        e.Handled = true;
-        await viewModel.ImportDroppedFilesAsync(filePaths);
     }
 
     private static IEnumerable<string> GetDroppedFilePaths(DragEventArgs e)
@@ -1166,6 +1182,12 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
     protected override async void OnKeyDown(KeyEventArgs e)
     {
+        try { HandleKeyDown(e); }
+        catch (Exception ex) { await CommonMessageBoxes.ReportEventError(this, ex); }
+    }
+
+    private void HandleKeyDown(KeyEventArgs e)
+    {
         base.OnKeyDown(e);
 
         if (e.Handled)
@@ -1189,23 +1211,23 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
             if (e.KeyModifiers == KeyModifiers.Control)
             {
-                if (e.Key == Key.X && ((System.Windows.Input.ICommand)viewModel.MoveCommand).CanExecute(null))
+                if (e.Key == Key.X && ((ICommand)viewModel.MoveCommand).CanExecute(null))
                 {
                     e.Handled = true;
-                    await viewModel.MoveCommand.Execute();
+                    ((ICommand)viewModel.MoveCommand).Execute(null);
                 }
-                else if (e.Key == Key.V && ((System.Windows.Input.ICommand)viewModel.MoveHereCommand).CanExecute(null))
+                else if (e.Key == Key.V && ((ICommand)viewModel.MoveHereCommand).CanExecute(null))
                 {
                     e.Handled = true;
-                    await viewModel.MoveHereCommand.Execute();
+                    ((ICommand)viewModel.MoveHereCommand).Execute(null);
                 }
             }
             else if (e.KeyModifiers == KeyModifiers.Shift && e.Key == Key.Delete)
             {
-                if (((System.Windows.Input.ICommand)viewModel.PermanentDeleteCommand).CanExecute(null))
+                if (((ICommand)viewModel.PermanentDeleteCommand).CanExecute(null))
                 {
                     e.Handled = true;
-                    await viewModel.PermanentDeleteCommand.Execute();
+                    ((ICommand)viewModel.PermanentDeleteCommand).Execute(null);
                 }
             }
             else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left)
@@ -1218,10 +1240,10 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             }
             else if (e.KeyModifiers == KeyModifiers.None)
             {
-                if (e.Key == Key.Delete && ((System.Windows.Input.ICommand)viewModel.DeleteCommand).CanExecute(null))
+                if (e.Key == Key.Delete && ((ICommand)viewModel.DeleteCommand).CanExecute(null))
                 {
                     e.Handled = true;
-                    await viewModel.DeleteCommand.Execute();
+                    ((ICommand)viewModel.DeleteCommand).Execute(null);
                 }
                 else if (e.Key == Key.F2)
                 {

@@ -9,6 +9,7 @@
              x:Class="FireAxe.Views.AddonNodeDependenciesView"
              x:DataType="vm:AddonNodeDependenciesViewModel">
   <StackPanel Orientation="Vertical">
+    <TextBlock Text="{x:Static r:Texts.DependencyForward}" FontWeight="SemiBold" Margin="0,0,0,6"/>
     <WrapPanel Orientation="Horizontal">
       <Button
         Name="addDependencyButton"
@@ -20,8 +21,10 @@
         Name="enableAllDependenciesButton"
         Classes="PropertyAction"
         Tag="{StaticResource icon_check_circle}"
-        Margin="0,0,0,4"
+        Margin="0,0,10,4"
         Content="{x:Static r:Texts.EnableAll}"/>
+      <Button Classes="PropertyAction" Tag="{StaticResource icon_dependency_branch}"
+              Margin="0,0,0,4" Command="{Binding OpenTree}" Content="{x:Static r:Texts.DependencyView}"/>
     </WrapPanel>
 
     <Control Height="15"/>
@@ -39,7 +42,7 @@
             <DockPanel>
               <Button
                 DockPanel.Dock="Right"
-                Command="{Binding Remove}"
+                Click="Unlink"
                 ToolTip.Tip="{x:Static r:Texts.Remove}"
                 AutomationProperties.Name="{x:Static r:Texts.Remove}"
                 Background="{DynamicResource color_item_transparent}">
@@ -57,6 +60,26 @@
           <StackPanel Orientation="Vertical"/>
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
+    </ItemsControl>
+    <Separator Margin="0,12"/>
+    <TextBlock Text="{x:Static r:Texts.DependencyReverse}" FontWeight="SemiBold"/>
+    <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasActiveEnablingUpstream}" TextWrapping="Wrap" Margin="0,6"/>
+    <TextBlock Text="{x:Static r:Texts.DependencyEmpty}" IsVisible="{Binding NoDependents}" TextWrapping="Wrap" Margin="0,6"/>
+    <ItemsControl ItemsSource="{Binding DependentViewModels}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border BorderBrush="{DynamicResource color_border}" BorderThickness="1" CornerRadius="8" Margin="5" Padding="5">
+            <StackPanel Spacing="4">
+              <v:AddonRefView/>
+              <WrapPanel ItemSpacing="6" LineSpacing="4">
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center"/>
+                <Button Padding="6,3" Content="{x:Static r:Texts.Disable}" Command="{Binding Disable}" IsEnabled="{Binding CanDisable}"/>
+                <Button Padding="6,3" Content="{x:Static r:Texts.DependencyUnlink}" Click="Unlink"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
     </ItemsControl>
   </StackPanel>
 </UserControl>

@@ -30,6 +30,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             _mainWindowViewModel = mainWindowViewModel;
         }
 
+        public bool IsAutoEnableDependenciesOnCheck => _mainWindowViewModel._appSettings.IsAutoEnableDependenciesOnCheck;
+
         public bool IsAutoUpdateWorkshopItem => _mainWindowViewModel._appSettings.IsAutoUpdateWorkshopItem;
 
         public bool IsAutoDownloadOnCheck => _mainWindowViewModel._appSettings.IsAutoDownloadOnCheck;
@@ -79,6 +81,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly ObservableAsPropertyHelper<bool> _hasSelection;
 
     private readonly AppUpdateSession _appUpdate;
+    private readonly CancellationTokenSource _announcementCancellation = new();
+    private readonly Queue<AppAnnouncement> _announcements = new();
+    private int _announcementRequestVersion;
 
     // Guards the workshop update summary prompt against stacking when a
     // manual check finishes while the first-check prompt is still open.
@@ -95,6 +100,20 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly Dictionary<WorkshopVpkAddon, (int Attempts, DateTimeOffset NextTryTime)> _autoRedownloadBackoff = new();
 
     private IDisposable _backupTimer;
+
+    private static void BindQuickFilterBar(AppSettings settings, AddonNodeExplorerViewModel explorer, CompositeDisposable disposables)
+    {
+        explorer.IsQuickFilterBarVisible = settings.ShowQuickFilterBar;
+        settings.WhenAnyValue(x => x.ShowQuickFilterBar)
+            .BindTo(explorer, x => x.IsQuickFilterBarVisible)
+            .DisposeWith(disposables);
+        explorer.WhenAnyValue(x => x.IsQuickFilterBarVisible)
+            .Subscribe(value =>
+            {
+                if (settings.ShowQuickFilterBar != value) settings.ShowQuickFilterBar = value;
+            })
+            .DisposeWith(disposables);
+    }
 
     public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel)
     {
@@ -194,6 +213,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
+        OpenIgnoreManagerCommand = ReactiveCommand.Create(_windowManager.OpenVpkConflictIgnoreManager, _addonRootNotNullObservable);
         OpenVpkConflictListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkConflictListWindow(), _addonRootNotNullObservable);
         OpenWorkshopVpkFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenWorkshopVpkFinderWindow());
         OpenFileCleanerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenFileCleanerWindow(), _addonRootNotNullObservable);
@@ -248,6 +269,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         OpenAboutWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenAboutWindow());
         CheckUpdateCommand = ReactiveCommand.Create(() => CheckUpdate(false));
+        CheckAnnouncementsCommand = ReactiveCommand.CreateFromTask(() => FetchAnnouncementsAsync(manual: true),
+            this.WhenAnyValue(x => x.IsCheckingAnnouncements, checking => !checking));
         OpenLogDirectoryCommand = ReactiveCommand.Create(Utils.OpenLogDirectory);
         DismissGamePathBannerCommand = ReactiveCommand.Create(() =>
         {
@@ -284,17 +307,26 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 if (_addonRoot is { } root) root.UseThirdPartyWorkshopApi = enabled;
             })
             .DisposeWith(_disposables);
-        _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts)
+        MessageBus.Current.Listen<ConflictChange>()
+            .Subscribe(change =>
+            {
+                if (change.Root != AddonRoot) return;
+                if (change.GlobalFile is { } file)
+                    _appSettings.CustomVpkConflictIgnoreRules = [.. _appSettings.CustomVpkConflictIgnoreRules, file];
+                else QueueConflictScan(change.Root);
+            }).DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.IgnoreHalfLife2FilesForVpkAddonConflicts, x => x.CustomVpkConflictIgnoreRules)
             .Subscribe(_ =>
             {
                 bool ignoreHl2 = _appSettings.IgnoreHalfLife2FilesForVpkAddonConflicts;
                 _vpkAddonConflictCheckSettings = new()
                 {
-                    IgnoringFileSet = new VpkAddonConflictIgnoringFileSet([], [
-                        () => _appSettings.WaitCustomVpkAddonConflictIgnoringFiles(),
-                        () => ignoreHl2 ? CommonVpkAddonConflictIgnoringFiles.HalfLife2 : null
-                    ])
+                    IgnoringFileSet = new VpkConflictIgnoreRules(_appSettings.CustomVpkConflictIgnoreRules,
+                        new VpkAddonConflictIgnoringFileSet([], [
+                            () => ignoreHl2 ? CommonVpkAddonConflictIgnoringFiles.HalfLife2 : null
+                        ]))
                 };
+                if (AddonRoot is { } root) QueueConflictScan(root);
             })
             .DisposeWith(_disposables);
 
@@ -313,6 +345,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 _addonNodeExplorerViewModelDisposables = new();
                 var disposables = _addonNodeExplorerViewModelDisposables;
                 explorerViewModel.DisposeWith(disposables);
+                BindQuickFilterBar(_appSettings, explorerViewModel, disposables);
                 explorerViewModel.SortMethod = _appSettings.AddonNodeSortMethod;
                 explorerViewModel.IsAscendingOrder = _appSettings.IsAddonNodeAscendingOrder;
                 explorerViewModel.ListItemViewKind = _appSettings.AddonNodeListItemViewKind;
@@ -368,6 +401,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         this.WhenAnyValue(x => x.AddonRoot)
             .Subscribe(_ => BackUpIfNeed());
 
+        MessageBus.Current.Listen<OpenDependencyTreeMessage>()
+            .Subscribe(msg => _windowManager.OpenDependencyTreeWindow(msg.FocusAddon))
+            .DisposeWith(_disposables);
+
         MessageBus.Current.Listen<AddonNodeJumpMessage>()
             .Subscribe(msg =>
             {
@@ -385,6 +422,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
     public event Action? ManualUpdateRequested;
+    public event Action? ManualAnnouncementsRequested;
+
+    public bool IsCheckingAnnouncements
+    {
+        get;
+        private set => this.RaiseAndSetIfChanged(ref field, value);
+    }
 
     public bool IsAppUpdateProgressVisible
     {
@@ -418,6 +462,31 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
     public AddonRoot? AddonRoot => _addonRoot;
+
+    private int _scanRevision;
+
+    private async void QueueConflictScan(AddonRoot root)
+    {
+        var revision = ++_scanRevision;
+        try
+        {
+            await Task.Delay(160);
+            if (revision != _scanRevision || root != AddonRoot || !root.IsValid) return;
+            if (root.CheckVpkAddonConflictsTask is { } pending)
+            {
+                await ((Task)pending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            }
+            if (revision != _scanRevision || root != AddonRoot || !root.IsValid) return;
+            var result = await root.CheckVpkAddonConflictsAsync();
+            if (revision == _scanRevision && root == AddonRoot && root.IsValid)
+                MessageBus.Current.SendMessage(new ConflictScan(root, result));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to refresh conflicts");
+        }
+    }
 
     private void SetCurrentRoot(AddonRoot? root)
     {
@@ -522,6 +591,87 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public bool IsGamePathBannerVisible => _addonRoot is not null && !_isGamePathBannerDismissed && !IsGamePathValid;
 
+    public AppAnnouncement? CurrentAnnouncement => _announcements.TryPeek(out var current) ? current : null;
+
+    public void CheckAnnouncements()
+    {
+        if (!_disposed && !IsCheckingAnnouncements) _ = FetchAnnouncementsAsync(manual: true);
+    }
+
+    private async Task FetchAnnouncementsAsync(bool manual = false)
+    {
+        if (_disposed || IsCheckingAnnouncements) return;
+        // A manual refresh supersedes a still-pending startup request.
+        int version = ++_announcementRequestVersion;
+        try
+        {
+            if (manual)
+            {
+                IsCheckingAnnouncements = true;
+                ManualAnnouncementsRequested?.Invoke();
+            }
+
+            AppAnnouncementFetchResult result;
+            try
+            {
+                result = await AppAnnouncementService.FetchDetailedAsync(_routes, AppGlobal.CurrentAppVersion,
+                    AppGlobal.PreferChinese, _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix,
+                    _announcementCancellation.Token);
+            }
+            catch (OperationCanceledException) when (_disposed) { return; }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not retrieve announcements.");
+                result = new(false, [], AppUpdateFailure.Unexpected);
+            }
+            if (_disposed || version != _announcementRequestVersion) return;
+
+            if (!result.Succeeded)
+            {
+                if (manual) await ShowCheckAnnouncementsFailedInteraction.Handle(result);
+                return;
+            }
+            if (result.Announcements.Count == 0)
+            {
+                if (manual) await ShowNoActiveAnnouncementsInteraction.Handle(Unit.Default);
+                return;
+            }
+
+            // Manual checks replay the current feed without changing future startup dismissals.
+            if (manual) _announcements.Clear();
+            var queued = _announcements.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var item in result.Announcements)
+                if ((manual || !_appSettings.DismissedAnnouncementIds.Contains(item.Id)) && queued.Add(item.Id))
+                    _announcements.Enqueue(item);
+            NotifyAnnouncementChanged();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not present announcements.");
+        }
+        finally
+        {
+            if (manual) IsCheckingAnnouncements = false;
+        }
+    }
+
+    private void NotifyAnnouncementChanged()
+    {
+        this.RaisePropertyChanged(nameof(CurrentAnnouncement));
+    }
+
+    public void DismissCurrentAnnouncement()
+    {
+        if (!_announcements.TryDequeue(out var current)) return;
+        _appSettings.DismissAnnouncement(current.Id);
+        NotifyAnnouncementChanged();
+    }
+
+    public void OpenAnnouncementLink()
+    {
+        if (CurrentAnnouncement?.LinkUrl is { Length: > 0 } url) Utils.OpenWebsite(url);
+    }
+
     public string GamePathBannerMessage => string.IsNullOrWhiteSpace(_appSettings.GamePath)
         ? Texts.GamePathNotConfiguredBannerMessage
         : Texts.GamePathInvalidBannerMessage;
@@ -560,6 +710,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenDependencyTreeWindowCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> OpenVpkConflictListWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenWorkshopVpkFinderWindowCommand { get; }
@@ -594,6 +748,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> CheckUpdateCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> CheckAnnouncementsCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> OpenLogDirectoryCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> DismissGamePathBannerCommand { get; }
@@ -624,7 +780,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<AppUpdateCheckResult, Unit> ShowCheckUpdateFailedInteraction { get; } = new();
 
-    public Interaction<string, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
+    public Interaction<Unit, Unit> ShowNoActiveAnnouncementsInteraction { get; } = new();
+
+    public Interaction<AppAnnouncementFetchResult, Unit> ShowCheckAnnouncementsFailedInteraction { get; } = new();
+
+    public Interaction<AppUpdateCheckResult, UpdateRequestReply> ShowUpdateRequestInteraction { get; } = new();
 
     public Interaction<Unit, Unit> ShowCurrentVersionLatestInteraction { get; } = new();
 
@@ -634,7 +794,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<WorkshopReview, WorkshopChoice> ReviewDependenciesInteraction { get; } = new();
 
-    public Interaction<string, bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
+    public Interaction<(string DirectoryPath, Version FileVersion), bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
 
     public Interaction<(WorkshopVpkAddon.DeleteRedundantVpkFilesReport Report, bool Selected), bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
 
@@ -666,7 +826,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
         try
         {
-            CheckUpdate(true);
+            if (_appSettings.IsAutoCheckAppUpdateEnabled)
+            {
+                CheckUpdate(true);
+                _ = FetchAnnouncementsAsync(manual: false);
+            }
 
             // Try to open the LastOpenDirectory.
             var lastOpenDir = Program.RestartDirectory ?? _appSettings.LastOpenDirectory;
@@ -718,7 +882,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
                 bool openedHigherVersion = Version.TryParse(versionText, out var version) && version > AppGlobal.Version;
                 if (openedHigherVersion &&
-                    !await ConfirmOpenHigherVersionFileInteraction.Handle($"{dirPath} v{version}"))
+                    !await ConfirmOpenHigherVersionFileInteraction.Handle((dirPath, version!)))
                 {
                     return;
                 }
@@ -1092,14 +1256,35 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public void ClearCaches()
     {
-        if (_addonRoot != null)
+        if (AddonRoot is not { IsValid: true, IsDirectoryPathSet: true } root) return;
+
+        try
         {
-            foreach (var addonNode in _addonRoot.GetDescendants())
+            var activeIds = new HashSet<ulong>();
+            foreach (var node in root.GetDescendants())
             {
-                addonNode.ClearCaches();
+                if (!node.IsValid) continue;
+                node.ClearCaches();
+
+                // References share their source's entry in this tree. Pending deletions
+                // still belong to the library until committed and may be undone.
+                ulong? id = node switch
+                {
+                    WorkshopVpkAddon workshop => workshop.PublishedFileId,
+                    LocalVpkAddon local => local.FormerPublishedFileId,
+                    _ => null
+                };
+                if (id is > 0) activeIds.Add(id.Value);
             }
-            ThumbnailCache.Clear(_addonRoot);
+
+            if (root == AddonRoot && root.IsValid && Directory.Exists(root.CacheDirectoryPath))
+                PreviewFiles.PruneOrphanOriginals(root.CacheDirectoryPath, activeIds);
         }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to clear addon caches or prune orphaned preview images.");
+        }
+        ThumbnailCache.Clear(root);
     }
 
     public int RandomlySelect(bool forSelectedItems = false)
@@ -1125,13 +1310,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public async void CheckUpdate(bool silenced)
     {
         if (_disposed) return;
-        if (!silenced) ManualUpdateRequested?.Invoke();
         AppUpdateCheckResult checkResult;
         try
         {
+            if (!silenced) ManualUpdateRequested?.Invoke();
             using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
-                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled, token), lease.GenerationId);
+                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled,
+                    _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix, token), lease.GenerationId);
             if (outcome is null || _disposed) return;
             (checkResult, silenced) = outcome.Value;
         }
@@ -1142,6 +1328,18 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             checkResult = new(AppUpdateCheckStatus.Failed) { Failure = AppUpdateFailure.Unexpected };
         }
 
+        try { await PresentUpdateAsync(checkResult, silenced); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not present the update check result.");
+            if (silenced || _disposed) return;
+            try { await ShowExceptionInteraction.Handle(ex); }
+            catch (Exception error) { Log.Error(error, "Could not show update check error."); }
+        }
+    }
+
+    private async Task PresentUpdateAsync(AppUpdateCheckResult checkResult, bool silenced)
+    {
         switch (checkResult.Status)
         {
             case AppUpdateCheckStatus.Failed:
@@ -1163,7 +1361,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                     {
                         break;
                     }
-                    var reply = await ShowUpdateRequestInteraction.Handle(latestTag);
+                    var reply = await ShowUpdateRequestInteraction.Handle(checkResult);
                     if (reply == UpdateRequestReply.GoToDownload)
                     {
                         Utils.OpenWebsite(checkResult.ReleaseHtmlUrl ?? AppGlobal.GithubReleasesUrl);
@@ -1368,6 +1566,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
         _disposed = true;
         _appUpdate.Cancel();
+        _announcementCancellation.Cancel();
+        _announcementCancellation.Dispose();
 
         _disposables.Dispose();
         _addonNodeExplorerViewModelDisposables?.Dispose();

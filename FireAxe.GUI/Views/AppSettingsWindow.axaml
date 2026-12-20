@@ -9,6 +9,7 @@
         xmlns:me="using:FireAxe.MarkupExtensions"
         xmlns:dt="using:FireAxe.DataTemplates"
         xmlns:local="using:FireAxe"
+        xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
         xmlns:u="https://irihi.tech/ursa"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="2000"
         x:Class="FireAxe.Views.AppSettingsWindow"
@@ -73,6 +74,21 @@
       </DockPanel>
 
       <u:Form LabelPosition="Left" LabelWidth="220">
+        <u:FormGroup Header="{x:Static r:Texts.DependencyGeneral}">
+          <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.DependencyAuto}"
+            AutomationProperties.HelpText="{x:Static r:Texts.DependencyAutoHelp}"
+            HorizontalAlignment="Left"
+            OnContent="" OffContent=""
+            IsChecked="{Binding Settings.IsAutoEnableDependenciesOnCheck}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.DependencyAuto}"
+                                   HelpTitle="{x:Static r:Texts.DependencyAuto}"
+                                   HelpText="{x:Static r:Texts.DependencyAutoHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
+        </u:FormGroup>
+
         <!--user interface-->
         <u:FormGroup Header="{x:Static r:Texts.UserInterface}">
           <!--language-->
@@ -144,6 +160,7 @@
 
           <!--push success message-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.ShowPushSuccessMessage}"
             u:FormItem.Label="{x:Static r:Texts.ShowPushSuccessMessage}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -151,6 +168,7 @@
 
           <!--ui animation-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.UiAnimation}"
             u:FormItem.Label="{x:Static r:Texts.UiAnimation}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -158,6 +176,7 @@
 
           <!--property panel animation (sub-toggle of interface animation)-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.PropertyPanelAnimation}"
             u:FormItem.Label="{x:Static r:Texts.PropertyPanelAnimation}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -167,11 +186,44 @@
 
         <!--update-->
         <u:FormGroup Header="{x:Static r:Texts.Update}">
+          <ToggleSwitch x:Name="autoCheckAppUpdate" HorizontalAlignment="Left" OnContent="" OffContent=""
+                        AutomationProperties.Name="{x:Static r:Texts.AutoCheckAppUpdate}"
+                        AutomationProperties.HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"
+                        IsChecked="{Binding Settings.IsAutoCheckAppUpdateEnabled}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                   HelpTitle="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                   HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.CheckPrereleaseUpdates}"
             u:FormItem.Label="{x:Static r:Texts.CheckPrereleaseUpdates}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsCheckPrereleaseUpdateEnabled}"/>
+          <ComboBox x:Name="mirrorMode" Classes="EnumComboBox"
+                    AutomationProperties.Name="{x:Static r:Texts.GitHubMirrorChannel}"
+                    AutomationProperties.HelpText="{x:Static r:Texts.GitHubMirrorHelp}"
+                    ItemsSource="{Binding Source={me:EnumValues {x:Type core:GitHubMirrorMode}}}"
+                    SelectedItem="{Binding Settings.GitHubMirrorMode}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.GitHubMirrorChannel}"
+                                   HelpTitle="{x:Static r:Texts.GitHubMirrorChannel}"
+                                   HelpText="{x:Static r:Texts.GitHubMirrorHelp}"/>
+            </u:FormItem.Label>
+          </ComboBox>
+          <u:FormItem x:Name="mirrorPrefixRow" u:FormItem.Label="{x:Static r:Texts.CustomMirrorPrefix}"
+                      IsVisible="{Binding IsCustomMirror}">
+            <StackPanel Spacing="4">
+              <TextBox x:Name="mirrorPrefix" Text="{Binding MirrorPrefixInput, Mode=TwoWay}"
+                       AutomationProperties.Name="{x:Static r:Texts.CustomMirrorPrefix}"
+                       PlaceholderText="https://mirror.example.com/"/>
+              <TextBlock x:Name="mirrorError" Text="{x:Static r:Texts.CustomMirrorInvalid}"
+                         TextWrapping="Wrap" Foreground="{DynamicResource color_danger}"
+                         IsVisible="{Binding IsMirrorPrefixInvalid}"/>
+            </StackPanel>
+          </u:FormItem>
         </u:FormGroup>
 
         <!--game information-->
@@ -193,31 +245,15 @@
         <u:FormGroup Header="{x:Static r:Texts.VpkAddonConflict}">
           <!--ignore Half Life 2 files for VPK addon conficts-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
             u:FormItem.Label="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
 
-          <!--customize VPK addon conflict ignoring files note-->
           <WrapPanel ItemSpacing="10" LineSpacing="6" u:FormItem.NoLabel="True">
-            <SelectableTextBlock
-              Classes="Caption"
-              Text="{Binding Settings.CustomVpkAddonConflictIgnoringFilesDirectoryPath, StringFormat={x:Static r:Texts.CustomizeVpkAddonConflictIgnoringFilesNote}}"
-              TextWrapping="Wrap"
-              TextAlignment="Left"
-              MaxWidth="300"
-              VerticalAlignment="Center"/>
-            <Button
-              Command="{Binding OpenCustomVpkAddonConflictIgnoringFilesDirectory}"
-              Content="{x:Static r:Texts.Open}"/>
-            <Button
-              Command="{Binding Settings.LoadCustomVpkAddonConflictIgnoringFilesCommand}"
-              Content="{x:Static r:Texts.Refresh}"/>
-            <v:BusyIndicator
-              Text="{x:Static r:Texts.RefreshingHint}"
-              v:Motion.FadeOnShow="True"
-              IsVisible="{Binding Settings.IsLoadingCustomVpkAddonConflictIgnoringFiles, FallbackValue=False}"
-              VerticalAlignment="Center"/>
+            <TextBlock Classes="Caption" Text="{x:Static r:Texts.ConflictIgnoreHint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Command="{Binding OpenIgnoreManagerCommand}" Content="{x:Static r:Texts.ConflictIgnoreManager}"/>
           </WrapPanel>
         </u:FormGroup>
 
@@ -225,13 +261,21 @@
         <u:FormGroup Header="{x:Static r:Texts.Workshop}">
           <!--workshop item auto update-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+            AutomationProperties.Name="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+            AutomationProperties.HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
+            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                   HelpTitle="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                   HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--workshop update summary prompt-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
             u:FormItem.Label="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -239,10 +283,17 @@
 
           <!--auto detect workshop item link in clipboard-->
           <ToggleSwitch
-            u:FormItem.Label="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+            AutomationProperties.Name="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+            AutomationProperties.HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
+            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                   HelpTitle="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                   HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"/>
+            </u:FormItem.Label>
+          </ToggleSwitch>
 
           <!--optional third-party display metadata source-->
           <ToggleSwitch
@@ -263,6 +314,7 @@
         <u:FormGroup Header="{x:Static r:Texts.Download}">
           <!--auto redownload-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.AutoRedownload}"
             u:FormItem.Label="{x:Static r:Texts.AutoRedownload}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
@@ -270,6 +322,7 @@
 
           <!--auto download on check-->
           <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.AutoDownloadOnCheck}"
             u:FormItem.Label="{x:Static r:Texts.AutoDownloadOnCheck}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""

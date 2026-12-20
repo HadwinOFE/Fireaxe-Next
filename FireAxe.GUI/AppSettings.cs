@@ -8,6 +8,7 @@ using ReactiveUI;
 using Serilog;
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -41,7 +42,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private bool _disposed = false;
     private CompositeDisposable _disposables = new();
 
-    private readonly App _app;
+    private readonly App? _app;
 
     private readonly string _settingsFilePath;
     private readonly SettingsWriteQueue _writes = new();
@@ -54,6 +55,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private string? _language = null;
     private string _gamePath = "";
     private bool _ignoreHalfLife2FilesForVpkAddonConflicts = true;
+    private bool _isAutoEnableDependenciesOnCheck = true;
+
     private bool _isAutoUpdateWorkshopItem = true;
     private bool _isWorkshopUpdatePromptEnabled = true;
     private string? _suppressedUpdateRequestVersion = null;
@@ -91,28 +94,32 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private readonly object _customVpkAddonConflictIgnoringFilesLock = new();
     private bool _isLoadingCustomVpkAddonConflictIgnoringFiles = false;
 
-    public AppSettings(App app)
+    public AppSettings(App app) : this(app?.DocumentDirectoryPath ?? throw new ArgumentNullException(nameof(app)), app)
     {
-        ArgumentNullException.ThrowIfNull(app);
+    }
+
+    private AppSettings(string directory, App? app)
+    {
         _app = app;
+        _settingsFilePath = Path.Join(directory, SettingsFileName);
 
-        _settingsFilePath = Path.Join(app.DocumentDirectoryPath, SettingsFileName);
+        if (app != null)
+        {
+            app.WhenAnyValue(x => x.RequestedThemeVariant)
+                .Subscribe(_ => NotifyChanged(nameof(ColorTheme)))
+                .DisposeWith(_disposables);
 
-        _app.WhenAnyValue(x => x.RequestedThemeVariant)
-            .Subscribe(_ => NotifyChanged(nameof(ColorTheme)))
-            .DisposeWith(_disposables);
-
-        this.WhenAnyValue(x => x.ColorTheme)
-            .Subscribe(_ => RequestSave = true);
+            this.WhenAnyValue(x => x.ColorTheme)
+                .Subscribe(_ => RequestSave = true);
+        }
 
         LoadCustomVpkAddonConflictIgnoringFilesCommand = ReactiveCommand.CreateFromTask(LoadCustomVpkAddonConflictIgnoringFilesAsync);
 
         LoadFile();
         Routes = Proxy.Open(AppSettingsExtensions.UserAgent);
-        LoadCustomVpkAddonConflictIgnoringFilesCommand.Execute().Subscribe();
     }
 
-    internal App HostApp => _app;
+    internal App HostApp => _app ?? throw new InvalidOperationException();
 
     public bool CanSave { get; private set; }
 
@@ -120,7 +127,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     public string SettingsFilePath => _settingsFilePath;
 
-    public string CustomVpkAddonConflictIgnoringFilesDirectoryPath => Path.Join(_app.DocumentDirectoryPath, CustomVpkAddonConflictIgnoringFilesDirectoryName);
+    public string CustomVpkAddonConflictIgnoringFilesDirectoryPath => Path.Join(Path.GetDirectoryName(_settingsFilePath), CustomVpkAddonConflictIgnoringFilesDirectoryName);
 
     public IReadOnlySet<string>? CustomVpkAddonConflictIgnoringFiles
     {
@@ -140,6 +147,57 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     {
         get => _isLoadingCustomVpkAddonConflictIgnoringFiles;
         private set => NotifyAndSetIfChanged(ref _isLoadingCustomVpkAddonConflictIgnoringFiles, value);
+    }
+
+    [JsonProperty]
+    public bool IsAutoCheckAppUpdateEnabled
+    {
+        get;
+        set { if (NotifyAndSetIfChanged(ref field, value)) RequestSave = true; }
+    } = true;
+
+    [JsonProperty]
+    public GitHubMirrorMode GitHubMirrorMode
+    {
+        get;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref field, Enum.IsDefined(value) ? value : GitHubMirrorMode.Official))
+                RequestSave = true;
+        }
+    } = GitHubMirrorMode.Official;
+
+    [JsonProperty]
+    public string CustomGitHubMirrorPrefix
+    {
+        get;
+        set
+        {
+            AppUpdateChannel.TryNormalizeCustomPrefix(value, out var normalized);
+            if (normalized != null)
+            {
+                var uri = new Uri(normalized);
+                if (uri.HostNameType != UriHostNameType.Dns || !uri.IdnHost.TrimEnd('.').Contains('.'))
+                    normalized = null;
+            }
+            if (NotifyAndSetIfChanged(ref field, normalized ?? "")) RequestSave = true;
+        }
+    } = "";
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public HashSet<string> DismissedAnnouncementIds
+    {
+        get;
+        private set => field = new((value ?? []).Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim()), StringComparer.Ordinal);
+    } = new(StringComparer.Ordinal);
+
+    public void DismissAnnouncement(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || !DismissedAnnouncementIds.Add(id.Trim())) return;
+        NotifyChanged(nameof(DismissedAnnouncementIds));
+        RequestSave = true;
+        TrySave();
     }
 
     [JsonProperty]
@@ -165,6 +223,18 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             {
                 RequestSave = true;
             }
+        }
+    }
+
+    private bool _showQuickFilterBar = true;
+
+    [JsonProperty]
+    public bool ShowQuickFilterBar
+    {
+        get => _showQuickFilterBar;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _showQuickFilterBar, value)) RequestSave = true;
         }
     }
 
@@ -244,7 +314,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     {
         get
         {
-            var themeVariant = _app.RequestedThemeVariant;
+            var themeVariant = _app?.RequestedThemeVariant;
             if (ThemeVariant.Light.Equals(themeVariant))
             {
                 return AppColorTheme.Light;
@@ -260,6 +330,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         set
         {
+            if (_app == null) return;
             _app.RequestedThemeVariant = value switch
             {
                 AppColorTheme.Light => ThemeVariant.Light,
@@ -381,6 +452,19 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         set
         {
             if (NotifyAndSetIfChanged(ref _ignoreHalfLife2FilesForVpkAddonConflicts, value))
+            {
+                RequestSave = true;
+            }
+        }
+    }
+
+    [JsonProperty]
+    public bool IsAutoEnableDependenciesOnCheck
+    {
+        get => _isAutoEnableDependenciesOnCheck;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _isAutoEnableDependenciesOnCheck, value))
             {
                 RequestSave = true;
             }
@@ -831,12 +915,12 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         foreach (var file in Directory.EnumerateFiles(dirPath))
         {
-            if (!file.EndsWith(".txt"))
+            if (!file.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
             var fileName = Path.GetFileName(file);
-            if (fileName == "readme.txt")
+            if (fileName.Equals("readme.txt", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -853,6 +937,39 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public IReadOnlyList<string> CustomVpkConflictIgnoreRules
+    {
+        get;
+        set
+        {
+            var normalized = VpkConflictIgnoreRules.Normalize(value ?? []);
+            if (field.SequenceEqual(normalized)) return;
+            field = Array.AsReadOnly(normalized);
+            NotifyChanged();
+            RequestSave = true;
+        }
+    } = [];
+
+    [JsonProperty]
+    public bool HasMigratedLegacyConflictIgnoreFiles { get; private set; }
+
+    private void MigrateConflictRules()
+    {
+        if (!CanSave || HasMigratedLegacyConflictIgnoreFiles) return;
+        try
+        {
+            CustomVpkConflictIgnoreRules = [.. CustomVpkConflictIgnoreRules,
+                .. LoadCustomVpkAddonConflictIgnoringFiles(CustomVpkAddonConflictIgnoringFilesDirectoryPath)];
+            HasMigratedLegacyConflictIgnoreFiles = true;
+            RequestSave = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not import legacy conflict rules. Will retry on next load.");
+        }
+    }
+
     public void LoadFile()
     {
         CanSave = false;
@@ -864,7 +981,15 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         catch (FileNotFoundException)
         {
+            if (App.InitialMigrationResult is { SettingsMigrationFailed: true } migration
+                && Path.GetFullPath(_settingsFilePath).Equals(Path.Join(migration.TargetDirectoryPath, SettingsFileName),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                Log.Error("Settings migration failed. Writing is disabled until the next startup.");
+                return;
+            }
             CanSave = true;
+            MigrateConflictRules();
             RequestSave = true;
             return;
         }
@@ -924,6 +1049,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
             RequestSave = needsSecretMigration;
         }
         CanSave = true;
+        MigrateConflictRules();
     }
 
     private static bool IsLegacyPlainSecret(JToken? token)

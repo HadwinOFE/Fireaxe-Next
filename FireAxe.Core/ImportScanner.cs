@@ -93,14 +93,14 @@ internal static class ImportScanner
         return new ImportPlan(snapshot.BaseGroup, items);
     }
 
-    private static Dictionary<string, ExistingNodeSnapshot> SnapshotContainer(IAddonNodeContainer container)
+    private static Dictionary<string, ExistingNodeSnapshot> SnapshotContainer(IAddonNodeContainer container, int depth = 0)
     {
         var dict = new Dictionary<string, ExistingNodeSnapshot>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var node in container.Nodes)
         {
             dict[node.FileName] = node is AddonGroup group
-                ? new ExistingNodeSnapshot(true, SnapshotContainer(group))
+                ? new ExistingNodeSnapshot(true, depth < FileSystemUtils.MaxScanDepth ? SnapshotContainer(group, depth + 1) : null)
                 : new ExistingNodeSnapshot(false, null);
         }
         return dict;
@@ -113,18 +113,24 @@ internal static class ImportScanner
         List<ImportPlanItem> items,
         CancellationToken cancellationToken)
     {
-        foreach (string entryPath in Directory.EnumerateFileSystemEntries(directoryPath))
+        var entries = FileSystemUtils.ReadDirectoryEntries(directoryPath, cancellationToken);
+        if (entries is null) return;
+        foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            string entryName = Path.GetFileName(entryPath);
+            string entryPath = entry.FullName;
+            string entryName = entry.Name;
             ExistingNodeSnapshot? existingNode = null;
             bool nodeExists = existingNodes is not null
                 && existingNodes.TryGetValue(entryName, out existingNode);
-            string fileExtension = Path.GetExtension(entryPath);
 
-            if (Directory.Exists(entryPath))
+            if (entry is DirectoryInfo child)
             {
+                if (entryName.Equals(AddonRoot.AddonRootDirectoryName, StringComparison.OrdinalIgnoreCase)
+                    || !FileSystemUtils.ShouldScanChild(child, groupSegments.Count))
+                    continue;
+
                 if (nodeExists && existingNode is { IsGroup: false })
                 {
                     // A known non-group node (e.g. a workshop addon) owns this
@@ -132,7 +138,7 @@ internal static class ImportScanner
                     continue;
                 }
 
-                if (!nodeExists && fileExtension == ".workshop")
+                if (!nodeExists && entry.Extension.Equals(".workshop", StringComparison.OrdinalIgnoreCase))
                 {
                     string metaInfoFilePath = Path.Join(entryPath, WorkshopVpkAddon.MetaInfoFileName);
                     WorkshopVpkMetaInfo? metaInfo = null;

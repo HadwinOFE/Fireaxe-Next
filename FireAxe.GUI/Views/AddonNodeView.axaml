@@ -258,7 +258,7 @@
       Margin="0, 5, 0, 5">
       <Expander.Header>
         <TextBlock
-          Text="{x:Static r:Texts.Dependencies}"
+          Text="{Binding DependenciesViewModel.HeaderText}"
           Classes="Heading2"
           VerticalAlignment="Center"/>
       </Expander.Header>

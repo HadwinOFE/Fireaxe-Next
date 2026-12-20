@@ -28,6 +28,18 @@ namespace FireAxe.Resources {
         
         private static global::System.Globalization.CultureInfo resourceCulture;
 
+        public static string ConfirmDeleteWithDescendants => ResourceManager.GetString("ConfirmDeleteWithDescendants", resourceCulture);
+        public static string ConfirmPermanentDeleteWithDescendants => ResourceManager.GetString("ConfirmPermanentDeleteWithDescendants", resourceCulture);
+        public static string FileIOExceptionMessage => ResourceManager.GetString("FileIOExceptionMessage", resourceCulture);
+        public static string ExceptionLogHint => ResourceManager.GetString("ExceptionLogHint", resourceCulture);
+        public static string CopyErrorDetails => ResourceManager.GetString("CopyErrorDetails", resourceCulture);
+        public static string ErrorDetailsCopied => ResourceManager.GetString("ErrorDetailsCopied", resourceCulture);
+        public static string CopyErrorDetailsFailed => ResourceManager.GetString("CopyErrorDetailsFailed", resourceCulture);
+        public static string AddonEnabled => ResourceManager.GetString("AddonEnabled", resourceCulture);
+        public static string AddonEnabledSuppressed => ResourceManager.GetString("AddonEnabledSuppressed", resourceCulture);
+        public static string AddonDisabled => ResourceManager.GetString("AddonDisabled", resourceCulture);
+        public static string WorkshopItemAutoUpdateHelp => ResourceManager.GetString("WorkshopItemAutoUpdateHelp", resourceCulture);
+        public static string AutoDetectWorkshopItemLinkInClipboardHelp => ResourceManager.GetString("AutoDetectWorkshopItemLinkInClipboardHelp", resourceCulture);
         public static string PreviewDisk => ResourceManager.GetString("PreviewDisk", resourceCulture);
         public static string PreviewInvalid => ResourceManager.GetString("PreviewInvalid", resourceCulture);
         public static string PreviewNetwork => ResourceManager.GetString("PreviewNetwork", resourceCulture);
@@ -220,7 +232,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Download Failed ({0}). File Path: {1}. URL: {2}..
+        ///   Download failed. {0} File: {1} Host: {2}
         /// </summary>
         public static string AddonDownloadFailedProblemExplain {
             get {
@@ -473,7 +485,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Auto detect workshop item link in Clipboard.
+        ///   Detect Workshop links in the clipboard
         /// </summary>
         public static string AutoDetectWorkshopItemLinkInClipboard {
             get {
@@ -655,7 +667,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Are you sure you want to delete all the items?.
+        ///   Delete all listed items? They will be moved to the Recycle Bin.
         /// </summary>
         public static string ConfirmDeleteAll {
             get {
@@ -664,7 +676,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Move the selected items to the Recycle Bin?
+        ///   Move the files for {0} selected item(s) to the Recycle Bin? The first item is “{1}”.
         /// </summary>
         public static string ConfirmDeleteMessage {
             get {
@@ -700,7 +712,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Higher version of files are opening. This will cause file information loss. Are you sure you want to continue?.
+        ///   Looks up a localized string similar to This mod directory was saved by a newer version of FireAxe Next.
         /// </summary>
         public static string ConfirmOpenHigherVersionFileMessage {
             get {
@@ -899,7 +911,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Permanently delete the selected items and bypass the Recycle Bin?
+        ///   Permanently delete {0} selected item(s)? The first item is “{1}”. Files will bypass the Recycle Bin.
         /// </summary>
         public static string ConfirmPermanentDeleteMessage {
             get {
@@ -2284,15 +2296,6 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid URI.
-        /// </summary>
-        public static string InvalidUri {
-            get {
-                return ResourceManager.GetString("InvalidUri", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The VPK file is invalid..
         /// </summary>
         public static string InvalidVpkFileProblemExplain {
@@ -3077,15 +3080,6 @@ namespace FireAxe.Resources {
         public static string ExportFailed => ResourceManager.GetString("ExportFailed", resourceCulture);
 
         /// <summary>
-        ///   Looks up a localized string similar to The .addonroot file &quot;{0}&quot; saved successfully..
-        /// </summary>
-        public static string SaveAddonRootFileSuccess {
-            get {
-                return ResourceManager.GetString("SaveAddonRootFileSuccess", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Search.
         /// </summary>
         public static string Search {
@@ -3690,7 +3684,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} redundant VPK file(s) with a total size of {1} were found. Each addon&apos;s directory will retain only the latest VPK file. Are you sure you want to proceed? .
+        ///   Move {0} redundant VPK file(s) totaling {1} to the Recycle Bin? Each mod will keep only its latest VPK file.
         /// </summary>
         public static string WorkshopVpkAddonDeleteRedundantVpkFilesReportConfirmMessage {
             get {
@@ -4001,24 +3995,6 @@ namespace FireAxe.Resources {
         public static string LicenseColon {
             get {
                 return ResourceManager.GetString("LicenseColon", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Proxy settings have changed. Restart the application to apply them..
-        /// </summary>
-        public static string WebProxyChangedRestartMessage {
-            get {
-                return ResourceManager.GetString("WebProxyChangedRestartMessage", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Restart Now.
-        /// </summary>
-        public static string RestartNow {
-            get {
-                return ResourceManager.GetString("RestartNow", resourceCulture);
             }
         }
         
@@ -4489,5 +4465,371 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string ShowQuickFilterBar => ResourceManager.GetString("ShowQuickFilterBar", resourceCulture);
+        public static string ConflictIgnoreManager => ResourceManager.GetString("ConflictIgnoreManager", resourceCulture);
+        public static string ConflictIgnoreHint => ResourceManager.GetString("ConflictIgnoreHint", resourceCulture);
+        public static string ConflictIgnoreAddon => ResourceManager.GetString("ConflictIgnoreAddon", resourceCulture);
+        public static string ConflictIgnoreTooltip => ResourceManager.GetString("ConflictIgnoreTooltip", resourceCulture);
+        public static string ConflictIgnoreMods => ResourceManager.GetString("ConflictIgnoreMods", resourceCulture);
+        public static string ConflictIgnoreRules => ResourceManager.GetString("ConflictIgnoreRules", resourceCulture);
+        public static string ConflictIgnoreAddMods => ResourceManager.GetString("ConflictIgnoreAddMods", resourceCulture);
+        public static string ConflictIgnoreRestore => ResourceManager.GetString("ConflictIgnoreRestore", resourceCulture);
+        public static string ConflictIgnoreRestoreAll => ResourceManager.GetString("ConflictIgnoreRestoreAll", resourceCulture);
+        public static string ConflictIgnoreConfirm => ResourceManager.GetString("ConflictIgnoreConfirm", resourceCulture);
+        public static string ConflictIgnoreOn => ResourceManager.GetString("ConflictIgnoreOn", resourceCulture);
+        public static string ConflictIgnoreOff => ResourceManager.GetString("ConflictIgnoreOff", resourceCulture);
+        public static string ConflictIgnoreLocal => ResourceManager.GetString("ConflictIgnoreLocal", resourceCulture);
+        public static string ConflictIgnoreWorkshop => ResourceManager.GetString("ConflictIgnoreWorkshop", resourceCulture);
+        public static string ConflictIgnoreSyntax => ResourceManager.GetString("ConflictIgnoreSyntax", resourceCulture);
+        public static string ConflictIgnoreSearch => ResourceManager.GetString("ConflictIgnoreSearch", resourceCulture);
+        public static string ConflictIgnoreAdd => ResourceManager.GetString("ConflictIgnoreAdd", resourceCulture);
+        public static string ConflictIgnoreClear => ResourceManager.GetString("ConflictIgnoreClear", resourceCulture);
+        public static string ConflictIgnoreClearConfirm => ResourceManager.GetString("ConflictIgnoreClearConfirm", resourceCulture);
+        public static string ConflictIgnoreImport => ResourceManager.GetString("ConflictIgnoreImport", resourceCulture);
+        public static string ConflictIgnoreExport => ResourceManager.GetString("ConflictIgnoreExport", resourceCulture);
+        public static string ConflictIgnoreLegacy => ResourceManager.GetString("ConflictIgnoreLegacy", resourceCulture);
+        public static string ConflictIgnoreConvert => ResourceManager.GetString("ConflictIgnoreConvert", resourceCulture);
+        public static string ConflictIgnoreGlobal => ResourceManager.GetString("ConflictIgnoreGlobal", resourceCulture);
+        public static string ConflictIgnoreOnly => ResourceManager.GetString("ConflictIgnoreOnly", resourceCulture);
+        public static string ConflictIgnorePriority => ResourceManager.GetString("ConflictIgnorePriority", resourceCulture);
+        public static string ConflictIgnorePrefer => ResourceManager.GetString("ConflictIgnorePrefer", resourceCulture);
+        public static string ConflictIgnoreDisable => ResourceManager.GetString("ConflictIgnoreDisable", resourceCulture);
+        public static string ConflictIgnoreFind => ResourceManager.GetString("ConflictIgnoreFind", resourceCulture);
+        public static string ConflictIgnoreAll => ResourceManager.GetString("ConflictIgnoreAll", resourceCulture);
+        public static string ConflictIgnoreModels => ResourceManager.GetString("ConflictIgnoreModels", resourceCulture);
+        public static string ConflictIgnoreMaterials => ResourceManager.GetString("ConflictIgnoreMaterials", resourceCulture);
+        public static string ConflictIgnoreSounds => ResourceManager.GetString("ConflictIgnoreSounds", resourceCulture);
+        public static string ConflictIgnoreScripts => ResourceManager.GetString("ConflictIgnoreScripts", resourceCulture);
+        public static string ConflictIgnoreMaps => ResourceManager.GetString("ConflictIgnoreMaps", resourceCulture);
+        public static string ConflictIgnoreOther => ResourceManager.GetString("ConflictIgnoreOther", resourceCulture);
+        public static string ConflictIgnoreEntries => ResourceManager.GetString("ConflictIgnoreEntries", resourceCulture);
+
+        public static string QuickFilterEnabled => ResourceManager.GetString("QuickFilterEnabled", resourceCulture);
+        public static string QuickFilterDisabled => ResourceManager.GetString("QuickFilterDisabled", resourceCulture);
+        public static string QuickFilterAll => ResourceManager.GetString("QuickFilterAll", resourceCulture);
+        public static string QuickFilterProblems => ResourceManager.GetString("QuickFilterProblems", resourceCulture);
+        public static string QuickFilterUpdates => ResourceManager.GetString("QuickFilterUpdates", resourceCulture);
+        public static string QuickFilterConflicts => ResourceManager.GetString("QuickFilterConflicts", resourceCulture);
+        public static string QuickFilterWorkshop => ResourceManager.GetString("QuickFilterWorkshop", resourceCulture);
+        public static string QuickFilterLocal => ResourceManager.GetString("QuickFilterLocal", resourceCulture);
+        public static string QuickFilterGroup => ResourceManager.GetString("QuickFilterGroup", resourceCulture);
+        public static string QuickFilterReference => ResourceManager.GetString("QuickFilterReference", resourceCulture);
+        public static string QuickFilterState => ResourceManager.GetString("QuickFilterState", resourceCulture);
+        public static string QuickFilterKind => ResourceManager.GetString("QuickFilterKind", resourceCulture);
+        public static string QuickFilterMatches => ResourceManager.GetString("QuickFilterMatches", resourceCulture);
+        public static string QuickFilterTotal => ResourceManager.GetString("QuickFilterTotal", resourceCulture);
+        public static string QuickFilterReset => ResourceManager.GetString("QuickFilterReset", resourceCulture);
+        public static string BatchPanelTitle => ResourceManager.GetString("BatchPanelTitle", resourceCulture);
+        public static string BatchPanelComposition => ResourceManager.GetString("BatchPanelComposition", resourceCulture);
+        public static string BatchPanelSummary => ResourceManager.GetString("BatchPanelSummary", resourceCulture);
+        public static string BatchPanelRemove => ResourceManager.GetString("BatchPanelRemove", resourceCulture);
+        public static string BatchPanelComplete => ResourceManager.GetString("BatchPanelComplete", resourceCulture);
+        public static string BatchPanelState => ResourceManager.GetString("BatchPanelState", resourceCulture);
+        public static string BatchPanelEnable => ResourceManager.GetString("BatchPanelEnable", resourceCulture);
+        public static string BatchPanelDisable => ResourceManager.GetString("BatchPanelDisable", resourceCulture);
+        public static string BatchPanelGroupsOn => ResourceManager.GetString("BatchPanelGroupsOn", resourceCulture);
+        public static string BatchPanelGroupsOff => ResourceManager.GetString("BatchPanelGroupsOff", resourceCulture);
+        public static string BatchPanelPriority => ResourceManager.GetString("BatchPanelPriority", resourceCulture);
+        public static string BatchPanelApply => ResourceManager.GetString("BatchPanelApply", resourceCulture);
+        public static string BatchPanelTags => ResourceManager.GetString("BatchPanelTags", resourceCulture);
+        public static string BatchPanelAdd => ResourceManager.GetString("BatchPanelAdd", resourceCulture);
+        public static string BatchPanelMove => ResourceManager.GetString("BatchPanelMove", resourceCulture);
+        public static string BatchPanelReference => ResourceManager.GetString("BatchPanelReference", resourceCulture);
+        public static string BatchPanelConvert => ResourceManager.GetString("BatchPanelConvert", resourceCulture);
+        public static string BatchPanelRecycle => ResourceManager.GetString("BatchPanelRecycle", resourceCulture);
+        public static string BatchPanelDelete => ResourceManager.GetString("BatchPanelDelete", resourceCulture);
+
+        public static string DependencyGeneral {
+            get {
+                return ResourceManager.GetString("DependencyGeneral", resourceCulture);
+            }
+        }
+
+        public static string DependencyTree {
+            get {
+                return ResourceManager.GetString("DependencyTree", resourceCulture);
+            }
+        }
+
+        public static string DependencyAuto {
+            get {
+                return ResourceManager.GetString("DependencyAuto", resourceCulture);
+            }
+        }
+
+        public static string DependencyAutoHelp {
+            get {
+                return ResourceManager.GetString("DependencyAutoHelp", resourceCulture);
+            }
+        }
+
+        public static string DependencyCounts {
+            get {
+                return ResourceManager.GetString("DependencyCounts", resourceCulture);
+            }
+        }
+
+        public static string DependencyForward {
+            get {
+                return ResourceManager.GetString("DependencyForward", resourceCulture);
+            }
+        }
+
+        public static string DependencyReverse {
+            get {
+                return ResourceManager.GetString("DependencyReverse", resourceCulture);
+            }
+        }
+
+        public static string DependencyView {
+            get {
+                return ResourceManager.GetString("DependencyView", resourceCulture);
+            }
+        }
+
+        public static string DependencyEmpty {
+            get {
+                return ResourceManager.GetString("DependencyEmpty", resourceCulture);
+            }
+        }
+
+        public static string DependencyActiveHint {
+            get {
+                return ResourceManager.GetString("DependencyActiveHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyChainHint {
+            get {
+                return ResourceManager.GetString("DependencyChainHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyOn {
+            get {
+                return ResourceManager.GetString("DependencyOn", resourceCulture);
+            }
+        }
+
+        public static string DependencyOff {
+            get {
+                return ResourceManager.GetString("DependencyOff", resourceCulture);
+            }
+        }
+
+        public static string DependencyBlocked {
+            get {
+                return ResourceManager.GetString("DependencyBlocked", resourceCulture);
+            }
+        }
+
+        public static string DependencySync {
+            get {
+                return ResourceManager.GetString("DependencySync", resourceCulture);
+            }
+        }
+
+        public static string DependencyUnlink {
+            get {
+                return ResourceManager.GetString("DependencyUnlink", resourceCulture);
+            }
+        }
+
+        public static string DependencyEdge {
+            get {
+                return ResourceManager.GetString("DependencyEdge", resourceCulture);
+            }
+        }
+
+        public static string DependencyWarning {
+            get {
+                return ResourceManager.GetString("DependencyWarning", resourceCulture);
+            }
+        }
+
+        public static string DependencySource {
+            get {
+                return ResourceManager.GetString("DependencySource", resourceCulture);
+            }
+        }
+
+        public static string DependencyLocal {
+            get {
+                return ResourceManager.GetString("DependencyLocal", resourceCulture);
+            }
+        }
+
+        public static string DependencyAll {
+            get {
+                return ResourceManager.GetString("DependencyAll", resourceCulture);
+            }
+        }
+
+        public static string DependencyActive {
+            get {
+                return ResourceManager.GetString("DependencyActive", resourceCulture);
+            }
+        }
+
+        public static string DependencyIssues {
+            get {
+                return ResourceManager.GetString("DependencyIssues", resourceCulture);
+            }
+        }
+
+        public static string DependencyCleanup {
+            get {
+                return ResourceManager.GetString("DependencyCleanup", resourceCulture);
+            }
+        }
+
+        public static string DependencyConfirm {
+            get {
+                return ResourceManager.GetString("DependencyConfirm", resourceCulture);
+            }
+        }
+
+        public static string DependencyResult {
+            get {
+                return ResourceManager.GetString("DependencyResult", resourceCulture);
+            }
+        }
+
+        public static string DependencyFocus {
+            get {
+                return ResourceManager.GetString("DependencyFocus", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibrary {
+            get {
+                return ResourceManager.GetString("DependencyLibrary", resourceCulture);
+            }
+        }
+
+        public static string DependencyMissing {
+            get {
+                return ResourceManager.GetString("DependencyMissing", resourceCulture);
+            }
+        }
+
+        public static string DependencyCycle {
+            get {
+                return ResourceManager.GetString("DependencyCycle", resourceCulture);
+            }
+        }
+
+        public static string DependencyLocateHint {
+            get {
+                return ResourceManager.GetString("DependencyLocateHint", resourceCulture);
+            }
+        }
+
+        public static string DependencySummary {
+            get {
+                return ResourceManager.GetString("DependencySummary", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibraryEmpty {
+            get {
+                return ResourceManager.GetString("DependencyLibraryEmpty", resourceCulture);
+            }
+        }
+
+        public static string DependencyLibraryHint {
+            get {
+                return ResourceManager.GetString("DependencyLibraryHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyNoMatches {
+            get {
+                return ResourceManager.GetString("DependencyNoMatches", resourceCulture);
+            }
+        }
+
+        public static string DependencyNoMatchesHint {
+            get {
+                return ResourceManager.GetString("DependencyNoMatchesHint", resourceCulture);
+            }
+        }
+
+        public static string DependencyLocate {
+            get {
+                return ResourceManager.GetString("DependencyLocate", resourceCulture);
+            }
+        }
+
+        public static string DependencySearch {
+            get {
+                return ResourceManager.GetString("DependencySearch", resourceCulture);
+            }
+        }
+
+        public static string FileCleanerItemCount => ResourceManager.GetString("FileCleanerItemCount", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_FileSize => ResourceManager.GetString("Enum_FileCleanerSortMethod_FileSize", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_RelativePath => ResourceManager.GetString("Enum_FileCleanerSortMethod_RelativePath", resourceCulture);
+        public static string Enum_FileCleanerSortMethod_LastWriteTime => ResourceManager.GetString("Enum_FileCleanerSortMethod_LastWriteTime", resourceCulture);
+        public static string ToolHelpProblemList => ResourceManager.GetString("ToolHelpProblemList", resourceCulture);
+        public static string ToolHelpTagManager => ResourceManager.GetString("ToolHelpTagManager", resourceCulture);
+        public static string ToolHelpDownloadList => ResourceManager.GetString("ToolHelpDownloadList", resourceCulture);
+        public static string ToolHelpIgnoredWorkshopUpdates => ResourceManager.GetString("ToolHelpIgnoredWorkshopUpdates", resourceCulture);
+        public static string ToolHelpVpkConflictIgnoreManager => ResourceManager.GetString("ToolHelpVpkConflictIgnoreManager", resourceCulture);
+        public static string ToolHelpVpkConflictList => ResourceManager.GetString("ToolHelpVpkConflictList", resourceCulture);
+        public static string ToolHelpDependencyTree => ResourceManager.GetString("ToolHelpDependencyTree", resourceCulture);
+        public static string ToolHelpWorkshopVpkFinder => ResourceManager.GetString("ToolHelpWorkshopVpkFinder", resourceCulture);
+        public static string ToolHelpFileCleaner => ResourceManager.GetString("ToolHelpFileCleaner", resourceCulture);
+        public static string ToolHelpAddonNameAutoSetter => ResourceManager.GetString("ToolHelpAddonNameAutoSetter", resourceCulture);
+        public static string ToolHelpFileNameFixer => ResourceManager.GetString("ToolHelpFileNameFixer", resourceCulture);
+        public static string ToolEmptyProblemList => ResourceManager.GetString("ToolEmptyProblemList", resourceCulture);
+        public static string ToolEmptyTagManager => ResourceManager.GetString("ToolEmptyTagManager", resourceCulture);
+        public static string ToolEmptyDownloadList => ResourceManager.GetString("ToolEmptyDownloadList", resourceCulture);
+        public static string ToolEmptyVpkConflictList => ResourceManager.GetString("ToolEmptyVpkConflictList", resourceCulture);
+        public static string ToolEmptyConflictIgnoreMods => ResourceManager.GetString("ToolEmptyConflictIgnoreMods", resourceCulture);
+        public static string ToolEmptyConflictIgnoreRules => ResourceManager.GetString("ToolEmptyConflictIgnoreRules", resourceCulture);
+        public static string ToolEmptyWorkshopVpkFinder => ResourceManager.GetString("ToolEmptyWorkshopVpkFinder", resourceCulture);
+        public static string ToolEmptyFileCleaner => ResourceManager.GetString("ToolEmptyFileCleaner", resourceCulture);
+        public static string ToolEmptyAddonNameAutoSetter => ResourceManager.GetString("ToolEmptyAddonNameAutoSetter", resourceCulture);
+        public static string ToolEmptyFileNameFixer => ResourceManager.GetString("ToolEmptyFileNameFixer", resourceCulture);
+        public static string ToolLocateThumbnailHint => ResourceManager.GetString("ToolLocateThumbnailHint", resourceCulture);
+        public static string AutoCheckAppUpdate => ResourceManager.GetString("AutoCheckAppUpdate", resourceCulture);
+        public static string AutoCheckAppUpdateHelp => ResourceManager.GetString("AutoCheckAppUpdateHelp", resourceCulture);
+        public static string GitHubMirrorChannel => ResourceManager.GetString("GitHubMirrorChannel", resourceCulture);
+        public static string GitHubMirrorHelp => ResourceManager.GetString("GitHubMirrorHelp", resourceCulture);
+        public static string Enum_GitHubMirrorMode_Official => ResourceManager.GetString("Enum_GitHubMirrorMode_Official", resourceCulture);
+        public static string Enum_GitHubMirrorMode_GhProxyCom => ResourceManager.GetString("Enum_GitHubMirrorMode_GhProxyCom", resourceCulture);
+        public static string Enum_GitHubMirrorMode_GhFastTop => ResourceManager.GetString("Enum_GitHubMirrorMode_GhFastTop", resourceCulture);
+        public static string Enum_GitHubMirrorMode_Custom => ResourceManager.GetString("Enum_GitHubMirrorMode_Custom", resourceCulture);
+        public static string CustomMirrorPrefix => ResourceManager.GetString("CustomMirrorPrefix", resourceCulture);
+        public static string CustomMirrorInvalid => ResourceManager.GetString("CustomMirrorInvalid", resourceCulture);
+        public static string OpenReleasesPage => ResourceManager.GetString("OpenReleasesPage", resourceCulture);
+        public static string Close => ResourceManager.GetString("Close", resourceCulture);
+        public static string DismissAnnouncement => ResourceManager.GetString("DismissAnnouncement", resourceCulture);
+        public static string AppUpdateAvailable => ResourceManager.GetString("AppUpdateAvailable", resourceCulture);
+        public static string ConfirmOpenHigherVersionFileDetail => ResourceManager.GetString("ConfirmOpenHigherVersionFileDetail", resourceCulture);
+        public static string HigherVersionDirectoryLabel => ResourceManager.GetString("HigherVersionDirectoryLabel", resourceCulture);
+        public static string HigherVersionFileVersionLabel => ResourceManager.GetString("HigherVersionFileVersionLabel", resourceCulture);
+        public static string HigherVersionCurrentVersionLabel => ResourceManager.GetString("HigherVersionCurrentVersionLabel", resourceCulture);
+        public static string ContinueAnyway => ResourceManager.GetString("ContinueAnyway", resourceCulture);
+        public static string ReleaseNotes => ResourceManager.GetString("ReleaseNotes", resourceCulture);
+        public static string UpdateNotesEmpty => ResourceManager.GetString("UpdateNotesEmpty", resourceCulture);
+        public static string UpdatePackageMissing => ResourceManager.GetString("UpdatePackageMissing", resourceCulture);
+        public static string UpdateHostUnsupported => ResourceManager.GetString("UpdateHostUnsupported", resourceCulture);
+        public static string UpdateExecutableMissing => ResourceManager.GetString("UpdateExecutableMissing", resourceCulture);
+        public static string UpdateDirectoryReadOnly => ResourceManager.GetString("UpdateDirectoryReadOnly", resourceCulture);
+        public static string UpdateNoMirror => ResourceManager.GetString("UpdateNoMirror", resourceCulture);
+        public static string UpdateMirrorWarning => ResourceManager.GetString("UpdateMirrorWarning", resourceCulture);
+        public static string ConfirmMirrorIntegrity => ResourceManager.GetString("ConfirmMirrorIntegrity", resourceCulture);
+        public static string UpdateIntegrityFailed => ResourceManager.GetString("UpdateIntegrityFailed", resourceCulture);
+        public static string UpdateInvalidPackage => ResourceManager.GetString("UpdateInvalidPackage", resourceCulture);
+        public static string UpdateDownloadFailed => ResourceManager.GetString("UpdateDownloadFailed", resourceCulture);
+        public static string UpdateInstallFailed => ResourceManager.GetString("UpdateInstallFailed", resourceCulture);
+        public static string RestartAndUpdate => ResourceManager.GetString("RestartAndUpdate", resourceCulture);
+        public static string DownloadAndUpdate => ResourceManager.GetString("DownloadAndUpdate", resourceCulture);
+        public static string GoToReleasePage => ResourceManager.GetString("GoToReleasePage", resourceCulture);
+        public static string CheckForAnnouncements => ResourceManager.GetString("CheckForAnnouncements", resourceCulture);
+        public static string NoActiveAnnouncements => ResourceManager.GetString("NoActiveAnnouncements", resourceCulture);
+        public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

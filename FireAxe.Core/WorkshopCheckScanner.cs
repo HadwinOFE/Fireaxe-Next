@@ -291,7 +291,23 @@ internal static class WorkshopCheckScanner
                     {
                         return null;
                     }
-                    await download.WaitAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await download.WaitAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        download.Cancel();
+                        try
+                        {
+                            await download.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Failed waiting for cancelled download to finish cleanup: {FilePath}", downloadFilePath);
+                        }
+                        throw;
+                    }
                     if (hooks.SetDownloadItemAsync is not null && await hooks.SetDownloadItemAsync(null).ConfigureAwait(false))
                     {
                         return null;

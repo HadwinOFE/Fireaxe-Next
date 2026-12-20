@@ -75,6 +75,26 @@ public abstract class VpkAddon : AddonNode
         return addonInfo;
     }
 
+    public bool IsConflictCheckIgnored
+    {
+        get;
+        set
+        {
+            this.ThrowIfInvalid();
+            if (!NotifyAndSetIfChanged(ref field, value)) return;
+            _conflictingAddonIdsWithFiles.Clear();
+            _conflictingFilesWithAddonIds.Clear();
+            InvalidateProblem<VpkAddonConflictProblem>();
+            Root.RequestSave = true;
+        }
+    }
+
+    public void ConvertFileIgnoresToAddonIgnore()
+    {
+        IsConflictCheckIgnored = true;
+        ClearConflictIgnoringFiles();
+    }
+
     public bool AddConflictIgnoringFile(string? file)
     {
         this.ThrowIfInvalid();
@@ -249,6 +269,7 @@ public abstract class VpkAddon : AddonNode
         base.OnCreateSave(save0);
 
         var save = (VpkAddonSave)save0;
+        save.IsConflictCheckIgnored = IsConflictCheckIgnored;
         save.ConflictIgnoringFiles = [.. ConflictIgnoringFiles];
     }
 
@@ -257,6 +278,7 @@ public abstract class VpkAddon : AddonNode
         base.OnLoadSave(save0);
 
         var save = (VpkAddonSave)save0;
+        IsConflictCheckIgnored = save.IsConflictCheckIgnored;
         ClearConflictIgnoringFiles();
         foreach (var file in save.ConflictIgnoringFiles)
         {

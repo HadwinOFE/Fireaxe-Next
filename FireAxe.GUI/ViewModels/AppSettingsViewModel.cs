@@ -34,12 +34,17 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(mainWindowViewModel);
         _settings = settings;
+        _mirrorPrefixInput = settings.CustomGitHubMirrorPrefix;
+        OpenIgnoreManagerCommand = mainWindowViewModel.OpenIgnoreManagerCommand;
         Proxy = new(settings);
 
         _languageItemsSource = [null, .. CultureManager.SupportedCultureStrings];
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
+            _settings.WhenAnyValue(x => x.GitHubMirrorMode)
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(IsCustomMirror)))
+                .DisposeWith(disposables);
             mainWindowViewModel.WhenAnyValue(x => x.AddonRoot)
                 .Subscribe(addonRoot => AddonRootNotNull = addonRoot is not null)
                 .DisposeWith(disposables);
@@ -155,7 +160,26 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
     public ViewModelActivator Activator { get; } = new();
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
+
     public AppSettings Settings => _settings;
+
+    public bool IsCustomMirror => Settings.GitHubMirrorMode == GitHubMirrorMode.Custom;
+
+    // Keep unfinished input in the editor, including any sensitive URL components.
+    private string _mirrorPrefixInput;
+    public string MirrorPrefixInput
+    {
+        get => _mirrorPrefixInput;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _mirrorPrefixInput, value ?? "");
+            Settings.CustomGitHubMirrorPrefix = _mirrorPrefixInput;
+            this.RaisePropertyChanged(nameof(IsMirrorPrefixInvalid));
+        }
+    }
+
+    public bool IsMirrorPrefixInvalid => Settings.CustomGitHubMirrorPrefix.Length == 0;
 
     public IEnumerable<string?> LanguageItemsSource => _languageItemsSource;
 

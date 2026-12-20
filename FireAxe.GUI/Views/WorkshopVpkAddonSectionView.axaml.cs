@@ -60,7 +60,7 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
             viewModel.ConfirmConvertToLocalInteraction.RegisterHandler(async context =>
             {
                 Notices()?.ClearOperation(NoticeOperation.Convert);
-                bool confirm = await CommonMessageBoxes.Confirm(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
+                bool confirm = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
                 context.SetOutput(confirm);
             }).DisposeWith(disposables);
             Disposable.Create(viewModel.CancelReview).DisposeWith(disposables);

@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Threading;
 using FireAxe.Resources;
 using ReactiveUI;
+using Serilog;
 
 namespace FireAxe.ViewModels;
 
@@ -179,33 +180,26 @@ public sealed class AddonNameAutoSetJobViewModel : AddonNodeSimpleViewModel, IDi
             return;
         }
 
-        var cancellationToken = _cts.Token;
-
-        IsFailed = false;
-        SetNameErrorMessage = null;
-        IsRunning = true;
-
-        string? name = null;
         try
         {
-            name = await addon.TryGetSuggestedNameAsync(SettingArg, cancellationToken);
+            IsRunning = true;
+            IsFailed = false;
+            SetNameErrorMessage = null;
+            var name = await addon.TryGetSuggestedNameAsync(SettingArg, _cts.Token);
+            if (name is null) IsFailed = true;
+            else TargetName = name;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            return;
+            Log.Error(ex, "Could not get a suggested addon name.");
+            IsFailed = true;
+            SetNameErrorMessage = ObjectExplanationManager.Default.Get(ex, ExceptionExplanationScene.Notice);
         }
         finally
         {
             IsRunning = false;
         }
-
-        if (name is null)
-        {
-            IsFailed = true;
-            return;
-        }
-
-        TargetName = name;
     }
 
     private void ThrowIfDisposed()

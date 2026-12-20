@@ -17,6 +17,7 @@ internal static class VpkArchiveCache
 {
     internal const int MaxCachedArchives = 1500;
     internal const int MaxCachedEntryPaths = 500_000;
+    internal const int MaxEntriesPerArchive = 200_000;
 
     internal static readonly SemaphoreSlim IoGate = new(Math.Clamp(Environment.ProcessorCount, 4, 8));
 
@@ -162,6 +163,17 @@ internal static class VpkArchiveCache
             pak.Read(key);
             if (pak.Entries is not null)
             {
+                long count = 0;
+                foreach (var group in pak.Entries.Values)
+                {
+                    count += group.Count;
+                    if (count > MaxEntriesPerArchive)
+                    {
+                        Log.Warning("VPK {VpkPath} exceeds {Limit} entries", key, MaxEntriesPerArchive);
+                        Remove(key);
+                        return (true, false, null);
+                    }
+                }
                 files = pak.Entries.Values
                     .SelectMany(entries => entries)
                     .Select(entry => entry.GetFullPath())

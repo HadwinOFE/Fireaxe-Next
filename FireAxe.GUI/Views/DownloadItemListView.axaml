@@ -12,27 +12,36 @@
   <Panel>
     <ListBox
       Classes="ListRows"
+      Background="{DynamicResource color_item_transparent}" BorderThickness="0" Padding="0"
+      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
       ItemsSource="{Binding DownloadItemViewModels}"
       SelectionMode="Multiple">
       <ListBox.ItemTemplate>
         <DataTemplate>
-          <Panel>
-            <v:DownloadItemView/>
-          </Panel>
+          <v:DownloadItemView/>
         </DataTemplate>
       </ListBox.ItemTemplate>
 
       <ListBox.ContextMenu>
         <ContextMenu>
-          <MenuItem Header="{x:Static r:Texts.Pause}" Command="{Binding Pause}"/>
-          <MenuItem Header="{x:Static r:Texts.Resume}" Command="{Binding Resume}"/>
-          <MenuItem Header="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}"/>
+          <MenuItem Header="{x:Static r:Texts.Pause}" Command="{Binding Pause}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_pause}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.Resume}" Command="{Binding Resume}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_play}"/></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Header="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}">
+            <MenuItem.Icon><PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/></MenuItem.Icon>
+          </MenuItem>
         </ContextMenu>
       </ListBox.ContextMenu>
     </ListBox>
-    
-    <TextBlock
-      Classes="EmptyHint"
-      IsVisible="{Binding DownloadItemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}"/>
+
+    <StackPanel Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
+                IsVisible="{Binding DownloadItemViewModels.Count, Converter={x:Static conv:CollectionConverters.IsEmpty}, FallbackValue=False}">
+      <PathIcon Data="{StaticResource icon_download}" Width="36" Height="36" Opacity="0.45"/>
+      <TextBlock Text="{x:Static r:Texts.ToolEmptyDownloadList}" Foreground="{DynamicResource color_text_secondary}"
+                 TextAlignment="Center" TextWrapping="Wrap"/>
+    </StackPanel>
   </Panel>
 </UserControl>

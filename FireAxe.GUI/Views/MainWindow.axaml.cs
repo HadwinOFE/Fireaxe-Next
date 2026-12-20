@@ -9,6 +9,7 @@ using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Linq;
+using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Reactive.Disposables;
 using System.Reactive;
@@ -67,10 +68,125 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         pushTextOnly.IsVisible = pushing && !Motion.IsEnabled;
     }
 
+    public static readonly StyledProperty<AppAnnouncement?> DisplayedAnnouncementProperty =
+        AvaloniaProperty.Register<MainWindow, AppAnnouncement?>(nameof(DisplayedAnnouncement));
+
+    public AppAnnouncement? DisplayedAnnouncement
+    {
+        get => GetValue(DisplayedAnnouncementProperty);
+        private set => SetValue(DisplayedAnnouncementProperty, value);
+    }
+
+    private sealed class AnnouncementBannerAnimator(MainWindow window) : Motion.IMotionAware
+    {
+        private readonly Border host = window.announcementHost;
+        private readonly Border banner = window.announcementBanner;
+        private readonly TranslateTransform transform = (TranslateTransform)window.announcementBanner.RenderTransform!;
+        private readonly Avalonia.Animation.Easings.SplineEasing easing = new(0.16, 1, 0.3, 1);
+        private System.Threading.CancellationTokenSource? animation;
+        private AppAnnouncement? current;
+
+        public void OnMotionSettingChanged(bool enabled)
+        {
+            if (!enabled) Settle();
+        }
+
+        private void Cancel()
+        {
+            animation?.Cancel();
+            animation?.Dispose();
+            animation = null;
+        }
+
+        private void Settle()
+        {
+            Cancel();
+            host.IsVisible = current != null;
+            window.DisplayedAnnouncement = current;
+            host.MaxHeight = double.PositiveInfinity;
+            banner.Opacity = 1;
+            transform.Y = 0;
+        }
+
+        public void Reset()
+        {
+            current = null;
+            Settle();
+        }
+
+        public void Update(AppAnnouncement? next)
+        {
+            bool wasOpen = current != null;
+            current = next;
+            bool opening = next != null;
+            if (opening)
+            {
+                window.DisplayedAnnouncement = next;
+                banner.Classes.Set("warning", next!.Severity == "warning");
+                if (wasOpen) return;
+            }
+            if (!Motion.IsEnabled || window.Bounds.Width <= 0 ||
+                !opening && (!host.IsVisible || host.Bounds.Height <= 0))
+            {
+                Settle();
+                return;
+            }
+
+            Cancel();
+            animation = new();
+            var token = animation.Token;
+            if (!host.IsVisible)
+            {
+                host.MaxHeight = 0;
+                banner.Opacity = 0;
+                transform.Y = -8;
+                host.IsVisible = true;
+            }
+            double start = host.Bounds.Height;
+            if (opening && banner.Opacity == 0) start = 0;
+            host.MaxHeight = start;
+            double opacity = banner.Opacity, offset = transform.Y;
+            banner.Measure(new Size(window.Bounds.Width, double.PositiveInfinity));
+            double target = opening ? banner.DesiredSize.Height : 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            void Frame(TimeSpan time)
+            {
+                if (token.IsCancellationRequested) return;
+                double progress = clock.Elapsed.TotalMilliseconds / (opening ? 220 : 180);
+                if (progress >= 1)
+                {
+                    Settle();
+                    return;
+                }
+                double t = easing.Ease(progress);
+                host.MaxHeight = start + (target - start) * t;
+                banner.Opacity = opacity + ((opening ? 1 : 0) - opacity) * t;
+                transform.Y = offset + ((opening ? 0 : -6) - offset) * t;
+                window.RequestAnimationFrame(Frame);
+            }
+            window.RequestAnimationFrame(Frame);
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         Motion.TrackMotionAware(this);
+        var announcements = new AnnouncementBannerAnimator(this);
+        Motion.TrackMotionAware(announcements);
+        var feed = new SerialDisposable();
+        var subscription = this.WhenAnyValue(x => x.ViewModel).Subscribe(vm =>
+        {
+            feed.Disposable = null;
+            announcements.Reset();
+            if (vm != null) feed.Disposable = vm.WhenAnyValue(x => x.CurrentAnnouncement).Subscribe(announcements.Update);
+        });
+        Closed += (_, _) =>
+        {
+            subscription.Dispose();
+            feed.Dispose();
+            announcements.Reset();
+        };
         PropertyChanged += (_, e) =>
         {
             if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
@@ -184,6 +300,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     private void ConnectViewModel(MainWindowViewModel viewModel, CompositeDisposable disposables)
     {
+        // ReactiveUI delivers command failures separately on the UI scheduler,
+        // sometimes after the key event has returned.
+        Observable.Merge(viewModel.OpenDirectoryCommand.ThrownExceptions,
+            viewModel.OpenSettingsWindowCommand.ThrownExceptions)
+            .Subscribe(ex => _ = CommonMessageBoxes.ReportEventError(this, ex))
+            .DisposeWith(disposables);
+
         viewModel.WhenAnyValue(x => x.IsPushing)
             .Subscribe(_ => UpdatePushMotion())
             .DisposeWith(disposables);
@@ -192,7 +315,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.SaveFailureInteraction.RegisterHandler(async context =>
         {
             var (settings, error) = context.Input;
-            context.SetOutput(await CommonMessageBoxes.GetSaveFailureChoice(this, settings, error));
+            var owner = OwnedWindows.FirstOrDefault(w => w is AppUpdateWindow) ?? this;
+            context.SetOutput(await CommonMessageBoxes.GetSaveFailureChoice(owner, settings, error));
         }).DisposeWith(disposables);
         viewModel.ChooseOpenDirectoryInteraction.RegisterHandler(async (context) =>
         {
@@ -270,15 +394,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         }).DisposeWith(disposables);
         viewModel.ShowPushErrorInteraction.RegisterHandler(async (context) =>
         {
-            if (context.Input is PushRecoveryException recovery)
-            {
-                var message = Texts.ResourceManager.GetString("PushRecoveryPaused", Texts.Culture)!;
-                await CommonMessageBoxes.ShowError(this, message.FormatNoThrow(recovery.Journal), Texts.Warning);
-            }
-            else
-            {
-                await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage);
-            }
+            await CommonMessageBoxes.ShowException(this, context.Input, Texts.PushErrorMessage,
+                context.Input is PushRecoveryException ? Texts.Warning : null);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowInvalidGamePathInteraction.RegisterHandler(async (context) =>
@@ -321,23 +438,46 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
             .DisposeWith(disposables);
 
-        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(context =>
-        {
-            string details = context.Input.Failure switch
+        static string CheckFailureDetails(AppUpdateFailure? failure, System.Net.HttpStatusCode? status)
+            => failure switch
             {
-                AppUpdateFailure.Http when context.Input.ResponseStatus is { } code =>
-                    Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
+                AppUpdateFailure.Http when status is { } code => Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
                 AppUpdateFailure.Network => Texts.NetworkRequestExceptionMessage,
                 AppUpdateFailure.Timeout => Texts.UpdateCheckTimeout,
                 AppUpdateFailure.InvalidResponse => Texts.UpdateCheckInvalidResponse,
                 _ => Texts.UpdateCheckUnexpected,
             };
-            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details, () => viewModel.CheckUpdate(false));
+
+        void ClearAnnouncements() => _notices.ClearOperation(NoticeOperation.Announcement);
+        viewModel.ManualAnnouncementsRequested += ClearAnnouncements;
+        Disposable.Create(() => viewModel.ManualAnnouncementsRequested -= ClearAnnouncements)
+            .DisposeWith(disposables);
+        viewModel.ShowNoActiveAnnouncementsInteraction.RegisterHandler(context =>
+        {
+            _notices.Enqueue(Texts.NoActiveAnnouncements, NoticeKind.Info);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ShowCheckAnnouncementsFailedInteraction.RegisterHandler(context =>
+        {
+            string details = CheckFailureDetails(context.Input.Failure, context.Input.ResponseStatus);
+            _notices.ShowOperation(NoticeOperation.Announcement, Texts.FailedToGetAnnouncements, details,
+                viewModel.CheckAnnouncements);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+
+        viewModel.ShowCheckUpdateFailedInteraction.RegisterHandler(context =>
+        {
+            string details = CheckFailureDetails(context.Input.Failure, context.Input.ResponseStatus);
+            _notices.ShowOperation(NoticeOperation.Update, Texts.FailedToGetLatestVersion, details,
+                () => viewModel.CheckUpdate(false), () => CommonMessageBoxes.ShowUpdateFailure(this, details));
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
-            context.SetOutput(await CommonMessageBoxes.GetUpdateRequestReply(this, context.Input));
+            var settings = viewModel.AppSettings;
+            using var model = new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
+                settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch));
+            context.SetOutput(await new AppUpdateWindow { DataContext = model }.ShowDialog<UpdateRequestReply>(this));
         })
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>
@@ -369,9 +509,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ConfirmOpenHigherVersionFileInteraction.RegisterHandler(async (context) =>
         {
-            var path = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, $"{Texts.ConfirmOpenHigherVersionFileMessage}\n({path})", Texts.Warning);
-            context.SetOutput(confirm);
+            context.SetOutput(await CommonMessageBoxes.ConfirmOpenHigherVersionDirectory(this,
+                context.Input.DirectoryPath, context.Input.FileVersion, AppGlobal.Version));
         })
         .DisposeWith(disposables);
 
@@ -419,7 +558,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ConfirmDeleteAddonsWithMissingFilesInteraction.RegisterHandler(async context =>
         {
             int count = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, Texts.ConfirmDeleteAddonsWithMissingFilesWithCount.FormatNoThrow(count));
+            bool confirm = await CommonMessageBoxes.ConfirmDanger(this, Texts.ConfirmDeleteAddonsWithMissingFilesWithCount.FormatNoThrow(count));
             context.SetOutput(confirm);
         }).DisposeWith(disposables);
         viewModel.ShowAddonsWithMissingFilesNotFoundInteraction.RegisterHandler(context =>
@@ -435,6 +574,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)
+    {
+        try { HandleKeyDown(e); }
+        catch (Exception ex) { await CommonMessageBoxes.ReportEventError(this, ex); }
+    }
+
+    private void HandleKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
 
@@ -459,18 +604,18 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 #endif
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
         {
-            if (!vm.IsOpeningDirectory && ((System.Windows.Input.ICommand)vm.OpenDirectoryCommand).CanExecute(null))
+            if (!vm.IsOpeningDirectory && ((ICommand)vm.OpenDirectoryCommand).CanExecute(null))
             {
                 e.Handled = true;
-                await vm.OpenDirectoryCommand.Execute();
+                ((ICommand)vm.OpenDirectoryCommand).Execute(null);
             }
         }
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.OemComma)
         {
-            if (((System.Windows.Input.ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
+            if (((ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
             {
                 e.Handled = true;
-                await vm.OpenSettingsWindowCommand.Execute();
+                ((ICommand)vm.OpenSettingsWindowCommand).Execute(null);
             }
         }
     }

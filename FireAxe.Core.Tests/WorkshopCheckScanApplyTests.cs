@@ -199,6 +199,57 @@ public class WorkshopCheckScannerTests
 
     private static HttpClient NoHttp() => new(new StubHttpMessageHandler());
 
+    private sealed class DelayedCleanupTransport : IVpkTransport
+    {
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<long?> ProbeLengthAsync(IProxyLease lease, Uri url, CancellationToken ct) => Task.FromResult<long?>(1);
+        public Task<int> ReadSampleAsync(IProxyLease lease, Uri url, int maxBytes, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public async Task TransferAsync(IProxyLease lease, Uri url, string path, long? length,
+            IProgress<TransferProgress> progress, ITransferControl control, CancellationToken ct)
+        {
+            using var file = File.Create(ResumeRecord.Partial(path));
+            Started.SetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            finally
+            {
+                Cancelled.SetResult();
+                await Release.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task Scan_CancelWaitsForDownloadHandleAndTemporaryFileCleanup()
+    {
+        using var temp = new TempDirectory();
+        using var routes = new ProxyGenerationProvider(new(ProxyMode.Direct, null), "Tests/1");
+        var transport = new DelayedCleanupTransport();
+        await using var service = new DownloadService(new(), routes, transport);
+        using var cancel = new CancellationTokenSource();
+        using var http = NoHttp();
+        var scan = WorkshopCheckScanner.ScanAsync(Snapshot(temp.Path, forceDownload: true), http, service,
+            Hooks(new GetPublishedFileDetailsResult(Details(), GetPublishedFileDetailsResultStatus.Succeeded)), cancel.Token);
+        try
+        {
+            await transport.Started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            cancel.Cancel();
+            await transport.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(scan.IsCompleted);
+            Assert.Single(Directory.GetFiles(temp.Path));
+        }
+        finally { transport.Release.TrySetResult(); }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan);
+        Assert.Empty(service.ActiveDownloadItems);
+        Assert.Empty(Directory.GetFiles(temp.Path));
+    }
+
     [Fact]
     public async Task Scan_CheckOnlyMissingFile_ReportsRequiredWithoutDownloading()
     {
