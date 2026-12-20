@@ -54,6 +54,16 @@ public sealed class AuditGuiUxTests
         Assert.Equal(5, config.RootElement.GetProperty("configProperties").GetProperty("System.GC.ConserveMemory").GetInt32());
     }
 
+    [Theory]
+    [InlineData("en", "Dismiss", "Manage Left 4 Dead 2 mods hierarchically by group.")]
+    [InlineData("zh-Hans", "不再提示", "以组为单位，层级管理《求生之路 2》模组。")]
+    public void AnnouncementAndAboutCopy(string language, string dismiss, string description)
+    {
+        var culture = CultureInfo.GetCultureInfo(language);
+        Assert.Equal(dismiss, Texts.ResourceManager.GetString(nameof(Texts.DismissAnnouncement), culture));
+        Assert.Equal(description, Texts.ResourceManager.GetString(nameof(Texts.AppDescription), culture));
+    }
+
     [Fact]
     public void ResourceNamesAndDesignerLookupsAreUniqueAndInSync()
     {

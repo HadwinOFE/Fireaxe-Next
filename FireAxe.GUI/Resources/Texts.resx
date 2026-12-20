@@ -145,7 +145,7 @@
     <value>All</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>A tool for managing Left 4 Dead 2 addons.</value>
+    <value>Manage Left 4 Dead 2 mods hierarchically by group.</value>
   </data>
   <data name="ApplyTagsFromWorkshop" xml:space="preserve">
     <value>Apply Tags from Workshop</value>
@@ -2305,7 +2305,7 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
     <value>Close</value>
   </data>
   <data name="DismissAnnouncement" xml:space="preserve">
-    <value>Don’t show again</value>
+    <value>Dismiss</value>
   </data>
   <data name="AppUpdateAvailable" xml:space="preserve">
     <value>Update available</value>
