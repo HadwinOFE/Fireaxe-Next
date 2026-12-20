@@ -54,7 +54,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.NotEmpty(english);
+        Assert.Equal(742, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -208,6 +208,7 @@ public sealed class AuditGuiUxTests
             CheckEnableState(host, group, child);
             CheckLiveSettings(host);
             CheckErrorDialog(host);
+            CheckVersionAndAbout(host);
             CheckDeletionPrompts(host, root, group, child);
             CheckSearch(root);
         }
@@ -354,6 +355,7 @@ public sealed class AuditGuiUxTests
             """{"DismissedAnnouncementIds":["old","old"," ",null]}""");
         using var settings = LoadSettings(temp.Path);
         Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
+        GuiViews.Motion.Register(() => false, () => false);
         var handler = new StubHttpMessageHandler().MapThrow("api.github.com")
             .Map("gist.githubusercontent.com", System.Net.HttpStatusCode.OK, """
             {"schemaVersion":1,"announcements":[
@@ -372,6 +374,10 @@ public sealed class AuditGuiUxTests
             var link = window.FindControl<Button>("announcementLink")!;
             var dismiss = window.FindControl<Button>("dismissAnnouncement")!;
             Assert.True(banner.IsEffectivelyVisible && link.IsEffectivelyVisible);
+            Assert.False(GuiViews.Motion.GetFadeOnShow(banner));
+            Assert.Equal("https://github.com/", ToolTip.GetTip(link));
+            GuiViews.Motion.Register(() => true, () => true);
+            window.UpdateLayout();
             Assert.Equal("first", main.CurrentAnnouncement?.Id);
             Assert.Contains(banner.GetVisualDescendants().OfType<TextBlock>(), b => b.Text == "标题");
             Assert.Contains(banner.GetVisualDescendants().OfType<TextBlock>(), b => b.Text == "正文");
@@ -383,6 +389,10 @@ public sealed class AuditGuiUxTests
             Assert.Same(window.FindResource(window.ActualThemeVariant, "color_warning_subtle"), banner.Background);
             Assert.Same(window.FindResource(window.ActualThemeVariant, "color_warning"), icon.Foreground);
             Click(dismiss);
+            Assert.Equal("second", window.DisplayedAnnouncement?.Id);
+            GuiViews.Motion.Register(() => false, () => false);
+            GuiViews.Motion.NotifySettingChanged(false);
+            Assert.Null(window.DisplayedAnnouncement);
             Assert.False(banner.IsEffectivelyVisible);
             using var saved = LoadSettings(temp.Path);
             Assert.True(saved.DismissedAnnouncementIds.SetEquals(["old", "first", "second"]));
@@ -411,6 +421,21 @@ public sealed class AuditGuiUxTests
           {"id":"next","enabled":true,"titleZh":"下一条"}
         ]}
         """;
+
+    private static void WaitForFrame(Func<bool> completed)
+    {
+        var frame = new DispatcherFrame();
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        timer.Tick += (_, _) =>
+        {
+            if (completed() || timeout.Elapsed > TimeSpan.FromSeconds(3)) frame.Continue = false;
+        };
+        timer.Start();
+        try { Dispatcher.UIThread.PushFrame(frame); }
+        finally { timer.Stop(); }
+        Assert.True(completed());
+    }
 
     private static void CheckManualAnnouncements()
     {
@@ -446,15 +471,30 @@ public sealed class AuditGuiUxTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("old", main.CurrentAnnouncement?.Id);
             Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
-            Assert.True(window.FindControl<Border>("announcementBanner")!.IsEffectivelyVisible);
+            var host = window.FindControl<Border>("announcementHost")!;
+            var banner = window.FindControl<Border>("announcementBanner")!;
+            Assert.True(banner.IsEffectivelyVisible);
+            Assert.True(double.IsFinite(host.MaxHeight));
+            WaitForFrame(() => double.IsPositiveInfinity(host.MaxHeight));
+            Assert.Equal(1, banner.Opacity);
+            window.UpdateLayout();
+            Assert.True(host.Bounds.Height > 0);
             main.CheckAnnouncements();
             Dispatcher.UIThread.RunJobs();
+            Assert.Equal(double.PositiveInfinity, host.MaxHeight);
+            Assert.Equal(1, banner.Opacity);
             var dismiss = window.FindControl<Button>("dismissAnnouncement")!;
             Click(dismiss);
             Assert.Equal("next", main.CurrentAnnouncement?.Id);
             Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
             Click(dismiss);
             Assert.Null(main.CurrentAnnouncement);
+            Assert.Equal("next", window.DisplayedAnnouncement?.Id);
+            WaitForFrame(() => !host.IsVisible);
+            Assert.Null(window.DisplayedAnnouncement);
+            Assert.Equal(double.PositiveInfinity, host.MaxHeight);
+            Assert.Equal(1, banner.Opacity);
+            GuiViews.Motion.Register(() => false, () => false);
 
             IEnumerable<GuiViews.ResultNoticeCard> Notices(string text) =>
                 window.GetVisualDescendants().OfType<GuiViews.ResultNoticeCard>()
@@ -468,6 +508,8 @@ public sealed class AuditGuiUxTests
             Click(failure.FindControl<Button>("retry")!);
             Assert.Empty(Notices(Texts.FailedToGetAnnouncements));
             Assert.Equal("old", main.CurrentAnnouncement?.Id);
+            Assert.True(host.IsVisible);
+            Assert.Equal(double.PositiveInfinity, host.MaxHeight);
             Assert.Equal(5, requests);
             Assert.Empty(handler.Responses);
             Assert.False(main.IsCheckingAnnouncements);
@@ -534,7 +576,7 @@ public sealed class AuditGuiUxTests
         SetupGui();
         using var temp = new TempDirectory();
         var update = new AppUpdateCheckResult(AppUpdateCheckStatus.UpdateAvailable, "v0.8.7", new(0, 8, 7),
-            ReleaseBody: "## 中文\n修复内容\n## English\nFixes", PackageDownloadUrl: "https://github.com/package.zip");
+            ReleaseBody: "## 本版亮点\n- **修复内容** `正文`\n## Highlights\n- **Fixes** `Body`", PackageDownloadUrl: "https://github.com/package.zip");
         var calls = new List<bool>();
         int leaveRequests = 0;
         var pending = new TaskCompletionSource<AppSelfUpdatePrepareResult>();
@@ -570,6 +612,9 @@ public sealed class AuditGuiUxTests
                     ShowHidden(view);
                     var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(b => b.Text).ToArray();
                     Assert.Contains($"{(Gui::FireAxe.AppGlobal.CurrentAppVersion)} → v0.8.7", texts);
+                    Assert.True(Assert.Single(model.ReleaseNoteEntries).IsBullet);
+                    Assert.Contains(culture == "en" ? "Body" : "正文", texts);
+                    Assert.DoesNotContain(texts, text => text?.Contains("**") == true || text?.Contains('`') == true);
                     Assert.Contains(culture == "en" ? "Fixes" : "修复内容", texts);
                     Assert.False(string.IsNullOrWhiteSpace(model.Error));
                     Assert.Contains(model.Error, texts);
@@ -709,6 +754,43 @@ public sealed class AuditGuiUxTests
             Assert.Equal(kind == "Warning" ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite,
                 AutomationProperties.GetLiveSetting(card));
         }
+    }
+
+    private static void CheckVersionAndAbout(Window host)
+    {
+        var about = new GuiViews.AboutWindow();
+        try
+        {
+            ShowHidden(about);
+            var repo = about.FindControl<HyperlinkButton>("repoHyperlink")!;
+            Assert.Equal("HadwinOFE/Fireaxe-Next", repo.Content);
+            Assert.Equal(new Uri(Gui::FireAxe.AppGlobal.GithubRepoLink), repo.NavigateUri);
+            Assert.Equal(Gui::FireAxe.AppGlobal.GithubRepoLink, ToolTip.GetTip(repo));
+            Assert.Equal(Gui::FireAxe.AppGlobal.UpstreamGithubRepoLink,
+                ToolTip.GetTip(about.FindControl<HyperlinkButton>("upstreamRepoHyperlink")!));
+        }
+        finally { about.Close(); }
+
+        var method = typeof(GuiViews.CommonMessageBoxes).GetMethod("ConfirmOpenHigherVersionDirectory",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var result = (Task<bool>)method.Invoke(null, [host, @"D:\mods", new Version(0, 8, 6, 0), new Version(0, 8, 5, 0)])!;
+        var dialog = Assert.Single(host.OwnedWindows);
+        try
+        {
+            dialog.Opacity = 0;
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            var values = dialog.GetVisualDescendants().OfType<SelectableTextBlock>().Select(b => b.Text).ToArray();
+            Assert.Contains(@"D:\mods", values);
+            Assert.Contains("v0.8.6", values);
+            Assert.Contains("v0.8.5", values);
+            var buttons = dialog.GetVisualDescendants().OfType<Button>().ToList();
+            Assert.Contains(buttons, b => b.IsDefault && b.Content as string == Texts.Cancel);
+            Assert.Contains(buttons, b => !b.IsDefault && b.Classes.Contains("Danger") && b.Content as string == Texts.ContinueAnyway);
+        }
+        finally { dialog.Close(); }
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(result.IsCompletedSuccessfully && !result.Result);
     }
 
     private static void CheckErrorDialog(Window host)

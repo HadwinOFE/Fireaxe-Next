@@ -42,7 +42,14 @@ public static class AppUpdateChannel
             or "release-assets.githubusercontent.com" or "raw.githubusercontent.com" or "gist.githubusercontent.com";
 
     public static bool IsAllowedAnnouncementLink(Uri uri)
-        => IsHttps(uri) && uri.Host is "github.com" or "gist.github.com";
+        => uri.IsAbsoluteUri && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            && uri.Port != 0 && uri.UserInfo.Length == 0
+            && !uri.AbsoluteUri.StartsWith("https://@", StringComparison.Ordinal)
+            && !uri.AbsoluteUri.StartsWith("http://@", StringComparison.Ordinal)
+            && uri.AbsoluteUri.Length <= 2048 && !uri.AbsoluteUri.Any(char.IsControl)
+            && !uri.OriginalString.Any(char.IsControl)
+            && ConnectionDiagnostics.IsPublicHost(uri)
+            && (uri.HostNameType != UriHostNameType.Dns || uri.IdnHost.TrimEnd('.').Contains('.'));
 
     internal static bool IsAllowedTarget(Uri uri, string? mirrorPrefix)
         => IsHttps(uri) && ConnectionDiagnostics.IsPublicHost(uri)

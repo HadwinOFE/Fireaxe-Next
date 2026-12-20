@@ -461,28 +461,29 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" x:Name="announcementBanner" Classes="Announcement"
-            Classes.warning="{Binding IsAnnouncementWarning}" v:Motion.FadeOnShow="True"
-            IsVisible="{Binding CurrentAnnouncement, Converter={x:Static ObjectConverters.IsNotNull}}"
-            BorderThickness="0,0,0,1" Padding="12,8">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-        <PathIcon Width="18" Height="18" VerticalAlignment="Center"/>
-        <ScrollViewer Grid.Column="1" MaxHeight="96" VerticalAlignment="Center">
-          <StackPanel Spacing="2">
-            <TextBlock Text="{Binding CurrentAnnouncement.Title}" TextWrapping="Wrap" FontWeight="SemiBold"
-                       Foreground="{DynamicResource color_text}"
-                       IsVisible="{Binding CurrentAnnouncement.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Text="{Binding CurrentAnnouncement.Body}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource color_text}"
-                       IsVisible="{Binding CurrentAnnouncement.Body, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          </StackPanel>
-        </ScrollViewer>
-        <Button Grid.Column="2" x:Name="announcementLink" Content="{Binding AnnouncementLinkText}"
-                Command="{Binding OpenAnnouncementLink}" VerticalAlignment="Center" MaxWidth="180"
-                IsVisible="{Binding CurrentAnnouncement.LinkUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        <Button Grid.Column="3" Classes="Ghost" x:Name="dismissAnnouncement" VerticalAlignment="Center"
-                Content="{x:Static r:Texts.DismissAnnouncement}" Command="{Binding DismissCurrentAnnouncement}"/>
-      </Grid>
+    <Border DockPanel.Dock="Top" x:Name="announcementHost" ClipToBounds="True" IsVisible="False">
+      <Border x:Name="announcementBanner" Classes="Announcement" BorderThickness="0,0,0,1" Padding="12,8">
+        <Border.RenderTransform><TranslateTransform Y="0"/></Border.RenderTransform>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+          <PathIcon Width="18" Height="18" VerticalAlignment="Center"/>
+          <ScrollViewer Grid.Column="1" MaxHeight="96" VerticalAlignment="Center">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Title}" TextWrapping="Wrap" FontWeight="SemiBold"
+                         Foreground="{DynamicResource color_text}"
+                         IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Text="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Body}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text}"
+                         IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.Body, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </ScrollViewer>
+          <Button Grid.Column="2" x:Name="announcementLink" Content="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkText, TargetNullValue={x:Static r:Texts.Details}}"
+                  ToolTip.Tip="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkUrl}"
+                  Command="{Binding OpenAnnouncementLink}" VerticalAlignment="Center" MaxWidth="180"
+                  IsVisible="{Binding $parent[v:MainWindow].DisplayedAnnouncement.LinkUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <Button Grid.Column="3" Classes="Ghost" x:Name="dismissAnnouncement" VerticalAlignment="Center"
+                  Content="{x:Static r:Texts.DismissAnnouncement}" Command="{Binding DismissCurrentAnnouncement}"/>
+        </Grid>
+      </Border>
     </Border>
 
     <!-- ============ Status bar ============ -->

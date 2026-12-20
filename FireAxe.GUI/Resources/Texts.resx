@@ -220,7 +220,22 @@
     <value>Are you sure you want to delete the selected tags completely?</value>
   </data>
   <data name="ConfirmOpenHigherVersionFileMessage" xml:space="preserve">
-    <value>Higher version of files are opening. This will cause file information loss. Are you sure you want to continue?</value>
+    <value>This mod directory was saved by a newer version of FireAxe Next.</value>
+  </data>
+  <data name="ConfirmOpenHigherVersionFileDetail" xml:space="preserve">
+    <value>Opening it with the current version may cause newer data or settings to be lost. Updating the app first is recommended.</value>
+  </data>
+  <data name="HigherVersionDirectoryLabel" xml:space="preserve">
+    <value>Directory</value>
+  </data>
+  <data name="HigherVersionFileVersionLabel" xml:space="preserve">
+    <value>Directory version</value>
+  </data>
+  <data name="HigherVersionCurrentVersionLabel" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="ContinueAnyway" xml:space="preserve">
+    <value>Continue anyway</value>
   </data>
   <data name="ConflictIgnoringFiles" xml:space="preserve">
     <value>Conflict Ignoring Files</value>

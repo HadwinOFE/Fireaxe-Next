@@ -220,7 +220,22 @@
     <value>你确定要彻底删除选中的标签吗？</value>
   </data>
   <data name="ConfirmOpenHigherVersionFileMessage" xml:space="preserve">
-    <value>正在打开高版本的文件。这将会导致文件信息丢失。你确定要继续吗？</value>
+    <value>此模组目录由更高版本的 FireAxe Next 保存。</value>
+  </data>
+  <data name="ConfirmOpenHigherVersionFileDetail" xml:space="preserve">
+    <value>使用当前版本继续打开可能导致新版本的数据或配置丢失，建议先更新软件后再打开。</value>
+  </data>
+  <data name="HigherVersionDirectoryLabel" xml:space="preserve">
+    <value>目录路径</value>
+  </data>
+  <data name="HigherVersionFileVersionLabel" xml:space="preserve">
+    <value>目录版本</value>
+  </data>
+  <data name="HigherVersionCurrentVersionLabel" xml:space="preserve">
+    <value>当前版本</value>
+  </data>
+  <data name="ContinueAnyway" xml:space="preserve">
+    <value>仍然继续</value>
   </data>
   <data name="ConflictIgnoringFiles" xml:space="preserve">
     <value>冲突忽略文件</value>

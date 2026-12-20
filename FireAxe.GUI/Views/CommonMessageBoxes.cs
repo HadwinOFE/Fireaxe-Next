@@ -190,6 +190,64 @@ public static class CommonMessageBoxes
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
+    internal static Task<bool> ConfirmOpenHigherVersionDirectory(Window ownerWindow, string directoryPath,
+        Version fileVersion, Version currentVersion)
+    {
+        static string Format(Version version) => "v" + (version.Revision <= 0 && version.Build >= 0
+            ? version.ToString(3) : version.ToString());
+
+        var icon = new PathIcon { Width = 14, Height = 14 };
+        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_warning");
+        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
+        var badge = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new(12), Child = icon,
+            Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
+        };
+        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_warning");
+        var detail = new TextBlock { Text = Texts.ConfirmOpenHigherVersionFileDetail, TextWrapping = TextWrapping.Wrap };
+        detail[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_text_secondary");
+        var header = new StackPanel { Spacing = 4 };
+        header.Children.Add(new TextBlock
+        {
+            Text = Texts.ConfirmOpenHigherVersionFileMessage, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap
+        });
+        header.Children.Add(detail);
+        var grid = new Grid
+        {
+            ColumnDefinitions = new("Auto,*"), RowDefinitions = new("Auto,Auto,Auto"), ColumnSpacing = 12, RowSpacing = 6
+        };
+        void AddRow(int row, string label, string value, bool warn = false)
+        {
+            var caption = new TextBlock { Text = label };
+            caption[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_text_secondary");
+            var text = new SelectableTextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+            if (warn)
+            {
+                text.FontWeight = FontWeight.SemiBold;
+                text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_warning");
+            }
+            Grid.SetRow(caption, row);
+            Grid.SetRow(text, row);
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(caption);
+            grid.Children.Add(text);
+        }
+        AddRow(0, Texts.HigherVersionDirectoryLabel, directoryPath);
+        AddRow(1, Texts.HigherVersionFileVersionLabel, Format(fileVersion), true);
+        AddRow(2, Texts.HigherVersionCurrentVersionLabel, Format(currentVersion));
+        var card = new Border { Child = grid, BorderThickness = new(1), CornerRadius = new(8), Padding = new(12, 10) };
+        card[!Border.BackgroundProperty] = new DynamicResourceExtension("color_surface_2");
+        card[!Border.BorderBrushProperty] = new DynamicResourceExtension("color_border");
+        var body = new StackPanel { Spacing = 12, Children = { new DockPanel { Children = { badge, header } }, card } };
+        var context = new CustomDialogContext<bool>();
+        var proceed = CreateDialogButton(Texts.ContinueAnyway, context, true, isDefault: false);
+        proceed.Classes.Add("Danger");
+        var cancel = CreateDialogButton(Texts.Cancel, context, false, isDefault: true);
+        return ShowCustomDialogAsync(ownerWindow, Texts.Warning,
+            CreateDialogContent(body, null, [proceed, cancel], context, false), context);
+    }
+
     internal static Task<bool> ConfirmRedownload(Window owner)
     {
         var context = new CustomDialogContext<bool>();

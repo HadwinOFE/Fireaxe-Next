@@ -68,10 +68,125 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         pushTextOnly.IsVisible = pushing && !Motion.IsEnabled;
     }
 
+    public static readonly StyledProperty<AppAnnouncement?> DisplayedAnnouncementProperty =
+        AvaloniaProperty.Register<MainWindow, AppAnnouncement?>(nameof(DisplayedAnnouncement));
+
+    public AppAnnouncement? DisplayedAnnouncement
+    {
+        get => GetValue(DisplayedAnnouncementProperty);
+        private set => SetValue(DisplayedAnnouncementProperty, value);
+    }
+
+    private sealed class AnnouncementBannerAnimator(MainWindow window) : Motion.IMotionAware
+    {
+        private readonly Border host = window.announcementHost;
+        private readonly Border banner = window.announcementBanner;
+        private readonly TranslateTransform transform = (TranslateTransform)window.announcementBanner.RenderTransform!;
+        private readonly Avalonia.Animation.Easings.SplineEasing easing = new(0.16, 1, 0.3, 1);
+        private System.Threading.CancellationTokenSource? animation;
+        private AppAnnouncement? current;
+
+        public void OnMotionSettingChanged(bool enabled)
+        {
+            if (!enabled) Settle();
+        }
+
+        private void Cancel()
+        {
+            animation?.Cancel();
+            animation?.Dispose();
+            animation = null;
+        }
+
+        private void Settle()
+        {
+            Cancel();
+            host.IsVisible = current != null;
+            window.DisplayedAnnouncement = current;
+            host.MaxHeight = double.PositiveInfinity;
+            banner.Opacity = 1;
+            transform.Y = 0;
+        }
+
+        public void Reset()
+        {
+            current = null;
+            Settle();
+        }
+
+        public void Update(AppAnnouncement? next)
+        {
+            bool wasOpen = current != null;
+            current = next;
+            bool opening = next != null;
+            if (opening)
+            {
+                window.DisplayedAnnouncement = next;
+                banner.Classes.Set("warning", next!.Severity == "warning");
+                if (wasOpen) return;
+            }
+            if (!Motion.IsEnabled || window.Bounds.Width <= 0 ||
+                !opening && (!host.IsVisible || host.Bounds.Height <= 0))
+            {
+                Settle();
+                return;
+            }
+
+            Cancel();
+            animation = new();
+            var token = animation.Token;
+            if (!host.IsVisible)
+            {
+                host.MaxHeight = 0;
+                banner.Opacity = 0;
+                transform.Y = -8;
+                host.IsVisible = true;
+            }
+            double start = host.Bounds.Height;
+            if (opening && banner.Opacity == 0) start = 0;
+            host.MaxHeight = start;
+            double opacity = banner.Opacity, offset = transform.Y;
+            banner.Measure(new Size(window.Bounds.Width, double.PositiveInfinity));
+            double target = opening ? banner.DesiredSize.Height : 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            void Frame(TimeSpan time)
+            {
+                if (token.IsCancellationRequested) return;
+                double progress = clock.Elapsed.TotalMilliseconds / (opening ? 220 : 180);
+                if (progress >= 1)
+                {
+                    Settle();
+                    return;
+                }
+                double t = easing.Ease(progress);
+                host.MaxHeight = start + (target - start) * t;
+                banner.Opacity = opacity + ((opening ? 1 : 0) - opacity) * t;
+                transform.Y = offset + ((opening ? 0 : -6) - offset) * t;
+                window.RequestAnimationFrame(Frame);
+            }
+            window.RequestAnimationFrame(Frame);
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         Motion.TrackMotionAware(this);
+        var announcements = new AnnouncementBannerAnimator(this);
+        Motion.TrackMotionAware(announcements);
+        var feed = new SerialDisposable();
+        var subscription = this.WhenAnyValue(x => x.ViewModel).Subscribe(vm =>
+        {
+            feed.Disposable = null;
+            announcements.Reset();
+            if (vm != null) feed.Disposable = vm.WhenAnyValue(x => x.CurrentAnnouncement).Subscribe(announcements.Update);
+        });
+        Closed += (_, _) =>
+        {
+            subscription.Dispose();
+            feed.Dispose();
+            announcements.Reset();
+        };
         PropertyChanged += (_, e) =>
         {
             if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
@@ -394,9 +509,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ConfirmOpenHigherVersionFileInteraction.RegisterHandler(async (context) =>
         {
-            var path = context.Input;
-            bool confirm = await CommonMessageBoxes.ConfirmDanger(this, $"{Texts.ConfirmOpenHigherVersionFileMessage}\n({path})", Texts.Warning);
-            context.SetOutput(confirm);
+            context.SetOutput(await CommonMessageBoxes.ConfirmOpenHigherVersionDirectory(this,
+                context.Input.DirectoryPath, context.Input.FileVersion, AppGlobal.Version));
         })
         .DisposeWith(disposables);
 

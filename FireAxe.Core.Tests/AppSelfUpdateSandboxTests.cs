@@ -341,16 +341,18 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
     {
         var (target, ready) = CreateInstall();
         using var parent = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory,
-            @"WindowsPowerShell\v1.0\powershell.exe"))
+            "ping.exe"))
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = _root,
-            ArgumentList = { "-NoProfile", "-WindowStyle", "Hidden", "-Command", "Start-Sleep -Milliseconds 1800" }
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            ArgumentList = { "-n", "3", "127.0.0.1" }
         })!;
         var start = AppSelfUpdater.CreateApplyStartInfo(parent.Id, target, ready, skipLaunch: true);
         byte[] script = await File.ReadAllBytesAsync(Path.Join(ready.StagingDirectory!, "apply-update.ps1"));
         Assert.False(script.AsSpan().StartsWith(Encoding.UTF8.Preamble));
         Assert.Contains("-SkipLaunch", start.ArgumentList);
         Assert.DoesNotContain("-Command", start.ArgumentList);
+        Assert.DoesNotContain("-WindowStyle", start.ArgumentList);
         using var child = Process.Start(start)!;
         await Task.Delay(600);
         Assert.False(parent.HasExited);
@@ -378,6 +380,21 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
         Assert.True(File.Exists(ready.StagedExecutablePath));
     }
 
+    [Theory]
+    [InlineData("https://example.com/guide", true)]
+    [InlineData("http://example.com/guide", true)]
+    [InlineData("https://www.bilibili.com/video/BV1xx", true)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///C:/test", false)]
+    [InlineData("https://user:pass@example.com", false)]
+    [InlineData("https://@example.com", false)]
+    [InlineData("http://127.0.0.1/", false)]
+    [InlineData("https://localhost/", false)]
+    [InlineData("http://192.168.1.1/", false)]
+    [InlineData("http://intranet/", false)]
+    public void AnnouncementLinksRequirePublicHttp(string url, bool allowed)
+        => Assert.Equal(allowed, AppUpdateChannel.IsAllowedAnnouncementLink(new Uri(url)));
+
     private const string Announcements = """
         {"schemaVersion":1,"announcements":[
           {"id":"off","enabled":false,"titleZh":"disabled"},
@@ -389,7 +406,7 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
           {"id":" active ","enabled":true,"minVersion":"0.8.7","maxVersion":"0.8.7","severity":"WARNING",
            "linkUrl":"https://gist.github.com/x/y","titleEn":"Title","titleZh":"标题","bodyZh":"正文","linkTextEn":"View"},
           {"id":"active","enabled":true,"titleEn":"duplicate"},
-          {"id":"second","enabled":true,"severity":"critical","bodyEn":"body","linkUrl":"https://evil.example","linkTextZh":"更多"}
+          {"id":"second","enabled":true,"severity":"critical","bodyEn":"body","linkUrl":"http://intranet/","linkTextZh":"更多"}
         ]}
         """;
 

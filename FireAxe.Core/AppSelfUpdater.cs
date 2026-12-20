@@ -341,7 +341,7 @@ public static class AppSelfUpdater
             CreateNoWindow = true,
             ArgumentList =
             {
-                "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                "-NoProfile", "-ExecutionPolicy", "Bypass",
                 "-File", WriteApplyScript(prepared.StagingDirectory),
                 "-ParentPid", parentPid.ToString(CultureInfo.InvariantCulture),
                 "-TargetExe", targetExePath, "-NewExe", prepared.StagedExecutablePath

@@ -712,7 +712,7 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Higher version of files are opening. This will cause file information loss. Are you sure you want to continue?.
+        ///   Looks up a localized string similar to This mod directory was saved by a newer version of FireAxe Next.
         /// </summary>
         public static string ConfirmOpenHigherVersionFileMessage {
             get {
@@ -4807,6 +4807,11 @@ namespace FireAxe.Resources {
         public static string Close => ResourceManager.GetString("Close", resourceCulture);
         public static string DismissAnnouncement => ResourceManager.GetString("DismissAnnouncement", resourceCulture);
         public static string AppUpdateAvailable => ResourceManager.GetString("AppUpdateAvailable", resourceCulture);
+        public static string ConfirmOpenHigherVersionFileDetail => ResourceManager.GetString("ConfirmOpenHigherVersionFileDetail", resourceCulture);
+        public static string HigherVersionDirectoryLabel => ResourceManager.GetString("HigherVersionDirectoryLabel", resourceCulture);
+        public static string HigherVersionFileVersionLabel => ResourceManager.GetString("HigherVersionFileVersionLabel", resourceCulture);
+        public static string HigherVersionCurrentVersionLabel => ResourceManager.GetString("HigherVersionCurrentVersionLabel", resourceCulture);
+        public static string ContinueAnyway => ResourceManager.GetString("ContinueAnyway", resourceCulture);
         public static string ReleaseNotes => ResourceManager.GetString("ReleaseNotes", resourceCulture);
         public static string UpdateNotesEmpty => ResourceManager.GetString("UpdateNotesEmpty", resourceCulture);
         public static string UpdatePackageMissing => ResourceManager.GetString("UpdatePackageMissing", resourceCulture);

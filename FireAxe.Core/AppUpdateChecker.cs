@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 
 namespace FireAxe;
 
+public sealed record ReleaseNoteEntry(string? Title, string Body, bool IsBullet);
+
 public readonly record struct AppVersion(int Major, int Minor, int Patch, string? Prerelease = null) : IComparable<AppVersion>
 {
     public bool IsPrerelease => !string.IsNullOrEmpty(Prerelease);
@@ -339,26 +341,116 @@ public static class AppUpdateChecker
         return text[..charsUsed];
     }
 
-    private static readonly Regex LanguageHeading = new(
-        @"^##[ \t]+(?:(?<zh>中文|简体中文|更新亮点|更新内容|变更)|English|Highlights|What's Changed|Changelog)[ \t]*\r?$",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    private static readonly Regex Heading = new(@"^(#{1,3})[ \t]+(.+?)[ \t]*#*[ \t]*$", RegexOptions.NonBacktracking);
+    private static readonly Regex Separator = new(@"^(?:\*\*(?:English\b|中文\b|Full Changelog\*\*)|-{3,}$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Links = new(@"\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)", RegexOptions.NonBacktracking);
+    private static readonly Regex BoldTitle = new(@"^(?:\*\*(.+?)\*\*|__(.+?)__)(.*)$", RegexOptions.NonBacktracking);
     private static readonly Regex Images = new(@"!\[[^\]\r\n]*\]\((?:[^()\r\n]|\([^()\r\n]*\))*\)|<img\b[^>]*>",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
+    private static IEnumerable<string> SelectNotes(string[] lines, bool chinese)
+    {
+        int best = 4, start = 0, level = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var heading = Heading.Match(lines[i].Trim());
+            if (!heading.Success) continue;
+            int rank = heading.Groups[2].Value.ToLowerInvariant() switch
+            {
+                "本版亮点" or "更新亮点" or "主要更新" or "更新内容" or "本版更新" or "版本亮点" => chinese ? 0 : 2,
+                "highlights" or "what's changed" or "what's new" or "key changes" => chinese ? 2 : 0,
+                "中文" or "简体中文" or "变更" => chinese ? 1 : 3,
+                "english" or "changelog" => chinese ? 3 : 1,
+                _ => 4
+            };
+            if (rank >= best) continue;
+            best = rank;
+            start = i + 1;
+            level = heading.Groups[1].Length;
+            if (best == 0) break;
+        }
+
+        foreach (string line in lines.Skip(start))
+        {
+            string trimmed = line.Trim();
+            var next = Heading.Match(trimmed);
+            if (level > 0 && (Separator.IsMatch(trimmed) || next.Success && next.Groups[1].Length <= level)) yield break;
+            if (level == 0 && Separator.IsMatch(trimmed)) continue;
+            yield return line;
+        }
+    }
+
+    private static string PlainText(string text)
+    {
+        text = Links.Replace(text, "$1").Replace("`", "").Replace("**", "").Replace("~~", "");
+        text = Regex.Replace(text, @"(?<!\w)__(.+?)__(?!\w)", "$1");
+        return Regex.Replace(text, @"\*([^*]+)\*", "$1").Trim();
+    }
+
+    public static IReadOnlyList<ReleaseNoteEntry> ExtractLocalizedReleaseNoteEntries(string? rawBody, bool preferChinese)
+    {
+        if (string.IsNullOrEmpty(rawBody)) return [];
+        var lines = LimitUtf8(rawBody, 64 * 1024)!.ReplaceLineEndings("\n").Split('\n');
+        var entries = new List<ReleaseNoteEntry>();
+        var body = new StringBuilder();
+        string? title = null;
+        bool bullet = false, blank = false;
+
+        void Flush()
+        {
+            if (body.Length > 0 || title != null) entries.Add(new(title, body.ToString(), bullet));
+            body.Clear();
+            title = null;
+            bullet = false;
+        }
+
+        foreach (string line in SelectNotes(lines, preferChinese))
+        {
+            string text = Regex.Replace(Images.Replace(line, "").Trim(), @"^(?:>\s*|#{1,6}\s+)+", "", RegexOptions.NonBacktracking);
+            if (text.StartsWith("```", StringComparison.Ordinal)) continue;
+            if (text.Length == 0)
+            {
+                blank = true;
+                continue;
+            }
+
+            if (text is ['-' or '*' or '+', ' ' or '\t', ..])
+            {
+                Flush();
+                bullet = true;
+                text = text[2..].TrimStart();
+                var match = BoldTitle.Match(text);
+                if (match.Success)
+                {
+                    title = PlainText(match.Groups[1].Value + match.Groups[2].Value);
+                    text = match.Groups[3].Value;
+                }
+            }
+            else if (bullet ? !char.IsWhiteSpace(line[0]) : blank) Flush();
+
+            text = PlainText(text);
+            if (text.Length > 0)
+            {
+                if (body.Length > 0) body.Append(blank ? "\n\n" : " ");
+                body.Append(text);
+            }
+            blank = false;
+        }
+        Flush();
+        return entries;
+    }
+
     public static string? ExtractLocalizedReleaseNotes(string? rawBody, bool preferChinese)
     {
-        if (string.IsNullOrWhiteSpace(rawBody)) return null;
-        string text = LimitUtf8(rawBody, 64 * 1024)!;
-        var headings = LanguageHeading.Matches(text);
-        var preferred = headings.FirstOrDefault(m => m.Groups["zh"].Success == preferChinese);
-        if (preferred != null && headings.Any(m => m.Groups["zh"].Success != preferChinese))
-        {
-            int start = preferred.Index + preferred.Length;
-            var next = headings.FirstOrDefault(m => m.Index >= start && m.Groups["zh"].Success != preferChinese);
-            text = text[start..(next?.Index ?? text.Length)];
-        }
-        text = Images.Replace(text, "").Trim();
-        return text.Length == 0 ? null : LimitUtf8(text, 16 * 1024);
+        return FormatReleaseNotes(ExtractLocalizedReleaseNoteEntries(rawBody, preferChinese));
+    }
+
+    public static string? FormatReleaseNotes(IReadOnlyList<ReleaseNoteEntry> entries)
+    {
+        string notes = string.Join("\n\n", entries.Select(entry =>
+            (entry.IsBullet ? "• " : "") + $"{entry.Title} {entry.Body}".Trim()));
+        return entries.Count == 0 ? null : LimitUtf8(notes, 16 * 1024);
     }
 
     internal static bool IsSha256(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);

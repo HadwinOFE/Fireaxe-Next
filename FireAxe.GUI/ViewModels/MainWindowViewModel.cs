@@ -592,8 +592,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsGamePathBannerVisible => _addonRoot is not null && !_isGamePathBannerDismissed && !IsGamePathValid;
 
     public AppAnnouncement? CurrentAnnouncement => _announcements.TryPeek(out var current) ? current : null;
-    public bool IsAnnouncementWarning => CurrentAnnouncement?.Severity == "warning";
-    public string AnnouncementLinkText => CurrentAnnouncement?.LinkText ?? Texts.Details;
 
     public void CheckAnnouncements()
     {
@@ -660,8 +658,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private void NotifyAnnouncementChanged()
     {
         this.RaisePropertyChanged(nameof(CurrentAnnouncement));
-        this.RaisePropertyChanged(nameof(IsAnnouncementWarning));
-        this.RaisePropertyChanged(nameof(AnnouncementLinkText));
     }
 
     public void DismissCurrentAnnouncement()
@@ -798,7 +794,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<WorkshopReview, WorkshopChoice> ReviewDependenciesInteraction { get; } = new();
 
-    public Interaction<string, bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
+    public Interaction<(string DirectoryPath, Version FileVersion), bool> ConfirmOpenHigherVersionFileInteraction { get; } = new();
 
     public Interaction<(WorkshopVpkAddon.DeleteRedundantVpkFilesReport Report, bool Selected), bool> ConfirmDeleteRedundantVpkFilesInteraction { get; } = new();
 
@@ -886,7 +882,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
                 bool openedHigherVersion = Version.TryParse(versionText, out var version) && version > AppGlobal.Version;
                 if (openedHigherVersion &&
-                    !await ConfirmOpenHigherVersionFileInteraction.Handle($"{dirPath} v{version}"))
+                    !await ConfirmOpenHigherVersionFileInteraction.Handle((dirPath, version!)))
                 {
                     return;
                 }

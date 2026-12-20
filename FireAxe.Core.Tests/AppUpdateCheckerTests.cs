@@ -332,8 +332,50 @@ public class AppUpdateCheckerTests
         string raw = $"intro\n## {english}\nEN\n\n## {chinese}\nZH\n";
         Assert.Equal("EN", AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, false));
         Assert.Equal("ZH", AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, true));
-        Assert.Equal("## 中文\n正文", AppUpdateChecker.ExtractLocalizedReleaseNotes(" ## 中文\n正文 ![img](x(y).png) <IMG />", false));
+        Assert.Equal("正文", AppUpdateChecker.ExtractLocalizedReleaseNotes(" ## 中文\n正文 ![img](x(y).png) <IMG />", false));
     }
+
+    [Fact]
+    public void OnlyLocalizedHighlightsBecomePlainEntries()
+    {
+        const string raw = """
+            # 中文
+            ## 本版亮点
+            - **切换代理无需重启。** 支持 `time_updated` 和 [指南](https://example.com)
+              续行
+            + *新功能* ![截图](x.png) <img src="test"/>
+            ## 下载与校验
+            ```powershell
+            Get-FileHash foo
+            ```
+            ## 系统要求
+            Windows
+            ---
+            # English
+            ### Highlights
+            * **Title:** Read [docs](url) and ~~old~~ __new__ `code`
+            ### Download & Verify
+            hash
+            ## Feedback & Security
+            **Full Changelog**
+            """;
+        Assert.Equal("• 切换代理无需重启。 支持 time_updated 和 指南 续行\n\n• 新功能",
+            AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, true));
+        Assert.Equal("• Title: Read docs and old new code", AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, false));
+        Assert.Equal(new ReleaseNoteEntry("Title:", "Read docs and old new code", true),
+            Assert.Single(AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(raw, false)));
+        Assert.Equal(new ReleaseNoteEntry("切换代理无需重启。", "支持 time_updated 和 指南 续行", true),
+            AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(raw, true)[0]);
+    }
+
+    [Theory]
+    [InlineData("## 中文\n简介\n### 本版亮点 ###\n- 新功能\n### 下载", "• 新功能")]
+    [InlineData("# 中文\n正文\n**English**\nother", "正文")]
+    [InlineData("## Highlights\n- Fallback\n---\nother", "• Fallback")]
+    [InlineData("## English\n> Paragraph\n**Full Changelog** link", "Paragraph")]
+    [InlineData("Intro\ntext\n\n- first\n  continued\n\n  second", "Intro text\n\n• first continued\n\nsecond")]
+    public void NotesRespectFallbackAndBoundaries(string raw, string expected)
+        => Assert.Equal(expected, AppUpdateChecker.ExtractLocalizedReleaseNotes(raw, true));
 
     [Fact]
     public void NotesAreBoundedWithoutSplittingUtf8Characters()

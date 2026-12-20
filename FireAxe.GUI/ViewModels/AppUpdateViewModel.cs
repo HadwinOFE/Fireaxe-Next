@@ -2,6 +2,7 @@ using FireAxe.Resources;
 using ReactiveUI;
 using Serilog;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,8 +47,9 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
         _packageSize = update.PackageSizeBytes is > 0 and <= int.MaxValue ? update.PackageSizeBytes : null;
         _needsMetadataConfirmation = !update.IsMetadataFromOfficialSource;
         VersionChange = $"{AppGlobal.CurrentAppVersion} → {update.LatestTagName}";
-        ReleaseNotes = AppUpdateChecker.ExtractLocalizedReleaseNotes(update.ReleaseBody, AppGlobal.PreferChinese)
-            ?? Texts.UpdateNotesEmpty;
+        ReleaseNoteEntries = AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(update.ReleaseBody, AppGlobal.PreferChinese);
+        if (ReleaseNoteEntries.Count == 0) ReleaseNoteEntries = [new(null, Texts.UpdateNotesEmpty, false)];
+        ReleaseNotes = AppUpdateChecker.FormatReleaseNotes(ReleaseNoteEntries) ?? Texts.UpdateNotesEmpty;
         Error = string.IsNullOrWhiteSpace(update.PackageDownloadUrl) ? Texts.UpdatePackageMissing : blockReason switch
         {
             AppSelfUpdateBlockReason.UnsupportedHostProcess => Texts.UpdateHostUnsupported,
@@ -63,6 +65,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
     }
 
     public string VersionChange { get; }
+    public IReadOnlyList<ReleaseNoteEntry> ReleaseNoteEntries { get; }
     public string ReleaseNotes { get; }
     public string MirrorWarning { get; }
     public bool HasMirror { get; }
