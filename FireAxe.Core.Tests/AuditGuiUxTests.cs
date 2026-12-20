@@ -48,6 +48,13 @@ public sealed class AuditGuiUxTests
     }
 
     [Fact]
+    public void GuiRuntimeConfigConservesMemory()
+    {
+        using var config = System.Text.Json.JsonDocument.Parse(File.ReadAllText(GuiFile("", "runtimeconfig.template.json")));
+        Assert.Equal(5, config.RootElement.GetProperty("configProperties").GetProperty("System.GC.ConserveMemory").GetInt32());
+    }
+
+    [Fact]
     public void ResourceNamesAndDesignerLookupsAreUniqueAndInSync()
     {
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
