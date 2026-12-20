@@ -80,20 +80,37 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
         get;
         private set => this.RaiseAndSetIfChanged(ref field, value);
     }
+    public bool CanIgnore => !IsDownloading && !IsReady && !IsInstalling;
+
     public bool IsDownloading
     {
         get;
-        private set => this.RaiseAndSetIfChanged(ref field, value);
+        private set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(CanIgnore));
+        }
     }
     public bool IsReady
     {
         get;
-        private set => this.RaiseAndSetIfChanged(ref field, value);
+        private set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(CanIgnore));
+        }
     }
     public bool IsInstalling
     {
         get;
-        private set => this.RaiseAndSetIfChanged(ref field, value);
+        private set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(CanIgnore));
+        }
     }
     public double ProgressPercent
     {

@@ -620,6 +620,18 @@ public sealed class AuditGuiUxTests
             }
         }
         using var untrusted = Create(update with { IsMetadataFromOfficialSource = false });
+        Assert.True(untrusted.CanIgnore);
+        int notifications = 0;
+        untrusted.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(untrusted.CanIgnore)) notifications++; };
+        foreach (string property in new[] { "IsDownloading", "IsReady", "IsInstalling" })
+        {
+            var state = untrusted.GetType().GetProperty(property)!;
+            state.SetValue(untrusted, true);
+            Assert.False(untrusted.CanIgnore);
+            state.SetValue(untrusted, false);
+            Assert.True(untrusted.CanIgnore);
+        }
+        Assert.Equal(6, notifications);
         Assert.True(untrusted.RequiresConfirmation);
         Assert.True(untrusted.DownloadAsync().IsCompletedSuccessfully);
         Assert.Empty(calls);

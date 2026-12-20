@@ -87,7 +87,7 @@
     <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="6"
                IsEnabled="{Binding !IsInstalling}">
       <Button Classes.Primary="{Binding !CanDownload}" Content="{x:Static r:Texts.GoToReleasePage}" Click="OpenRelease"/>
-      <Button Classes="Ghost" Content="{x:Static r:Texts.IgnoreThisVersion}" Click="Ignore"/>
+      <Button Classes="Ghost" Content="{x:Static r:Texts.IgnoreThisVersion}" IsEnabled="{Binding CanIgnore}" Click="Ignore"/>
       <Button x:Name="later" Content="{x:Static r:Texts.Later}" IsDefault="True" IsCancel="True" Click="Later"/>
     </WrapPanel>
   </Grid>

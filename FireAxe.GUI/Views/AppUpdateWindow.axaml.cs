@@ -20,6 +20,10 @@ public partial class AppUpdateWindow : Window
     private void CancelDownload(object? sender, RoutedEventArgs e) => Model.CancelDownload();
     private async void Install(object? sender, RoutedEventArgs e) => await Model.InstallAsync();
     private void OpenRelease(object? sender, RoutedEventArgs e) => Close(UpdateRequestReply.GoToDownload);
-    private void Ignore(object? sender, RoutedEventArgs e) => Close(UpdateRequestReply.Ignore);
+    private void Ignore(object? sender, RoutedEventArgs e)
+    {
+        if (!Model.CanIgnore) return;
+        Close(UpdateRequestReply.Ignore);
+    }
     private void Later(object? sender, RoutedEventArgs e) => Close(UpdateRequestReply.None);
 }
