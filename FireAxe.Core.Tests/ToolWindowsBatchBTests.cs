@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Reactive.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.Loader;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -27,16 +26,6 @@ namespace FireAxe.Core.Tests;
 [Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class ToolWindowsBatchBTests
 {
-    // Avalonia allows only one AppBuilder per load context. Keep this STA independent
-    // of the explorer and dependency-tree tests, including compiled XAML resources.
-    private sealed class ViewContext(string path) : AssemblyLoadContext("ToolWindowsB", isCollectible: true)
-    {
-        private readonly AssemblyDependencyResolver _resolver = new(path);
-
-        protected override Assembly? Load(AssemblyName name) =>
-            _resolver.ResolveAssemblyToPath(name) is { } file ? LoadFromAssemblyPath(file) : null;
-    }
-
     [Fact]
     public async Task FileCleanerSortsCachedMetadataAndKeepsScansAndRetentionInSync()
     {
@@ -105,7 +94,9 @@ public sealed class ToolWindowsBatchBTests
     private static void RunOnSta(string method)
     {
         var type = typeof(ToolWindowsBatchBTests);
-        var context = new ViewContext(type.Assembly.Location);
+        // Avalonia allows only one AppBuilder per load context. Keep this STA independent
+        // of the explorer and dependency-tree tests, including compiled XAML resources.
+        var context = new IsolatedAvaloniaLoadContext("ToolWindowsB", type.Assembly.Location);
         ExceptionDispatchInfo? failure = null;
         var thread = new Thread(() =>
         {

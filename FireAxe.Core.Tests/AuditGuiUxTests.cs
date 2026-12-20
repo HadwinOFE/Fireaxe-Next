@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
@@ -26,7 +25,7 @@ using PrepareStatus = FireAxe.AppSelfUpdatePrepareStatus;
 
 namespace FireAxe.Core.Tests;
 
-[Collection("AvaloniaGuiSta")]
+[Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class AuditGuiUxTests
 {
     private static string GuiFile(string directory, string name)
@@ -79,15 +78,6 @@ public sealed class AuditGuiUxTests
         }
     }
 
-    // Avalonia allows one AppBuilder per load context. Keep the compiled resources,
-    // dispatcher, culture and default explanation registry local to this STA.
-    private sealed class ViewContext(string location) : AssemblyLoadContext("AuditGuiUx", isCollectible: true)
-    {
-        private readonly AssemblyDependencyResolver _resolver = new(location);
-        protected override Assembly? Load(AssemblyName name) =>
-            _resolver.ResolveAssemblyToPath(name) is { } path ? LoadFromAssemblyPath(path) : null;
-    }
-
     [Fact]
     public void LocalizedNoticesEnableStatesAndSearchRecoveryOnSta() => RunOnSta(nameof(ExerciseGui));
 
@@ -101,7 +91,9 @@ public sealed class AuditGuiUxTests
         ExceptionDispatchInfo? failure = null;
         var thread = new Thread(() =>
         {
-            var context = new ViewContext(type.Assembly.Location);
+            // Avalonia allows one AppBuilder per load context. Keep the compiled resources,
+            // dispatcher, culture and default explanation registry local to this STA.
+            var context = new IsolatedAvaloniaLoadContext("AuditGuiUx", type.Assembly.Location);
             try
             {
                 context.LoadFromAssemblyPath(type.Assembly.Location).GetType(type.FullName!)!

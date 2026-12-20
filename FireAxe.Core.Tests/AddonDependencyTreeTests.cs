@@ -4,7 +4,6 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.Loader;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -286,19 +285,12 @@ public sealed class AddonDependencyTreeTests(ITestOutputHelper output)
         Assert.Empty(tree.VisibleRows);
     }
 
-    private sealed class ViewContext(string location) : AssemblyLoadContext("DependencyViews", isCollectible: true)
-    {
-        private readonly AssemblyDependencyResolver _resolver = new(location);
-        protected override Assembly? Load(AssemblyName name) =>
-            _resolver.ResolveAssemblyToPath(name) is { } path ? LoadFromAssemblyPath(path) : null;
-    }
-
     [Fact]
     public void DependencyViewsOnSta()
     {
         // AppBuilder can start only once. Isolate Avalonia from the explorer STA fixture.
         var assembly = typeof(AddonDependencyTreeTests).Assembly;
-        var context = new ViewContext(assembly.Location);
+        var context = new IsolatedAvaloniaLoadContext("DependencyViews", assembly.Location);
         ExceptionDispatchInfo? failure = null;
         int realized = 0;
         var thread = new Thread(() =>

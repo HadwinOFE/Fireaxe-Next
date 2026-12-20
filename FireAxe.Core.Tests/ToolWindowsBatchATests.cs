@@ -3,7 +3,6 @@ extern alias Gui;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.Loader;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -28,21 +27,13 @@ namespace FireAxe.Core.Tests;
 [Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class ToolWindowsBatchATests
 {
-    // Avalonia's AppBuilder can only start once per load context. Keep this STA
-    // independent of the explorer and dependency tree fixtures.
-    private sealed class ViewContext(string location) : AssemblyLoadContext("ToolWindowsA", isCollectible: true)
-    {
-        private readonly AssemblyDependencyResolver _resolver = new(location);
-
-        protected override Assembly? Load(AssemblyName name) =>
-            _resolver.ResolveAssemblyToPath(name) is { } path ? LoadFromAssemblyPath(path) : null;
-    }
-
     [Fact]
     public void ToolWindowsRenderAndRespondInBothLanguagesOnSta()
     {
         var type = typeof(ToolWindowsBatchATests);
-        var context = new ViewContext(type.Assembly.Location);
+        // Avalonia's AppBuilder can only start once per load context. Keep this STA
+        // independent of the explorer and dependency tree fixtures.
+        var context = new IsolatedAvaloniaLoadContext("ToolWindowsA", type.Assembly.Location);
         ExceptionDispatchInfo? failure = null;
         var thread = new Thread(() =>
         {
