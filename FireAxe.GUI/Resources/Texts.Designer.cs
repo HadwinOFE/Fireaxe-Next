@@ -4833,6 +4833,8 @@ namespace FireAxe.Resources {
         public static string UpdateCheckRateLimited => ResourceManager.GetString("UpdateCheckRateLimited", resourceCulture);
         public static string ProxyRateLimited => ResourceManager.GetString("ProxyRateLimited", resourceCulture);
         public static string UpdateNotesUnavailableRateLimited => ResourceManager.GetString("UpdateNotesUnavailableRateLimited", resourceCulture);
+        public static string RefreshAndImport => ResourceManager.GetString("RefreshAndImport", resourceCulture);
+        public static string RefreshAndImportTip => ResourceManager.GetString("RefreshAndImportTip", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

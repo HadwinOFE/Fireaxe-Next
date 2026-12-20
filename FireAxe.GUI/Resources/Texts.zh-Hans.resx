@@ -2372,4 +2372,10 @@
   <data name="UpdateNotesUnavailableRateLimited" xml:space="preserve">
     <value>当前触发 GitHub 访问限流，暂未能加载更新说明，可点击下方“前往发布页”查看。</value>
   </data>
+  <data name="RefreshAndImport" xml:space="preserve">
+    <value>刷新并导入模组</value>
+  </data>
+  <data name="RefreshAndImportTip" xml:space="preserve">
+    <value>扫描当前目录导入新增模组并刷新列表</value>
+  </data>
 </root>

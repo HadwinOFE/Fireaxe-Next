@@ -48,6 +48,26 @@ public sealed class AuditGuiUxTests
     }
 
     [Fact]
+    public void RefreshAndImportFollowsRootInExplorerNavigation()
+    {
+        var document = XDocument.Load(GuiFile("Views", "AddonNodeExplorerView.axaml"));
+        XNamespace ui = "https://github.com/avaloniaui";
+        var root = Assert.Single(document.Descendants(ui + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding GotoRootCommand}");
+        var navigation = root.Parent!;
+        var refresh = Assert.Single(navigation.Elements(ui + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding ImportCurrentGroupCommand}");
+        Assert.Equal(1, (int)root.Attribute("Grid.Column")!);
+        Assert.Equal(2, (int)refresh.Attribute("Grid.Column")!);
+        Assert.Equal("Regular", (string?)refresh.Attribute("Classes"));
+        Assert.Equal("{x:Static r:Texts.RefreshAndImport}", (string?)refresh.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Static r:Texts.RefreshAndImportTip}", (string?)refresh.Attribute("ToolTip.Tip"));
+        Assert.Equal("{StaticResource icon_sync}", (string?)refresh.Element(ui + "PathIcon")?.Attribute("Data"));
+        Assert.Equal(3, (int)navigation.Element(ui + "ScrollViewer")!.Attribute("Grid.Column")!);
+        Assert.Equal(4, (int)navigation.Element(ui + "StackPanel")!.Attribute("Grid.Column")!);
+    }
+
+    [Fact]
     public void GuiRuntimeConfigConservesMemory()
     {
         using var config = System.Text.Json.JsonDocument.Parse(File.ReadAllText(GuiFile("", "runtimeconfig.template.json")));
@@ -70,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(745, english.Length);
+        Assert.Equal(747, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));

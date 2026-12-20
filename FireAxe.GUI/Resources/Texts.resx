@@ -2372,4 +2372,10 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="UpdateNotesUnavailableRateLimited" xml:space="preserve">
     <value>GitHub rate limit reached; release notes could not be loaded. Click "Go to release page" below to view them.</value>
   </data>
+  <data name="RefreshAndImport" xml:space="preserve">
+    <value>Refresh and import mods</value>
+  </data>
+  <data name="RefreshAndImportTip" xml:space="preserve">
+    <value>Scan the current folder for new mods and refresh the list</value>
+  </data>
 </root>

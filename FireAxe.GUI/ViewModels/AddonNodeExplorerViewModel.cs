@@ -1178,6 +1178,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
         if (result == null || !IsValid) return;
+        RefreshCurrentNodes();
         _addonRoot.Check();
         await ShowImportResultInteraction.Handle(result);
     }
