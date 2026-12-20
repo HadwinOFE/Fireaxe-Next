@@ -563,6 +563,24 @@ public sealed class AuditGuiUxTests
         }, TimeSpan.FromSeconds(5)));
     }
 
+    [Fact]
+    public void PreviewFallbackScalesByLongestEdge() => RunOnSta(nameof(CheckPreviewFallback));
+
+    private static void CheckPreviewFallback()
+    {
+        SetupGui();
+        var decode = typeof(Models.AppUpdateViewModel).Assembly.GetType("FireAxe.ViewModels.PreviewLoader")!
+            .GetMethod("DecodeFallback", BindingFlags.Static | BindingFlags.NonPublic)!;
+        foreach (var (width, height) in new[] { (32, 2048), (2048, 32) })
+        {
+            using var source = new SkiaSharp.SKBitmap(width, height);
+            using var data = source.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            using var input = new MemoryStream(data.ToArray());
+            using var bitmap = (Avalonia.Media.Imaging.Bitmap)decode.Invoke(null, [input, 128])!;
+            Assert.Equal(new PixelSize(width / 16, height / 16), bitmap.PixelSize);
+        }
+    }
+
     private static void CheckAppUpdate()
     {
         SetupGui();

@@ -50,6 +50,9 @@ internal sealed class AnimatedImageDecoder : IDisposable
         return IsPotentialAnimatedFormat(stream);
     }
 
+    internal static bool FitsPixelBudget(int width, int height)
+        => width is > 0 and <= 4096 && height is > 0 and <= 4096 && (long)width * height <= 8_500_000;
+
     public static AnimatedImageDecoder? TryOpen(string path, int maxEdge = 500)
     {
         SKCodec? codec = null;
@@ -68,8 +71,7 @@ internal sealed class AnimatedImageDecoder : IDisposable
                 if (data is null) return null;
                 codec = SKCodec.Create(data);
             }
-            if (codec is null || codec.Info.Width is <= 0 or > 4096 || codec.Info.Height is <= 0 or > 4096 ||
-                (long)codec.Info.Width * codec.Info.Height > 16_777_216 || codec.FrameCount <= 1)
+            if (codec is null || !FitsPixelBudget(codec.Info.Width, codec.Info.Height) || codec.FrameCount <= 1)
                 return null;
 
             var decoder = new AnimatedImageDecoder(codec, maxEdge);

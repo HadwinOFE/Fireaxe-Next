@@ -174,6 +174,8 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         image.IsVisible = true;
     }
 
+    private static readonly SemaphoreSlim s_animationSlot = new(1, 1);
+
     private async void RestartAnimation()
     {
         StopAnimation();
@@ -184,10 +186,13 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         using var session = new CancellationTokenSource();
         _playback = session;
         var token = session.Token;
+        bool acquired = false;
         try
         {
             if (ResolvePath(addon) is not { } path) return;
             int edge = model.ImageDecodingWidth;
+            await s_animationSlot.WaitAsync(token);
+            acquired = true;
             using var decoder = await Task.Run(() =>
             {
                 var opened = AnimatedImageDecoder.TryOpen(path, edge);
@@ -219,6 +224,7 @@ public partial class AddonIconView : ReactiveUserControl<AddonNodeSimpleViewMode
         catch (Exception) { /* Keep the static preview if the source disappears or rendering fails. */ }
         finally
         {
+            if (acquired) s_animationSlot.Release();
             if (_playback == session) StopAnimation();
         }
     }

@@ -130,6 +130,17 @@ internal static class PreviewLoader
             }, token);
         }, token);
 
+    private static Bitmap DecodeFallback(Stream input, int edge)
+    {
+        using var stream = new SkiaSharp.SKManagedStream(input, false);
+        using var codec = SkiaSharp.SKCodec.Create(stream) ?? throw new InvalidDataException("Invalid image header");
+        var info = codec.Info;
+        if (info.Width is <= 0 or > 65535 || info.Height is <= 0 or > 65535)
+            throw new InvalidDataException("Invalid image dimensions");
+        input.Position = 0;
+        return info.Height > info.Width ? Bitmap.DecodeToHeight(input, edge) : Bitmap.DecodeToWidth(input, edge);
+    }
+
     private static async Task<Bitmap> DecodeAsync(AddonRoot root, string path, string? key, int edge, CancellationToken token)
     {
         await DecodeGate.WaitAsync(token);
@@ -155,7 +166,7 @@ internal static class PreviewLoader
             if (bitmap == null)
             {
                 using var input = File.OpenRead(path);
-                try { bitmap = Bitmap.DecodeToWidth(input, edge); }
+                try { bitmap = DecodeFallback(input, edge); }
                 catch (Exception ex) { throw new InvalidDataException("Invalid preview image", ex); }
             }
             if (key != null && !token.IsCancellationRequested) ThumbnailCache.Store(root, key, bitmap);
