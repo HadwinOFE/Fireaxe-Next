@@ -5,7 +5,7 @@ namespace FireAxe;
 
 public enum NetworkError
 {
-    Configuration, ProxyAuthentication, ProxyConnection, Tls, Timeout, Service, Network, InvalidContent, Resume
+    Configuration, ProxyAuthentication, ProxyConnection, Tls, Timeout, Service, Network, InvalidContent, Resume, RateLimited
 }
 
 public enum WorkshopFailureStage

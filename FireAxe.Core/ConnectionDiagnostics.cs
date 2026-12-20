@@ -78,6 +78,8 @@ public static class ConnectionDiagnostics
             if (target == ConnectionTarget.GitHub)
             {
                 using var response = await lease.Http.GetAsync(AppUpdateChecker.Endpoint(gitHubBase, includePrerelease), token).ConfigureAwait(false);
+                if (AppUpdateChecker.IsRateLimitResponse(response))
+                    throw new NetworkFailure(NetworkError.RateLimited, response.StatusCode);
                 response.EnsureSuccessStatusCode();
                 string json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                 var parsed = includePrerelease ? AppUpdateChecker.SelectFromReleasesListJson(json, default, true)

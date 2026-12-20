@@ -175,6 +175,7 @@ public enum AppUpdateFailure
     Timeout,
     Http,
     Unexpected,
+    RateLimited,
 }
 
 public sealed record AppUpdateCheckResult(
@@ -484,8 +485,34 @@ public static class AppUpdateChecker
         => CheckAsync(httpClient, githubApiBaseUrl, currentVersion, includePrerelease,
             GitHubMirrorMode.Official, null, cancellationToken);
 
-    public static async Task<AppUpdateCheckResult> CheckAsync(
+    private sealed record CachedRelease(string ETag, string Json);
+    private static readonly Dictionary<string, CachedRelease> s_cache = new(StringComparer.Ordinal);
+
+    internal static void ClearETagCache()
+    {
+        lock (s_cache) s_cache.Clear();
+    }
+
+    internal static bool IsRateLimitResponse(HttpResponseMessage response)
+        => response.StatusCode == HttpStatusCode.TooManyRequests ||
+           (response.StatusCode == HttpStatusCode.Forbidden &&
+            response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) &&
+            remaining.Any(value => value.Trim() == "0"));
+
+    public static Task<AppUpdateCheckResult> CheckAsync(
+        IProxyLease lease, string githubApiBaseUrl, AppVersion currentVersion, bool includePrerelease,
+        GitHubMirrorMode mirrorMode, string? customMirrorPrefix, CancellationToken cancellationToken)
+        => CheckCoreAsync(lease.Http, lease, githubApiBaseUrl, currentVersion, includePrerelease,
+            mirrorMode, customMirrorPrefix, cancellationToken);
+
+    public static Task<AppUpdateCheckResult> CheckAsync(
         HttpClient httpClient, string githubApiBaseUrl, AppVersion currentVersion, bool includePrerelease,
+        GitHubMirrorMode mirrorMode, string? customMirrorPrefix, CancellationToken cancellationToken)
+        => CheckCoreAsync(httpClient, null, githubApiBaseUrl, currentVersion, includePrerelease,
+            mirrorMode, customMirrorPrefix, cancellationToken);
+
+    private static async Task<AppUpdateCheckResult> CheckCoreAsync(
+        HttpClient httpClient, IProxyLease? lease, string githubApiBaseUrl, AppVersion currentVersion, bool includePrerelease,
         GitHubMirrorMode mirrorMode, string? customMirrorPrefix, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -494,6 +521,9 @@ public static class AppUpdateChecker
         string endpoint = Endpoint(githubApiBaseUrl, includePrerelease);
         var result = await RequestAsync(httpClient, endpoint, currentVersion, includePrerelease, cancellationToken)
             .ConfigureAwait(false);
+        if (result.Failure == AppUpdateFailure.RateLimited && !includePrerelease)
+            return await TryLatestAsync(httpClient, lease, githubApiBaseUrl, currentVersion, cancellationToken)
+                .ConfigureAwait(false) ?? result;
         if (result.Failure is not (AppUpdateFailure.Network or AppUpdateFailure.Timeout or AppUpdateFailure.Http)
             || !Uri.TryCreate(endpoint, UriKind.Absolute, out var official)) return result;
 
@@ -505,6 +535,54 @@ public static class AppUpdateChecker
         return fallback.Status == AppUpdateCheckStatus.Failed ? result : fallback;
     }
 
+    private static async Task<AppUpdateCheckResult?> TryLatestAsync(HttpClient client, IProxyLease? lease,
+        string api, AppVersion current, CancellationToken token)
+    {
+        var match = Regex.Match(api,
+            @"\Ahttps://api\.github\.com(?::443)?/repos/([a-z0-9](?:-?[a-z0-9]){0,38})/([a-z0-9._-]{1,100})\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+        if (!match.Success || match.Groups[2].Value is "." or "..") return null;
+        string releases = $"https://github.com/{match.Groups[1].Value}/{match.Groups[2].Value}/releases";
+        var latest = new Uri(releases + "/latest");
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(client.Timeout == Timeout.InfiniteTimeSpan ? TimeSpan.FromSeconds(30) : client.Timeout);
+            using var request = new HttpRequestMessage(HttpMethod.Get, latest);
+            request.Headers.UserAgent.ParseAdd("FireAxe-Next");
+            // The raw invoker returns on headers without HttpClient's response buffering.
+            using var response = lease == null
+                ? await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false)
+                : await ProxyGenerationProvider.NoRedirect(lease).SendAsync(request, timeout.Token).ConfigureAwait(false);
+            Uri? target;
+            if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+            {
+                if (response.Headers.Location is not { } location || !Uri.TryCreate(latest, location, out target)) return null;
+            }
+            else if (response.StatusCode == HttpStatusCode.OK) target = response.RequestMessage?.RequestUri;
+            else return null;
+
+            string prefix = releases + "/tag/";
+            if (target is not { IsAbsoluteUri: true } ||
+                !target.AbsoluteUri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            string tag = target.AbsoluteUri[prefix.Length..];
+            if (!Regex.IsMatch(tag, @"\A[vV]?[0-9.]+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?\z")
+                || !AppVersion.TryParse(tag, out var candidate)) return null;
+            if (candidate <= current) return new(AppUpdateCheckStatus.UpToDate, tag, candidate);
+            string rawVer = tag.Trim().TrimStart('v', 'V');
+            string assetName = $"FireAxe-Next-{rawVer}-win-x64.zip";
+            string package = $"{releases}/download/{tag}/{assetName}";
+            return new(AppUpdateCheckStatus.UpdateAvailable, tag, candidate, target.AbsoluteUri,
+                PackageDownloadUrl: package, Sha256AssetUrl: package + ".sha256");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            Log.Warning("Latest release redirect failed ({Error})", NetworkFailure.Classify(ex).Reason);
+            return null;
+        }
+    }
+
     private static async Task<AppUpdateCheckResult> RequestAsync(HttpClient httpClient, string endpoint,
         AppVersion currentVersion, bool includePrerelease, CancellationToken cancellationToken, bool isMirror = false)
     {
@@ -512,8 +590,26 @@ public static class AppUpdateChecker
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(httpClient.Timeout);
-            using var response = await httpClient.GetAsync(endpoint, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            CachedRelease? cached = null;
+            bool official = !isMirror && request.RequestUri is { IsAbsoluteUri: true, Host: "api.github.com",
+                IsDefaultPort: true } uri && AppUpdateChannel.IsHttps(uri);
+            if (official)
+            {
+                lock (s_cache) s_cache.TryGetValue(endpoint, out cached);
+                if (cached != null) request.Headers.IfNoneMatch.ParseAdd(cached.ETag);
+            }
+            AppUpdateCheckResult Parse(string content) => includePrerelease
+                ? SelectFromReleasesListJson(content, currentVersion, true)
+                : SelectFromLatestReleaseJson(content, currentVersion);
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
+            var source = response.RequestMessage?.RequestUri;
+            if (source == null) Uri.TryCreate(httpClient.BaseAddress, endpoint, out source);
+            bool trusted = !isMirror && source is { IsAbsoluteUri: true, Host: "api.github.com", IsDefaultPort: true }
+                && AppUpdateChannel.IsHttps(source);
+            if (trusted && response.StatusCode == HttpStatusCode.NotModified && cached != null)
+                return Parse(cached.Json) with { IsMetadataFromOfficialSource = true };
             if (!isMirror && response.StatusCode == HttpStatusCode.NotFound)
             {
                 // No stable release exists yet (only pre-releases): nothing to offer.
@@ -524,22 +620,23 @@ public static class AppUpdateChecker
                 Log.Warning("The update check failed with HTTP status {StatusCode}.", (int)response.StatusCode);
                 return new(AppUpdateCheckStatus.Failed)
                 {
-                    Failure = AppUpdateFailure.Http,
+                    Failure = IsRateLimitResponse(response) ? AppUpdateFailure.RateLimited : AppUpdateFailure.Http,
                     ResponseStatus = response.StatusCode,
                 };
             }
             await response.Content.LoadIntoBufferAsync(2 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
             string json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-            var result = includePrerelease
-                ? SelectFromReleasesListJson(json, currentVersion, true)
-                : SelectFromLatestReleaseJson(json, currentVersion);
-            var source = response.RequestMessage?.RequestUri;
-            if (source == null) Uri.TryCreate(httpClient.BaseAddress, endpoint, out source);
-            return result with
+            var result = Parse(json);
+            if (official && trusted && response.StatusCode == HttpStatusCode.OK &&
+                result.Status != AppUpdateCheckStatus.Failed && response.Headers.ETag is { } etag)
             {
-                IsMetadataFromOfficialSource = !isMirror && source is { IsAbsoluteUri: true, Host: "api.github.com", IsDefaultPort: true }
-                    && AppUpdateChannel.IsHttps(source)
-            };
+                lock (s_cache)
+                {
+                    if (s_cache.Count >= 8 && !s_cache.ContainsKey(endpoint)) s_cache.Remove(s_cache.Keys.First());
+                    s_cache[endpoint] = new(etag.ToString(), json);
+                }
+            }
+            return result with { IsMetadataFromOfficialSource = trusted };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

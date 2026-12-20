@@ -7,6 +7,7 @@ public class ConnectionDiagnosticsTests
 {
     private sealed class Responses : HttpMessageHandler
     {
+        public bool Limited;
         public bool Stall;
         public bool HasKey;
         public bool Invalid;
@@ -14,6 +15,7 @@ public class ConnectionDiagnosticsTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (Limited) return new(HttpStatusCode.Forbidden) { Headers = { { "X-RateLimit-Remaining", "0" } } };
             HasKey |= request.Headers.Contains("x-webapi-key");
             Requests.Add(request.RequestUri!.AbsolutePath);
             if (Stall) await Task.Delay(Timeout.Infinite, ct);
@@ -46,6 +48,16 @@ public class ConnectionDiagnosticsTests
         public Task TransferAsync(IProxyLease lease, Uri url, string path, long? length, IProgress<TransferProgress> progress,
             ITransferControl control, CancellationToken ct) => throw new NotSupportedException();
         public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task GitHubLimitIsDistinctFromServiceFailure()
+    {
+        using var lease = new IsolatedLease(new Responses { Limited = true });
+        using var sample = new Sample();
+        var result = await ConnectionDiagnostics.TestAsync(ConnectionTarget.GitHub, lease, "https://github.invalid",
+            false, sample, TimeSpan.FromSeconds(2), default);
+        Assert.Equal(NetworkError.RateLimited, result.Error);
     }
 
     [Fact]

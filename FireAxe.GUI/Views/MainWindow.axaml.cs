@@ -441,6 +441,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         static string CheckFailureDetails(AppUpdateFailure? failure, System.Net.HttpStatusCode? status)
             => failure switch
             {
+                AppUpdateFailure.RateLimited => Texts.UpdateCheckRateLimited,
                 AppUpdateFailure.Http when status is { } code => Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
                 AppUpdateFailure.Network => Texts.NetworkRequestExceptionMessage,
                 AppUpdateFailure.Timeout => Texts.UpdateCheckTimeout,

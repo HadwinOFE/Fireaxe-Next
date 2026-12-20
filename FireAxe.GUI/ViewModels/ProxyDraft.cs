@@ -183,6 +183,7 @@ public sealed class ProxyDraft : ViewModelBase
         NetworkError.Tls => Texts.ProxyTls,
         NetworkError.Timeout => Texts.ProxyTimeout,
         NetworkError.Service => Texts.ProxyService,
+        NetworkError.RateLimited => Texts.ProxyRateLimited,
         NetworkError.InvalidContent => Texts.ProxyInvalidContent,
         NetworkError.Resume => Texts.ResumeIncompatible,
         _ => Texts.ProxyNetwork

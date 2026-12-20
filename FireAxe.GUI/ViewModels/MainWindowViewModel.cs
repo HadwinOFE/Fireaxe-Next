@@ -1316,7 +1316,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             if (!silenced) ManualUpdateRequested?.Invoke();
             using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>
-                AppGlobal.CheckUpdateAsync(lease.Http, _appSettings.IsCheckPrereleaseUpdateEnabled,
+                AppGlobal.CheckUpdateAsync(lease, _appSettings.IsCheckPrereleaseUpdateEnabled,
                     _appSettings.GitHubMirrorMode, _appSettings.CustomGitHubMirrorPrefix, token), lease.GenerationId);
             if (outcome is null || _disposed) return;
             (checkResult, silenced) = outcome.Value;

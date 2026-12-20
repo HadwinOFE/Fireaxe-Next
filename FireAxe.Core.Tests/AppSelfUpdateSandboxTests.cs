@@ -67,6 +67,7 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
 
         public void Respond(byte[] bytes, bool chunked = false) => _replies.Enqueue(new(200, bytes, null, chunked));
         public void Respond(string text) => Respond(Encoding.UTF8.GetBytes(text));
+        public void Limit() => _replies.Enqueue(new(429, [], null, false));
         public void Fail() => _replies.Enqueue(new(503, [], null, false));
         public void Redirect(string location) => _replies.Enqueue(new(302, [], location, false));
 
@@ -129,6 +130,28 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
         bool allowFallback = false, IProgress<AppSelfUpdateProgress>? progress = null, CancellationToken token = default,
         GitHubMirrorMode mode = GitHubMirrorMode.GhProxyCom, long maxBytes = 1024 * 1024)
         => AppSelfUpdater.PrepareUpdateAsync(sandbox, update, mode, null, allowFallback, progress, token, null, maxBytes, _root);
+
+    [Fact]
+    public async Task StableRedirectUsesOfficialChecksum()
+    {
+        await using var server = new Sandbox();
+        server.Limit();
+        server.Redirect("https://github.com/HadwinOFE/Fireaxe-Next/releases/tag/v0.8.7");
+        using var lease = server.Acquire();
+        var update = await AppUpdateChecker.CheckAsync(lease, "https://api.github.com/repos/HadwinOFE/Fireaxe-Next",
+            default, false, GitHubMirrorMode.Official, null, default);
+        Assert.Equal(Package, update.PackageDownloadUrl);
+        Assert.Equal(Checksum, update.Sha256AssetUrl);
+        Assert.Null(update.PackageSha256);
+        var zip = Zip();
+        server.Respond($"{Digest(zip)}  {PackageName}");
+        server.Respond(zip);
+        var ready = await Prepare(server, update, mode: GitHubMirrorMode.Official);
+        Assert.Equal(AppSelfUpdatePrepareStatus.Ready, ready.Status);
+        Assert.True(ready.IsIntegrityFromOfficialSource);
+        Assert.Equal(Digest(zip), ready.ExpectedSha256);
+        Assert.Equal(Checksum, server.Requests[2]);
+    }
 
     [Fact]
     public async Task MirroredZipUsesOfficialChecksumAndOnlyStagesTheExecutable()

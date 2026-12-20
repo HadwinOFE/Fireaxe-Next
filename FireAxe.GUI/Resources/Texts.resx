@@ -2367,4 +2367,6 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="FailedToGetAnnouncements" xml:space="preserve">
     <value>Failed to get announcements.</value>
   </data>
+  <data name="UpdateCheckRateLimited" xml:space="preserve"><value>Your network or shared proxy hit GitHub's rate limit. Retry later, switch proxy nodes, or open the Releases page.</value></data>
+  <data name="ProxyRateLimited" xml:space="preserve"><value>GitHub rate limited; retry later or switch proxy nodes</value></data>
 </root>

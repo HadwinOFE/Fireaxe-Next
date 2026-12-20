@@ -4830,6 +4830,8 @@ namespace FireAxe.Resources {
         public static string GoToReleasePage => ResourceManager.GetString("GoToReleasePage", resourceCulture);
         public static string CheckForAnnouncements => ResourceManager.GetString("CheckForAnnouncements", resourceCulture);
         public static string NoActiveAnnouncements => ResourceManager.GetString("NoActiveAnnouncements", resourceCulture);
+        public static string UpdateCheckRateLimited => ResourceManager.GetString("UpdateCheckRateLimited", resourceCulture);
+        public static string ProxyRateLimited => ResourceManager.GetString("ProxyRateLimited", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

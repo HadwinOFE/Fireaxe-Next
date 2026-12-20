@@ -59,8 +59,8 @@ public static class AppGlobal
 
     public static bool PreferChinese => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
 
-    public static Task<AppUpdateCheckResult> CheckUpdateAsync(HttpClient httpClient, bool includePrerelease,
+    public static Task<AppUpdateCheckResult> CheckUpdateAsync(IProxyLease lease, bool includePrerelease,
         GitHubMirrorMode mirrorMode, string? customMirrorPrefix, CancellationToken cancellationToken)
-        => AppUpdateChecker.CheckAsync(httpClient, GitHubApiUrl, CurrentAppVersion, includePrerelease,
+        => AppUpdateChecker.CheckAsync(lease, GitHubApiUrl, CurrentAppVersion, includePrerelease,
             mirrorMode, customMirrorPrefix, cancellationToken);
 }
