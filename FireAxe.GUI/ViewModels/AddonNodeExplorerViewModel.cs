@@ -260,7 +260,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         NewGroupCommand = ReactiveCommand.Create(() => { NewGroup(); });
         NewRefAddonCommand = ReactiveCommand.Create(() => { NewRefAddon(); });
-        NewWorkshopAddonCommand = ReactiveCommand.Create(() => { NewWorkshopAddon(); });
+        NewWorkshopAddonCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await ShowNewWorkshopAddonWindowInteraction.Handle(Unit.Default);
+        });
         NewWorkshopCollectionCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             await OpenNewWorkshopCollectionAsync();
@@ -895,6 +898,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<(Exception, string), OperationInterruptReply> ShowBatchMoveExceptionInteraction { get; } = new();
 
+    public Interaction<Unit, Unit> ShowNewWorkshopAddonWindowInteraction { get; } = new();
     public Interaction<(AddonRoot, AddonGroup?, string?), Unit> ShowNewWorkshopCollectionWindowInteraction { get; } = new();
 
     // Opens the collection window, optionally prefilled with a

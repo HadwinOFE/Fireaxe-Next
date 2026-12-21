@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:v="using:FireAxe.Views"
+        x:Class="FireAxe.Views.NewWorkshopAddonWindow"
+        x:DataType="vm:NewWorkshopAddonViewModel"
+        Title="{x:Static r:Texts.WorkshopAddon}"
+        Width="600" Height="310" MinWidth="440" MinHeight="300"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="16">
+    <v:ToolWindowHeader IconData="{StaticResource icon_steam}" Title="{x:Static r:Texts.WorkshopAddon}"/>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="16"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding !IsCreating}">
+        <TextBlock FontWeight="SemiBold" Text="{x:Static r:Texts.ItemId}"/>
+        <TextBox x:Name="idInput" Text="{Binding ItemId}" AutomationProperties.Name="{x:Static r:Texts.ItemId}"
+                 PlaceholderText="{x:Static r:Texts.WorkshopAddonPlaceholder}"/>
+        <TextBlock Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
+                   TextWrapping="Wrap" Text="{x:Static r:Texts.WorkshopIdExample}"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <v:BusyIndicator IsVisible="{Binding IsCreating}" Text="{x:Static r:Texts.Creating}" VerticalAlignment="Center"/>
+      <Button Content="{x:Static r:Texts.Cancel}" IsCancel="True" Click="Cancel"/>
+      <Button Content="{x:Static r:Texts.Create}" Classes="Primary" IsDefault="True" Command="{Binding CreateCommand}"/>
+    </StackPanel>
+  </Grid>
+</Window>

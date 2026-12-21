@@ -20,10 +20,11 @@ public partial class NewWorkshopCollectionWindow : ReactiveWindow<NewWorkshopCol
 
         Closed += NewWorkshopCollectionWindow_Closed;
 
-        this.WhenActivated((MultipleDisposable disposables) =>
+        Opened += (_, _) =>
         {
-
-        });
+            idInput.Focus();
+            idInput.SelectAll();
+        };
 
         this.RegisterViewModelConnection((viewModel, disposables) =>
         {
@@ -49,6 +50,8 @@ public partial class NewWorkshopCollectionWindow : ReactiveWindow<NewWorkshopCol
             }).DisposeWith(disposables);
         });
     }
+
+    private void Cancel(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
 
     private void NewWorkshopCollectionWindow_Closed(object? sender, EventArgs e)
     {

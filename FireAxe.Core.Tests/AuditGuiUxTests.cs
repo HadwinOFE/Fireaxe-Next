@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(747, english.Length);
+        Assert.Equal(750, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -812,6 +812,156 @@ public sealed class AuditGuiUxTests
 
     [Fact]
     public void InactiveVisibleWindowAdvancesNoticesUnlessInteracting() => RunOnSta(nameof(CheckNoticeFrames));
+
+    [Fact]
+    public void WorkshopCreationReviewsBeforeAddingNodes() => RunOnSta(nameof(CheckWorkshopCreation));
+
+    private sealed class WorkshopSettings : IAddonRootParentSettings
+    {
+        public bool IsAutoUpdateWorkshopItem => false;
+        public bool IsAutoDownloadOnCheck => false;
+        public string SteamApiKey => new('A', 32);
+        public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => VpkAddonConflictCheckSettings.Default;
+    }
+
+    private sealed class PendingLookup : HttpMessageHandler
+    {
+        public CancellationToken Token { get; private set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Token = token;
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        }
+    }
+
+    private static void CheckWorkshopCreation()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default, ParentSettings = new WorkshopSettings()
+        };
+        try
+        {
+            using var block = root.BlockAutoCheck();
+            using var explorer = new Models.AddonNodeExplorerViewModel(root);
+            using var invalid = new Models.NewWorkshopAddonViewModel(explorer) { ItemId = "bad" };
+            string? message = null;
+            using var errors = invalid.ShowMessageInteraction.RegisterHandler(context =>
+            {
+                message = context.Input;
+                context.SetOutput(default);
+            });
+            Assert.True(invalid.CreateAsync().IsCompletedSuccessfully);
+            Assert.Equal(Texts.InvalidPublishedFileIdMessage, message);
+            Assert.Empty(root.Nodes);
+
+            var pending = new PendingLookup();
+            using var stalled = new HttpClient(pending);
+            root.ProxyGenerations = new UpdateRoutes(stalled);
+            using var cancelled = new Models.NewWorkshopAddonViewModel(explorer) { ItemId = "123456789" };
+            var window = new GuiViews.NewWorkshopAddonWindow { DataContext = cancelled };
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            ShowHidden(window);
+            CheckForm(window);
+            var task = cancelled.CreateAsync();
+            Assert.True(cancelled.IsCreating);
+            Click(Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsCancel));
+            Assert.False(window.IsVisible);
+            Assert.True(pending.Token.IsCancellationRequested);
+            Complete(task);
+            Assert.Empty(root.Nodes);
+
+            using var prefilled = new Models.NewWorkshopCollectionViewModel(root, null, "123456789");
+            var collectionWindow = new GuiViews.NewWorkshopCollectionWindow { DataContext = prefilled };
+            collectionWindow.Width = collectionWindow.MinWidth;
+            collectionWindow.Height = collectionWindow.MinHeight;
+            ShowHidden(collectionWindow);
+            CheckForm(collectionWindow);
+            var input = collectionWindow.FindControl<TextBox>("idInput")!;
+            Assert.Equal("123456789", input.SelectedText);
+            Click(Assert.Single(collectionWindow.GetVisualDescendants().OfType<Button>(), b => b.IsCancel));
+            Assert.False(collectionWindow.IsVisible);
+
+            string? collection = null;
+            using var route = explorer.ShowNewWorkshopCollectionWindowInteraction.RegisterHandler(context =>
+            {
+                collection = context.Input.Item3;
+                context.SetOutput(default);
+            });
+            foreach (int fileType in new[] { 2, 0 })
+            {
+                string json = Fixtures.DetailsJson($$"""
+                    "consumer_appid":550,"result":1,"file_type":{{fileType}},"num_children":0,"url":"https://example.invalid/a"
+                    """);
+                using var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, json));
+                root.ProxyGenerations = new UpdateRoutes(client);
+                using var model = new Models.NewWorkshopAddonViewModel(explorer)
+                {
+                    ItemId = fileType == 2 ? "123456789" : "https://steamcommunity.com/sharedfiles/filedetails/?id=987654321"
+                };
+                bool closed = false;
+                model.CloseRequested += () => closed = true;
+                Complete(model.CreateAsync());
+                Assert.True(closed);
+                Assert.False(model.IsCreating);
+                if (fileType == 2)
+                {
+                    Assert.Equal("123456789", collection);
+                    Assert.Empty(root.Nodes);
+                }
+                else Assert.Equal(987654321UL, Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes)).PublishedFileId);
+            }
+        }
+        finally { root.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+
+        static void CheckForm(Window dialog)
+        {
+            var example = Assert.Single(dialog.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Texts.WorkshopIdExample);
+            Assert.True(example.Bounds.Height >= example.TextLayout.Height - 1);
+            var create = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.IsDefault);
+            Assert.True(example.TranslatePoint(new Point(0, example.Bounds.Height), dialog)!.Value.Y
+                < create.TranslatePoint(default, dialog)!.Value.Y);
+        }
+
+        static void Complete(Task task)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            if (!task.IsCompleted)
+            {
+                task.GetAwaiter().OnCompleted(timeout.Cancel);
+                Dispatcher.UIThread.MainLoop(timeout.Token);
+            }
+            Assert.True(task.IsCompleted);
+            task.GetAwaiter().GetResult();
+        }
+    }
+
+    [Theory]
+    [InlineData("Addon")]
+    [InlineData("Collection")]
+    public void WorkshopFormsUseSharedLayoutAndKeyboardActions(string kind)
+    {
+        var window = XDocument.Load(GuiFile("Views", $"NewWorkshop{kind}Window.axaml")).Root!;
+        XNamespace ui = "https://github.com/avaloniaui";
+        Assert.Equal("CenterOwner", (string?)window.Attribute("WindowStartupLocation"));
+        var header = Assert.Single(window.Descendants(), e => e.Name.LocalName == "ToolWindowHeader");
+        Assert.Equal("{StaticResource icon_steam}", (string?)header.Attribute("IconData"));
+        var card = Assert.Single(window.Descendants(ui + "Border"));
+        Assert.Equal("{StaticResource radius_lg}", (string?)card.Attribute("CornerRadius"));
+        Assert.Equal("{DynamicResource color_surface_2}", (string?)card.Attribute("Background"));
+        Assert.Equal("{DynamicResource color_border}", (string?)card.Attribute("BorderBrush"));
+        var input = Assert.Single(card.Descendants(ui + "TextBox"));
+        Assert.Equal($"{{x:Static r:Texts.Workshop{kind}Placeholder}}", (string?)input.Attribute("PlaceholderText"));
+        Assert.Contains(window.Descendants(), e => e.Name.LocalName == "BusyIndicator");
+        Assert.Contains(window.Descendants(ui + "Button"), b => (bool?)b.Attribute("IsCancel") == true);
+        Assert.Contains(window.Descendants(ui + "Button"), b => (bool?)b.Attribute("IsDefault") == true
+            && (string?)b.Attribute("Command") == "{Binding CreateCommand}");
+        Assert.Equal(kind == "Collection", card.Descendants(ui + "ToggleSwitch").Any());
+    }
 
     private static void CheckNoticeFrames()
     {

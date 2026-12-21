@@ -1,50 +1,34 @@
-<Window MinWidth="420" MinHeight="180" xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:v="using:FireAxe.Views"
-        xmlns:u="https://irihi.tech/ursa"
-        mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="200"
         x:Class="FireAxe.Views.NewWorkshopCollectionWindow"
         x:DataType="vm:NewWorkshopCollectionViewModel"
         Title="{x:Static r:Texts.WorkshopCollection}"
-        Width="500" Height="200"
-        WindowStartupLocation="CenterScreen">
-  <StackPanel
-    Orientation="Vertical"
-    VerticalAlignment="Center"
-    Margin="10">
-    <u:Form LabelPosition="Left" LabelWidth="160">
-      <u:FormGroup>
-        <TextBox
-          u:FormItem.Label="{x:Static r:Texts.CollectionId}"
-          Text="{Binding CollectionId}"
-          Width="300"
-          HorizontalAlignment="Left"/>
-        <ToggleSwitch
-          u:FormItem.Label="{x:Static r:Texts.IncludeLinkedCollections}"
-          HorizontalAlignment="Left"
-          OnContent="" OffContent=""
-          IsChecked="{Binding IncludeLinkedCollections}"/>
-      </u:FormGroup>
-    </u:Form>
-
-    <StackPanel
-      Orientation="Horizontal"
-      HorizontalAlignment="Right"
-      Margin="0, 5, 0, 5">
-      <v:BusyIndicator
-        Text="{x:Static r:Texts.Creating}"
-        v:Motion.FadeOnShow="True"
-        IsVisible="{Binding IsCreating, FallbackValue=False}"
-        VerticalAlignment="Center"/>
-      <Control Width="10"/>
-      <Button
-        Classes="Primary"
-        Content="{x:Static r:Texts.Create}"
-        Command="{Binding CreateCommand}"/>
+        Width="600" Height="360" MinWidth="440" MinHeight="350"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="16">
+    <v:ToolWindowHeader IconData="{StaticResource icon_steam}" Title="{x:Static r:Texts.WorkshopCollection}"/>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="16"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding !IsCreating}">
+        <TextBlock FontWeight="SemiBold" Text="{x:Static r:Texts.CollectionId}"/>
+        <TextBox x:Name="idInput" Text="{Binding CollectionId}" AutomationProperties.Name="{x:Static r:Texts.CollectionId}"
+                 PlaceholderText="{x:Static r:Texts.WorkshopCollectionPlaceholder}"/>
+        <TextBlock Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
+                   TextWrapping="Wrap" Text="{x:Static r:Texts.WorkshopIdExample}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <ToggleSwitch IsChecked="{Binding IncludeLinkedCollections}" OnContent="" OffContent=""
+                        AutomationProperties.Name="{x:Static r:Texts.IncludeLinkedCollections}"/>
+          <TextBlock VerticalAlignment="Center" Text="{x:Static r:Texts.IncludeLinkedCollections}"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <v:BusyIndicator IsVisible="{Binding IsCreating}" Text="{x:Static r:Texts.Creating}" VerticalAlignment="Center"/>
+      <Button Content="{x:Static r:Texts.Cancel}" IsCancel="True" Click="Cancel"/>
+      <Button Content="{x:Static r:Texts.Create}" Classes="Primary" IsDefault="True" Command="{Binding CreateCommand}"/>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

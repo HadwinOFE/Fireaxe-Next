@@ -2379,4 +2379,13 @@
   <data name="RefreshAndImportTip" xml:space="preserve">
     <value>扫描当前目录导入新增模组并刷新列表</value>
   </data>
+  <data name="WorkshopAddonPlaceholder" xml:space="preserve">
+    <value>输入数字 ID 或 Steam 创意工坊链接</value>
+  </data>
+  <data name="WorkshopCollectionPlaceholder" xml:space="preserve">
+    <value>输入合集数字 ID 或 Steam 创意工坊合集链接</value>
+  </data>
+  <data name="WorkshopIdExample" xml:space="preserve">
+    <value>例如：123456789 或 https://steamcommunity.com/sharedfiles/filedetails/?id=123456789</value>
+  </data>
 </root>

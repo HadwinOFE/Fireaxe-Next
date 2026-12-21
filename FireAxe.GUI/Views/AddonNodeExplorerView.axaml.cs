@@ -392,15 +392,22 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        viewModel.ShowNewWorkshopCollectionWindowInteraction.RegisterHandler(context =>
+        viewModel.ShowNewWorkshopAddonWindowInteraction.RegisterHandler(async context =>
+        {
+            using var model = new NewWorkshopAddonViewModel(viewModel);
+            var window = new NewWorkshopAddonWindow { DataContext = model };
+            await window.ShowDialog(this.GetRootWindow());
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+
+        viewModel.ShowNewWorkshopCollectionWindowInteraction.RegisterHandler(async context =>
         {
             var (addonRoot, addonGroup, collectionId) = context.Input;
             var window = new NewWorkshopCollectionWindow
             {
                 DataContext = new NewWorkshopCollectionViewModel(addonRoot, addonGroup, collectionId)
             };
-            window.Show();
-            window.Activate();
+            await window.ShowDialog(this.GetRootWindow());
 
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);

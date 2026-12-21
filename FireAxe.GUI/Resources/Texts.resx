@@ -2379,4 +2379,13 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="RefreshAndImportTip" xml:space="preserve">
     <value>Scan the current folder for new mods and refresh the list</value>
   </data>
+  <data name="WorkshopAddonPlaceholder" xml:space="preserve">
+    <value>Enter Workshop ID or link</value>
+  </data>
+  <data name="WorkshopCollectionPlaceholder" xml:space="preserve">
+    <value>Enter collection ID or Steam Workshop link</value>
+  </data>
+  <data name="WorkshopIdExample" xml:space="preserve">
+    <value>Example: 123456789 or https://steamcommunity.com/sharedfiles/filedetails/?id=123456789</value>
+  </data>
 </root>
