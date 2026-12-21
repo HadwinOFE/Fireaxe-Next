@@ -2397,4 +2397,58 @@
   <data name="ViewUpdate" xml:space="preserve">
     <value>查看</value>
   </data>
+  <data name="WorkshopToLocal" xml:space="preserve">
+    <value>工坊模组转本地</value>
+  </data>
+  <data name="ToolHelpWorkshopToLocal" xml:space="preserve">
+    <value>保留当前 VPK 并转为本地模组，原工坊目录移到回收站。转换后请重新推送。</value>
+  </data>
+  <data name="LocalAll" xml:space="preserve">
+    <value>全部工坊模组</value>
+  </data>
+  <data name="LocalReady" xml:space="preserve">
+    <value>可转换</value>
+  </data>
+  <data name="LocalUnavailable" xml:space="preserve">
+    <value>工坊失效 · 可转换</value>
+  </data>
+  <data name="LocalBlocked" xml:space="preserve">
+    <value>暂不可转换</value>
+  </data>
+  <data name="LocalBusy" xml:space="preserve">
+    <value>忙碌中</value>
+  </data>
+  <data name="LocalMissing" xml:space="preserve">
+    <value>缺少 VPK</value>
+  </data>
+  <data name="LocalAmbiguous" xml:space="preserve">
+    <value>多个 VPK</value>
+  </data>
+  <data name="LocalConflict" xml:space="preserve">
+    <value>目标文件已存在</value>
+  </data>
+  <data name="LocalSummary" xml:space="preserve">
+    <value>共 {0} 项 · 可转 {1} 项 · 已选 {2} 项</value>
+  </data>
+  <data name="LocalSelect" xml:space="preserve">
+    <value>全选可转换</value>
+  </data>
+  <data name="LocalClear" xml:space="preserve">
+    <value>清空选择</value>
+  </data>
+  <data name="LocalConvert" xml:space="preserve">
+    <value>转换所选</value>
+  </data>
+  <data name="LocalEmpty" xml:space="preserve">
+    <value>没有匹配的工坊模组</value>
+  </data>
+  <data name="LocalSearch" xml:space="preserve">
+    <value>名称、分组路径或工坊 ID</value>
+  </data>
+  <data name="LocalProgress" xml:space="preserve">
+    <value>正在转换 {0} / {1}</value>
+  </data>
+  <data name="LocalResult" xml:space="preserve">
+    <value>已转换 {0} 项 · 跳过 {1} 项 · 失败 {2} 项</value>
+  </data>
 </root>

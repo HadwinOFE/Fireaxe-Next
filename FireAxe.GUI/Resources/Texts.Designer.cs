@@ -4841,6 +4841,24 @@ namespace FireAxe.Resources {
         public static string UpdateInBackground => ResourceManager.GetString("UpdateInBackground", resourceCulture);
         public static string UpdateReadyNotice => ResourceManager.GetString("UpdateReadyNotice", resourceCulture);
         public static string ViewUpdate => ResourceManager.GetString("ViewUpdate", resourceCulture);
+        public static string WorkshopToLocal => ResourceManager.GetString("WorkshopToLocal", resourceCulture);
+        public static string ToolHelpWorkshopToLocal => ResourceManager.GetString("ToolHelpWorkshopToLocal", resourceCulture);
+        public static string LocalAll => ResourceManager.GetString("LocalAll", resourceCulture);
+        public static string LocalReady => ResourceManager.GetString("LocalReady", resourceCulture);
+        public static string LocalUnavailable => ResourceManager.GetString("LocalUnavailable", resourceCulture);
+        public static string LocalBlocked => ResourceManager.GetString("LocalBlocked", resourceCulture);
+        public static string LocalBusy => ResourceManager.GetString("LocalBusy", resourceCulture);
+        public static string LocalMissing => ResourceManager.GetString("LocalMissing", resourceCulture);
+        public static string LocalAmbiguous => ResourceManager.GetString("LocalAmbiguous", resourceCulture);
+        public static string LocalConflict => ResourceManager.GetString("LocalConflict", resourceCulture);
+        public static string LocalSummary => ResourceManager.GetString("LocalSummary", resourceCulture);
+        public static string LocalSelect => ResourceManager.GetString("LocalSelect", resourceCulture);
+        public static string LocalClear => ResourceManager.GetString("LocalClear", resourceCulture);
+        public static string LocalConvert => ResourceManager.GetString("LocalConvert", resourceCulture);
+        public static string LocalEmpty => ResourceManager.GetString("LocalEmpty", resourceCulture);
+        public static string LocalSearch => ResourceManager.GetString("LocalSearch", resourceCulture);
+        public static string LocalProgress => ResourceManager.GetString("LocalProgress", resourceCulture);
+        public static string LocalResult => ResourceManager.GetString("LocalResult", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

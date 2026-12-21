@@ -1,0 +1,169 @@
+using FireAxe.Resources;
+using ReactiveUI;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using Status = FireAxe.WorkshopVpkAddon.ConvertToLocalStatus;
+
+namespace FireAxe.ViewModels;
+
+public sealed class WorkshopToLocalViewModel : ViewModelBase
+{
+    public sealed class Row(WorkshopVpkAddon addon)
+    {
+        public WorkshopVpkAddon Addon { get; } = addon;
+        public string Name { get; } = addon.Name;
+        public string MetadataText { get; } = $"{addon.Group?.NodePath ?? Texts.RootGroup} · ID {addon.PublishedFileId}";
+        public Status State { get; } = addon.InspectConvertToLocal();
+        public bool Ready => State == Status.Succeeded;
+        public bool Unavailable { get; } = addon.Problems.Any(p => p is InvalidPublishedFileIdProblem);
+        public bool Warning => Ready && Unavailable;
+        public bool Success => Ready && !Unavailable;
+        public string StatusText => State switch
+        {
+            Status.Succeeded => Warning ? Texts.LocalUnavailable : Texts.LocalReady,
+            Status.Busy => Texts.LocalBusy,
+            Status.VpkFileMissing => Texts.LocalMissing,
+            Status.AmbiguousVpkFile => Texts.LocalAmbiguous,
+            Status.TargetFileExists => Texts.LocalConflict,
+            _ => Texts.LocalBlocked
+        };
+        private CompactAddonPreviewViewModel? _preview;
+        public CompactAddonPreviewViewModel Preview => _preview ??= new(Addon);
+        public void Locate()
+        {
+            if (Addon.IsValid) MessageBus.Current.SendMessage(new AddonNodeJumpMessage(Addon));
+        }
+    }
+
+    private readonly AddonRoot _root;
+    internal bool RootIsValid => _root.IsValid;
+    private Row[] _all = [];
+    private int _readyCount;
+    public WorkshopToLocalViewModel(AddonRoot root)
+    {
+        _root = root;
+        SelectedRows.CollectionChanged += (_, _) => UpdateSelection();
+        Refresh();
+    }
+
+    public string[] Filters { get; } = [Texts.LocalAll, Texts.LocalReady, Texts.LocalUnavailable, Texts.LocalBlocked];
+    public ObservableCollection<Row> SelectedRows { get; } = [];
+    public Row[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public string Search
+    {
+        get;
+        set { this.RaiseAndSetIfChanged(ref field, value ?? ""); Filter(); }
+    } = "";
+    public int FilterIndex
+    {
+        get;
+        set { this.RaiseAndSetIfChanged(ref field, value); Filter(); }
+    }
+    public string Summary => Texts.LocalSummary.FormatNoThrow(_all.Length, _readyCount, SelectedRows.Count);
+    public bool CanConvert => SelectedRows.Any(row => row.Ready);
+    public bool HasOne => SelectedRows.Count == 1;
+    public bool CanOpen => HasOne && SelectedRows[0].Addon.PublishedFileId != null;
+    public bool IsEmpty => Rows.Length == 0;
+    public bool IsBusy { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public double Progress { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public string ProgressText { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = "";
+    public string? Result { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+
+    private void UpdateSelection()
+    {
+        this.RaisePropertyChanged(nameof(Summary));
+        this.RaisePropertyChanged(nameof(CanConvert));
+        this.RaisePropertyChanged(nameof(HasOne));
+        this.RaisePropertyChanged(nameof(CanOpen));
+    }
+
+    public void Refresh()
+    {
+        if (!_root.IsValid || IsBusy) return;
+        _all = _root.GetDescendants().OfType<WorkshopVpkAddon>().Where(a => !a.IsPendingDeletion)
+            .Select(a => new Row(a)).ToArray();
+        _readyCount = _all.Count(r => r.Ready);
+        Filter();
+    }
+
+    private void Filter()
+    {
+        var selected = SelectedRows.Select(r => r.Addon).ToHashSet();
+        SelectedRows.Clear();
+        Rows = _all.Where(row => (FilterIndex switch
+        {
+            1 => row.Ready, 2 => row.Warning, 3 => !row.Ready, _ => true
+        }) && (row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
+            || row.MetadataText.Contains(Search, StringComparison.OrdinalIgnoreCase))).ToArray();
+        foreach (var row in Rows.Where(row => selected.Contains(row.Addon))) SelectedRows.Add(row);
+        this.RaisePropertyChanged(nameof(IsEmpty));
+        UpdateSelection();
+    }
+
+    public void Preselect(IEnumerable<WorkshopVpkAddon> addons)
+    {
+        if (IsBusy) return;
+        var selected = addons.ToHashSet();
+        Search = "";
+        FilterIndex = 0;
+        Refresh();
+        SelectedRows.Clear();
+        foreach (var row in Rows.Where(r => selected.Contains(r.Addon))) SelectedRows.Add(row);
+    }
+
+    public void SelectReady()
+    {
+        SelectedRows.Clear();
+        foreach (var row in Rows.Where(row => row.Ready)) SelectedRows.Add(row);
+    }
+
+    public void ClearSelection() => SelectedRows.Clear();
+    public void Locate() { if (HasOne) SelectedRows[0].Locate(); }
+    public void OpenPage()
+    {
+        if (CanOpen && SelectedRows[0].Addon.PublishedFileId is { } id) Utils.OpenWorkshopPage(id);
+    }
+
+    public async Task ConvertAsync(Func<string, Task<bool>> confirm)
+    {
+        if (IsBusy || !CanConvert || !_root.IsValid) return;
+        var selection = SelectedRows.ToArray();
+        if (!await confirm(Texts.ConvertToLocalBatchConfirmMessage.FormatNoThrow(selection.Count(r => r.Ready)))
+            || !_root.IsValid || IsBusy) return;
+        IsBusy = true;
+        Result = null;
+        Progress = 0;
+        int converted = 0, skipped = 0, failed = 0;
+        try
+        {
+            using (_root.BeginBatchMutation())
+            {
+                for (int i = 0; i < selection.Length && _root.IsValid; i++)
+                {
+                    var row = selection[i];
+                    ProgressText = Texts.LocalProgress.FormatNoThrow(i + 1, selection.Length);
+                    if (!row.Ready || !row.Addon.IsValid || row.Addon.IsPendingDeletion) skipped++;
+                    else
+                    {
+                        var result = await row.Addon.ConvertToLocalAsync();
+                        if (result.IsSucceeded) converted++;
+                        else if (result.Status == Status.Failed) failed++;
+                        else skipped++;
+                    }
+                    Progress = (i + 1d) / selection.Length;
+                }
+            }
+            if (!_root.IsValid) return;
+            _root.Check();
+            Result = Texts.LocalResult.FormatNoThrow(converted, skipped, failed);
+        }
+        finally
+        {
+            IsBusy = false;
+            Refresh();
+        }
+    }
+}

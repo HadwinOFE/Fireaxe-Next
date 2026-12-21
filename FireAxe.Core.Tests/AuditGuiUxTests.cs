@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(753, english.Length);
+        Assert.Equal(771, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -912,7 +912,7 @@ public sealed class AuditGuiUxTests
             Click(Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsCancel));
             Assert.False(window.IsVisible);
             Assert.True(pending.Token.IsCancellationRequested);
-            Complete(task);
+            AwaitOnDispatcher(task);
             Assert.Empty(root.Nodes);
 
             using var prefilled = new Models.NewWorkshopCollectionViewModel(root, null, "123456789");
@@ -945,7 +945,7 @@ public sealed class AuditGuiUxTests
                 };
                 bool closed = false;
                 model.CloseRequested += () => closed = true;
-                Complete(model.CreateAsync());
+                AwaitOnDispatcher(model.CreateAsync());
                 Assert.True(closed);
                 Assert.False(model.IsCreating);
                 if (fileType == 2)
@@ -967,17 +967,6 @@ public sealed class AuditGuiUxTests
                 < create.TranslatePoint(default, dialog)!.Value.Y);
         }
 
-        static void Complete(Task task)
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            if (!task.IsCompleted)
-            {
-                task.GetAwaiter().OnCompleted(timeout.Cancel);
-                Dispatcher.UIThread.MainLoop(timeout.Token);
-            }
-            Assert.True(task.IsCompleted);
-            task.GetAwaiter().GetResult();
-        }
     }
 
     [Theory]
@@ -1001,6 +990,89 @@ public sealed class AuditGuiUxTests
         Assert.Contains(window.Descendants(ui + "Button"), b => (bool?)b.Attribute("IsDefault") == true
             && (string?)b.Attribute("Command") == "{Binding CreateCommand}");
         Assert.Equal(kind == "Collection", card.Descendants(ui + "ToggleSwitch").Any());
+    }
+
+    [Fact]
+    public void ConversionToolFiltersAndCommitsOneRefresh() => RunOnSta(nameof(CheckConversion));
+
+    private static void CheckConversion()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var client = new HttpClient(new StubHttpMessageHandler());
+        var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext(),
+            HttpClient = client, ProxyGenerations = new UpdateRoutes(client)
+        };
+        var window = new GuiViews.WorkshopToLocalWindow();
+        try
+        {
+            using var hold = root.BlockAutoCheck();
+            var group = AddonNode.Create<AddonGroup>(root);
+            group.Name = "Folder";
+            var mods = Enumerable.Range(1, 3).Select(i =>
+            {
+                var item = AddonNode.Create<WorkshopVpkAddon>(root, group);
+                item.Name = $"Sample{i}";
+                item.PublishedFileId = (ulong)(100 + i);
+                Directory.CreateDirectory(item.FullFilePath);
+                if (i < 3) File.WriteAllBytes(Path.Join(item.FullFilePath, "mod.vpk"), [1, 2, 3]);
+                return item;
+            }).ToArray();
+            mods[0].AddProblem(new InvalidPublishedFileIdProblem(mods[0], 101));
+            using var explorer = new Models.AddonNodeExplorerViewModel(root);
+            var model = new Models.WorkshopToLocalViewModel(root);
+            window.DataContext = model;
+            ShowHidden(window);
+            model.Search = "folder";
+            Assert.Equal(3, model.Rows.Length);
+            model.Search = "102";
+            Assert.Same(mods[1], Assert.Single(model.Rows).Addon);
+            model.Search = "sample";
+            model.FilterIndex = 2;
+            Assert.Same(mods[0], Assert.Single(model.Rows).Addon);
+            model.FilterIndex = 3;
+            Assert.Same(mods[2], Assert.Single(model.Rows).Addon);
+            model.Preselect(mods);
+            Assert.Equal(3, model.SelectedRows.Count);
+            int changes = 0;
+            explorer.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(explorer.CurrentNodes)) changes++;
+            };
+            using (root.BeginBatchMutation())
+            {
+                using (root.BeginBatchMutation()) Assert.True(root.IsInBatchMutation);
+                Assert.Equal(0, changes);
+            }
+            Assert.Equal(1, changes);
+            changes = 0;
+            var task = model.ConvertAsync(_ => Task.FromResult(true));
+            AwaitOnDispatcher(task);
+            Assert.Equal(1, changes);
+            Assert.False(root.IsInBatchMutation);
+            Assert.Equal(2, group.Children.OfType<LocalVpkAddon>().Count());
+            Assert.Same(mods[2], Assert.Single(model.Rows).Addon);
+            Assert.Equal(1, model.Progress);
+        }
+        finally
+        {
+            window.Close();
+            AwaitOnDispatcher(root.DisposeAsync().AsTask());
+        }
+    }
+
+    private static void AwaitOnDispatcher(Task task)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        if (!task.IsCompleted)
+        {
+            task.GetAwaiter().OnCompleted(timeout.Cancel);
+            Dispatcher.UIThread.MainLoop(timeout.Token);
+        }
+        Assert.True(task.IsCompleted);
+        task.GetAwaiter().GetResult();
     }
 
     private static void CheckNoticeFrames()

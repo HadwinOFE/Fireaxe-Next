@@ -200,6 +200,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.WorkshopToLocal}" Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>

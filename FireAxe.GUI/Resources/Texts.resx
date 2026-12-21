@@ -2397,4 +2397,58 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="ViewUpdate" xml:space="preserve">
     <value>View</value>
   </data>
+  <data name="WorkshopToLocal" xml:space="preserve">
+    <value>Workshop to Local</value>
+  </data>
+  <data name="ToolHelpWorkshopToLocal" xml:space="preserve">
+    <value>Keep the current VPK as a local mod. Workshop folders go to the Recycle Bin. Push again after conversion.</value>
+  </data>
+  <data name="LocalAll" xml:space="preserve">
+    <value>All Workshop mods</value>
+  </data>
+  <data name="LocalReady" xml:space="preserve">
+    <value>Convertible</value>
+  </data>
+  <data name="LocalUnavailable" xml:space="preserve">
+    <value>Unavailable · Convertible</value>
+  </data>
+  <data name="LocalBlocked" xml:space="preserve">
+    <value>Not convertible</value>
+  </data>
+  <data name="LocalBusy" xml:space="preserve">
+    <value>Busy</value>
+  </data>
+  <data name="LocalMissing" xml:space="preserve">
+    <value>Missing VPK</value>
+  </data>
+  <data name="LocalAmbiguous" xml:space="preserve">
+    <value>Multiple VPKs</value>
+  </data>
+  <data name="LocalConflict" xml:space="preserve">
+    <value>Target exists</value>
+  </data>
+  <data name="LocalSummary" xml:space="preserve">
+    <value>{0} total · {1} convertible · {2} selected</value>
+  </data>
+  <data name="LocalSelect" xml:space="preserve">
+    <value>Select all convertible</value>
+  </data>
+  <data name="LocalClear" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="LocalConvert" xml:space="preserve">
+    <value>Convert selected</value>
+  </data>
+  <data name="LocalEmpty" xml:space="preserve">
+    <value>No matching Workshop mods</value>
+  </data>
+  <data name="LocalSearch" xml:space="preserve">
+    <value>Name, group path or Workshop ID</value>
+  </data>
+  <data name="LocalProgress" xml:space="preserve">
+    <value>Converting {0} of {1}</value>
+  </data>
+  <data name="LocalResult" xml:space="preserve">
+    <value>{0} converted · {1} skipped · {2} failed</value>
+  </data>
 </root>

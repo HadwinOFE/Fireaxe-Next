@@ -39,6 +39,7 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
     public static readonly StyledProperty<bool> IsAddonNodeViewEnabledProperty =
         AvaloniaProperty.Register<AddonNodeExplorerView, bool>(nameof(IsAddonNodeViewEnabled), defaultValue: true);
 
+    private WorkshopToLocalWindow? _conversionWindow;
     private const int AddonNodeViewColumnIndex = 2;
 
     private SelectionMode _expectedSelectionMode = SelectionMode.Multiple;
@@ -428,15 +429,24 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
-        viewModel.ConfirmConvertToLocalBatchInteraction.RegisterHandler(async context =>
+        viewModel.ShowWorkshopToLocalInteraction.RegisterHandler(context =>
         {
-            bool result = await CommonMessageBoxes.ConfirmDanger(this.GetRootWindow(), context.Input, Texts.ConvertToLocalAddon);
-            context.SetOutput(result);
-        }).DisposeWith(disposables);
-
-        viewModel.ShowConvertToLocalSummaryInteraction.RegisterHandler(async context =>
-        {
-            await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+            if (_conversionWindow == null)
+            {
+                var model = new WorkshopToLocalViewModel(viewModel.AddonRoot);
+                var window = _conversionWindow = new WorkshopToLocalWindow { DataContext = model };
+                var invalid = viewModel.AddonRoot.RegisterInvalidHandler(window.Close);
+                window.Closed += (_, _) =>
+                {
+                    invalid.Dispose();
+                    _conversionWindow = null;
+                };
+                window.Show(this.GetRootWindow());
+            }
+            if (context.Input.Length > 0)
+                ((WorkshopToLocalViewModel)_conversionWindow.DataContext!).Preselect(context.Input);
+            if (_conversionWindow.WindowState == WindowState.Minimized) _conversionWindow.WindowState = WindowState.Normal;
+            _conversionWindow.Activate();
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
