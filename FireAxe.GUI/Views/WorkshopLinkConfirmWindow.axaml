@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:FireAxe.Views" xmlns:r="using:FireAxe.Resources"
+        x:Class="FireAxe.Views.WorkshopLinkConfirmWindow" Title="{x:Static r:Texts.WorkshopLinkDetected}"
+        Width="480" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Grid Margin="16" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+    <v:ToolWindowHeader IconData="{StaticResource icon_steam}" Title="{x:Static r:Texts.WorkshopLinkDetected}"/>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="14"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{x:Static r:Texts.AutoDetectWorkshopItemLinkDialogMessage}" TextWrapping="Wrap"/>
+        <Border CornerRadius="{StaticResource radius_md}" Background="{DynamicResource color_surface_3}" Padding="10">
+          <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+            <SelectableTextBlock Name="linkText" TextWrapping="Wrap"/>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button IsCancel="True" Content="{x:Static r:Texts.Cancel}" Click="Cancel"/>
+      <Button IsDefault="True" Classes="Primary" Content="{x:Static r:Texts.Create}" Click="Create"/>
+    </StackPanel>
+  </Grid>
+</Window>

@@ -509,7 +509,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ShowAutoDetectWorkshopItemLinkDialogInteraction.RegisterHandler(async (context) =>
         {
             var link = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, string.Format(Texts.AutoDetectWorkshopItemLinkDialogMessage, link), "");
+            bool confirm = await CommonMessageBoxes.ConfirmAutoDetectWorkshopLink(this, link);
             context.SetOutput(confirm);
         })
         .DisposeWith(disposables);

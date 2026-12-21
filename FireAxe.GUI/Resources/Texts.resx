@@ -157,7 +157,7 @@
     <value>Author:</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkDialogMessage" xml:space="preserve">
-    <value>It is detected that you copied a workshop item link ({0}). Would you like to create a workshop addon?</value>
+    <value>Create a Workshop mod from the link on your clipboard?</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkInClipboard" xml:space="preserve">
     <value>Detect Workshop links in the clipboard</value>
@@ -2468,5 +2468,8 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   </data>
   <data name="WorkshopNetworkHint" xml:space="preserve">
     <value>{0}. Check your network or proxy settings.</value>
+  </data>
+  <data name="WorkshopLinkDetected" xml:space="preserve">
+    <value>Workshop Link Detected</value>
   </data>
 </root>

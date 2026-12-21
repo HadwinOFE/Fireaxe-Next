@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(777, english.Length);
+        Assert.Equal(778, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -236,6 +236,20 @@ public sealed class AuditGuiUxTests
             CheckExplanations(child);
             CheckEnableState(host, group, child);
             CheckLiveSettings(host);
+            const string link = "https://steamcommunity.com/sharedfiles/filedetails/?id=123456789";
+            foreach (bool? create in new bool?[] { null, false, true })
+            {
+                var confirmation = GuiViews.CommonMessageBoxes.ConfirmAutoDetectWorkshopLink(host, link);
+                var dialog = Assert.IsType<GuiViews.WorkshopLinkConfirmWindow>(Assert.Single(host.OwnedWindows));
+                dialog.Opacity = 0;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(Texts.WorkshopLinkDetected, dialog.Title);
+                Assert.Equal(link, dialog.FindControl<SelectableTextBlock>("linkText")!.Text);
+                if (create == null) dialog.Close();
+                else Click(Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => create.Value ? b.IsDefault : b.IsCancel));
+                AwaitOnDispatcher(confirmation);
+                Assert.Equal(create == true, confirmation.GetAwaiter().GetResult());
+            }
             var reply = GuiViews.CommonMessageBoxes.GetWorkshopUpdatePromptReply(host,
                 Enumerable.Range(1, 12).Select(i => $"Mod {i}").ToArray());
             var prompt = Assert.IsType<GuiViews.WorkshopUpdatePromptWindow>(Assert.Single(host.OwnedWindows));
@@ -990,8 +1004,6 @@ public sealed class AuditGuiUxTests
             root.ProxyGenerations = new UpdateRoutes(stalled);
             using var cancelled = new Models.NewWorkshopAddonViewModel(explorer) { ItemId = "123456789" };
             var window = new GuiViews.NewWorkshopAddonWindow { DataContext = cancelled };
-            window.Width = window.MinWidth;
-            window.Height = window.MinHeight;
             ShowHidden(window);
             CheckForm(window);
             var task = cancelled.CreateAsync();
@@ -1004,12 +1016,10 @@ public sealed class AuditGuiUxTests
 
             using var prefilled = new Models.NewWorkshopCollectionViewModel(root, null, "123456789");
             var collectionWindow = new GuiViews.NewWorkshopCollectionWindow { DataContext = prefilled };
-            collectionWindow.Width = collectionWindow.MinWidth;
-            collectionWindow.Height = collectionWindow.MinHeight;
             ShowHidden(collectionWindow);
-            CheckForm(collectionWindow);
             var input = collectionWindow.FindControl<TextBox>("idInput")!;
             Assert.Equal("123456789", input.SelectedText);
+            CheckForm(collectionWindow);
             Click(Assert.Single(collectionWindow.GetVisualDescendants().OfType<Button>(), b => b.IsCancel));
             Assert.False(collectionWindow.IsVisible);
 
@@ -1047,6 +1057,23 @@ public sealed class AuditGuiUxTests
 
         static void CheckForm(Window dialog)
         {
+            Assert.Equal(480, dialog.Width);
+            Assert.False(dialog.CanResize);
+            Assert.Equal(SizeToContent.Height, dialog.SizeToContent);
+            double initial = dialog.Bounds.Height;
+            var input = dialog.FindControl<TextBox>("idInput")!;
+            string? original = input.Text;
+            input.Text = "bad";
+            Click(Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.IsDefault));
+            dialog.UpdateLayout();
+            var error = dialog.FindControl<TextBlock>("errorText")!;
+            Assert.True(error.IsEffectivelyVisible);
+            Assert.True(dialog.Bounds.Height > initial);
+            Assert.True(error.Bounds.Height >= error.TextLayout.Height - 1);
+            input.Text = original;
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            Assert.False(error.IsEffectivelyVisible);
             var example = Assert.Single(dialog.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Texts.WorkshopIdExample);
             Assert.True(example.Bounds.Height >= example.TextLayout.Height - 1);
             var create = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.IsDefault);

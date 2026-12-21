@@ -6,11 +6,11 @@
         x:Class="FireAxe.Views.NewWorkshopCollectionWindow"
         x:DataType="vm:NewWorkshopCollectionViewModel"
         Title="{x:Static r:Texts.WorkshopCollection}"
-        Width="600" Height="454" MinWidth="460" MinHeight="442"
+        Width="480" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
-  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="20" RowSpacing="16">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto" Margin="16" RowSpacing="12">
     <v:ToolWindowHeader IconData="{StaticResource icon_steam}" Title="{x:Static r:Texts.WorkshopCollection}"/>
-    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="16"
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="14"
             Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
       <StackPanel Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding !IsCreating}">
         <TextBlock FontWeight="SemiBold" Text="{x:Static r:Texts.CollectionId}"/>

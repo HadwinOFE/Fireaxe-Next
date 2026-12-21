@@ -518,6 +518,9 @@ public static class CommonMessageBoxes
     // an available update plus the total count. Later is the default
     // (Enter/focus) button so a stray Enter cannot start downloads, and
     // Esc / closing the window also yields Later (the enum default).
+    public static Task<bool> ConfirmAutoDetectWorkshopLink(Window owner, string link)
+        => new WorkshopLinkConfirmWindow(link).ShowDialog<bool>(owner);
+
     public static Task<WorkshopUpdatePromptReply> GetWorkshopUpdatePromptReply(Window ownerWindow, IReadOnlyList<string> itemNames)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);

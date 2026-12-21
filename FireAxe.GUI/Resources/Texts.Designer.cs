@@ -4865,6 +4865,7 @@ namespace FireAxe.Resources {
         public static string CollectionInvalidResponse => ResourceManager.GetString("CollectionInvalidResponse", resourceCulture);
         public static string CollectionNoDetails => ResourceManager.GetString("CollectionNoDetails", resourceCulture);
         public static string WorkshopNetworkHint => ResourceManager.GetString("WorkshopNetworkHint", resourceCulture);
+        public static string WorkshopLinkDetected => ResourceManager.GetString("WorkshopLinkDetected", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }
