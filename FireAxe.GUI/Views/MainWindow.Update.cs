@@ -10,6 +10,12 @@ public partial class MainWindow
     private AppUpdateViewModel? _activeAppUpdate;
     private AppUpdateWindow? _updateWindow;
 
+    private void TrackUpdate(AppUpdateViewModel model)
+    {
+        _activeAppUpdate = model;
+        model.PropertyChanged += UpdateChanged;
+    }
+
     private bool ResumeUpdate()
     {
         if (_activeAppUpdate == null) return false;
@@ -51,15 +57,17 @@ public partial class MainWindow
     {
         if (_activeAppUpdate is not { } model || model != sender) return;
         if (model.Cancelling || model.CanIgnore) _notices.ClearDownload();
-        if (_updateWindow != null || model.Cancelling)
+        if (model.Cancelling)
         {
             if (_updateWindow == null && !model.IsDownloading) ReleaseUpdate();
             return;
         }
+        if (_updateWindow != null && !_notices.HasDownload) return;
         if (!model.CanIgnore)
         {
             _notices.ShowDownload(model, () => ResumeUpdate());
-            if (model.IsReady && model.Error != null && !model.IsInstalling) ResumeUpdate();
+            if (_updateWindow == null && args.PropertyName == nameof(model.IsInstalling)
+                && !model.IsInstalling && model.Error != null) ResumeUpdate();
         }
         else if (args.PropertyName == nameof(model.IsDownloading))
         {

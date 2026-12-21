@@ -199,6 +199,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         : Texts.PendingDeletion.FormatNoThrow(batch.Count, batch.FirstName);
 
     private ResultNoticeQueue.Entry? _update;
+    internal bool HasDownload => _update != null;
 
     internal void ShowDownload(AppUpdateViewModel model, Action view)
     {

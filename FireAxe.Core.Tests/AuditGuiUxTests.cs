@@ -754,6 +754,70 @@ public sealed class AuditGuiUxTests
         ready.Dispose();
         Assert.False(Directory.Exists(staging));
 
+        var owner = new GuiViews.MainWindow();
+        try
+        {
+            ShowHidden(owner);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            object? Invoke(string method, params object[] args) =>
+                typeof(GuiViews.MainWindow).GetMethod(method, flags)!.Invoke(owner, args);
+            var layer = owner.FindControl<Canvas>("noticeLayer")!;
+            foreach (var outcome in new[] { PrepareStatus.Cancelled, PrepareStatus.DownloadFailed, PrepareStatus.Ready })
+            {
+                pending = new();
+                var background = Create(update with { IsMetadataFromOfficialSource = false });
+                Invoke("TrackUpdate", background);
+                var dialogTask = (Task)Invoke("ShowActiveUpdateAsync")!;
+                var dialog = Assert.IsType<GuiViews.AppUpdateWindow>(Assert.Single(owner.OwnedWindows));
+                dialog.Opacity = 0;
+                var downloading = background.DownloadAsync(confirmMirror: true);
+                Dispatcher.UIThread.RunJobs();
+                dialog.Close();
+                AwaitOnDispatcher(dialogTask);
+                var card = Assert.IsType<GuiViews.ResultNoticeCard>(Assert.Single(layer.Children));
+                Assert.Contains("50%", card.FindControl<TextBlock>("message")!.Text);
+                Assert.False(card.FindControl<Button>("dismiss")!.IsVisible);
+                string path = Path.Join(temp.Path, "background");
+                if (outcome == PrepareStatus.Cancelled)
+                {
+                    Click(card.FindControl<Button>("details")!);
+                    var reopened = Assert.IsType<GuiViews.AppUpdateWindow>(Assert.Single(owner.OwnedWindows));
+                    reopened.Opacity = 0;
+                    Assert.Same(background, reopened.DataContext);
+                    background.CancelDownload();
+                    Assert.Empty(layer.Children);
+                    pending.SetResult(new(outcome));
+                    AwaitOnDispatcher(downloading);
+                    reopened.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                else if (outcome == PrepareStatus.DownloadFailed)
+                {
+                    pending.SetResult(new(outcome));
+                    AwaitOnDispatcher(downloading);
+                    var warning = Assert.IsType<GuiViews.ResultNoticeCard>(Assert.Single(layer.Children));
+                    Assert.True(warning.FindControl<Button>("dismiss")!.IsVisible);
+                    Assert.Equal(Texts.UpdateDownloadFailed, warning.FindControl<TextBlock>("message")!.Text);
+                    Click(warning.FindControl<Button>("details")!);
+                    var reopened = Assert.Single(owner.OwnedWindows);
+                    Assert.Same(background, reopened.DataContext);
+                    reopened.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                else
+                {
+                    Directory.CreateDirectory(path);
+                    pending.SetResult(new(outcome, path));
+                    AwaitOnDispatcher(downloading);
+                    Assert.Same(card, Assert.Single(layer.Children));
+                    Assert.True(card.FindControl<Button>("install")!.IsVisible);
+                    AwaitOnDispatcher((Task)Invoke("StopUpdateAsync")!);
+                    Assert.False(Directory.Exists(path));
+                }
+            }
+        }
+        finally { owner.Close(); }
+
         foreach (var (status, error) in new[]
         {
             (PrepareStatus.IntegrityCheckFailed, Texts.UpdateIntegrityFailed),

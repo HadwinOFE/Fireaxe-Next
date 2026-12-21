@@ -75,7 +75,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
     public string ReleaseNotes { get; }
     internal string Tag { get; }
     internal string NoticeProgress { get; private set; } = "";
-    internal bool Cancelling => _download?.IsCancellationRequested == true;
+    internal bool Cancelling { get; private set; }
     private TaskCompletionSource? _finished;
     internal Task Finished => _finished?.Task ?? Task.CompletedTask;
     public string ReleaseUrl { get; }
@@ -165,6 +165,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             || (confirmMirror && !HasMirror)) return;
 
         using var cancellation = _download = new CancellationTokenSource();
+        Cancelling = false;
         _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IsDownloading = true;
         Error = null;
@@ -222,7 +223,9 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
 
     public void CancelDownload()
     {
-        _download?.Cancel();
+        if (_download == null) return;
+        Cancelling = true;
+        _download.Cancel();
         this.RaisePropertyChanged(nameof(Cancelling));
     }
 
