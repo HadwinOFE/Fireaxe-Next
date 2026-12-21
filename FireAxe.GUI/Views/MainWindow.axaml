@@ -200,7 +200,8 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}"/>
                   </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.WorkshopToLocal}" Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}">
+                <MenuItem Header="{x:Static r:Texts.WorkshopToLocal}" Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}"
+                          IsEnabled="{Binding AddonNodeExplorerViewModel, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}"/>
                   </MenuItem.Icon>

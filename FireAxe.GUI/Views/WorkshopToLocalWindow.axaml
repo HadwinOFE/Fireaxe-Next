@@ -27,6 +27,8 @@
       <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
     </Style>
     <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Padding" Value="4,4,10,4"/>
       <Setter Property="CornerRadius" Value="10"/>
@@ -91,6 +93,9 @@
               Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
         <Panel>
           <ListBox IsEnabled="{Binding !IsBusy}" Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding SelectedRows}" SelectionMode="Multiple">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:WorkshopToLocalViewModel+Row">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">

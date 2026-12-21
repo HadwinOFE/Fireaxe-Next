@@ -1110,6 +1110,8 @@ public sealed class AuditGuiUxTests
             }).ToArray();
             mods[0].AddProblem(new InvalidPublishedFileIdProblem(mods[0], 101));
             using var explorer = new Models.AddonNodeExplorerViewModel(root);
+            using var activation = explorer.Activator.Activate();
+            Dispatcher.UIThread.RunJobs();
             var model = new Models.WorkshopToLocalViewModel(root);
             window.DataContext = model;
             ShowHidden(window);
@@ -1122,7 +1124,15 @@ public sealed class AuditGuiUxTests
             Assert.Same(mods[0], Assert.Single(model.Rows).Addon);
             model.FilterIndex = 3;
             Assert.Same(mods[2], Assert.Single(model.Rows).Addon);
-            model.Preselect(mods);
+            using var route = explorer.ShowWorkshopToLocalInteraction.RegisterHandler(context =>
+            {
+                model.Preselect(context.Input);
+                context.SetOutput(default);
+            });
+            explorer.SelectNodes([group]);
+            Dispatcher.UIThread.RunJobs();
+            ((System.Windows.Input.ICommand)explorer.ConvertSelectionToLocalAddonsCommand).Execute(null);
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(3, model.SelectedRows.Count);
             int changes = 0;
             explorer.PropertyChanged += (_, args) =>
@@ -1138,6 +1148,7 @@ public sealed class AuditGuiUxTests
             changes = 0;
             var task = model.ConvertAsync(_ => Task.FromResult(true));
             AwaitOnDispatcher(task);
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(1, changes);
             Assert.False(root.IsInBatchMutation);
             Assert.Equal(2, group.Children.OfType<LocalVpkAddon>().Count());
