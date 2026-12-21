@@ -236,6 +236,19 @@ public sealed class AuditGuiUxTests
             CheckExplanations(child);
             CheckEnableState(host, group, child);
             CheckLiveSettings(host);
+            var reply = GuiViews.CommonMessageBoxes.GetWorkshopUpdatePromptReply(host,
+                Enumerable.Range(1, 12).Select(i => $"Mod {i}").ToArray());
+            var prompt = Assert.IsType<GuiViews.WorkshopUpdatePromptWindow>(Assert.Single(host.OwnedWindows));
+            prompt.Opacity = 0;
+            Dispatcher.UIThread.RunJobs();
+            var later = prompt.FindControl<Button>("later")!;
+            Assert.True(later.IsDefault && later.IsCancel && later.IsFocused);
+            Assert.Equal(10, prompt.FindControl<ItemsControl>("names")!.ItemCount);
+            Assert.Equal("12", prompt.FindControl<TextBlock>("count")!.Text);
+            Assert.Single(prompt.GetVisualDescendants().OfType<GuiViews.ToolWindowHeader>());
+            prompt.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Models.WorkshopUpdatePromptReply.Later, reply.GetAwaiter().GetResult());
             CheckErrorDialog(host);
             CheckVersionAndAbout(host);
             CheckDeletionPrompts(host, root, group, child);

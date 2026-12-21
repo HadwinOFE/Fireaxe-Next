@@ -523,53 +523,7 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(itemNames);
 
-        // Count line, then one hanging-indent row per item (bullet column
-        // 16 wide, wrapped names stay aligned under the name, not the
-        // bullet), then the overflow line as a caption.
-        var body = new StackPanel();
-        var countLine = new TextBlock
-        {
-            Text = Texts.WorkshopUpdatesAvailableMessage.FormatNoThrow(itemNames.Count),
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            Margin = new Avalonia.Thickness(0, 0, 0, 8),
-        };
-        countLine[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("font_body");
-        body.Children.Add(countLine);
-        var itemList = new StackPanel { Spacing = 2 };
-        foreach (string name in itemNames.Take(10))
-        {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
-            row.Children.Add(new TextBlock { Text = "•", LineHeight = 20 });
-            var nameBlock = new TextBlock
-            {
-                Text = name,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                LineHeight = 20,
-            };
-            Grid.SetColumn(nameBlock, 1);
-            row.Children.Add(nameBlock);
-            itemList.Children.Add(row);
-        }
-        body.Children.Add(itemList);
-        if (itemNames.Count > 10)
-        {
-            var moreLine = new TextBlock
-            {
-                Text = Texts.WorkshopUpdatesMoreMessage.FormatNoThrow(itemNames.Count),
-                Margin = new Avalonia.Thickness(16, 4, 0, 0),
-            };
-            moreLine.Classes.Add("Caption");
-            body.Children.Add(moreLine);
-        }
-
-        var context = new CustomDialogContext<WorkshopUpdatePromptReply>();
-        var content = CreateDialogContent(body, null,
-        [
-            CreateDialogButton(Texts.UpdateAll, context, WorkshopUpdatePromptReply.UpdateAll),
-            CreateDialogButton(Texts.Later, context, WorkshopUpdatePromptReply.Later, isDefault: true),
-            CreateDialogButton(Texts.IgnoreThisVersion, context, WorkshopUpdatePromptReply.IgnoreThisVersion),
-        ], context, WorkshopUpdatePromptReply.Later);
-        return ShowCustomDialogAsync(ownerWindow, Texts.WorkshopUpdatesAvailable, content, context);
+        return new WorkshopUpdatePromptWindow(itemNames).ShowDialog<WorkshopUpdatePromptReply>(ownerWindow);
     }
 
     // Result plumbing for Ursa custom dialogs (verified against the
