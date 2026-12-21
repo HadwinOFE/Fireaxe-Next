@@ -810,6 +810,51 @@ public sealed class AuditGuiUxTests
         }
     }
 
+    [Fact]
+    public void InactiveVisibleWindowAdvancesNoticesUnlessInteracting() => RunOnSta(nameof(CheckNoticeFrames));
+
+    private static void CheckNoticeFrames()
+    {
+        SetupGui();
+        var layer = new Canvas();
+        var window = new Window { Content = layer, Width = 640, Height = 480 };
+        try
+        {
+            ShowHidden(window);
+            Assert.True(window.IsVisible && !window.IsActive);
+            var type = typeof(GuiViews.ResultNoticeCard).Assembly.GetType("FireAxe.Views.ResultNoticeHost")!;
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var host = Activator.CreateInstance(type, flags, null, [window, layer], null);
+            var enqueue = type.GetMethod("Enqueue", flags)!;
+            var frame = type.GetMethod("OnFrame", flags)!;
+            void Tick(int seconds) => frame.Invoke(host, [TimeSpan.FromSeconds(seconds)]);
+            enqueue.Invoke(host, ["Countdown", Enum.Parse(enqueue.GetParameters()[1].ParameterType, "Success"), null]);
+            var card = Assert.Single(layer.Children);
+            Assert.True((bool)type.GetField("_pendingFrame", flags)!.GetValue(host)!);
+            Tick(0);
+            foreach (var (name, time) in new[] { ("IsPointerOver", 10), ("IsKeyboardFocusWithin", 20) })
+            {
+                var property = typeof(InputElement).GetProperty(name)!;
+                property.SetValue(card, true);
+                Tick(time);
+                Assert.Single(layer.Children);
+                property.SetValue(card, false);
+                Tick(time + 1);
+            }
+            window.Hide();
+            Tick(35);
+            Assert.Single(layer.Children);
+            window.Show();
+            Assert.True((bool)type.GetField("_pendingFrame", flags)!.GetValue(host)!);
+            Tick(40);
+            Assert.Single(layer.Children);
+            Tick(46);
+            Tick(47);
+            Assert.Empty(layer.Children);
+        }
+        finally { window.Close(); }
+    }
+
     private static void CheckLiveSettings(Window host)
     {
         var layer = new Canvas();
