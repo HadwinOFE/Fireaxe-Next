@@ -497,41 +497,19 @@ public class WorkshopVpkAddon : VpkAddon
         public Exception? Exception { get; }
     }
 
-    // Converts this workshop addon into a local addon in the same group:
-    // the current VPK file is moved next to the group as a plain .vpk file,
-    // a new LocalVpkAddon takes over this node's Id and all of its saved
-    // fields (so dependencies and references keep working), the cached
-    // workshop preview image becomes the local addon's linked image when
-    // possible, and the workshop folder (meta info and any redundant old
-    // VPK files) is moved to the recycle bin. The former published file ID
-    // is kept on the local addon. This node is destroyed by the conversion.
-    public async Task<ConvertToLocalResult> ConvertToLocalAsync()
+    public ConvertToLocalStatus InspectConvertToLocal() => InspectConvertToLocal(out _, out _);
+
+    private ConvertToLocalStatus InspectConvertToLocal(out string sourceFilePath, out string targetFilePath)
     {
-        this.ThrowIfInvalid();
-
-        if (DownloadItem is not null || DownloadCheckTask is { IsCompleted: false })
-        {
-            return new(ConvertToLocalStatus.Busy);
-        }
-
-        var root = Root;
-        var group = Group;
-        string dirPath = FullFilePath;
-        string name = Name;
-        var parentPath = Parent.FileSystemPath;
-        if (parentPath is null)
-        {
-            return new(ConvertToLocalStatus.Failed);
-        }
-
-        string? movedFromPath = null;
-        string? movedToPath = null;
-        string? copiedImagePath = null;
-        bool workshopNodeDestroyed = false;
-        WorkshopVpkAddonSave? snapshotWorkshopSave = null;
-
+        sourceFilePath = targetFilePath = "";
+        if (!IsValid || !Root.IsDirectoryPathSet) return ConvertToLocalStatus.Failed;
+        if (IsPendingDeletion || DownloadItem != null || DownloadCheckTask is { IsCompleted: false })
+            return ConvertToLocalStatus.Busy;
         try
         {
+            string dirPath = FullFilePath;
+            string name = Name;
+            if (Parent.FileSystemPath is not { } parentPath) return ConvertToLocalStatus.Failed;
             // Resolve the VPK file currently in use. The meta info file is
             // authoritative; when it is missing or unreadable, fall back
             // to the folder contents only when they are unambiguous.
@@ -544,13 +522,12 @@ public class WorkshopVpkAddon : VpkAddon
                     var metaInfo = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaInfoPath), s_metaInfoJsonSettings);
                     currentFileName = metaInfo?.CurrentFile;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
                 {
-                    Log.Error(ex, "Exception occurred during reading meta info file: {FilePath}", metaInfoPath);
+                    // Unreadable metadata falls back to a single unambiguous VPK.
                 }
             }
 
-            string sourceFilePath;
             if (currentFileName is not null)
             {
                 sourceFilePath = Path.Join(dirPath, currentFileName);
@@ -558,33 +535,69 @@ public class WorkshopVpkAddon : VpkAddon
                     || !FileSystemUtils.IsPathUnderDirectory(sourceFilePath, dirPath)
                     || !File.Exists(sourceFilePath))
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
             }
             else
             {
                 if (!Directory.Exists(dirPath))
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
                 var vpkFiles = Directory.EnumerateFiles(dirPath, "*.vpk").ToArray();
                 if (vpkFiles.Length == 0)
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
                 if (vpkFiles.Length > 1)
                 {
-                    return new(ConvertToLocalStatus.AmbiguousVpkFile);
+                    return ConvertToLocalStatus.AmbiguousVpkFile;
                 }
                 sourceFilePath = vpkFiles[0];
             }
 
-            string targetFilePath = Path.Join(parentPath, name + ".vpk");
+            targetFilePath = Path.Join(parentPath, name + ".vpk");
             if (File.Exists(targetFilePath))
             {
-                return new(ConvertToLocalStatus.TargetFileExists);
+                return ConvertToLocalStatus.TargetFileExists;
             }
 
+            return ConvertToLocalStatus.Succeeded;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return ConvertToLocalStatus.Failed;
+        }
+    }
+
+    // Converts this workshop addon into a local addon in the same group:
+    // the current VPK file is moved next to the group as a plain .vpk file,
+    // a new LocalVpkAddon takes over this node's Id and all of its saved
+    // fields (so dependencies and references keep working), the cached
+    // workshop preview image becomes the local addon's linked image when
+    // possible, and the workshop folder (meta info and any redundant old
+    // VPK files) is moved to the recycle bin. The former published file ID
+    // is kept on the local addon. This node is destroyed by the conversion.
+    public async Task<ConvertToLocalResult> ConvertToLocalAsync()
+    {
+        this.ThrowIfInvalid();
+
+        var status = InspectConvertToLocal(out var sourceFilePath, out var targetFilePath);
+        if (status != ConvertToLocalStatus.Succeeded) return new(status);
+
+        var root = Root;
+        var group = Group;
+        string dirPath = FullFilePath;
+        string name = Name;
+        var parentPath = Parent.FileSystemPath!;
+        string? movedFromPath = null;
+        string? movedToPath = null;
+        string? copiedImagePath = null;
+        bool workshopNodeDestroyed = false;
+        WorkshopVpkAddonSave? snapshotWorkshopSave = null;
+
+        try
+        {
             // Build the local addon's save from this addon's own save, so
             // every persisted field (name, enabled state, tags, priority,
             // creation time, dependencies, custom image, conflict ignores)

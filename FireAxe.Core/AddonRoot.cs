@@ -1798,6 +1798,25 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         }
     }
 
+    private int _batchDepth;
+    public bool IsInBatchMutation => _batchDepth > 0;
+    public event Action? BatchMutationStarted;
+    public event Action? BatchMutationEnded;
+
+    public IDisposable BeginBatchMutation()
+    {
+        var hold = BlockAutoCheck();
+        if (++_batchDepth == 1) BatchMutationStarted?.Invoke();
+        bool disposed = false;
+        return DisposableUtils.Create(() =>
+        {
+            if (disposed) return;
+            disposed = true;
+            hold.Dispose();
+            if (--_batchDepth == 0) BatchMutationEnded?.Invoke();
+        });
+    }
+
     public IDisposable BlockAutoCheck()
     {
         this.ThrowIfInvalid();

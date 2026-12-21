@@ -129,6 +129,13 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         _addonRoot = addonRoot;
         Imports = new AddonImportQueue(addonRoot);
+        addonRoot.BatchMutationStarted += PauseNodeUpdates;
+        addonRoot.BatchMutationEnded += ResumeNodeUpdates;
+        Disposable.Create(() =>
+        {
+            addonRoot.BatchMutationStarted -= PauseNodeUpdates;
+            addonRoot.BatchMutationEnded -= ResumeNodeUpdates;
+        }).DisposeWith(_disposables);
         ((INotifyCollectionChanged)_currentNodes).CollectionChanged += OnCurrentNodesCollectionChanged;
 
         _navBarItemViewModels = this.WhenAnyValue(x => x.CurrentGroup)
@@ -1209,13 +1216,30 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
+    private int _refreshGeneration;
+
+    private void PauseNodeUpdates()
+    {
+        ++_refreshGeneration;
+        CancelSearch();
+        // Leave the current tiles on screen without consuming each remove/add pair.
+        _currentNodesSubscription?.Dispose();
+        _currentNodesSubscription = null;
+    }
+
+    private void ResumeNodeUpdates()
+    {
+        if (IsValid && AddonRoot.IsValid) RefreshCurrentNodes();
+    }
+
     private void RefreshCurrentNodes()
     {
+        if (AddonRoot.IsInBatchMutation) return;
         this.ThrowIfInvalid();
 
         var selectedNodes = SelectedNodes.ToArray();
 
-        DisposeCurrentNodesSubscription();
+        _currentNodesSubscription?.Dispose();
         var disposables = new CompositeDisposable();
         _currentNodesSubscription = disposables;
 
@@ -1246,17 +1270,18 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async void RefreshCurrentNodesDeferred()
     {
-        if (!IsValid || _isRefreshCurrentNodesDeferredRequested)
+        if (!IsValid || AddonRoot.IsInBatchMutation || _isRefreshCurrentNodesDeferredRequested)
         {
             return;
         }
 
+        int generation = _refreshGeneration;
         _isRefreshCurrentNodesDeferredRequested = true;
         try
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (IsValid)
+                if (IsValid && generation == _refreshGeneration)
                 {
                     RefreshCurrentNodes();
                 }
