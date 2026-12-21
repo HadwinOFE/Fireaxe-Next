@@ -583,7 +583,8 @@
     <value>推送失败。</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>已推送 {0} 个文件（{1}）。游戏运行中请在游戏菜单内刷新模组。</value>
+    <value>已推送 {0} 个文件（{1}）。
+若游戏运行中，请进入"附加内容"菜单以刷新模组</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>推送所有模组的启用状态给游戏。</value>

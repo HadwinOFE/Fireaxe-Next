@@ -857,6 +857,21 @@ public sealed class AuditGuiUxTests
 
     private static void CheckLiveSettings(Window host)
     {
+        foreach (string language in new[] { "en", "zh-Hans" })
+        {
+            var format = Texts.ResourceManager.GetString(nameof(Texts.PushSuccessMessage), CultureInfo.GetCultureInfo(language))!;
+            Assert.Equal(language == "en"
+                ? "Pushed {0} file(s) ({1}).\nIf the game is running, open \"Add-ons\" in-game to refresh mods."
+                : "已推送 {0} 个文件（{1}）。\n若游戏运行中，请进入\"附加内容\"菜单以刷新模组", format.ReplaceLineEndings("\n"));
+            var card = new GuiViews.ResultNoticeCard();
+            var label = card.FindControl<TextBlock>("message")!;
+            label.Text = string.Format(format, 1234, "12.34 GB");
+            host.Content = card;
+            host.UpdateLayout();
+            Assert.InRange(label.TextLayout.TextLines.Count, 2, 3);
+            Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.True(label.TextLayout.Height <= label.Bounds.Height + 1);
+        }
         var layer = new Canvas();
         host.Content = layer;
         host.UpdateLayout();

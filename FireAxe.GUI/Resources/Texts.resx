@@ -583,7 +583,8 @@
     <value>Push failed.</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>Pushed {0} file(s) ({1}). If the game is running, refresh addons in the game menu.</value>
+    <value>Pushed {0} file(s) ({1}).
+If the game is running, open "Add-ons" in-game to refresh mods.</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>Push enablement states of all addons to the game.</value>
