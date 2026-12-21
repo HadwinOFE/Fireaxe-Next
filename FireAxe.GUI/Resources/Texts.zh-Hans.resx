@@ -2434,7 +2434,7 @@
     <value>全选可转换</value>
   </data>
   <data name="LocalClear" xml:space="preserve">
-    <value>清空选择</value>
+    <value>清空列表</value>
   </data>
   <data name="LocalConvert" xml:space="preserve">
     <value>转换所选</value>
@@ -2471,5 +2471,20 @@
   </data>
   <data name="WorkshopLinkDetected" xml:space="preserve">
     <value>检测到创意工坊链接</value>
+  </data>
+  <data name="LocalAdd" xml:space="preserve">
+    <value>添加模组</value>
+  </data>
+  <data name="LocalAddFailed" xml:space="preserve">
+    <value>添加工坊检查失败的模组</value>
+  </data>
+  <data name="LocalNoneFailed" xml:space="preserve">
+    <value>当前库中没有工坊检查失败的模组。</value>
+  </data>
+  <data name="LocalRemove" xml:space="preserve">
+    <value>移除所选</value>
+  </data>
+  <data name="LocalStart" xml:space="preserve">
+    <value>添加模组或分组，或一键添加工坊检查失败的模组。</value>
   </data>
 </root>

@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(778, english.Length);
+        Assert.Equal(783, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -1204,6 +1204,41 @@ public sealed class AuditGuiUxTests
             var model = new Models.WorkshopToLocalViewModel(root);
             window.DataContext = model;
             ShowHidden(window);
+            Assert.Empty(model.Rows);
+            Assert.Equal(Texts.LocalStart, model.EmptyMessage);
+            model.Refresh();
+            Assert.Empty(model.Rows);
+            model.AddFailed();
+            Assert.Same(mods[0], Assert.Single(model.Rows).Addon);
+            mods[1].AddProblem(new AddonDetailsUnavailableProblem(mods[1]));
+            model.AddFailed();
+            Assert.Equal(2, model.Rows.Length);
+            mods[1].InvalidateProblem<AddonDetailsUnavailableProblem>();
+            mods[0].InvalidateProblem<InvalidPublishedFileIdProblem>();
+            model.ClearList();
+            model.AddFailed();
+            Assert.Empty(model.Rows);
+            Assert.Equal(Texts.LocalNoneFailed, model.Result);
+            mods[0].AddProblem(new InvalidPublishedFileIdProblem(mods[0], 101));
+            model.AddNodes([group, mods[1], group]);
+            Assert.Equal(3, model.Rows.Length);
+            model.Preselect([mods[0]]);
+            foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Dark, Avalonia.Styling.ThemeVariant.Light })
+            {
+                window.RequestedThemeVariant = theme;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var selected = Assert.Single(window.GetVisualDescendants().OfType<ListBoxItem>(), i => i.IsSelected);
+                var presenter = selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>()
+                    .Single(p => p.TemplatedParent == selected);
+                Assert.Same(window.FindResource(theme, "color_accent_subtle"), presenter.Background);
+                Assert.Same(window.FindResource(theme, "color_accent"), presenter.BorderBrush);
+            }
+            model.RemoveSelected();
+            model.Refresh();
+            Assert.Equal(2, model.Rows.Length);
+            Assert.True(mods[0].IsValid);
+            model.AddNodes([mods[0]]);
             model.Search = "folder";
             Assert.Equal(3, model.Rows.Length);
             model.Search = "102";
@@ -1213,6 +1248,7 @@ public sealed class AuditGuiUxTests
             Assert.Same(mods[0], Assert.Single(model.Rows).Addon);
             model.FilterIndex = 3;
             Assert.Same(mods[2], Assert.Single(model.Rows).Addon);
+            model.ClearList();
             using var route = explorer.ShowWorkshopToLocalInteraction.RegisterHandler(context =>
             {
                 model.Preselect(context.Input);

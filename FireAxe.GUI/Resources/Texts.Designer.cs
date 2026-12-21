@@ -4866,6 +4866,11 @@ namespace FireAxe.Resources {
         public static string CollectionNoDetails => ResourceManager.GetString("CollectionNoDetails", resourceCulture);
         public static string WorkshopNetworkHint => ResourceManager.GetString("WorkshopNetworkHint", resourceCulture);
         public static string WorkshopLinkDetected => ResourceManager.GetString("WorkshopLinkDetected", resourceCulture);
+        public static string LocalAdd => ResourceManager.GetString("LocalAdd", resourceCulture);
+        public static string LocalAddFailed => ResourceManager.GetString("LocalAddFailed", resourceCulture);
+        public static string LocalNoneFailed => ResourceManager.GetString("LocalNoneFailed", resourceCulture);
+        public static string LocalRemove => ResourceManager.GetString("LocalRemove", resourceCulture);
+        public static string LocalStart => ResourceManager.GetString("LocalStart", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

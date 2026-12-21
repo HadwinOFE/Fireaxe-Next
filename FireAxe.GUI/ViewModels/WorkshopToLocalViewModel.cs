@@ -18,7 +18,7 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
         public string MetadataText { get; } = $"{addon.Group?.NodePath ?? Texts.RootGroup} · ID {addon.PublishedFileId}";
         public Status State { get; } = addon.InspectConvertToLocal();
         public bool Ready => State == Status.Succeeded;
-        public bool Unavailable { get; } = addon.Problems.Any(p => p is InvalidPublishedFileIdProblem);
+        public bool Unavailable { get; } = FailedCheck(addon);
         public bool Warning => Ready && Unavailable;
         public bool Success => Ready && !Unavailable;
         public string StatusText => State switch
@@ -39,6 +39,7 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
     }
 
     private readonly AddonRoot _root;
+    internal AddonRoot Root => _root;
     internal bool RootIsValid => _root.IsValid;
     private WorkshopToLocalRow[] _all = [];
     private int _readyCount;
@@ -66,6 +67,8 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
     public bool CanConvert => SelectedRows.Any(row => row.Ready);
     public bool HasOne => SelectedRows.Count == 1;
     public bool CanOpen => HasOne && SelectedRows[0].Addon.PublishedFileId != null;
+    public bool HasSelection => SelectedRows.Count > 0;
+    public string EmptyMessage => _all.Length == 0 ? Texts.LocalStart : Texts.LocalEmpty;
     public bool IsEmpty => Rows.Length == 0;
     public bool IsBusy { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public double Progress { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
@@ -76,15 +79,53 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
     {
         this.RaisePropertyChanged(nameof(Summary));
         this.RaisePropertyChanged(nameof(CanConvert));
+        this.RaisePropertyChanged(nameof(HasSelection));
         this.RaisePropertyChanged(nameof(HasOne));
         this.RaisePropertyChanged(nameof(CanOpen));
     }
 
+    private static bool FailedCheck(WorkshopVpkAddon addon) =>
+        addon.Problems.Any(p => p is InvalidPublishedFileIdProblem or AddonDetailsUnavailableProblem);
+
+    private bool Eligible(AddonNode node) => node.IsValid && node.Root == _root && !node.IsPendingDeletion;
+
+    public void AddNodes(IEnumerable<AddonNode> nodes) =>
+        Preselect(nodes.Where(Eligible).SelectMany(n => n.GetSelfAndDescendantsByDfsPreorder()).OfType<WorkshopVpkAddon>());
+
+    public void AddFailed()
+    {
+        if (!RootIsValid || IsBusy) return;
+        var failed = _root.GetDescendants().OfType<WorkshopVpkAddon>().Where(a => Eligible(a) && FailedCheck(a)).ToArray();
+        if (failed.Length == 0) Result = Texts.LocalNoneFailed;
+        else Preselect(failed);
+    }
+
+    public void RemoveSelected()
+    {
+        if (!RootIsValid || IsBusy) return;
+        var selected = SelectedRows.ToHashSet();
+        Rebuild(_all.Where(row => !selected.Contains(row)).Select(row => row.Addon));
+    }
+
+    public void ClearList()
+    {
+        if (IsBusy) return;
+        Rebuild([]);
+        Search = "";
+        FilterIndex = 0;
+    }
+
     public void Refresh()
     {
-        if (!_root.IsValid || IsBusy) return;
-        _all = _root.GetDescendants().OfType<WorkshopVpkAddon>().Where(a => !a.IsPendingDeletion)
-            .Select(a => new WorkshopToLocalRow(a)).ToArray();
+        if (!RootIsValid || IsBusy) return;
+        Rebuild(_all.Select(row => row.Addon));
+    }
+
+    private void Rebuild(IEnumerable<WorkshopVpkAddon> addons)
+    {
+        Result = null;
+        _all = addons.Where(Eligible).Distinct().Select(a => new WorkshopToLocalRow(a)).ToArray();
+        this.RaisePropertyChanged(nameof(EmptyMessage));
         _readyCount = _all.Count(r => r.Ready);
         Filter();
     }
@@ -105,12 +146,12 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
 
     public void Preselect(IEnumerable<WorkshopVpkAddon> addons)
     {
-        if (IsBusy) return;
-        var selected = addons.ToHashSet();
-        Search = "";
-        FilterIndex = 0;
-        Refresh();
+        if (!RootIsValid || IsBusy) return;
+        var selected = addons.Where(Eligible).ToHashSet();
         SelectedRows.Clear();
+        if (Search.Length > 0) Search = "";
+        if (FilterIndex != 0) FilterIndex = 0;
+        Rebuild(_all.Select(row => row.Addon).Concat(selected));
         foreach (var row in Rows.Where(r => selected.Contains(r.Addon))) SelectedRows.Add(row);
     }
 
@@ -120,7 +161,6 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
         foreach (var row in Rows.Where(row => row.Ready)) SelectedRows.Add(row);
     }
 
-    public void ClearSelection() => SelectedRows.Clear();
     public void Locate() { if (HasOne) SelectedRows[0].Locate(); }
     public void OpenPage()
     {
@@ -158,12 +198,12 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
             }
             if (!_root.IsValid) return;
             _root.Check();
-            Result = Texts.LocalResult.FormatNoThrow(converted, skipped, failed);
         }
         finally
         {
             IsBusy = false;
             Refresh();
         }
+        Result = Texts.LocalResult.FormatNoThrow(converted, skipped, failed);
     }
 }

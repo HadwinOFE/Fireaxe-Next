@@ -2434,7 +2434,7 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
     <value>Select all convertible</value>
   </data>
   <data name="LocalClear" xml:space="preserve">
-    <value>Clear selection</value>
+    <value>Clear list</value>
   </data>
   <data name="LocalConvert" xml:space="preserve">
     <value>Convert selected</value>
@@ -2471,5 +2471,20 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   </data>
   <data name="WorkshopLinkDetected" xml:space="preserve">
     <value>Workshop Link Detected</value>
+  </data>
+  <data name="LocalAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="LocalAddFailed" xml:space="preserve">
+    <value>Add Failed Workshop Mods</value>
+  </data>
+  <data name="LocalNoneFailed" xml:space="preserve">
+    <value>No mods in this library failed the Workshop check.</value>
+  </data>
+  <data name="LocalRemove" xml:space="preserve">
+    <value>Remove selected</value>
+  </data>
+  <data name="LocalStart" xml:space="preserve">
+    <value>Add mods or groups to start, or add mods that failed the Workshop check.</value>
   </data>
 </root>

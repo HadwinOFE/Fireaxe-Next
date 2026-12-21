@@ -10,7 +10,7 @@
         x:DataType="vm:WorkshopToLocalViewModel"
         Title="{x:Static r:Texts.WorkshopToLocal}"
         Width="780" Height="640"
-        MinWidth="680" MinHeight="480"
+        MinWidth="680" MinHeight="580"
         WindowStartupLocation="CenterOwner">
   <Window.Styles>
     <Style Selector="StackPanel.SidePanel > Button">
@@ -26,7 +26,16 @@
       <Setter Property="Padding" Value="0"/>
       <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
     </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem:selected /template/ ContentPresenter, ListBox.ListRows > ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    </Style>
     <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
       <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -82,11 +91,15 @@
                 Command="{Binding Refresh}" IsEnabled="{Binding !IsBusy}"/>
       </v:ToolWindowHeader.RightContent>
     </v:ToolWindowHeader>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6"
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6"
           IsEnabled="{Binding !IsBusy}">
-      <TextBox PlaceholderText="{x:Static r:Texts.LocalSearch}" Text="{Binding Search}"/>
-      <ComboBox Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding FilterIndex}" MinWidth="190"/>
-      <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Summary}" Classes="Caption"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" Grid.ColumnSpan="2">
+        <Button Content="{x:Static r:Texts.LocalAdd}" Click="AddMods"/>
+        <Button Content="{x:Static r:Texts.LocalAddFailed}" Command="{Binding AddFailed}"/>
+      </StackPanel>
+      <TextBox Grid.Row="1" PlaceholderText="{x:Static r:Texts.LocalSearch}" Text="{Binding Search}"/>
+      <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding FilterIndex}" MinWidth="190"/>
+      <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Summary}" Classes="Caption"/>
     </Grid>
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
       <Border CornerRadius="{StaticResource radius_lg}" Padding="8"
@@ -118,7 +131,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Text="{x:Static r:Texts.LocalEmpty}" Classes="Caption" IsHitTestVisible="False"
+          <TextBlock Text="{Binding EmptyMessage}" Classes="Caption" IsHitTestVisible="False"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                      IsVisible="{Binding IsEmpty}" v:Motion.FadeOnShow="True"/>
         </Panel>
@@ -129,7 +142,8 @@
           <StackPanel Classes="SidePanel" Spacing="8" IsEnabled="{Binding !IsBusy}">
             <Button Classes="Primary" Content="{x:Static r:Texts.LocalConvert}" IsEnabled="{Binding CanConvert}" Click="ConvertSelected"/>
             <Button Content="{x:Static r:Texts.LocalSelect}" Command="{Binding SelectReady}"/>
-            <Button Content="{x:Static r:Texts.LocalClear}" Command="{Binding ClearSelection}"/>
+            <Button Content="{x:Static r:Texts.LocalRemove}" Command="{Binding RemoveSelected}" IsEnabled="{Binding HasSelection}"/>
+            <Button Content="{x:Static r:Texts.LocalClear}" Command="{Binding ClearList}"/>
             <Border Classes="ActionDivider"/>
             <Button Content="{x:Static r:Texts.LocateAddon}" Command="{Binding Locate}" IsEnabled="{Binding HasOne}"/>
             <Button Content="{x:Static r:Texts.OpenWorkshopPage}" Command="{Binding OpenPage}" IsEnabled="{Binding CanOpen}"/>
