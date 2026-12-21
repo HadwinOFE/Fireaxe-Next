@@ -469,7 +469,7 @@
     <value>请输入标签名称：</value>
   </data>
   <data name="InvalidCollectionIdMessage" xml:space="preserve">
-    <value>无效的合集ID。</value>
+    <value>请输入有效的合集数字 ID 或 Steam 创意工坊合集链接。</value>
   </data>
   <data name="InvalidGamePathMessage" xml:space="preserve">
     <value>游戏路径“{0}”无效。</value>
@@ -2450,5 +2450,23 @@
   </data>
   <data name="LocalResult" xml:space="preserve">
     <value>已转换 {0} 项 · 跳过 {1} 项 · 失败 {2} 项</value>
+  </data>
+  <data name="CollectionIsMod" xml:space="preserve">
+    <value>该编号对应单个模组，请改用“新建创意工坊模组”。</value>
+  </data>
+  <data name="CollectionPrivate" xml:space="preserve">
+    <value>未找到合集，或合集已设为私密或仅好友可见。请核对编号和可见性。</value>
+  </data>
+  <data name="CollectionEmpty" xml:space="preserve">
+    <value>该合集内没有可导入的模组条目。请检查是否需要包含关联合集。</value>
+  </data>
+  <data name="CollectionInvalidResponse" xml:space="preserve">
+    <value>Steam 返回的合集数据不完整。请核对合集页面，稍后再试。</value>
+  </data>
+  <data name="CollectionNoDetails" xml:space="preserve">
+    <value>Steam 未返回合集详情。请检查页面可见性或配置 Steam API 密钥。</value>
+  </data>
+  <data name="WorkshopNetworkHint" xml:space="preserve">
+    <value>{0}。请检查网络或代理设置。</value>
   </data>
 </root>

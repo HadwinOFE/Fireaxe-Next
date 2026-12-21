@@ -19,20 +19,28 @@ public sealed class NewWorkshopAddonViewModel : ViewModelBase, IDisposable
         CreateCommand = ReactiveCommand.CreateFromTask(CreateAsync);
     }
 
-    public string ItemId { get; set => this.RaiseAndSetIfChanged(ref field, value); } = "";
+    public string ItemId
+    {
+        get;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref field, value ?? "");
+            Error = null;
+        }
+    } = "";
+    public string? Error { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool IsCreating { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public ReactiveCommand<RxVoid, RxVoid> CreateCommand { get; }
     public Interaction<WorkshopReview, WorkshopChoice> ReviewInteraction { get; } = new();
-    public Interaction<string, Unit> ShowMessageInteraction { get; } = new();
-    public Interaction<Exception, Unit> ShowExceptionInteraction { get; } = new();
     public event Action? CloseRequested;
 
     public async Task CreateAsync()
     {
         if (IsCreating || _closed.IsCancellationRequested || !_explorer.IsValid) return;
+        Error = null;
         if (string.IsNullOrWhiteSpace(ItemId) || !PublishedFileUtils.TryParsePublishedFileId(ItemId, out var id))
         {
-            await ShowMessageInteraction.Handle(Texts.InvalidPublishedFileIdMessage);
+            Error = Texts.InvalidPublishedFileIdMessage;
             return;
         }
 
@@ -63,7 +71,11 @@ public sealed class NewWorkshopAddonViewModel : ViewModelBase, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            if (Current()) await ShowExceptionInteraction.Handle(ex);
+            if (Current())
+            {
+                var failure = NetworkFailure.Classify(ex);
+                Error = Texts.WorkshopNetworkHint.FormatNoThrow(ProxyDraft.Explain(failure.Reason, failure.Status));
+            }
         }
         finally { IsCreating = false; }
     }

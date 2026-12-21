@@ -6,9 +6,9 @@
         x:Class="FireAxe.Views.NewWorkshopCollectionWindow"
         x:DataType="vm:NewWorkshopCollectionViewModel"
         Title="{x:Static r:Texts.WorkshopCollection}"
-        Width="600" Height="360" MinWidth="440" MinHeight="350"
+        Width="600" Height="454" MinWidth="460" MinHeight="442"
         WindowStartupLocation="CenterOwner">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="16">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="20" RowSpacing="16">
     <v:ToolWindowHeader IconData="{StaticResource icon_steam}" Title="{x:Static r:Texts.WorkshopCollection}"/>
     <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="16"
             Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
@@ -25,8 +25,16 @@
         </StackPanel>
       </StackPanel>
     </Border>
-    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-      <v:BusyIndicator IsVisible="{Binding IsCreating}" Text="{x:Static r:Texts.Creating}" VerticalAlignment="Center"/>
+    <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="12,8"
+            Background="{DynamicResource color_danger_subtle}" BorderBrush="{DynamicResource color_danger}" BorderThickness="1"
+            IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" v:Motion.FadeOnShow="True">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+        <PathIcon Data="{StaticResource icon_warning}" Foreground="{DynamicResource color_danger}" Width="16" Height="16"/>
+        <TextBlock Name="errorText" Grid.Column="1" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+      </Grid>
+    </Border>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <v:BusyIndicator v:Motion.FadeOnShow="True" IsVisible="{Binding IsCreating}" Text="{x:Static r:Texts.Creating}" VerticalAlignment="Center"/>
       <Button Content="{x:Static r:Texts.Cancel}" IsCancel="True" Click="Cancel"/>
       <Button Content="{x:Static r:Texts.Create}" Classes="Primary" IsDefault="True" Command="{Binding CreateCommand}"/>
     </StackPanel>

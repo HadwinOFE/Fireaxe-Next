@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(771, english.Length);
+        Assert.Equal(777, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -888,15 +888,38 @@ public sealed class AuditGuiUxTests
             using var block = root.BlockAutoCheck();
             using var explorer = new Models.AddonNodeExplorerViewModel(root);
             using var invalid = new Models.NewWorkshopAddonViewModel(explorer) { ItemId = "bad" };
-            string? message = null;
-            using var errors = invalid.ShowMessageInteraction.RegisterHandler(context =>
-            {
-                message = context.Input;
-                context.SetOutput(default);
-            });
             Assert.True(invalid.CreateAsync().IsCompletedSuccessfully);
-            Assert.Equal(Texts.InvalidPublishedFileIdMessage, message);
+            Assert.Equal(Texts.InvalidPublishedFileIdMessage, invalid.Error);
+            invalid.ItemId = "123";
+            Assert.Null(invalid.Error);
+            using var invalidCollection = new Models.NewWorkshopCollectionViewModel(root, null, "bad");
+            AwaitOnDispatcher(invalidCollection.CreateAsync());
+            Assert.Equal(Texts.InvalidCollectionIdMessage, invalidCollection.Error);
+            invalidCollection.CollectionId = "123";
+            Assert.Null(invalidCollection.Error);
             Assert.Empty(root.Nodes);
+
+            foreach (var (type, response, expected) in new[]
+            {
+                (0, WorkshopCollectionFetchTests.Private, Texts.CollectionIsMod),
+                (2, WorkshopCollectionFetchTests.Empty, Texts.CollectionEmpty),
+                (2, WorkshopCollectionFetchTests.Private, Texts.CollectionPrivate),
+                (2, "bad", Texts.CollectionInvalidResponse),
+                (2, "offline", "503")
+            })
+            {
+                var details = Fixtures.DetailsJson($$"""
+                    "consumer_appid":550,"result":1,"file_type":{{type}},"num_children":0,"url":"https://example.invalid/a"
+                    """);
+                using var http = new HttpClient(new StubHttpMessageHandler()
+                    .Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, details)
+                    .Map("GetCollectionDetails", response == "offline" ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK, response));
+                root.ProxyGenerations = new UpdateRoutes(http);
+                using var model = new Models.NewWorkshopCollectionViewModel(root, null, "123");
+                AwaitOnDispatcher(model.CreateAsync());
+                Assert.Contains(expected, model.Error);
+                Assert.Empty(root.Nodes);
+            }
 
             var pending = new PendingLookup();
             using var stalled = new HttpClient(pending);
@@ -979,7 +1002,8 @@ public sealed class AuditGuiUxTests
         Assert.Equal("CenterOwner", (string?)window.Attribute("WindowStartupLocation"));
         var header = Assert.Single(window.Descendants(), e => e.Name.LocalName == "ToolWindowHeader");
         Assert.Equal("{StaticResource icon_steam}", (string?)header.Attribute("IconData"));
-        var card = Assert.Single(window.Descendants(ui + "Border"));
+        var card = Assert.Single(window.Descendants(ui + "Border"), b => (string?)b.Attribute("Grid.Row") == "1");
+        Assert.Contains(window.Descendants(ui + "Border"), b => (string?)b.Attribute("Background") == "{DynamicResource color_danger_subtle}");
         Assert.Equal("{StaticResource radius_lg}", (string?)card.Attribute("CornerRadius"));
         Assert.Equal("{DynamicResource color_surface_2}", (string?)card.Attribute("Background"));
         Assert.Equal("{DynamicResource color_border}", (string?)card.Attribute("BorderBrush"));

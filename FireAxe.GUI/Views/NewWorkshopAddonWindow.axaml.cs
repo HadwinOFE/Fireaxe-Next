@@ -25,16 +25,6 @@ public partial class NewWorkshopAddonWindow : Window
             {
                 context.SetOutput(await WorkshopDependencyWindow.ReviewAsync(this, context.Input));
             }).DisposeWith(handlers);
-            model.ShowMessageInteraction.RegisterHandler(async context =>
-            {
-                await CommonMessageBoxes.ShowInfo(this, context.Input, Texts.Error);
-                context.SetOutput(Unit.Default);
-            }).DisposeWith(handlers);
-            model.ShowExceptionInteraction.RegisterHandler(async context =>
-            {
-                await CommonMessageBoxes.ShowException(this, context.Input);
-                context.SetOutput(Unit.Default);
-            }).DisposeWith(handlers);
         };
         Closed += (_, _) =>
         {

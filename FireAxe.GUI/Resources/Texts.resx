@@ -469,7 +469,7 @@
     <value>Please input the name of the tag: </value>
   </data>
   <data name="InvalidCollectionIdMessage" xml:space="preserve">
-    <value>The collection id is invalid.</value>
+    <value>Enter a valid numeric collection ID or Steam Workshop collection link.</value>
   </data>
   <data name="InvalidGamePathMessage" xml:space="preserve">
     <value>The game path "{0}" is invalid.</value>
@@ -2450,5 +2450,23 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   </data>
   <data name="LocalResult" xml:space="preserve">
     <value>{0} converted · {1} skipped · {2} failed</value>
+  </data>
+  <data name="CollectionIsMod" xml:space="preserve">
+    <value>This ID belongs to a single mod. Use New Workshop Mod instead.</value>
+  </data>
+  <data name="CollectionPrivate" xml:space="preserve">
+    <value>Collection not found. Check the ID and make sure the collection is public, not private or friends-only.</value>
+  </data>
+  <data name="CollectionEmpty" xml:space="preserve">
+    <value>This collection contains no importable mods. Check whether linked collections should be included.</value>
+  </data>
+  <data name="CollectionInvalidResponse" xml:space="preserve">
+    <value>Steam returned incomplete collection data. Check the collection page and try again later.</value>
+  </data>
+  <data name="CollectionNoDetails" xml:space="preserve">
+    <value>Steam did not return the collection details. Check the page visibility or configure a Steam API key.</value>
+  </data>
+  <data name="WorkshopNetworkHint" xml:space="preserve">
+    <value>{0}. Check your network or proxy settings.</value>
   </data>
 </root>
