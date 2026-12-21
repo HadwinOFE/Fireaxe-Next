@@ -183,6 +183,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         });
         Closed += (_, _) =>
         {
+            ReleaseUpdate();
             subscription.Dispose();
             feed.Dispose();
             announcements.Reset();
@@ -433,6 +434,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
+        viewModel.ResumeUpdate = ResumeUpdate;
+        Disposable.Create(() => viewModel.ResumeUpdate = null).DisposeWith(disposables);
         void ClearUpdate() => _notices.ClearOperation(NoticeOperation.Update);
         viewModel.ManualUpdateRequested += ClearUpdate;
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
@@ -476,9 +479,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
             var settings = viewModel.AppSettings;
-            using var model = new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
-                settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch));
-            context.SetOutput(await new AppUpdateWindow { DataContext = model }.ShowDialog<UpdateRequestReply>(this));
+            if (_activeAppUpdate == null)
+            {
+                _activeAppUpdate = new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
+                    settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch));
+                _activeAppUpdate.PropertyChanged += UpdateChanged;
+            }
+            context.SetOutput(await ShowActiveUpdateAsync());
         })
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>

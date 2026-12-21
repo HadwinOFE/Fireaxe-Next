@@ -26,6 +26,11 @@ public partial class ResultNoticeCard : UserControl
 
     internal ResultNoticeCard(ResultNoticeQueue.Entry entry, ResultNoticeHost host) : this()
     {
+        dismiss.IsVisible = entry.CanDismiss;
+        install.Click += async (_, _) =>
+        {
+            if (entry.Install is { } apply) await apply();
+        };
         message.Text = entry.Text;
         AutomationProperties.SetName(this, entry.Text);
         if (entry.Kind == NoticeKind.Warning)
@@ -82,8 +87,22 @@ public partial class ResultNoticeCard : UserControl
         RenderTransform = TransformOperations.Parse($"translate({(closing ? 20 : 0)}px, {y}px)");
     }
 
+    internal void UpdateDownload(ResultNoticeQueue.Entry entry)
+    {
+        message.Text = entry.Text;
+        AutomationProperties.SetName(this, entry.Text);
+        ApplyKind(cardContent, entry.Kind);
+        bool ready = entry.Install != null;
+        install.IsVisible = ready;
+        Grid.SetColumnSpan(message, ready ? 2 : 1);
+        Grid.SetRow(actions, ready ? 1 : 0);
+        Grid.SetColumn(actions, ready ? 1 : 2);
+        actions.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+        UpdateTime(entry);
+    }
+
     internal void UpdateTime(ResultNoticeQueue.Entry entry)
     {
-        _bar.ScaleX = entry.Remaining / entry.Duration;
+        _bar.ScaleX = entry.Progress ?? entry.Remaining / entry.Duration;
     }
 }

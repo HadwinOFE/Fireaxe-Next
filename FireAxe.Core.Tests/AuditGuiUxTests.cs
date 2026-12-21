@@ -90,7 +90,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(750, english.Length);
+        Assert.Equal(753, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -745,10 +745,13 @@ public sealed class AuditGuiUxTests
         pending.SetResult(new(PrepareStatus.Ready, staging));
         Dispatcher.UIThread.RunJobs();
         Assert.True(ready.IsReady);
+        ShowUpdateNotice(ready);
         Click(Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.RestartAndUpdate));
         Assert.Equal(1, leaveRequests);
         Assert.True(ready.IsReady && window.IsVisible && Directory.Exists(staging));
         Click(window.FindControl<Button>("later")!);
+        Assert.True(Directory.Exists(staging));
+        ready.Dispose();
         Assert.False(Directory.Exists(staging));
 
         foreach (var (status, error) in new[]
@@ -767,6 +770,30 @@ public sealed class AuditGuiUxTests
             Assert.False(failed.IsReady);
             Assert.True(failed.RequiresConfirmation);
         }
+    }
+
+    private static void ShowUpdateNotice(Models.AppUpdateViewModel model)
+    {
+        var layer = new Canvas();
+        var owner = new Window { Content = layer };
+        ShowHidden(owner);
+        try
+        {
+            var type = typeof(GuiViews.ResultNoticeCard).Assembly.GetType("FireAxe.Views.ResultNoticeHost")!;
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var host = Activator.CreateInstance(type, flags, null, [owner, layer], null);
+            type.GetMethod("ShowDownload", flags)!.Invoke(host, [model, (Action)(() => { })]);
+            var card = Assert.IsType<GuiViews.ResultNoticeCard>(Assert.Single(layer.Children));
+            Assert.False(card.FindControl<Button>("dismiss")!.IsVisible);
+            Assert.True(card.FindControl<Button>("install")!.IsVisible);
+            type.GetMethod("Dismiss", flags)!.Invoke(host, [type.GetField("_update", flags)!.GetValue(host)]);
+            type.GetMethod("OnFrame", flags)!.Invoke(host, [TimeSpan.Zero]);
+            type.GetMethod("OnFrame", flags)!.Invoke(host, [TimeSpan.FromMinutes(10)]);
+            Assert.Same(card, Assert.Single(layer.Children));
+            type.GetMethod("ClearDownload", flags)!.Invoke(host, null);
+            Assert.Empty(layer.Children);
+        }
+        finally { owner.Close(); }
     }
 
     private static void CheckExplanations(AddonNode node)

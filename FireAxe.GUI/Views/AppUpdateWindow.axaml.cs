@@ -10,7 +10,10 @@ public partial class AppUpdateWindow : Window
     {
         InitializeComponent();
         Opened += (_, _) => later.Focus();
-        Closed += (_, _) => (DataContext as AppUpdateViewModel)?.Dispose();
+        Closed += (_, _) =>
+        {
+            if (DataContext is AppUpdateViewModel { CanIgnore: true } model) model.Dispose();
+        };
     }
 
     private AppUpdateViewModel Model => (AppUpdateViewModel)DataContext!;

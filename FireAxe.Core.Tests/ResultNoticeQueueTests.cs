@@ -5,6 +5,26 @@ namespace FireAxe.Core.Tests;
 
 public class ResultNoticeQueueTests
 {
+    [Fact]
+    public void PersistentUpdateSurvivesTimeoutAndChangesInPlace()
+    {
+        var queue = new ResultNoticeQueue();
+        var update = queue.AddUpdate("View", () => { });
+        update.Progress = .42;
+        queue.Advance(0, 3, true, false);
+        queue.Advance(60000, 3, true, false);
+        Assert.Same(update, queue[0]);
+        Assert.False(update.CanDismiss);
+        Assert.False(queue.NeedsFrame);
+        Assert.Equal(.42, update.Progress);
+        update.Progress = 1;
+        update.Install = () => Task.CompletedTask;
+        queue.Advance(60000, 3, true, false);
+        Assert.NotNull(queue[0].Install);
+        Assert.True(queue.Remove(update));
+        Assert.Equal(0, queue.Count);
+    }
+
     private static ResultNoticeQueue Burst(int slots = 3, bool motion = true)
     {
         var queue = new ResultNoticeQueue();

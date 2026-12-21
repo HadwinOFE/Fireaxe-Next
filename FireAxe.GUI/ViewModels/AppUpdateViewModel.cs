@@ -48,6 +48,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
         _needsMetadataConfirmation = !update.IsMetadataFromOfficialSource;
         VersionChange = $"{AppGlobal.CurrentAppVersion} → {update.LatestTagName}";
         ReleaseNoteEntries = AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(update.ReleaseBody, AppGlobal.PreferChinese);
+        Tag = update.LatestTagName ?? "";
         ReleaseUrl = update.ReleaseHtmlUrl ?? AppGlobal.GithubReleasesUrl;
         if (ReleaseNoteEntries.Count == 0)
         {
@@ -72,6 +73,11 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
     public string VersionChange { get; }
     public IReadOnlyList<ReleaseNoteEntry> ReleaseNoteEntries { get; }
     public string ReleaseNotes { get; }
+    internal string Tag { get; }
+    internal string NoticeProgress { get; private set; } = "";
+    internal bool Cancelling => _download?.IsCancellationRequested == true;
+    private TaskCompletionSource? _finished;
+    internal Task Finished => _finished?.Task ?? Task.CompletedTask;
     public string ReleaseUrl { get; }
     public string MirrorWarning { get; }
     public bool HasMirror { get; }
@@ -84,8 +90,13 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
     public bool RequiresConfirmation
     {
         get;
-        private set => this.RaiseAndSetIfChanged(ref field, value);
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(ShowDownload));
+        }
     }
+    public bool ShowDownload => !IsDownloading && !IsReady && !RequiresConfirmation;
     public bool CanIgnore => !IsDownloading && !IsReady && !IsInstalling;
 
     public bool IsDownloading
@@ -96,6 +107,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             if (field == value) return;
             this.RaiseAndSetIfChanged(ref field, value);
             this.RaisePropertyChanged(nameof(CanIgnore));
+            this.RaisePropertyChanged(nameof(ShowDownload));
         }
     }
     public bool IsReady
@@ -106,6 +118,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             if (field == value) return;
             this.RaiseAndSetIfChanged(ref field, value);
             this.RaisePropertyChanged(nameof(CanIgnore));
+            this.RaisePropertyChanged(nameof(ShowDownload));
         }
     }
     public bool IsInstalling
@@ -116,6 +129,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             if (field == value) return;
             this.RaiseAndSetIfChanged(ref field, value);
             this.RaisePropertyChanged(nameof(CanIgnore));
+            this.RaisePropertyChanged(nameof(ShowDownload));
         }
     }
     public double ProgressPercent
@@ -140,6 +154,8 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
         IsIndeterminate = total is not > 0;
         ProgressPercent = total is > 0 ? Math.Min(100, 100d * progress.ReceivedBytes / total.Value) : 0;
         string size = total is > 0 ? Utils.GetReadableBytes(total.Value) : "—";
+        NoticeProgress = IsIndeterminate ? Utils.GetReadableBytes(progress.ReceivedBytes)
+            : $"{ProgressPercent:0}% · {Utils.GetReadableBytes(progress.BytesPerSecond)}/s";
         ProgressText = $"{Utils.GetReadableBytes(progress.ReceivedBytes)} / {size}   ·   {Utils.GetReadableBytes(progress.BytesPerSecond)}/s";
     }
 
@@ -149,6 +165,7 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             || (confirmMirror && !HasMirror)) return;
 
         using var cancellation = _download = new CancellationTokenSource();
+        _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IsDownloading = true;
         Error = null;
         RequiresConfirmation = false;
@@ -199,10 +216,15 @@ public sealed class AppUpdateViewModel : ViewModelBase, IDisposable
             _download = null;
             if (!IsReady && _needsMetadataConfirmation) RequiresConfirmation = true;
             IsDownloading = false;
+            _finished.TrySetResult();
         }
     }
 
-    public void CancelDownload() => _download?.Cancel();
+    public void CancelDownload()
+    {
+        _download?.Cancel();
+        this.RaisePropertyChanged(nameof(Cancelling));
+    }
 
     public async Task InstallAsync()
     {

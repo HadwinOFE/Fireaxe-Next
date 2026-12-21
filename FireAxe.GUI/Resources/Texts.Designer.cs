@@ -4838,6 +4838,9 @@ namespace FireAxe.Resources {
         public static string WorkshopAddonPlaceholder => ResourceManager.GetString("WorkshopAddonPlaceholder", resourceCulture);
         public static string WorkshopCollectionPlaceholder => ResourceManager.GetString("WorkshopCollectionPlaceholder", resourceCulture);
         public static string WorkshopIdExample => ResourceManager.GetString("WorkshopIdExample", resourceCulture);
+        public static string UpdateInBackground => ResourceManager.GetString("UpdateInBackground", resourceCulture);
+        public static string UpdateReadyNotice => ResourceManager.GetString("UpdateReadyNotice", resourceCulture);
+        public static string ViewUpdate => ResourceManager.GetString("ViewUpdate", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

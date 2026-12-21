@@ -198,8 +198,41 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         ? Texts.RemovedItem.FormatNoThrow(batch.FirstName)
         : Texts.PendingDeletion.FormatNoThrow(batch.Count, batch.FirstName);
 
+    private ResultNoticeQueue.Entry? _update;
+
+    internal void ShowDownload(AppUpdateViewModel model, Action view)
+    {
+        var entry = _update ??= _results.AddUpdate(Texts.ViewUpdate, view);
+        entry.Text = model.IsReady ? Texts.UpdateReadyNotice.FormatNoThrow(model.Tag)
+            : Texts.UpdateInBackground.FormatNoThrow(model.Tag, model.NoticeProgress);
+        entry.Progress = model.IsReady ? 1 : Math.Clamp(model.ProgressPercent / 100, 0, 1);
+        entry.Kind = model.IsReady ? NoticeKind.Success : NoticeKind.Info;
+        entry.Install = model.IsReady ? model.InstallAsync : null;
+        if (!_cards.ContainsKey(entry)) Present();
+        else _cards[entry].UpdateDownload(entry);
+    }
+
+    internal void ShowDownloadWarning(string text, Action view)
+    {
+        _results.SetOperation(NoticeOperation.Update, text, text, openDetails: () =>
+        {
+            view();
+            return Task.CompletedTask;
+        }, actionLabel: Texts.ViewUpdate);
+        Present();
+    }
+
+    internal void ClearDownload()
+    {
+        if (_update == null) return;
+        _results.Remove(_update);
+        _update = null;
+        Present(snap: true);
+    }
+
     internal void Dismiss(ResultNoticeQueue.Entry entry)
     {
+        if (!entry.CanDismiss) return;
         entry.Dismiss();
         Present();
     }
@@ -286,6 +319,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
                 _cards.Add(entry, card);
                 _layer.Children.Add(card);
             }
+            if (entry.IsPersistent) card.UpdateDownload(entry);
             if (!entry.Closing) card.SetRetryVisible(entry.Retry != null);
             card.Place(i, entry.Closing, snap, _enter, _exit);
         }

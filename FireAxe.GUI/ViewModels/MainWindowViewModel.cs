@@ -421,6 +421,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             .DisposeWith(_disposables);
     }
 
+    internal Func<bool>? ResumeUpdate { get; set; }
     public event Action? ManualUpdateRequested;
     public event Action? ManualAnnouncementsRequested;
 
@@ -1313,6 +1314,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         AppUpdateCheckResult checkResult;
         try
         {
+            if (!silenced && ResumeUpdate?.Invoke() == true) return;
             if (!silenced) ManualUpdateRequested?.Invoke();
             using var lease = _routes.Acquire();
             var outcome = await _appUpdate.CheckAsync(silenced, token =>

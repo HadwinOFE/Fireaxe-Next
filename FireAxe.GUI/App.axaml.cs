@@ -180,6 +180,7 @@ public partial class App : Application
                         return;
                 }
                 if (!await vm.PrepareToLeaveAsync(shutdown: true)) return;
+                if (applyUpdate == null && desktop.MainWindow is MainWindow main) await main.StopUpdateAsync();
                 applyUpdate?.Invoke();
                 leaving = true;
             }

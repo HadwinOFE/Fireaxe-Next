@@ -73,15 +73,7 @@
       <Button Classes="Primary" HorizontalAlignment="Stretch" IsVisible="{Binding IsReady}"
               Content="{x:Static r:Texts.RestartAndUpdate}" Click="Install"/>
       <Button x:Name="downloadUpdate" HorizontalAlignment="Stretch" Classes.Primary="{Binding CanDownload}"
-              IsEnabled="{Binding CanDownload}" Content="{x:Static r:Texts.DownloadAndUpdate}" Click="Download">
-        <Button.IsVisible>
-          <MultiBinding Converter="{x:Static BoolConverters.And}">
-            <Binding Path="!IsDownloading"/>
-            <Binding Path="!IsReady"/>
-            <Binding Path="!RequiresConfirmation"/>
-          </MultiBinding>
-        </Button.IsVisible>
-      </Button>
+              IsEnabled="{Binding CanDownload}" Content="{x:Static r:Texts.DownloadAndUpdate}" Click="Download" IsVisible="{Binding ShowDownload}"/>
     </StackPanel>
 
     <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="6"

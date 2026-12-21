@@ -2388,4 +2388,13 @@
   <data name="WorkshopIdExample" xml:space="preserve">
     <value>例如：123456789 或 https://steamcommunity.com/sharedfiles/filedetails/?id=123456789</value>
   </data>
+  <data name="UpdateInBackground" xml:space="preserve">
+    <value>正在下载更新 {0} · {1}</value>
+  </data>
+  <data name="UpdateReadyNotice" xml:space="preserve">
+    <value>更新 {0} 已就绪，可重启完成更新</value>
+  </data>
+  <data name="ViewUpdate" xml:space="preserve">
+    <value>查看</value>
+  </data>
 </root>
