@@ -97,7 +97,7 @@
               <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:WorkshopToLocalViewModel+Row">
+              <DataTemplate x:DataType="vm:WorkshopToLocalViewModel+WorkshopToLocalRow">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                   <Button Classes="PreviewLocateButton" Command="{Binding Locate}" Cursor="Hand"
                           Width="44" Height="44" Padding="3" CornerRadius="10"

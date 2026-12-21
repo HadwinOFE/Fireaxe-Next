@@ -35,7 +35,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     public string FocusText => string.Format(Texts.DependencyFocus, FocusAddon?.Name);
     public int MissingCount { get; private set; }
     public bool CanClean => MissingCount > 0;
-    public ObservableCollection<Row> VisibleRows { get; private set; } = [];
+    public ObservableCollection<DependencyTreeRow> VisibleRows { get; private set; } = [];
     public bool IsEmpty => VisibleRows.Count == 0;
     public bool HasSearch => !string.IsNullOrEmpty(Search);
     public bool HasActiveFilterOrSearch => Filter != 0 || !string.IsNullOrWhiteSpace(Search);
@@ -185,7 +185,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             .Select(id => (Id: id, Counts: _counts.GetValueOrDefault(id)))
             .Where(item => Filter != 1 || item.Counts.Active > 0)
             .OrderByDescending(item => item.Counts.Active).ThenByDescending(item => item.Counts.Total)
-            .Select(item => new Row(this, item.Id));
+            .Select(item => new DependencyTreeRow(this, item.Id));
         VisibleRows = new(HasFocus ? roots.SelectMany(FocusedRows) : roots);
         _rootCount = HasFocus ? Math.Min(1, VisibleRows.Count) : VisibleRows.Count;
         UpdateSummary();
@@ -196,7 +196,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
     }
 
     // Populate the two initial levels in display order, without repeatedly shifting siblings.
-    private IEnumerable<Row> FocusedRows(Row row)
+    private IEnumerable<DependencyTreeRow> FocusedRows(DependencyTreeRow row)
     {
         yield return row;
         if (row.Depth >= 2 || !row.CanExpand) yield break;
@@ -206,19 +206,19 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
                 yield return visible;
     }
 
-    private IEnumerable<Row> CreateChildren(Row row)
+    private IEnumerable<DependencyTreeRow> CreateChildren(DependencyTreeRow row)
     {
         foreach (var edge in Edges(row.Id))
         {
             var child = ChildId(edge);
             if (Include(child, _graph.IsActive(edge)) && (row.InMissingChain || PassesIssueFilter(child)))
-                yield return new Row(this, child, row, edge);
+                yield return new DependencyTreeRow(this, child, row, edge);
         }
     }
 
-    public void ToggleExpand(Row row) => row.IsExpanded = !row.IsExpanded;
+    public void ToggleExpand(DependencyTreeRow row) => row.IsExpanded = !row.IsExpanded;
 
-    public void Expand(Row row)
+    public void Expand(DependencyTreeRow row)
     {
         if (!row.CanExpand || row.IsExpanded) return;
         int index = VisibleRows.IndexOf(row);
@@ -228,7 +228,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             VisibleRows.Insert(++index, child);
     }
 
-    public void Collapse(Row row)
+    public void Collapse(DependencyTreeRow row)
     {
         if (!row.IsExpanded) return;
         int index = VisibleRows.IndexOf(row);
@@ -279,7 +279,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
             row.RefreshState();
     }
 
-    public sealed class Row : ViewModelBase
+    public sealed class DependencyTreeRow : ViewModelBase
     {
         private readonly AddonDependencyTreeViewModel _owner;
         private AddonNodeSimpleViewModel? _preview;
@@ -288,7 +288,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
         internal Guid Id { get; }
         internal bool InMissingChain { get; }
         internal bool AreChildrenCreated { get; private set; }
-        public Row? Parent { get; }
+        public DependencyTreeRow? Parent { get; }
         public int Depth { get; }
         public Thickness IndentMargin => new(Depth * 22, 0, 0, 0);
         public bool ShowGuide => Depth > 0;
@@ -323,7 +323,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
         public string? Hint => Link == null ? null : string.Format(Texts.DependencyEdge,
             Link.Dependent.Name, NameOf(Link.Dependency, Link.DependencyId));
 
-        internal Row(AddonDependencyTreeViewModel owner, Guid id, Row? parent = null, Graph.Edge? link = null)
+        internal DependencyTreeRow(AddonDependencyTreeViewModel owner, Guid id, DependencyTreeRow? parent = null, Graph.Edge? link = null)
         {
             _owner = owner;
             Id = id;

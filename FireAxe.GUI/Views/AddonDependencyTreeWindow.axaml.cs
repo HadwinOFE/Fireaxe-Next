@@ -28,7 +28,7 @@ public partial class AddonDependencyTreeWindow : Window
     {
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Right or Key.Left) ||
             DataContext is not AddonDependencyTreeViewModel model ||
-            rows.SelectedItem is not AddonDependencyTreeViewModel.Row row) return;
+            rows.SelectedItem is not AddonDependencyTreeViewModel.DependencyTreeRow row) return;
 
         e.Handled = true;
         if (e.Key == Key.Right)
@@ -54,7 +54,7 @@ public partial class AddonDependencyTreeWindow : Window
 
     private async void Unlink(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AddonDependencyTreeViewModel.Row { Link: { } edge } }
+        if (sender is Button { DataContext: AddonDependencyTreeViewModel.DependencyTreeRow { Link: { } edge } }
             && DataContext is AddonDependencyTreeViewModel model)
         {
             await CommonMessageBoxes.Unlink(this, edge.Dependent, edge.DependencyId,

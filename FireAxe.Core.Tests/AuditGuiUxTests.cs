@@ -1083,6 +1083,68 @@ public sealed class AuditGuiUxTests
     [Fact]
     public void ConversionToolFiltersAndCommitsOneRefresh() => RunOnSta(nameof(CheckConversion));
 
+    [Fact]
+    public void NestedRowsHaveDistinctCommandTrampolineNames()
+    {
+        var nested = typeof(GuiViews.WorkshopToLocalWindow).Assembly.GetTypes().Where(t => t.IsNested);
+        Assert.DoesNotContain(nested, t => t.Name == "Row");
+    }
+
+    [Fact]
+    public void CompiledThumbnailCommandsJumpToTheirOwnAddon() => RunOnSta(nameof(CheckThumbnailCommands));
+
+    private static void CheckThumbnailCommands()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        var root = new AddonRoot { DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default };
+        try
+        {
+            using var hold = root.BlockAutoCheck();
+            WorkshopVpkAddon Add(string name)
+            {
+                var item = AddonNode.Create<WorkshopVpkAddon>(root);
+                item.Name = name;
+                return item;
+            }
+            var convert = Add("Convert");
+            var dependency = Add("Dependency");
+            var ignored = Add("Ignored");
+            ignored.IsConflictCheckIgnored = true;
+            var conversion = new Models.WorkshopToLocalViewModel(root);
+            conversion.Preselect([convert]);
+            var tree = new Models.AddonDependencyTreeViewModel(root);
+            tree.Focus(dependency);
+            Check(new GuiViews.WorkshopToLocalWindow { DataContext = conversion }, convert);
+            Check(new GuiViews.AddonDependencyTreeWindow { DataContext = tree }, dependency);
+            Check(new GuiViews.VpkConflictIgnoreManagerWindow
+            {
+                DataContext = new Models.VpkConflictIgnoreManagerViewModel(root, settings)
+            }, ignored);
+        }
+        finally { root.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+
+        static void Check(Window window, AddonNode expected)
+        {
+            try
+            {
+                ShowHidden(window);
+                var targets = new List<AddonNode>();
+                using var listener = ReactiveUI.MessageBus.Current.Listen<Gui::FireAxe.AddonNodeJumpMessage>()
+                    .Subscribe(message => targets.Add(message.Target));
+                var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
+                    b => b.IsEffectivelyVisible && b.Classes.Contains("PreviewLocateButton") &&
+                        b.GetVisualDescendants().OfType<GuiViews.AddonIconView>().Any(icon =>
+                            icon.DataContext is Models.CompactAddonPreviewViewModel preview && preview.Addon == expected));
+                button.Command!.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Same(expected, Assert.Single(targets));
+            }
+            finally { window.Close(); }
+        }
+    }
+
     private static void CheckConversion()
     {
         SetupGui();

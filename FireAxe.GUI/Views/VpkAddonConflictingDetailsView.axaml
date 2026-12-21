@@ -145,7 +145,7 @@
                   </Expander.Header>
                   <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+Row">
+                      <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+ConflictAddonEntryRow">
                         <Panel Margin="2.5">
                           <DockPanel>
                           <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>

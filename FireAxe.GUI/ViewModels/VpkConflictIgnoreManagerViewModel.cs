@@ -14,7 +14,7 @@ internal sealed record ConflictScan(AddonRoot Root, VpkAddonConflictResult Resul
 
 public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivatableViewModel, IValidity
 {
-    public sealed class Row(VpkAddon addon)
+    public sealed class ConflictIgnoreAddonRow(VpkAddon addon)
     {
         public VpkAddon Addon { get; } = addon;
         private CompactAddonPreviewViewModel? _preview;
@@ -52,10 +52,10 @@ public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivata
     public AppSettings Settings { get; }
     public ViewModelActivator Activator { get; } = new();
     public bool IsValid { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = true;
-    public Row[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
-    public Row[] Legacy { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public ConflictIgnoreAddonRow[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public ConflictIgnoreAddonRow[] Legacy { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
     public bool HasLegacy => Legacy.Length > 0;
-    public ObservableCollection<Row> Selected { get; } = [];
+    public ObservableCollection<ConflictIgnoreAddonRow> Selected { get; } = [];
     public ObservableCollection<string> SelectedRules { get; } = [];
     public string Input { get; set => this.RaiseAndSetIfChanged(ref field, value); } = "";
     public string Search
@@ -74,8 +74,8 @@ public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivata
     {
         if (!Root.IsValid) return;
         var addons = Root.GetDescendants().OfType<VpkAddon>().ToArray();
-        Rows = addons.Where(a => a.IsConflictCheckIgnored).Select(a => new Row(a)).ToArray();
-        Legacy = addons.Where(a => a.ConflictIgnoringFiles.Count > 0).Select(a => new Row(a)).ToArray();
+        Rows = addons.Where(a => a.IsConflictCheckIgnored).Select(a => new ConflictIgnoreAddonRow(a)).ToArray();
+        Legacy = addons.Where(a => a.ConflictIgnoringFiles.Count > 0).Select(a => new ConflictIgnoreAddonRow(a)).ToArray();
         this.RaisePropertyChanged(nameof(HasLegacy));
     }
 
@@ -108,7 +108,7 @@ public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivata
         NotifyConflictChange();
     }
 
-    public void Convert(Row row)
+    public void Convert(ConflictIgnoreAddonRow row)
     {
         if (!row.Addon.IsValid) return;
         row.Addon.ConvertFileIgnoresToAddonIgnore();
@@ -121,7 +121,7 @@ public sealed class VpkConflictIgnoreManagerViewModel : ViewModelBase, IActivata
             NotifyConflictChange();
     }
 
-    public void RemoveLegacy(Row row)
+    public void RemoveLegacy(ConflictIgnoreAddonRow row)
     {
         if (!row.Addon.IsValid) return;
         row.Addon.ClearConflictIgnoringFiles();

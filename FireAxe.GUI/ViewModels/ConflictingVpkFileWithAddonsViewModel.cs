@@ -16,11 +16,11 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase
         Root = addonRoot;
         File = file;
         AddonViewModels = addonIds.Select(id => new AddonNodeSimpleViewModel(addonRoot, id)).ToArray();
-        Rows = AddonViewModels.Select(vm => new Row(vm, ConflictActions.Create(vm, result))).ToArray();
+        Rows = AddonViewModels.Select(vm => new ConflictAddonEntryRow(vm, ConflictActions.Create(vm, result))).ToArray();
     }
 
-    public sealed record Row(AddonNodeSimpleViewModel Mod, ConflictActions? Actions);
-    public Row[] Rows { get; }
+    public sealed record ConflictAddonEntryRow(AddonNodeSimpleViewModel Mod, ConflictActions? Actions);
+    public ConflictAddonEntryRow[] Rows { get; }
     private AddonRoot Root { get; }
     public void IgnoreGlobal() => MessageBus.Current.SendMessage(new ConflictChange(Root, File));
 

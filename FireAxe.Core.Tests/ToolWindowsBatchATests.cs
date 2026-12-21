@@ -339,7 +339,7 @@ public sealed class ToolWindowsBatchATests
             var addon = row.DataContext switch
             {
                 Models.IgnoredWorkshopUpdatesViewModel.RowViewModel workshop => workshop.Addon,
-                Models.VpkConflictIgnoreManagerViewModel.Row excluded => excluded.Addon,
+                Models.VpkConflictIgnoreManagerViewModel.ConflictIgnoreAddonRow excluded => excluded.Addon,
                 _ => throw new InvalidOperationException()
             };
             var button = Assert.Single(row.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("PreviewLocateButton"));

@@ -74,7 +74,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
 {
     private readonly AddonRoot _root;
     public WorkshopDependencyPlan Plan { get; }
-    public Row[] Rows { get; }
+    public WorkshopDependencyEntryRow[] Rows { get; }
     public bool Incomplete { get; }
     public bool CanApply { get; }
     public bool CanSingle { get; }
@@ -99,7 +99,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     {
         _root = root;
         Plan = new(result, root, parent, target);
-        Rows = Plan.Entries.Select((entry, index) => new Row(entry, index == 0, SelectionChanged)).ToArray();
+        Rows = Plan.Entries.Select((entry, index) => new WorkshopDependencyEntryRow(entry, index == 0, SelectionChanged)).ToArray();
         Incomplete = result.Incomplete;
         CanApply = Rows[0].Entry.Item.Available && HasDependencies;
         CanSingle = !recheck;
@@ -147,7 +147,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         }));
     }
 
-    public sealed class Row(WorkshopDependencyPlan.Entry entry, bool main, Action changed) : ViewModelBase
+    public sealed class WorkshopDependencyEntryRow(WorkshopDependencyPlan.Entry entry, bool main, Action changed) : ViewModelBase
     {
         public WorkshopDependencyPlan.Entry Entry => entry;
         public string Title => string.IsNullOrWhiteSpace(entry.Item.Details?.Title) ? entry.Item.Id.ToString() : entry.Item.Details.Title;

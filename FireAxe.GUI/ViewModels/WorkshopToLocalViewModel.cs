@@ -11,7 +11,7 @@ namespace FireAxe.ViewModels;
 
 public sealed class WorkshopToLocalViewModel : ViewModelBase
 {
-    public sealed class Row(WorkshopVpkAddon addon)
+    public sealed class WorkshopToLocalRow(WorkshopVpkAddon addon)
     {
         public WorkshopVpkAddon Addon { get; } = addon;
         public string Name { get; } = addon.Name;
@@ -40,7 +40,7 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
 
     private readonly AddonRoot _root;
     internal bool RootIsValid => _root.IsValid;
-    private Row[] _all = [];
+    private WorkshopToLocalRow[] _all = [];
     private int _readyCount;
     public WorkshopToLocalViewModel(AddonRoot root)
     {
@@ -50,8 +50,8 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
     }
 
     public string[] Filters { get; } = [Texts.LocalAll, Texts.LocalReady, Texts.LocalUnavailable, Texts.LocalBlocked];
-    public ObservableCollection<Row> SelectedRows { get; } = [];
-    public Row[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public ObservableCollection<WorkshopToLocalRow> SelectedRows { get; } = [];
+    public WorkshopToLocalRow[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
     public string Search
     {
         get;
@@ -84,7 +84,7 @@ public sealed class WorkshopToLocalViewModel : ViewModelBase
     {
         if (!_root.IsValid || IsBusy) return;
         _all = _root.GetDescendants().OfType<WorkshopVpkAddon>().Where(a => !a.IsPendingDeletion)
-            .Select(a => new Row(a)).ToArray();
+            .Select(a => new WorkshopToLocalRow(a)).ToArray();
         _readyCount = _all.Count(r => r.Ready);
         Filter();
     }

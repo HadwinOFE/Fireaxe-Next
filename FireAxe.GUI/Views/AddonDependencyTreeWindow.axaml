@@ -170,7 +170,7 @@
             </Style>
           </ListBox.Styles>
           <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:AddonDependencyTreeViewModel+Row">
+            <DataTemplate x:DataType="vm:AddonDependencyTreeViewModel+DependencyTreeRow">
               <Grid ColumnDefinitions="Auto,24,44,*,Auto" ColumnSpacing="6" MinHeight="50" Margin="0,3,4,3">
                 <Border Width="1" Margin="{Binding IndentMargin}" IsVisible="{Binding ShowGuide}"
                         Background="{DynamicResource color_border}"/>

@@ -127,7 +127,7 @@
                     <ItemsControl
                       ItemsSource="{Binding Rows}">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+Row">
+                        <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+ConflictAddonEntryRow">
                           <DockPanel>
                             <ContentControl DockPanel.Dock="Right" Content="{Binding Actions}"/>
                             <v:AddonRefView DataContext="{Binding Mod}"/>
