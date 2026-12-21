@@ -30,14 +30,8 @@
         Margin="5">
         <TextBlock
           Grid.Column="0"
-          TextAlignment="Left">
-          <TextBlock.Text>
-            <MultiBinding StringFormat="{}{0}/{1}">
-              <Binding Path="DownloadedBytesReadable"/>
-              <Binding Path="TotalBytesReadable"/>
-            </MultiBinding>
-          </TextBlock.Text>
-        </TextBlock>
+          TextAlignment="Left"
+          Text="{Binding BytesProgress}"/>
         <TextBlock
           Grid.Column="1"
           TextAlignment="Center"

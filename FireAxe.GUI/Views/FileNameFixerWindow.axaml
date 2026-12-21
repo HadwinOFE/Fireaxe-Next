@@ -38,14 +38,7 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:FileNameFixerViewModel+Item">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MinHeight="32">
-                <SelectableTextBlock TextWrapping="Wrap" VerticalAlignment="Center">
-                  <SelectableTextBlock.Text>
-                    <MultiBinding StringFormat="{}{0} -> {1}">
-                      <Binding Path="RelativeFilePath"/>
-                      <Binding Path="RelativeNewFilePath"/>
-                    </MultiBinding>
-                  </SelectableTextBlock.Text>
-                </SelectableTextBlock>
+                <SelectableTextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding RenamePreview}"/>
                 <Panel Grid.Column="1" VerticalAlignment="Center">
                   <Border IsVisible="{Binding IsFixed}" CornerRadius="10" Padding="8,3"
                           Background="{DynamicResource color_success_subtle}">

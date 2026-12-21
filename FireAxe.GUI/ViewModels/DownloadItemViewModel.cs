@@ -96,8 +96,11 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
             this.RaisePropertyChanged(nameof(HasTotalBytes));
             this.RaisePropertyChanged(nameof(ProgressMaximum));
             TotalBytesReadable = Utils.GetReadableBytes(_totalBytes);
+            this.RaisePropertyChanged(nameof(BytesProgress));
         }
     }
+
+    public string BytesProgress => $"{DownloadedBytesReadable}/{TotalBytesReadable}";
 
     public string TotalBytesReadable
     {
@@ -117,6 +120,7 @@ public class DownloadItemViewModel : ViewModelBase, IActivatableViewModel
             _downloadedBytes = value;
             this.RaisePropertyChanged();
             DownloadedBytesReadable = Utils.GetReadableBytes(_downloadedBytes);
+            this.RaisePropertyChanged(nameof(BytesProgress));
         }
     }
 

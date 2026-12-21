@@ -21,6 +21,10 @@ namespace FireAxe.ViewModels;
 
 public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, ISaveable, IDisposable
 {
+    public string RandomlySelectSelectionHeader => $"{Texts.RandomlySelect} {Texts.HintSelectedItems}";
+    public string DeleteRedundantVpkFilesSelectionHeader => $"{Texts.DeleteRedundantVpkFiles} {Texts.HintSelectedItems}";
+    public string DeleteAddonsWithMissingFilesSelectionHeader => $"{Texts.DeleteAddonsWithMissingFiles} {Texts.HintSelectedItems}";
+
     private class AddonRootParentSettings : IAddonRootParentSettings
     {
         private readonly MainWindowViewModel _mainWindowViewModel;

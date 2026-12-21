@@ -283,38 +283,26 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_shuffle}"/>
                   </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Command="{Binding RandomlySelectForSelectedItemsCommand}">
+                <MenuItem Header="{Binding RandomlySelectSelectionHeader}" Command="{Binding RandomlySelectForSelectedItemsCommand}">
                   <MenuItem.Icon>
                     <Grid Width="16" Height="16">
                       <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_shuffle}"/>
                       <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
                     </Grid>
                   </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.RandomlySelect}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
                 </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.DeleteRedundantVpkFiles}" Command="{Binding DeleteRedundantVpkFilesCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete}"/>
                   </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}">
+                <MenuItem Header="{Binding DeleteRedundantVpkFilesSelectionHeader}" Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}">
                   <MenuItem.Icon>
                     <Grid Width="16" Height="16">
                       <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_delete}"/>
                       <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
                     </Grid>
                   </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.DeleteRedundantVpkFiles}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
                 </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}" Command="{Binding ExportSelectedItemsAsAddonRootFile}">
                   <MenuItem.Icon>
@@ -326,19 +314,13 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_missing}"/>
                   </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}">
+                <MenuItem Header="{Binding DeleteAddonsWithMissingFilesSelectionHeader}" Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}">
                   <MenuItem.Icon>
                     <Grid Width="16" Height="16">
                       <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_file_missing}"/>
                       <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
                     </Grid>
                   </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.DeleteAddonsWithMissingFiles}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
                 </MenuItem>
                 <Separator Name="debugCrashSeparator" IsVisible="False"/>
                 <MenuItem Name="debugCrashMenuItem" Header="Crash?" IsVisible="False">

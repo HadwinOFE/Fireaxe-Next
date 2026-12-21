@@ -36,6 +36,18 @@ public sealed class AuditGuiUxTests
         return Path.Join(root.FullName, "FireAxe.GUI", directory, name);
     }
 
+    [Fact]
+    public void ViewsAvoidMultiBindingAndLiteralTransparentBackgrounds()
+    {
+        foreach (var file in Directory.EnumerateFiles(GuiFile("Views", ""), "*.axaml", SearchOption.AllDirectories))
+        {
+            var elements = XDocument.Load(file).Descendants().ToArray();
+            Assert.DoesNotContain(elements, element => element.Name.LocalName == "MultiBinding");
+            Assert.DoesNotContain(elements, element => (string?)element.Attribute("Background") == "Transparent"
+                || ((string?)element.Attribute("Property") == "Background" && (string?)element.Attribute("Value") == "Transparent"));
+        }
+    }
+
     [Theory]
     [InlineData("ignoredModsTab")]
     [InlineData("ignoreRulesTab")]
