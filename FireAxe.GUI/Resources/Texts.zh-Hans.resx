@@ -2655,4 +2655,52 @@
   <data name="UsageTagUntaggedName" xml:space="preserve">
     <value>无标签</value>
   </data>
+  <data name="ConflictCompareCompareContent" xml:space="preserve">
+    <value>比较内容</value>
+  </data>
+  <data name="ConflictCompareComparing" xml:space="preserve">
+    <value>比较中…</value>
+  </data>
+  <data name="ConflictCompareIdentical" xml:space="preserve">
+    <value>内容相同</value>
+  </data>
+  <data name="ConflictCompareDifferent" xml:space="preserve">
+    <value>内容不同</value>
+  </data>
+  <data name="ConflictCompareUnreadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
+  <data name="ConflictCompareGroup" xml:space="preserve">
+    <value>第 {0} 组</value>
+  </data>
+  <data name="ConflictCompareMetadata" xml:space="preserve">
+    <value>基于目录校验值，未做完整哈希</value>
+  </data>
+  <data name="ConflictCompareMissingFile" xml:space="preserve">
+    <value>VPK 文件缺失</value>
+  </data>
+  <data name="ConflictCompareMissingShard" xml:space="preserve">
+    <value>VPK 分卷缺失</value>
+  </data>
+  <data name="ConflictCompareMissingEntry" xml:space="preserve">
+    <value>找不到条目</value>
+  </data>
+  <data name="ConflictCompareTruncated" xml:space="preserve">
+    <value>文件被截断</value>
+  </data>
+  <data name="ConflictCompareCrc" xml:space="preserve">
+    <value>CRC32 校验失败</value>
+  </data>
+  <data name="ConflictCompareAmbiguous" xml:space="preserve">
+    <value>同一路径存在多个条目</value>
+  </data>
+  <data name="ConflictCompareDirectoryTooLarge" xml:space="preserve">
+    <value>目录超过 32 MiB</value>
+  </data>
+  <data name="ConflictCompareChanged" xml:space="preserve">
+    <value>比较期间文件发生变化</value>
+  </data>
+  <data name="ConflictCompareReadFailed" xml:space="preserve">
+    <value>打开或读取文件失败</value>
+  </data>
 </root>

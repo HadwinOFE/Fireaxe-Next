@@ -114,15 +114,19 @@
                     Classes="ListRow"
                     IsExpanded="False">
                     <Expander.Header>
-                      <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.ConflictIgnoreGlobal}" Command="{Binding IgnoreGlobal}"/>
-                        <SelectableTextBlock
-                          Text="{Binding File}"
-                          ToolTip.Tip="{Binding File}"
-                          TextTrimming="CharacterEllipsis"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"/>
-                      </DockPanel>
+                      <StackPanel>
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Margin="2.5" Command="{Binding CompareAsync}" IsEnabled="{Binding !Busy}" Content="{x:Static r:Texts.ConflictCompareCompareContent}"/>
+                          <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.ConflictIgnoreGlobal}" Command="{Binding IgnoreGlobal}"/>
+                          <SelectableTextBlock
+                            Text="{Binding File}"
+                            ToolTip.Tip="{Binding File}"
+                            TextTrimming="CharacterEllipsis"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <v:ConflictComparisonView/>
+                      </StackPanel>
                     </Expander.Header>
                     <ItemsControl
                       ItemsSource="{Binding Rows}">

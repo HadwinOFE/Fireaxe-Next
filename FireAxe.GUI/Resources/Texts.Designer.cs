@@ -4927,6 +4927,22 @@ namespace FireAxe.Resources {
         public static string UsageTagMatchModes => ResourceManager.GetString("UsageTagMatchModes", resourceCulture);
         public static string UsageTagClear => ResourceManager.GetString("UsageTagClear", resourceCulture);
         public static string UsageTagUntaggedName => ResourceManager.GetString("UsageTagUntaggedName", resourceCulture);
+        public static string ConflictCompareCompareContent => ResourceManager.GetString("ConflictCompareCompareContent", resourceCulture);
+        public static string ConflictCompareComparing => ResourceManager.GetString("ConflictCompareComparing", resourceCulture);
+        public static string ConflictCompareIdentical => ResourceManager.GetString("ConflictCompareIdentical", resourceCulture);
+        public static string ConflictCompareDifferent => ResourceManager.GetString("ConflictCompareDifferent", resourceCulture);
+        public static string ConflictCompareUnreadable => ResourceManager.GetString("ConflictCompareUnreadable", resourceCulture);
+        public static string ConflictCompareGroup => ResourceManager.GetString("ConflictCompareGroup", resourceCulture);
+        public static string ConflictCompareMetadata => ResourceManager.GetString("ConflictCompareMetadata", resourceCulture);
+        public static string ConflictCompareMissingFile => ResourceManager.GetString("ConflictCompareMissingFile", resourceCulture);
+        public static string ConflictCompareMissingShard => ResourceManager.GetString("ConflictCompareMissingShard", resourceCulture);
+        public static string ConflictCompareMissingEntry => ResourceManager.GetString("ConflictCompareMissingEntry", resourceCulture);
+        public static string ConflictCompareTruncated => ResourceManager.GetString("ConflictCompareTruncated", resourceCulture);
+        public static string ConflictCompareCrc => ResourceManager.GetString("ConflictCompareCrc", resourceCulture);
+        public static string ConflictCompareAmbiguous => ResourceManager.GetString("ConflictCompareAmbiguous", resourceCulture);
+        public static string ConflictCompareDirectoryTooLarge => ResourceManager.GetString("ConflictCompareDirectoryTooLarge", resourceCulture);
+        public static string ConflictCompareChanged => ResourceManager.GetString("ConflictCompareChanged", resourceCulture);
+        public static string ConflictCompareReadFailed => ResourceManager.GetString("ConflictCompareReadFailed", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

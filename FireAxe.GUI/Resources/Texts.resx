@@ -2655,4 +2655,52 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="UsageTagUntaggedName" xml:space="preserve">
     <value>Untagged</value>
   </data>
+  <data name="ConflictCompareCompareContent" xml:space="preserve">
+    <value>Compare content</value>
+  </data>
+  <data name="ConflictCompareComparing" xml:space="preserve">
+    <value>Comparing…</value>
+  </data>
+  <data name="ConflictCompareIdentical" xml:space="preserve">
+    <value>Identical content</value>
+  </data>
+  <data name="ConflictCompareDifferent" xml:space="preserve">
+    <value>Different content</value>
+  </data>
+  <data name="ConflictCompareUnreadable" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="ConflictCompareGroup" xml:space="preserve">
+    <value>Group {0}</value>
+  </data>
+  <data name="ConflictCompareMetadata" xml:space="preserve">
+    <value>Based on directory checksum (full hash skipped)</value>
+  </data>
+  <data name="ConflictCompareMissingFile" xml:space="preserve">
+    <value>VPK file missing</value>
+  </data>
+  <data name="ConflictCompareMissingShard" xml:space="preserve">
+    <value>VPK shard missing</value>
+  </data>
+  <data name="ConflictCompareMissingEntry" xml:space="preserve">
+    <value>Entry missing</value>
+  </data>
+  <data name="ConflictCompareTruncated" xml:space="preserve">
+    <value>Truncated file</value>
+  </data>
+  <data name="ConflictCompareCrc" xml:space="preserve">
+    <value>CRC32 mismatch</value>
+  </data>
+  <data name="ConflictCompareAmbiguous" xml:space="preserve">
+    <value>Multiple entries match this path</value>
+  </data>
+  <data name="ConflictCompareDirectoryTooLarge" xml:space="preserve">
+    <value>Directory exceeds 32 MiB</value>
+  </data>
+  <data name="ConflictCompareChanged" xml:space="preserve">
+    <value>File changed during comparison</value>
+  </data>
+  <data name="ConflictCompareReadFailed" xml:space="preserve">
+    <value>Could not open or read file</value>
+  </data>
 </root>

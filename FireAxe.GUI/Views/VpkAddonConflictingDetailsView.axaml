@@ -114,34 +114,40 @@
               <DataTemplate>
                 <Expander IsExpanded="False">
                   <Expander.Header>
-                    <DockPanel
-                      DataContext="{Binding File}"
-                      LastChildFill="False">
-                      <Button
-                        DockPanel.Dock="Right"
-                        Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}"
-                        CommandParameter="{Binding}"
-                        Content="{x:Static r:Texts.ConflictIgnoreOnly}"
-                        Margin="2.5"
-                        VerticalAlignment="Center"/>
-                      <Button DockPanel.Dock="Right"
-                        Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreGlobal}"
-                        CommandParameter="{Binding}"
-                        Content="{x:Static r:Texts.ConflictIgnoreGlobal}"
-                        Margin="2.5"
-                        VerticalAlignment="Center"/>
-                      <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
-                        <SelectableTextBlock
-                          Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
-                          FontWeight="Bold"
-                          TextWrapping="Wrap"/>
-                        <SelectableTextBlock
-                          Text="{Binding}"
-                          TextWrapping="Wrap"
-                          FontSize="{DynamicResource font_caption}"
-                          Foreground="{DynamicResource color_text_secondary}"/>
-                      </StackPanel>
-                    </DockPanel>
+                    <StackPanel>
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="2.5" Command="{Binding CompareAsync}" IsEnabled="{Binding !Busy}" Content="{x:Static r:Texts.ConflictCompareCompareContent}"/>
+                        <DockPanel
+                          DataContext="{Binding File}"
+                          LastChildFill="False">
+                          <Button
+                            DockPanel.Dock="Right"
+                            Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}"
+                            CommandParameter="{Binding}"
+                            Content="{x:Static r:Texts.ConflictIgnoreOnly}"
+                            Margin="2.5"
+                            VerticalAlignment="Center"/>
+                          <Button DockPanel.Dock="Right"
+                            Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreGlobal}"
+                            CommandParameter="{Binding}"
+                            Content="{x:Static r:Texts.ConflictIgnoreGlobal}"
+                            Margin="2.5"
+                            VerticalAlignment="Center"/>
+                          <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
+                            <SelectableTextBlock
+                              Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
+                              FontWeight="Bold"
+                              TextWrapping="Wrap"/>
+                            <SelectableTextBlock
+                              Text="{Binding}"
+                              TextWrapping="Wrap"
+                              FontSize="{DynamicResource font_caption}"
+                              Foreground="{DynamicResource color_text_secondary}"/>
+                          </StackPanel>
+                        </DockPanel>
+                      </DockPanel>
+                      <v:ConflictComparisonView/>
+                    </StackPanel>
                   </Expander.Header>
                   <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>

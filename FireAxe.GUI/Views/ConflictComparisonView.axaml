@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FireAxe.ViewModels"
+             xmlns:r="using:FireAxe.Resources"
+             x:Class="FireAxe.Views.ConflictComparisonView"
+             x:DataType="vm:ConflictingVpkFileWithAddonsViewModel">
+  <StackPanel>
+    <TextBlock IsVisible="{Binding Busy}" Text="{x:Static r:Texts.ConflictCompareComparing}"/>
+    <Border IsVisible="{Binding Verdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
+            Background="{DynamicResource color_accent_subtle}" CornerRadius="{DynamicResource radius_sm}" Padding="6,2">
+      <TextBlock Text="{Binding Verdict}"/>
+    </Border>
+    <TextBlock IsVisible="{Binding MetadataOnly}" Text="{x:Static r:Texts.ConflictCompareMetadata}" TextWrapping="Wrap"/>
+    <ItemsControl ItemsSource="{Binding Details}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+ComparisonDetail">
+          <DockPanel Margin="0,2">
+            <Border DockPanel.Dock="Right" Background="{DynamicResource color_accent_subtle}" CornerRadius="{DynamicResource radius_sm}" Padding="6,2">
+              <TextBlock Text="{Binding Badge}" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

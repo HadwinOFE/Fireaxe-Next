@@ -34,7 +34,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addon = Addon;
-            addon.RegisterInvalidHandler(() => IsValid = false)
+            addon.RegisterInvalidHandler(() => { CancelComparisons(); IsValid = false; })
                 .DisposeWith(disposables);
             if (!IsValid)
             {
@@ -56,7 +56,8 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             addon.ConflictingFilesWithAddonIds
                 .ToObservableChangeSet()
                 .Filter(item => visibleFiles == null || visibleFiles.Contains(item.File))
-                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result))
+                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result, addon))
+                .DisposeMany()
                 .Bind(out ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> conflictingFileWithAddonsViewModels)
                 .Subscribe()
                 .DisposeWith(disposables);
@@ -96,6 +97,11 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             addon.ClearConflictIgnoringFiles();
             NotifyConflictChange();
         });
+    }
+
+    internal void CancelComparisons()
+    {
+        foreach (var file in ConflictingFileWithAddonsViewModels) file.Dispose();
     }
 
     public ViewModelActivator Activator { get; } = new();

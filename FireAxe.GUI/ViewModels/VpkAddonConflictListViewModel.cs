@@ -39,7 +39,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            addonRoot.RegisterInvalidHandler(() => IsValid = false)
+            addonRoot.RegisterInvalidHandler(() => { CancelComparisons(); IsValid = false; })
                 .DisposeWith(disposables);
             if (!IsValid)
             {
@@ -54,6 +54,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
             Disposable.Create(() =>
             {
                 _active = false;
+                CancelComparisons();
             }).DisposeWith(disposables);
 
             RefreshCommand.Execute().Subscribe();
@@ -92,6 +93,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
     {
         if (!_disposed)
         {
+            CancelComparisons();
             IsValid = false;
 
             _vpkConflictingDetailsViewModels.Dispose();
@@ -135,9 +137,16 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         Filter();
     }
 
+    private void CancelComparisons()
+    {
+        foreach (var file in ConflictingFileWithAddonsViewModels) file.Dispose();
+        foreach (var details in VpkConflictingDetailsViewModels) details.CancelComparisons();
+    }
+
     private void Filter()
     {
         if (_result is not { } result || !IsValid) return;
+        CancelComparisons();
         var query = Search?.Trim() ?? "";
         bool Matches(string file)
         {
@@ -169,6 +178,8 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         IsRefreshing = true;
         try
         {
+            CancelComparisons();
+            _result = null;
             _vpkConflictingDetailsViewModels.Clear();
             ConflictingFileWithAddonsViewModels = [];
 
