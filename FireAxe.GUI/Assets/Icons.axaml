@@ -249,4 +249,5 @@
     M12 6 a1.25 1.25 0 1 1 0 2.5 a1.25 1.25 0 1 1 0 -2.5 Z
     M11 10.5 H13 V18 H11 Z
   </StreamGeometry>
+  <StreamGeometry x:Key="icon_chart">M3,24 H25 V26 H3 Z M5,13 H9 V22 H5 Z M12,3 H16 V22 H12 Z M19,8 H23 V22 H19 Z</StreamGeometry>
 </ResourceDictionary>

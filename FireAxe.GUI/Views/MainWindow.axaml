@@ -226,6 +226,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.VpkResourceUsage}" Command="{Binding OpenVpkResourceUsageWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_chart}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>

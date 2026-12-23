@@ -110,6 +110,24 @@ public class AppWindowManager : IAppWindowManager
         });
     }
 
+    private WindowReference<VpkResourceUsageWindow>? _usage;
+
+    public void OpenVpkResourceUsageWindow()
+    {
+        if (MainWindowViewModel is not { AddonRoot: { } root } main) return;
+        OpenWindow(ref _usage, () =>
+        {
+            var window = new VpkResourceUsageWindow { DataContext = new VpkResourceUsageViewModel(root) };
+            void RootChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+            }
+            main.PropertyChanged += RootChanged;
+            window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+            return window;
+        });
+    }
+
     public void OpenTagManagerWindow()
     {
         var mainWindowViewModel = MainWindowViewModel;

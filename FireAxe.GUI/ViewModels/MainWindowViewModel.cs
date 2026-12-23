@@ -217,6 +217,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenVpkResourceUsageWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkResourceUsageWindow(), _addonRootNotNullObservable);
         OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
         OpenIgnoreManagerCommand = ReactiveCommand.Create(_windowManager.OpenVpkConflictIgnoreManager, _addonRootNotNullObservable);
         OpenVpkConflictListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkConflictListWindow(), _addonRootNotNullObservable);
@@ -715,6 +716,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenVpkResourceUsageWindowCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> OpenDependencyTreeWindowCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }

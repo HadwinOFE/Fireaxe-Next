@@ -1,0 +1,140 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources" xmlns:v="using:FireAxe.Views" xmlns:vm="using:FireAxe.ViewModels"
+        x:Class="FireAxe.Views.VpkResourceUsageWindow" x:DataType="vm:VpkResourceUsageViewModel"
+        Title="{x:Static r:Texts.VpkResourceUsage}" Width="1040" Height="680" MinWidth="840" MinHeight="540"
+        WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.UsageCard">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Border.UsageCard.disabled">
+      <Setter Property="Opacity" Value="0.58"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.UsageCard">
+      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.UsageCard">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    </Style>
+    <Style Selector="Border.Badge">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+    </Style>
+    <Style Selector="Border.Badge.warning">
+      <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+    </Style>
+    <Style Selector="Border.Badge.high">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBlock.Section">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
+    <Style Selector="ItemsControl.Details TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,3"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="18" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_chart}" Title="{x:Static r:Texts.VpkResourceUsage}"
+                        HelpText="{x:Static r:Texts.ToolHelpVpkResourceUsage}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <v:BusyIndicator IsVisible="{Binding Busy}" v:Motion.FadeOnShow="True"/>
+          <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}" IsVisible="{Binding Busy}"/>
+          <Button Content="{x:Static r:Texts.UsageScan}" Command="{Binding Scan}" IsVisible="{Binding !Busy}"/>
+        </StackPanel>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <ProgressBar Grid.Row="1" Height="4" Value="{Binding Percent}" IsVisible="{Binding Busy}" v:Motion.FadeOnShow="True"/>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+      <ComboBox ItemsSource="{Binding Scopes}" SelectedIndex="{Binding Scope}" MinWidth="154"/>
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" MinWidth="184"/>
+      <TextBox Grid.Column="2" Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.UsageSearch}"/>
+      <ComboBox Grid.Column="3" ItemsSource="{Binding Sorts}" SelectedIndex="{Binding Sort}" MinWidth="191"/>
+    </Grid>
+    <StackPanel Grid.Row="3" Spacing="4">
+      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+      <TextBlock Text="{x:Static r:Texts.UsageRefresh}" IsVisible="{Binding Stale}" Foreground="{DynamicResource color_warning}"/>
+    </StackPanel>
+    <Grid Grid.Row="4" ColumnDefinitions="1.2*,*" ColumnSpacing="12">
+      <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:VpkResourceUsageRow">
+            <Border Classes="UsageCard" Classes.disabled="{Binding !Active}" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,2">
+              <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                <Button Grid.RowSpan="2" Classes="PreviewLocateButton" Command="{Binding Jump}" Cursor="Hand"
+                        ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.DependencyLocate}"
+                        Padding="3" CornerRadius="10" Width="44" Height="44">
+                  <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                </Button>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Group}" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Grid.Column="2" Grid.RowSpan="2" Spacing="2">
+                  <Border Classes="Badge" Classes.warning="{Binding Warning}" Classes.high="{Binding High}">
+                    <TextBlock Text="{Binding Risk}" FontSize="11"/>
+                  </Border>
+                  <Border Classes="Badge" IsVisible="{Binding Usage.IsMapAddon}">
+                    <TextBlock Text="{x:Static r:Texts.UsageMap}" FontSize="11"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Metrics}" TextWrapping="Wrap" FontSize="12"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="{x:Static r:Texts.UsageEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}"/>
+      <Border Grid.Column="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
+              Padding="14" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" v:Motion.FadeOnShow="True">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <WrapPanel>
+            <Button Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Selected.Jump}" Margin="0,0,6,4"/>
+            <Button Content="{Binding Selected.ActionText}" Command="{Binding Toggle}" Margin="0,0,6,4"/>
+            <Button Content="{x:Static r:Texts.UsageCopy}" Click="Copy"/>
+          </WrapPanel>
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding Selected.FullName}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding Selected.Stats}" TextWrapping="Wrap" FontSize="12"/>
+              <TextBlock Classes="Section" Text="{Binding Selected.Breakdown}"/>
+              <ItemsControl ItemsSource="{Binding Selected.Bars}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:UsageBar">
+                    <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="8" Margin="0,3">
+                      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="12"/>
+                      <ProgressBar Grid.Column="1" Height="6" Value="{Binding Percent}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="Section" Text="{x:Static r:Texts.UsageTextures}"/>
+              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.Textures}"/>
+              <TextBlock Classes="Section" Text="{x:Static r:Texts.UsageModels}"/>
+              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.Models}"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

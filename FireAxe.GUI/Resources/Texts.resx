@@ -2487,4 +2487,70 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="LocalStart" xml:space="preserve">
     <value>Add mods or groups to start, or add mods that failed the Workshop check.</value>
   </data>
+  <data name="VpkResourceUsage" xml:space="preserve">
+    <value>VPK Resource Usage</value>
+  </data>
+  <data name="ToolHelpVpkResourceUsage" xml:space="preserve">
+    <value>Estimates include all texture mip levels, frames and cube faces. Actual GPU use depends on loading. LOD0 counts the most detailed mesh. Resident totals exclude BSP packages. Elevated at 50k triangles per model, 120k total, 64 MiB, uncompressed textures ≥2048 px or 128 bones. High at 100k per model, 250k total, 128 MiB or 4096 px.</value>
+  </data>
+  <data name="UsageScan" xml:space="preserve">
+    <value>Scan</value>
+  </data>
+  <data name="UsageScopes" xml:space="preserve">
+    <value>Enabled mods only;All mods</value>
+  </data>
+  <data name="UsageFilters" xml:space="preserve">
+    <value>All;Resident (exclude maps);Campaign maps only;Usage warnings</value>
+  </data>
+  <data name="UsageSorts" xml:space="preserve">
+    <value>Estimated texture VRAM;Total triangles (LOD0);Peak model triangles;Total vertices;VPK size;File count</value>
+  </data>
+  <data name="UsageSearch" xml:space="preserve">
+    <value>Name or group path</value>
+  </data>
+  <data name="UsageSummary" xml:space="preserve">
+    <value>{0} mods  ·  Disk {1}  ·  VRAM {2}  ·  Resident {3}  ·  {4:N0} triangles  ·  {5} warnings</value>
+  </data>
+  <data name="UsageMetrics" xml:space="preserve">
+    <value>{0}  ·  VRAM {1}  ·  {2:N0} tris / {3:N0} verts  ·  {4} bones</value>
+  </data>
+  <data name="UsageRisk" xml:space="preserve">
+    <value>Normal;Elevated;High</value>
+  </data>
+  <data name="UsageMap" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="UsageCategories" xml:space="preserve">
+    <value>Textures;Models;Audio;Maps;Scripts / UI;Other</value>
+  </data>
+  <data name="UsageBreakdown" xml:space="preserve">
+    <value>Asset sizes · {0:N0} files</value>
+  </data>
+  <data name="UsageTextures" xml:space="preserve">
+    <value>Top 5 textures by VRAM</value>
+  </data>
+  <data name="UsageModels" xml:space="preserve">
+    <value>Top 5 models by triangles</value>
+  </data>
+  <data name="UsageFrames" xml:space="preserve">
+    <value>{0} frames</value>
+  </data>
+  <data name="UsageModel" xml:space="preserve">
+    <value>{0:N0} triangles · {1:N0} vertices · {2} bones</value>
+  </data>
+  <data name="UsageCopy" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="UsageRefresh" xml:space="preserve">
+    <value>Enabled mods changed. Scan again to refresh totals.</value>
+  </data>
+  <data name="UsageFailed" xml:space="preserve">
+    <value>Unable to read VPK</value>
+  </data>
+  <data name="UsageEmpty" xml:space="preserve">
+    <value>No matching mods</value>
+  </data>
+  <data name="UsageStats" xml:space="preserve">
+    <value>{0} textures · {1} ≥2K · {2} uncompressed · {3} animated · {4} models</value>
+  </data>
 </root>

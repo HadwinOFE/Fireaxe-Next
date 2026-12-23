@@ -4871,6 +4871,28 @@ namespace FireAxe.Resources {
         public static string LocalNoneFailed => ResourceManager.GetString("LocalNoneFailed", resourceCulture);
         public static string LocalRemove => ResourceManager.GetString("LocalRemove", resourceCulture);
         public static string LocalStart => ResourceManager.GetString("LocalStart", resourceCulture);
+        public static string VpkResourceUsage => ResourceManager.GetString("VpkResourceUsage", resourceCulture);
+        public static string ToolHelpVpkResourceUsage => ResourceManager.GetString("ToolHelpVpkResourceUsage", resourceCulture);
+        public static string UsageScan => ResourceManager.GetString("UsageScan", resourceCulture);
+        public static string UsageScopes => ResourceManager.GetString("UsageScopes", resourceCulture);
+        public static string UsageFilters => ResourceManager.GetString("UsageFilters", resourceCulture);
+        public static string UsageSorts => ResourceManager.GetString("UsageSorts", resourceCulture);
+        public static string UsageSearch => ResourceManager.GetString("UsageSearch", resourceCulture);
+        public static string UsageSummary => ResourceManager.GetString("UsageSummary", resourceCulture);
+        public static string UsageMetrics => ResourceManager.GetString("UsageMetrics", resourceCulture);
+        public static string UsageRisk => ResourceManager.GetString("UsageRisk", resourceCulture);
+        public static string UsageMap => ResourceManager.GetString("UsageMap", resourceCulture);
+        public static string UsageCategories => ResourceManager.GetString("UsageCategories", resourceCulture);
+        public static string UsageBreakdown => ResourceManager.GetString("UsageBreakdown", resourceCulture);
+        public static string UsageTextures => ResourceManager.GetString("UsageTextures", resourceCulture);
+        public static string UsageModels => ResourceManager.GetString("UsageModels", resourceCulture);
+        public static string UsageFrames => ResourceManager.GetString("UsageFrames", resourceCulture);
+        public static string UsageModel => ResourceManager.GetString("UsageModel", resourceCulture);
+        public static string UsageCopy => ResourceManager.GetString("UsageCopy", resourceCulture);
+        public static string UsageRefresh => ResourceManager.GetString("UsageRefresh", resourceCulture);
+        public static string UsageFailed => ResourceManager.GetString("UsageFailed", resourceCulture);
+        public static string UsageEmpty => ResourceManager.GetString("UsageEmpty", resourceCulture);
+        public static string UsageStats => ResourceManager.GetString("UsageStats", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

@@ -2487,4 +2487,70 @@
   <data name="LocalStart" xml:space="preserve">
     <value>添加模组或分组，或一键添加工坊检查失败的模组。</value>
   </data>
+  <data name="VpkResourceUsage" xml:space="preserve">
+    <value>VPK 资源占用分析</value>
+  </data>
+  <data name="ToolHelpVpkResourceUsage" xml:space="preserve">
+    <value>显存按贴图各级 Mip、帧数和立方体面数估算，实际占用取决于加载情况。LOD0 统计最高精度网格。常驻合计排除含 BSP 的包。偏高阈值为单模型 5 万面、总计 12 万面、64 MiB、未压缩贴图 ≥2048 px 或 128 根骨骼。高占用阈值为单模型 10 万面、总计 25 万面、128 MiB 或 4096 px。</value>
+  </data>
+  <data name="UsageScan" xml:space="preserve">
+    <value>扫描</value>
+  </data>
+  <data name="UsageScopes" xml:space="preserve">
+    <value>仅已启用模组;全部模组</value>
+  </data>
+  <data name="UsageFilters" xml:space="preserve">
+    <value>全部;常驻模组（排除地图）;仅战役地图;高占用告警</value>
+  </data>
+  <data name="UsageSorts" xml:space="preserve">
+    <value>估算贴图显存;模型总面数 (LOD0);单模型最高面数;模型总顶点数;VPK 总大小;文件数</value>
+  </data>
+  <data name="UsageSearch" xml:space="preserve">
+    <value>名称或分组路径</value>
+  </data>
+  <data name="UsageSummary" xml:space="preserve">
+    <value>{0} 个模组  ·  磁盘 {1}  ·  显存 {2}  ·  常驻 {3}  ·  {4:N0} 面  ·  {5} 个告警</value>
+  </data>
+  <data name="UsageMetrics" xml:space="preserve">
+    <value>{0}  ·  显存 {1}  ·  {2:N0} 面 / {3:N0} 顶点  ·  {4} 骨骼</value>
+  </data>
+  <data name="UsageRisk" xml:space="preserve">
+    <value>正常;偏高;高占用</value>
+  </data>
+  <data name="UsageMap" xml:space="preserve">
+    <value>地图</value>
+  </data>
+  <data name="UsageCategories" xml:space="preserve">
+    <value>贴图;模型;音频;地图;脚本 / UI;其他</value>
+  </data>
+  <data name="UsageBreakdown" xml:space="preserve">
+    <value>资产体积 · {0:N0} 个文件</value>
+  </data>
+  <data name="UsageTextures" xml:space="preserve">
+    <value>显存最高的 5 张贴图</value>
+  </data>
+  <data name="UsageModels" xml:space="preserve">
+    <value>面数最高的 5 个模型</value>
+  </data>
+  <data name="UsageFrames" xml:space="preserve">
+    <value>{0} 帧</value>
+  </data>
+  <data name="UsageModel" xml:space="preserve">
+    <value>{0:N0} 面 · {1:N0} 顶点 · {2} 骨骼</value>
+  </data>
+  <data name="UsageCopy" xml:space="preserve">
+    <value>复制详情摘要</value>
+  </data>
+  <data name="UsageRefresh" xml:space="preserve">
+    <value>启用状态已改变，请重新扫描以更新汇总。</value>
+  </data>
+  <data name="UsageFailed" xml:space="preserve">
+    <value>无法读取 VPK</value>
+  </data>
+  <data name="UsageEmpty" xml:space="preserve">
+    <value>没有匹配的模组</value>
+  </data>
+  <data name="UsageStats" xml:space="preserve">
+    <value>{0} 张贴图 · {1} 张 ≥2K · {2} 张未压缩 · {3} 张动图 · {4} 个模型</value>
+  </data>
 </root>

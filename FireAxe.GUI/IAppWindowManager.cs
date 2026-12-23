@@ -22,6 +22,8 @@ public interface IAppWindowManager
 
     void OpenProblemListWindow();
 
+    void OpenVpkResourceUsageWindow();
+
     void OpenTagManagerWindow();
 
     void OpenDependencyTreeWindow(AddonNode? focusAddon = null);
