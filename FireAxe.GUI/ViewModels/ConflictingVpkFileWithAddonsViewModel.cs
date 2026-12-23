@@ -28,8 +28,9 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
     {
         public AddonNodeSimpleViewModel Preview => field ??= Mod.Addon is { } addon ? new CompactAddonPreviewViewModel(addon) : Mod;
         public string? Name => Mod.Addon?.Name;
-        public string Subtitle => (Mod.Addon?.IsEnabledInHierarchy == true ? Texts.ConflictModEnabled : Texts.ConflictModDisabled)
-            + " · " + (Mod.Addon?.Group?.NodePath ?? Mod.Addon?.NodePath);
+        public bool IsModEnabled => Mod.Addon?.IsEnabledInHierarchy == true;
+        public string StatusText => IsModEnabled ? Texts.ConflictModEnabled : Texts.ConflictModDisabled;
+        public string? PathText => Mod.Addon?.Group?.NodePath ?? Mod.Addon?.NodePath;
         public void Jump()
         {
             if (Mod.Addon is { IsValid: true } addon) MessageBus.Current.SendMessage(new AddonNodeJumpMessage(addon));

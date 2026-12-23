@@ -2704,7 +2704,7 @@
     <value>打开或读取文件失败</value>
   </data>
   <data name="ConflictBatchCheck" xml:space="preserve">
-    <value>检查全部冲突文件</value>
+    <value>比较全部冲突文件</value>
   </data>
   <data name="ConflictBatchProgress" xml:space="preserve">
     <value>已检查 {0} / 共 {1}</value>

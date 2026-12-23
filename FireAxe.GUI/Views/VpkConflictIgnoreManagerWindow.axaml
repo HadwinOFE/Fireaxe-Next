@@ -76,7 +76,7 @@
     </Style>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
-    <v:ToolWindowHeader IconData="{StaticResource icon_conflict}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
+    <v:ToolWindowHeader IconData="{StaticResource icon_sliders}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
                         HelpText="{x:Static r:Texts.ToolHelpVpkConflictIgnoreManager}"/>
     <Border Grid.Row="1" Classes="Card" Padding="14,10">
       <TabStrip SelectedIndex="0" VerticalAlignment="Center">

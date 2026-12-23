@@ -112,37 +112,29 @@
               <DataTemplate>
                 <Expander IsExpanded="{Binding Expanded, Mode=TwoWay}" IsVisible="{Binding Visible}">
                   <Expander.Header>
-                    <StackPanel>
-                      <DockPanel
-                        DataContext="{Binding File}"
-                        LastChildFill="False">
-                        <Button
-                          DockPanel.Dock="Right"
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                      <StackPanel Spacing="4">
+                        <SelectableTextBlock
+                          Text="{Binding File, Converter={x:Static conv:StringConverters.FileName}}"
+                          FontWeight="Bold"
+                          TextWrapping="Wrap"/>
+                        <SelectableTextBlock
+                          Text="{Binding File}"
+                          TextWrapping="Wrap"
+                          FontSize="{DynamicResource font_caption}"
+                          Foreground="{DynamicResource color_text_secondary}"/>
+                        <v:ConflictComparisonView/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Button VerticalAlignment="Center"
+                          Command="{Binding IgnoreGlobal}"
+                          Content="{x:Static r:Texts.ConflictIgnoreGlobal}"/>
+                        <Button VerticalAlignment="Center"
                           Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreConflictingFile}"
-                          CommandParameter="{Binding}"
-                          Content="{x:Static r:Texts.ConflictIgnoreOnly}"
-                          Margin="2.5"
-                          VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Right"
-                          Command="{Binding $parent[v:VpkAddonConflictingDetailsView].((vm:VpkAddonConflictingDetailsViewModel)ViewModel).IgnoreGlobal}"
-                          CommandParameter="{Binding}"
-                          Content="{x:Static r:Texts.ConflictIgnoreGlobal}"
-                          Margin="2.5"
-                          VerticalAlignment="Center"/>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Vertical" Margin="2.5" VerticalAlignment="Center">
-                          <SelectableTextBlock
-                            Text="{Binding Converter={x:Static conv:StringConverters.FileName}}"
-                            FontWeight="Bold"
-                            TextWrapping="Wrap"/>
-                          <SelectableTextBlock
-                            Text="{Binding}"
-                            TextWrapping="Wrap"
-                            FontSize="{DynamicResource font_caption}"
-                            Foreground="{DynamicResource color_text_secondary}"/>
-                        </StackPanel>
-                      </DockPanel>
-                      <v:ConflictComparisonView/>
-                    </StackPanel>
+                          CommandParameter="{Binding File}"
+                          Content="{x:Static r:Texts.ConflictIgnoreOnly}"/>
+                      </StackPanel>
+                    </Grid>
                   </Expander.Header>
                   <StackPanel>
                     <ItemsControl ItemsSource="{Binding Rows}">

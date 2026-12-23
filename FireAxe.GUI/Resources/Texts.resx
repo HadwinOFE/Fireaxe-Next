@@ -2704,7 +2704,7 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
     <value>Could not open or read file</value>
   </data>
   <data name="ConflictBatchCheck" xml:space="preserve">
-    <value>Check all conflicting files</value>
+    <value>Compare all conflicting files</value>
   </data>
   <data name="ConflictBatchProgress" xml:space="preserve">
     <value>Checked {0} / {1}</value>

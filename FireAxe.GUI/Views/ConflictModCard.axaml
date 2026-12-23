@@ -7,6 +7,12 @@
              x:Class="FireAxe.Views.ConflictModCard"
              x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+ConflictAddonEntryRow">
   <UserControl.Styles>
+    <Style Selector="TextBlock.modEnabled">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="TextBlock.modDisabled">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
     <Style Selector="Button">
       <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
     </Style>
@@ -29,8 +35,12 @@
     </Button>
     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-      <TextBlock Text="{Binding Subtitle}" Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
-                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}"/>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+        <TextBlock Text="{Binding StatusText}" Classes="Caption"
+                   Classes.modEnabled="{Binding IsModEnabled}" Classes.modDisabled="{Binding !IsModEnabled}"/>
+        <TextBlock Grid.Column="1" Text="{Binding PathText}" Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PathText}"/>
+      </Grid>
     </StackPanel>
     <StackPanel Grid.Column="2" DataContext="{Binding Actions}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
                 Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreEntries}">

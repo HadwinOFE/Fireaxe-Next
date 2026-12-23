@@ -103,18 +103,19 @@
                       Classes="ListRow"
                       IsExpanded="{Binding Expanded, Mode=TwoWay}" IsVisible="{Binding Visible}">
                       <Expander.Header>
-                        <StackPanel>
-                          <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.ConflictIgnoreGlobal}" Command="{Binding IgnoreGlobal}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <StackPanel Spacing="4">
                             <SelectableTextBlock
                               Text="{Binding File}"
                               ToolTip.Tip="{Binding File}"
                               TextTrimming="CharacterEllipsis"
                               HorizontalAlignment="Left"
                               VerticalAlignment="Center"/>
-                          </DockPanel>
-                          <v:ConflictComparisonView/>
-                        </StackPanel>
+                            <v:ConflictComparisonView/>
+                          </StackPanel>
+                          <Button Grid.Column="1" VerticalAlignment="Center"
+                                  Content="{x:Static r:Texts.ConflictIgnoreGlobal}" Command="{Binding IgnoreGlobal}"/>
+                        </Grid>
                       </Expander.Header>
                       <StackPanel>
                         <ItemsControl ItemsSource="{Binding Rows}">
