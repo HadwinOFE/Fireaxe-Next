@@ -123,6 +123,7 @@ public static class VpkResourceAnalyzer
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             result.DiskSizeBytes = fs.Length;
             using var pak = new Package();
+            pak.SetFileName(path);
             pak.Read(fs);
             long dataBase = (long)pak.HeaderSize + pak.TreeSize;
             bool Read(PackageEntry entry, Span<byte> buffer)
@@ -197,6 +198,7 @@ public static class VpkResourceAnalyzer
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
+            Serilog.Log.Warning(ex, "Could not scan VPK {VpkPath}", path);
             result.Failed = true;
         }
         return result;

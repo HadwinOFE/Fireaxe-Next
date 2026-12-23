@@ -60,24 +60,26 @@ internal static class SourceHeaders
     {
         if (data.Length < 36 || Int(data, 0) != 7) return 0;
         int budget = 1_000_000;
-        foreach (int extension in new[] { 8, 0 })
+        // Some exporters extend the group only, others also append topology to each strip.
+        ReadOnlySpan<(int Group, int Strip)> layouts = [(33, 35), (25, 27), (33, 27)];
+        foreach (var layout in layouts)
         {
             long total = 0;
-            if (Walk(data, 0, 0, extension, ref budget, ref total, token)) return total;
+            if (Walk(data, 0, 0, layout, ref budget, ref total, token)) return total;
         }
         return 0;
     }
 
     // Each count/relative-offset pair addresses an array within the same file.
     // The recursion depth is fixed by the six packed Source structures.
-    private static bool Walk(ReadOnlySpan<byte> data, int parent, int level, int extension,
+    private static bool Walk(ReadOnlySpan<byte> data, int parent, int level, (int Group, int Strip) layout,
         ref int budget, ref long total, CancellationToken token)
     {
         int field = level switch { 0 => 28, 5 => 16, _ => 0 };
-        int stride = level switch { 0 or 1 => 8, 2 => 12, 3 => 9, 4 => 25 + extension, _ => 27 + extension };
+        int stride = level switch { 0 or 1 => 8, 2 => 12, 3 => 9, 4 => layout.Group, _ => layout.Strip };
         int count = Int(data, parent + field), offset = Int(data, parent + field + 4);
         if (count == 0) return true;
-        if (count < 0 || offset < (level switch { 0 => 36, 3 => 12, 4 => 9, 5 => 25 + extension, _ => 8 }) || offset > data.Length - parent) return false;
+        if (count < 0 || offset < (level switch { 0 => 36, 3 => 12, 4 => 9, 5 => layout.Group, _ => 8 }) || offset > data.Length - parent) return false;
         int first = parent + offset;
         if (count > (data.Length - first) / stride) return false;
         if (level == 2) count = 1; // LOD0 only
@@ -88,7 +90,7 @@ internal static class SourceHeaders
             int item = first + i * stride;
             if (level < 5)
             {
-                if (!Walk(data, item, level + 1, extension, ref budget, ref total, token)) return false;
+                if (!Walk(data, item, level + 1, layout, ref budget, ref total, token)) return false;
                 continue;
             }
             int indices = Int(data, item);
