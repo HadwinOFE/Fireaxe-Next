@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FireAxe.ViewModels"
+             xmlns:v="using:FireAxe.Views"
+             xmlns:r="using:FireAxe.Resources"
+             xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
+             x:Class="FireAxe.Views.ConflictModCard"
+             x:DataType="vm:ConflictingVpkFileWithAddonsViewModel+ConflictAddonEntryRow">
+  <UserControl.Styles>
+    <Style Selector="Button">
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle_hover}"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,6">
+    <Button Classes="PreviewLocateButton" Command="{Binding Jump}" Cursor="Hand"
+            ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.DependencyLocate}"
+            Padding="3" CornerRadius="{DynamicResource radius_md}" Width="44" Height="44">
+      <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+    </Button>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+      <TextBlock Text="{Binding Subtitle}" Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
+                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}"/>
+    </StackPanel>
+    <StackPanel Grid.Column="2" DataContext="{Binding Actions}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{x:Static r:Texts.ConflictIgnoreEntries}">
+      <TextBlock Classes="Caption" Text="{Binding Priority}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+      <Button Command="{Binding Prefer}" Content="{x:Static r:Texts.ConflictIgnorePrefer}"/>
+      <Button Command="{Binding Disable}" Content="{x:Static r:Texts.ConflictIgnoreDisable}"/>
+      <Button Command="{Binding Ignore}" Content="{x:Static r:Texts.ConflictIgnoreAddon}"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

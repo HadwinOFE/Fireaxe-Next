@@ -4943,6 +4943,12 @@ namespace FireAxe.Resources {
         public static string ConflictCompareDirectoryTooLarge => ResourceManager.GetString("ConflictCompareDirectoryTooLarge", resourceCulture);
         public static string ConflictCompareChanged => ResourceManager.GetString("ConflictCompareChanged", resourceCulture);
         public static string ConflictCompareReadFailed => ResourceManager.GetString("ConflictCompareReadFailed", resourceCulture);
+        public static string ConflictBatchCheck => ResourceManager.GetString("ConflictBatchCheck", resourceCulture);
+        public static string ConflictBatchProgress => ResourceManager.GetString("ConflictBatchProgress", resourceCulture);
+        public static string ConflictBatchSummary => ResourceManager.GetString("ConflictBatchSummary", resourceCulture);
+        public static string ConflictDiffUnavailable => ResourceManager.GetString("ConflictDiffUnavailable", resourceCulture);
+        public static string ConflictModEnabled => ResourceManager.GetString("ConflictModEnabled", resourceCulture);
+        public static string ConflictModDisabled => ResourceManager.GetString("ConflictModDisabled", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

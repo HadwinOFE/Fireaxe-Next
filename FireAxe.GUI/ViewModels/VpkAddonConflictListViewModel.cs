@@ -137,8 +137,11 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         Filter();
     }
 
+    public ConflictBatchViewModel Batch { get; } = new();
+
     private void CancelComparisons()
     {
+        Batch.Cancel();
         foreach (var file in ConflictingFileWithAddonsViewModels) file.Dispose();
         foreach (var details in VpkConflictingDetailsViewModels) details.CancelComparisons();
     }
@@ -162,8 +165,10 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
         _vpkConflictingDetailsViewModels.Reset(result.ConflictingAddons
             .Where(a => a.IsValid && result.GetConflictingFiles(a).Any(file => files.Contains(file) && (MatchesName(a) || MatchesPath(file))))
             .Select(a => new VpkAddonConflictingDetailsViewModel(a, result, files)));
-        ConflictingFileWithAddonsViewModels = files.Select(file => new ConflictingVpkFileWithAddonsViewModel(
+        var rows = files.Select(file => new ConflictingVpkFileWithAddonsViewModel(
             file, AddonRoot, result.GetConflictingAddons(file).Where(a => a.IsValid).Select(a => a.Id), result)).ToArray();
+        ConflictingFileWithAddonsViewModels = rows;
+        _ = Batch.ResetAsync(rows);
     }
 
     private async Task RefreshAsync()
@@ -182,6 +187,7 @@ public sealed class VpkAddonConflictListViewModel : ViewModelBase, IActivatableV
             _result = null;
             _vpkConflictingDetailsViewModels.Clear();
             ConflictingFileWithAddonsViewModels = [];
+            await Batch.ResetAsync([]);
 
             var cancellationToken = _cts.Token;
             var addonRoot = AddonRoot;

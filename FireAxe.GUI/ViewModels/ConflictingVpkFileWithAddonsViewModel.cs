@@ -24,7 +24,17 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
         Rows = AddonViewModels.Select(vm => new ConflictAddonEntryRow(vm, ConflictActions.Create(vm, result))).ToArray();
     }
 
-    public sealed record ConflictAddonEntryRow(AddonNodeSimpleViewModel Mod, ConflictActions? Actions);
+    public sealed record ConflictAddonEntryRow(AddonNodeSimpleViewModel Mod, ConflictActions? Actions)
+    {
+        public AddonNodeSimpleViewModel Preview => field ??= Mod.Addon is { } addon ? new CompactAddonPreviewViewModel(addon) : Mod;
+        public string? Name => Mod.Addon?.Name;
+        public string Subtitle => (Mod.Addon?.IsEnabledInHierarchy == true ? Texts.ConflictModEnabled : Texts.ConflictModDisabled)
+            + " · " + (Mod.Addon?.Group?.NodePath ?? Mod.Addon?.NodePath);
+        public void Jump()
+        {
+            if (Mod.Addon is { IsValid: true } addon) MessageBus.Current.SendMessage(new AddonNodeJumpMessage(addon));
+        }
+    }
     public ConflictAddonEntryRow[] Rows { get; }
     private AddonRoot Root { get; }
     public void IgnoreGlobal() => MessageBus.Current.SendMessage(new ConflictChange(Root, File));
@@ -49,20 +59,35 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
                 _result?.GetEffectivePriority(a) ?? a.PriorityInHierarchy, a.VpkFilePath)).ToArray();
     }
 
-    public async Task CompareAsync()
+    public ConflictContentComparisonStatus? Status { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public bool IsIdentical => Status == ConflictContentComparisonStatus.Identical;
+    public bool IsDifferent => Status == ConflictContentComparisonStatus.Different;
+    public bool Visible { get; internal set => this.RaiseAndSetIfChanged(ref field, value); } = true;
+
+    public Task CompareAsync() => CheckAsync(new VpkConflictBatch(), false, default);
+
+    internal async Task CheckAsync(VpkConflictBatch batch, bool cacheOnly, CancellationToken token)
     {
-        if (_disposed || Busy || !Root.IsValid) return;
-        using var pending = new CancellationTokenSource();
+        if (_disposed || !Root.IsValid) return;
+        _pending?.Cancel();
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(token);
         _pending = pending;
-        Busy = true;
-        Verdict = null;
-        Details = [];
-        MetadataOnly = false;
+        Busy = !cacheOnly;
         try
         {
             var snapshot = Snapshot();
-            var comparison = await VpkConflictContentComparer.CompareAsync(File, snapshot, pending.Token);
+            var comparison = await batch.CheckAsync(File, snapshot, cacheOnly, pending.Token);
             if (pending.IsCancellationRequested || !Root.IsValid || !snapshot.SequenceEqual(Snapshot())) return;
+            Status = comparison?.Status;
+            this.RaisePropertyChanged(nameof(IsIdentical));
+            this.RaisePropertyChanged(nameof(IsDifferent));
+            if (comparison == null)
+            {
+                Verdict = null;
+                Details = [];
+                MetadataOnly = false;
+                return;
+            }
             MetadataOnly = comparison.Entries.Any(e => e.MetadataOnly);
             Details = comparison.Entries.Where(e => e.Error != null || snapshot.Length > 2)
                 .Select(e => new ComparisonDetail(e.Participant.Name, e.Error switch
@@ -88,14 +113,55 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
         catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
         finally
         {
-            _pending = null;
-            Busy = false;
+            if (_pending == pending)
+            {
+                _pending = null;
+                Busy = false;
+            }
+        }
+    }
+
+    private CancellationTokenSource? _diff;
+    public ConflictTextResult? Diff { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public string? DiffMessage { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public bool Expanded
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            _diff?.Cancel();
+            Diff = null;
+            DiffMessage = null;
+            if (value && !_disposed && VpkConflictTextDiff.Supports(File)) _ = LoadDiffAsync();
+        }
+    }
+
+    private async Task LoadDiffAsync()
+    {
+        using var pending = new CancellationTokenSource();
+        _diff = pending;
+        DiffMessage = Texts.ConflictCompareComparing;
+        try
+        {
+            var snapshot = Snapshot();
+            var result = await VpkConflictTextDiff.LoadAsync(File, snapshot, pending.Token);
+            if (pending.IsCancellationRequested || !Root.IsValid || !snapshot.SequenceEqual(Snapshot())) return;
+            Diff = result;
+            DiffMessage = result == null ? Texts.ConflictDiffUnavailable : null;
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
+        finally
+        {
+            if (_diff == pending) _diff = null;
         }
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _diff?.Cancel();
         _pending?.Cancel();
     }
 

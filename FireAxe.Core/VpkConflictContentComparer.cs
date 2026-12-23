@@ -11,12 +11,16 @@ public enum ConflictReadError
 
 public sealed record ConflictParticipant(Guid AddonId, string Name, bool Enabled, int Priority, string? Path);
 public sealed record ConflictContentEntry(ConflictParticipant Participant, int? Group, bool MetadataOnly, ConflictReadError? Error);
-public sealed record ConflictContentComparison(ConflictContentComparisonStatus Status, IReadOnlyList<ConflictContentEntry> Entries);
+public sealed record ConflictContentComparison(ConflictContentComparisonStatus Status, IReadOnlyList<ConflictContentEntry> Entries)
+{
+    internal int HashBytes { get; init; }
+    internal string[] Shards { get; init; } = [];
+}
 
 public static class VpkConflictContentComparer
 {
     private const int Limit = 32 * 1024 * 1024;
-    private const int Budget = 4 * Limit;
+    internal const int Budget = 4 * Limit;
 
     private sealed record Stamp(string Path, long Length, DateTime Modified)
     {
@@ -31,6 +35,7 @@ public static class VpkConflictContentComparer
     {
         public ConflictParticipant Participant => participant;
         public Stamp? Directory, Shard;
+        public string? ShardPath;
         public (long Length, uint Crc) Key;
         public ConflictReadError? Error;
         public string? Hash;
@@ -53,6 +58,7 @@ public static class VpkConflictContentComparer
 
     private static ConflictContentComparison Compare(string file, Candidate[] items, long remaining, CancellationToken token)
     {
+        long initial = remaining;
         foreach (var item in items)
             item.Error = Inspect(item, file, false, token);
 
@@ -91,11 +97,25 @@ public static class VpkConflictContentComparer
         }
         var status = items.Length < 2 || items.Any(i => i.Error != null) ? ConflictContentComparisonStatus.Unreadable
             : groups.Count == 1 ? ConflictContentComparisonStatus.Identical : ConflictContentComparisonStatus.Different;
-        return new(status, entries);
+        return new(status, entries)
+        {
+            HashBytes = (int)(initial - remaining),
+            Shards = items.Where(i => i.ShardPath != null).Select(i => i.ShardPath!).Distinct().ToArray()
+        };
     }
 
     // Reopen only matching candidates. Never retain a library of parsed trees or open handles.
-    private static ConflictReadError? Inspect(Candidate item, string file, bool hash, CancellationToken token)
+    internal static byte[] ReadText(ConflictParticipant participant, string file, CancellationToken token)
+    {
+        var item = new Candidate(participant);
+        if (Inspect(item, file.Replace('\\', '/'), false, token) != null) throw new InvalidDataException();
+        if (item.Key.Length > VpkConflictTextDiff.MaxBytes) throw new InvalidDataException();
+        var data = new byte[(int)item.Key.Length];
+        if (Inspect(item, file.Replace('\\', '/'), true, token, data) != null) throw new InvalidDataException();
+        return data;
+    }
+
+    private static ConflictReadError? Inspect(Candidate item, string file, bool hash, CancellationToken token, byte[]? buffer = null)
     {
         token.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(item.Participant.Path)) return ConflictReadError.MissingFile;
@@ -138,7 +158,8 @@ public static class VpkConflictContentComparer
                 if (shard)
                 {
                     string prefix = path.EndsWith("_dir.vpk", StringComparison.OrdinalIgnoreCase) ? path[..^8] : path[..^4];
-                    var part = Stamp.Capture($"{prefix}_{entry.ArchiveIndex:D3}.vpk");
+                    item.ShardPath = $"{prefix}_{entry.ArchiveIndex:D3}.vpk";
+                    var part = Stamp.Capture(item.ShardPath);
                     if (hash && item.Shard != part) return ConflictReadError.Changed;
                     item.Shard = part;
                     using var stream = File.OpenRead(part.Path);
@@ -149,10 +170,10 @@ public static class VpkConflictContentComparer
             if (hash)
             {
                 token.ThrowIfCancellationRequested();
-                var bytes = new byte[(int)item.Key.Length];
+                var bytes = buffer ?? new byte[(int)item.Key.Length];
                 pak.ReadEntry(entry, bytes, validateCrc: true);
                 token.ThrowIfCancellationRequested();
-                item.Hash = Convert.ToHexString(SHA256.HashData(bytes));
+                if (buffer == null) item.Hash = Convert.ToHexString(SHA256.HashData(bytes));
             }
             return stamp != Stamp.Capture(path) || item.Shard is { } s && s != Stamp.Capture(s.Path)
                 ? ConflictReadError.Changed : null;

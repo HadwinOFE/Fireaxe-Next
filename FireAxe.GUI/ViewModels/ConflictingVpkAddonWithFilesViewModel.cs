@@ -21,6 +21,8 @@ public class ConflictingVpkAddonWithFilesViewModel : ViewModelBase
 
     public ConflictActions? Actions { get; }
 
+    public ConflictingVpkFileWithAddonsViewModel.ConflictAddonEntryRow Card => field ??= new(AddonViewModel, Actions);
+
     public IEnumerable<string> Files { get; }
 }
 public sealed class ConflictActions(VpkAddon addon, VpkAddonConflictResult result)

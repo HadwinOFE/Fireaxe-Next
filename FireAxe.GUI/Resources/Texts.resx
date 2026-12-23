@@ -2703,4 +2703,22 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="ConflictCompareReadFailed" xml:space="preserve">
     <value>Could not open or read file</value>
   </data>
+  <data name="ConflictBatchCheck" xml:space="preserve">
+    <value>Check all conflicting files</value>
+  </data>
+  <data name="ConflictBatchProgress" xml:space="preserve">
+    <value>Checked {0} / {1}</value>
+  </data>
+  <data name="ConflictBatchSummary" xml:space="preserve">
+    <value>Identical {0} · Different {1} · Unreadable {2}</value>
+  </data>
+  <data name="ConflictDiffUnavailable" xml:space="preserve">
+    <value>Cannot display text. Each file must be readable UTF-8 or BOM-marked UTF-16 text within 256 KiB and 5,000 lines.</value>
+  </data>
+  <data name="ConflictModEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="ConflictModDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
 </root>

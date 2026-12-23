@@ -4,10 +4,33 @@
              xmlns:r="using:FireAxe.Resources"
              x:Class="FireAxe.Views.ConflictComparisonView"
              x:DataType="vm:ConflictingVpkFileWithAddonsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.verdict">
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+    </Style>
+    <Style Selector="Border.verdict > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border.identical">
+      <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="Border.identical > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="Border.different">
+      <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="Border.different > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+    </Style>
+  </UserControl.Styles>
   <StackPanel>
     <TextBlock IsVisible="{Binding Busy}" Text="{x:Static r:Texts.ConflictCompareComparing}"/>
     <Border IsVisible="{Binding Verdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
-            Background="{DynamicResource color_accent_subtle}" CornerRadius="{DynamicResource radius_sm}" Padding="6,2">
+            Classes="verdict" Classes.identical="{Binding IsIdentical}" Classes.different="{Binding IsDifferent}" BorderThickness="1" CornerRadius="{DynamicResource radius_sm}" Padding="6,2">
       <TextBlock Text="{Binding Verdict}"/>
     </Border>
     <TextBlock IsVisible="{Binding MetadataOnly}" Text="{x:Static r:Texts.ConflictCompareMetadata}" TextWrapping="Wrap"/>

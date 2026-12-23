@@ -2703,4 +2703,22 @@
   <data name="ConflictCompareReadFailed" xml:space="preserve">
     <value>打开或读取文件失败</value>
   </data>
+  <data name="ConflictBatchCheck" xml:space="preserve">
+    <value>检查全部冲突文件</value>
+  </data>
+  <data name="ConflictBatchProgress" xml:space="preserve">
+    <value>已检查 {0} / 共 {1}</value>
+  </data>
+  <data name="ConflictBatchSummary" xml:space="preserve">
+    <value>相同 {0} · 不同 {1} · 无法读取 {2}</value>
+  </data>
+  <data name="ConflictDiffUnavailable" xml:space="preserve">
+    <value>无法显示文本。两侧均需为可读取的 UTF-8 或带 BOM 的 UTF-16 文本，且各自不超过 256 KiB 和 5,000 行。</value>
+  </data>
+  <data name="ConflictModEnabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="ConflictModDisabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
 </root>

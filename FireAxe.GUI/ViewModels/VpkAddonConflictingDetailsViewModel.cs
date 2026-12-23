@@ -20,6 +20,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
     private ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel> _conflictingAddonWithFilesViewModels = ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel>.Empty;
     private ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> _conflictingFileWithAddonsViewModels = ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel>.Empty;
 
+    public ConflictingVpkFileWithAddonsViewModel.ConflictAddonEntryRow Card => field ??= new(new AddonNodeSimpleViewModel(Addon), Actions);
     public ConflictActions? Actions { get; }
     private readonly IReadOnlySet<string>? _visibleFiles;
 
@@ -59,12 +60,13 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
                 .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result, addon))
                 .DisposeMany()
                 .Bind(out ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> conflictingFileWithAddonsViewModels)
-                .Subscribe()
+                .Subscribe(changes => { _ = Batch.ResetAsync(conflictingFileWithAddonsViewModels); })
                 .DisposeWith(disposables);
             ConflictingFileWithAddonsViewModels = conflictingFileWithAddonsViewModels;
 
             Disposable.Create(() =>
             {
+                _ = Batch.ResetAsync([]);
                 ConflictingAddonWithFilesViewModels = ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel>.Empty;
                 ConflictingFileWithAddonsViewModels = ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel>.Empty;
             }).DisposeWith(disposables);
@@ -99,8 +101,11 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         });
     }
 
+    public ConflictBatchViewModel Batch { get; } = new();
+
     internal void CancelComparisons()
     {
+        Batch.Cancel();
         foreach (var file in ConflictingFileWithAddonsViewModels) file.Dispose();
     }
 
