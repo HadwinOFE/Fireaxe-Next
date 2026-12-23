@@ -217,6 +217,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenDeploymentWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDeploymentWindow(), _addonRootNotNullObservable);
         OpenVpkResourceUsageWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkResourceUsageWindow(), _addonRootNotNullObservable);
         OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
         OpenIgnoreManagerCommand = ReactiveCommand.Create(_windowManager.OpenVpkConflictIgnoreManager, _addonRootNotNullObservable);
@@ -716,6 +717,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenDeploymentWindowCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> OpenVpkResourceUsageWindowCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> OpenDependencyTreeWindowCommand { get; }
 
@@ -1119,6 +1122,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async Task PushAndReportAsync(AddonRoot root)
     {
+        if (_appSettings.ShowPushPreview)
+        {
+            var decision = await _windowManager.ConfirmDeploymentAsync(root);
+            if (decision == DeploymentDecision.Cancel || root != _addonRoot || _leavingDirectory) return;
+            if (decision == DeploymentDecision.DisableAndPush) _appSettings.ShowPushPreview = false;
+        }
+
         AddonRoot.PushResult result;
         try
         {

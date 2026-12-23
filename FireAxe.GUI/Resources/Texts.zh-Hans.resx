@@ -2655,4 +2655,30 @@
   <data name="UsageTagUntaggedName" xml:space="preserve">
     <value>无标签</value>
   </data>
+  <data name="DeploymentTitle" xml:space="preserve"><value>部署预览</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>关闭此功能</value></data>
+  <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>
+  <data name="DeploymentToAdd" xml:space="preserve"><value>待添加</value></data>
+  <data name="DeploymentToRemove" xml:space="preserve"><value>待移除</value></data>
+  <data name="DeploymentUnchanged" xml:space="preserve"><value>未变更</value></data>
+  <data name="DeploymentOrderChanged" xml:space="preserve"><value>顺序变化</value></data>
+  <data name="DeploymentAnomalies" xml:space="preserve"><value>异常</value></data>
+  <data name="DeploymentManual" xml:space="preserve"><value>手动文件 · 不会被修改</value></data>
+  <data name="DeploymentBroken" xml:space="preserve"><value>失效符号链接</value></data>
+  <data name="DeploymentDuplicate" xml:space="preserve"><value>重复链接</value></data>
+  <data name="DeploymentMissingEntry" xml:space="preserve"><value>链接未列入 addonlist.txt</value></data>
+  <data name="DeploymentMissingLink" xml:space="preserve"><value>addonlist.txt 条目缺少对应链接</value></data>
+  <data name="DeploymentInvalid" xml:space="preserve"><value>addonlist.txt 条目值无效</value></data>
+  <data name="DeploymentEnable" xml:space="preserve"><value>将启用</value></data>
+  <data name="DeploymentStale" xml:space="preserve"><value>部署状态可能已变化，请刷新预览。</value></data>
+  <data name="DeploymentUnavailable" xml:space="preserve"><value>无法检查部署，请检查游戏路径和读取权限。</value></data>
+  <data name="DeploymentPartial" xml:space="preserve"><value>预览不完整，无法核对 addonlist.txt 的顺序和条目。</value></data>
+  <data name="DeploymentMissing" xml:space="preserve"><value>文件不存在</value></data>
+  <data name="DeploymentBlank" xml:space="preserve"><value>文件为空</value></data>
+  <data name="DeploymentLocked" xml:space="preserve"><value>文件被占用</value></data>
+  <data name="DeploymentUnreadable" xml:space="preserve"><value>读取失败</value></data>
+  <data name="DeploymentCorrupt" xml:space="preserve"><value>文件格式损坏</value></data>
+  <data name="DeploymentOrder" xml:space="preserve"><value>原顺序 → 新顺序</value></data>
+  <data name="DeploymentEmpty" xml:space="preserve"><value>没有托管链接或计划推送的模组。</value></data>
 </root>

@@ -2655,4 +2655,30 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="UsageTagUntaggedName" xml:space="preserve">
     <value>Untagged</value>
   </data>
+  <data name="DeploymentTitle" xml:space="preserve"><value>Deployment preview</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>Show deployment preview before push</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>Turn off this preview</value></data>
+  <data name="DeploymentNotice" xml:space="preserve"><value>Checks disk deployment state only; in-game loading must be verified separately.</value></data>
+  <data name="DeploymentToAdd" xml:space="preserve"><value>To add</value></data>
+  <data name="DeploymentToRemove" xml:space="preserve"><value>To remove</value></data>
+  <data name="DeploymentUnchanged" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="DeploymentOrderChanged" xml:space="preserve"><value>Reordered</value></data>
+  <data name="DeploymentAnomalies" xml:space="preserve"><value>Anomalies</value></data>
+  <data name="DeploymentManual" xml:space="preserve"><value>Manual files · Will not be modified</value></data>
+  <data name="DeploymentBroken" xml:space="preserve"><value>Broken symlinks</value></data>
+  <data name="DeploymentDuplicate" xml:space="preserve"><value>Duplicate links</value></data>
+  <data name="DeploymentMissingEntry" xml:space="preserve"><value>Link missing from addonlist.txt</value></data>
+  <data name="DeploymentMissingLink" xml:space="preserve"><value>addonlist.txt entry without a link</value></data>
+  <data name="DeploymentInvalid" xml:space="preserve"><value>Invalid value in addonlist.txt</value></data>
+  <data name="DeploymentEnable" xml:space="preserve"><value>Will enable</value></data>
+  <data name="DeploymentStale" xml:space="preserve"><value>Deployment may have changed. Refresh the preview.</value></data>
+  <data name="DeploymentUnavailable" xml:space="preserve"><value>Cannot inspect deployment. Check the game path and read permissions.</value></data>
+  <data name="DeploymentPartial" xml:space="preserve"><value>Incomplete preview. Cannot verify order or entries in addonlist.txt.</value></data>
+  <data name="DeploymentMissing" xml:space="preserve"><value>File missing</value></data>
+  <data name="DeploymentBlank" xml:space="preserve"><value>Empty file</value></data>
+  <data name="DeploymentLocked" xml:space="preserve"><value>File locked</value></data>
+  <data name="DeploymentUnreadable" xml:space="preserve"><value>Read failed</value></data>
+  <data name="DeploymentCorrupt" xml:space="preserve"><value>Invalid format</value></data>
+  <data name="DeploymentOrder" xml:space="preserve"><value>Old → New</value></data>
+  <data name="DeploymentEmpty" xml:space="preserve"><value>No managed links or planned add-ons.</value></data>
 </root>

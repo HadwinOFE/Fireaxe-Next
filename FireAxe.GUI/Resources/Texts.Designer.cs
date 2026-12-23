@@ -4927,6 +4927,32 @@ namespace FireAxe.Resources {
         public static string UsageTagMatchModes => ResourceManager.GetString("UsageTagMatchModes", resourceCulture);
         public static string UsageTagClear => ResourceManager.GetString("UsageTagClear", resourceCulture);
         public static string UsageTagUntaggedName => ResourceManager.GetString("UsageTagUntaggedName", resourceCulture);
+        public static string DeploymentTitle => ResourceManager.GetString("DeploymentTitle", resourceCulture);
+        public static string DeploymentSetting => ResourceManager.GetString("DeploymentSetting", resourceCulture);
+        public static string DeploymentDisable => ResourceManager.GetString("DeploymentDisable", resourceCulture);
+        public static string DeploymentNotice => ResourceManager.GetString("DeploymentNotice", resourceCulture);
+        public static string DeploymentToAdd => ResourceManager.GetString("DeploymentToAdd", resourceCulture);
+        public static string DeploymentToRemove => ResourceManager.GetString("DeploymentToRemove", resourceCulture);
+        public static string DeploymentUnchanged => ResourceManager.GetString("DeploymentUnchanged", resourceCulture);
+        public static string DeploymentOrderChanged => ResourceManager.GetString("DeploymentOrderChanged", resourceCulture);
+        public static string DeploymentAnomalies => ResourceManager.GetString("DeploymentAnomalies", resourceCulture);
+        public static string DeploymentManual => ResourceManager.GetString("DeploymentManual", resourceCulture);
+        public static string DeploymentBroken => ResourceManager.GetString("DeploymentBroken", resourceCulture);
+        public static string DeploymentDuplicate => ResourceManager.GetString("DeploymentDuplicate", resourceCulture);
+        public static string DeploymentMissingEntry => ResourceManager.GetString("DeploymentMissingEntry", resourceCulture);
+        public static string DeploymentMissingLink => ResourceManager.GetString("DeploymentMissingLink", resourceCulture);
+        public static string DeploymentInvalid => ResourceManager.GetString("DeploymentInvalid", resourceCulture);
+        public static string DeploymentEnable => ResourceManager.GetString("DeploymentEnable", resourceCulture);
+        public static string DeploymentStale => ResourceManager.GetString("DeploymentStale", resourceCulture);
+        public static string DeploymentUnavailable => ResourceManager.GetString("DeploymentUnavailable", resourceCulture);
+        public static string DeploymentPartial => ResourceManager.GetString("DeploymentPartial", resourceCulture);
+        public static string DeploymentMissing => ResourceManager.GetString("DeploymentMissing", resourceCulture);
+        public static string DeploymentBlank => ResourceManager.GetString("DeploymentBlank", resourceCulture);
+        public static string DeploymentLocked => ResourceManager.GetString("DeploymentLocked", resourceCulture);
+        public static string DeploymentUnreadable => ResourceManager.GetString("DeploymentUnreadable", resourceCulture);
+        public static string DeploymentCorrupt => ResourceManager.GetString("DeploymentCorrupt", resourceCulture);
+        public static string DeploymentOrder => ResourceManager.GetString("DeploymentOrder", resourceCulture);
+        public static string DeploymentEmpty => ResourceManager.GetString("DeploymentEmpty", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

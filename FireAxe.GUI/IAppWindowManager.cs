@@ -30,6 +30,10 @@ public interface IAppWindowManager
 
     void OpenProblemListWindow();
 
+    void OpenDeploymentWindow();
+
+    Task<DeploymentDecision> ConfirmDeploymentAsync(AddonRoot root);
+
     void OpenVpkResourceUsageWindow();
 
     void OpenTagManagerWindow();

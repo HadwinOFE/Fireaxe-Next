@@ -17,7 +17,7 @@ using ValveKeyValue;
 
 namespace FireAxe;
 
-public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
+public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
 {
     public const string SaveFileName = ".addonroot";
     public const string VersionFileName = ".addonrootversion";
@@ -1029,14 +1029,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
         => TargetSignature(gamePath, plan.Select(item => item.Target));
 
+    private static string Normalize(string path)
+    {
+        var full = FileSystemUtils.GetFullAndNormalizedPath(path);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+    }
+
     private static string TargetSignature(string gamePath, IEnumerable<string> targets)
     {
-        static string Normalize(string path)
-        {
-            var full = FileSystemUtils.GetFullAndNormalizedPath(path);
-            return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
-        }
-
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
         writer.Write(GamePathUtils.CheckValidity(gamePath) ? Normalize(gamePath) : gamePath);
@@ -1209,6 +1209,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         {
             throw new PushRecoveryException(PushRecovery.JournalPath(gamePath), ex);
         }
+        Interlocked.Increment(ref _pushGeneration);
         Pushed?.Invoke();
         return new PushResult(created.Count, totalFileSize, failedItems);
     }

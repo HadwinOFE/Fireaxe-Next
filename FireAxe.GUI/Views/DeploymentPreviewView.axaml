@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:FireAxe.Resources" xmlns:vm="using:FireAxe.ViewModels"
+             x:Class="FireAxe.Views.DeploymentPreviewView" x:DataType="vm:DeploymentViewModel">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Text="{x:Static r:Texts.DeploymentNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="{x:Static r:Texts.Refresh}" Click="Refresh" IsEnabled="{Binding !Busy}"/>
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="4">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Height="3"/>
+      <TextBlock Text="{x:Static r:Texts.DeploymentStale}" Foreground="{DynamicResource color_warning}"
+                 IsVisible="{Binding Stale}" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+      <Border Grid.Column="0" Background="{DynamicResource color_success_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.ToAdd}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_success}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentToAdd}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Background="{DynamicResource color_danger_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.ToRemove}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_danger}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentToRemove}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Background="{DynamicResource color_surface_2}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.Unchanged}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentUnchanged}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="3" Background="{DynamicResource color_warning_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.OrderChanged}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_warning}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentOrderChanged}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="4" Background="{DynamicResource color_warning_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.Diagnostics.Length}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_warning}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentAnomalies}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <TextBlock Grid.Row="3" Text="{x:Static r:Texts.DeploymentOrder}" HorizontalAlignment="Right" Margin="0,0,24,0"
+               Foreground="{DynamicResource color_text_secondary}"/>
+    <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,12,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DeploymentGroup">
+            <Expander Header="{Binding Title}" IsExpanded="{Binding Expanded, Mode=OneTime}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch" Margin="0,0,0,8">
+              <ItemsControl ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DeploymentLine">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,6">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"
+                                   IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Foreground="{DynamicResource color_text_secondary}"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Order}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
