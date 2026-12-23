@@ -166,10 +166,10 @@ public class VpkResourceAnalyzerTests
         public void Report(VpkResourceScanProgress value) => Last = value;
     }
 
-    private static byte[] Mesh(int extension, int bodies, int indices)
+    private static byte[] Mesh(int extension, int bodies, int indices, int strips = 1)
     {
         int groupSize = 25 + extension, stripSize = 27 + extension;
-        int chunk = 8 + 12 + 9 + 2 * (groupSize + stripSize);
+        int chunk = 8 + 12 + 9 + 2 * (groupSize + strips * stripSize);
         byte[] data = new byte[36 + bodies * (8 + chunk)];
         Put(data, 0, 7);
         Put(data, 28, bodies);
@@ -188,14 +188,42 @@ public class VpkResourceAnalyzerTests
             for (int j = 0; j < 2; j++)
             {
                 int group = model + 29 + j * groupSize;
-                int strip = model + 29 + 2 * groupSize + j * stripSize;
-                Put(data, group + 16, 1);
+                int strip = model + 29 + 2 * groupSize + j * strips * stripSize;
+                Put(data, group + 16, strips);
                 Put(data, group + 20, strip - group);
-                Put(data, strip, indices);
-                data[strip + 18] = (byte)(j + 1);
+                for (int k = 0; k < strips; k++, strip += stripSize)
+                {
+                    Put(data, strip, indices);
+                    Put(data, strip + 4, k * indices);
+                    Put(data, strip + 8, indices);
+                    data[strip + 18] = (byte)(j + 1);
+                }
             }
         }
         return data;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void MultipleStripsPerGroupUsePackedStride(int extension)
+    {
+        var data = Mesh(extension, 2, 30, strips: 3);
+        Assert.Equal(2 * 3 * (10 + 28), SourceHeaders.Triangles(data, default));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    [InlineData(12)]
+    [InlineData(16)]
+    [InlineData(18)]
+    public void InvalidStripFieldsRejectLayout(int offset)
+    {
+        var data = Mesh(0, 1, 30);
+        const int firstStrip = 36 + 8 + 8 + 12 + 9 + 2 * 25;
+        data[firstStrip + offset + (offset == 18 ? 0 : offset == 16 ? 1 : 3)] |= 0x80;
+        Assert.Equal(0, SourceHeaders.Triangles(data, default));
     }
 
     [Theory]
@@ -339,6 +367,9 @@ public class VpkResourceAnalyzerTests
             Dispatcher.UIThread.RunJobs();
             Assert.Same(a, jumped);
             Assert.Contains("DXT1", vm.Selected!.Details);
+            vm.Selected = null;
+            Assert.False(vm.ShowEmpty);
+            vm.Selected = vm.Rows[0];
             vm.Toggle();
             Assert.False(vm.Selected.Active);
             Assert.True(vm.Stale);
@@ -354,9 +385,11 @@ public class VpkResourceAnalyzerTests
             Assert.Same(a, Assert.Single(vm.Rows).Target.Addon);
             vm.Search = "Beta";
             Assert.Empty(vm.Rows);
+            Assert.True(vm.ShowEmpty);
             vm.Filter = 0;
             Assert.Single(vm.Rows);
             _ = vm.Scan();
+            Assert.False(vm.ShowEmpty);
             window.Close();
             Dispatcher.UIThread.RunJobs();
             Assert.False(vm.Busy);

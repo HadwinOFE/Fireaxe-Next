@@ -103,7 +103,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Text="{x:Static r:Texts.UsageEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}"/>
+      <TextBlock Text="{x:Static r:Texts.UsageEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowEmpty}"/>
       <Border Grid.Column="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
               Padding="14" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" v:Motion.FadeOnShow="True">
         <Grid RowDefinitions="Auto,*" RowSpacing="8">

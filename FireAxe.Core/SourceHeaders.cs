@@ -61,24 +61,33 @@ internal static class SourceHeaders
         if (data.Length < 36 || Int(data, 0) != 7) return 0;
         int budget = 1_000_000;
         // Some exporters extend the group only, others also append topology to each strip.
-        ReadOnlySpan<(int Group, int Strip)> layouts = [(33, 35), (25, 27), (33, 27)];
+        ReadOnlySpan<(int Group, int Strip)> layouts = [(25, 27), (33, 35), (33, 27)];
+        long? fallback = null;
         foreach (var layout in layouts)
         {
             long total = 0;
-            if (Walk(data, 0, 0, layout, ref budget, ref total, token)) return total;
+            bool hasEmpty = false;
+            if (!Walk(data, 0, 0, layout, ref budget, ref total, ref hasEmpty, token)) continue;
+            // A shorter stride can land on zero-filled topology fields in an extended header.
+            if (!hasEmpty) return total;
+            fallback ??= total;
         }
-        return 0;
+        return fallback ?? 0;
     }
 
     // Each count/relative-offset pair addresses an array within the same file.
     // The recursion depth is fixed by the six packed Source structures.
     private static bool Walk(ReadOnlySpan<byte> data, int parent, int level, (int Group, int Strip) layout,
-        ref int budget, ref long total, CancellationToken token)
+        ref int budget, ref long total, ref bool hasEmpty, CancellationToken token)
     {
         int field = level switch { 0 => 28, 5 => 16, _ => 0 };
         int stride = level switch { 0 or 1 => 8, 2 => 12, 3 => 9, 4 => layout.Group, _ => layout.Strip };
         int count = Int(data, parent + field), offset = Int(data, parent + field + 4);
-        if (count == 0) return true;
+        if (count == 0)
+        {
+            if (level == 5) hasEmpty = true;
+            return true;
+        }
         if (count < 0 || offset < (level switch { 0 => 36, 3 => 12, 4 => 9, 5 => layout.Group, _ => 8 }) || offset > data.Length - parent) return false;
         int first = parent + offset;
         if (count > (data.Length - first) / stride) return false;
@@ -90,15 +99,21 @@ internal static class SourceHeaders
             int item = first + i * stride;
             if (level < 5)
             {
-                if (!Walk(data, item, level + 1, layout, ref budget, ref total, token)) return false;
+                if (!Walk(data, item, level + 1, layout, ref budget, ref total, ref hasEmpty, token)) return false;
                 continue;
             }
             int indices = Int(data, item);
-            if (indices < 0) return false;
+            int indexOffset = Int(data, item + 4);
+            int numVerts = Int(data, item + 8);
+            int vertOffset = Int(data, item + 12);
+            short numBones = ReadInt16LittleEndian(data[(item + 16)..]);
             int flags = data[item + 18];
+            if (indices < 0 || indexOffset < 0 || numVerts < 0 || vertOffset < 0 ||
+                numBones < 0 || (flags & ~3) != 0) return false;
             if ((flags & 1) != 0) total += indices / 3;
             else if ((flags & 2) != 0) total += Math.Max(0, indices - 2);
             else if (indices != 0) return false;
+            else hasEmpty = true;
         }
         return true;
     }

@@ -30,11 +30,30 @@ public sealed class VpkResourceUsageViewModel(AddonRoot root) : ViewModelBase, I
     public int Filter { get; set { this.RaiseAndSetIfChanged(ref field, value); Apply(); } }
     public int Sort { get; set { this.RaiseAndSetIfChanged(ref field, value); Apply(); } }
     public string? Search { get; set { this.RaiseAndSetIfChanged(ref field, value); Apply(); } }
-    public bool Busy { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public bool ShowEmpty => !Busy && Rows.Length == 0;
+    public bool Busy
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(ShowEmpty));
+        }
+    }
     public bool Stale { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public double Percent { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public string Summary { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = "";
-    public VpkResourceUsageRow[] Rows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public VpkResourceUsageRow[] Rows
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(ShowEmpty));
+        }
+    } = [];
     public VpkResourceUsageRow? Selected { get; set => this.RaiseAndSetIfChanged(ref field, value); }
 
     public void Cancel() => _scan?.Cancel();
