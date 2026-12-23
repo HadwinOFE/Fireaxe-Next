@@ -6,6 +6,15 @@ namespace FireAxe.Core.Tests;
 
 public class WorkshopDependencyPlanTests
 {
+    private sealed class KeySettings(string key) : IAddonRootParentSettings
+    {
+        public bool IsAutoEnableDependenciesOnCheck => false;
+        public bool IsAutoUpdateWorkshopItem => false;
+        public bool IsAutoDownloadOnCheck => false;
+        public string SteamApiKey => key;
+        public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => VpkAddonConflictCheckSettings.Default;
+    }
+
     private sealed class DelayedDetails : HttpMessageHandler
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -185,5 +194,128 @@ public class WorkshopDependencyPlanTests
         Assert.Single(main.DependentAddonIds);
         Assert.DoesNotContain(main.Problems, problem => problem is AddonDownloadFailedProblem);
         Assert.All(main.Group.Children.OfType<WorkshopVpkAddon>(), node => Assert.True(File.Exists(node.VpkFilePath)));
+    }
+
+    [Fact]
+    public async Task UnverifiedMainWithAvailableDependencyCanApplyAndLink()
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var oldClient = root.HttpClient;
+        using var packClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, """
+            {"response":{"publishedfiledetails":[
+              {"publishedfileid":2618683747,"result":1,"consumer_app_id":550,"title":"Content Pack","file_url":"https://example.invalid/pack.vpk","time_updated":20}
+            ]}}
+            """));
+        root.HttpClient = packClient;
+        using var block = root.BlockAutoCheck();
+        var unverifiedDeps = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified),
+            new(2618683747, new PublishedFileDetails
+            {
+                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true
+            }, true, WorkshopDependencyLookupStatus.Succeeded)
+        ], false);
+        var plan = new WorkshopDependencyPlan(unverifiedDeps, root, null, null);
+        Assert.True(plan.CanApplyMain);
+        Assert.True(plan.Entries[0].Selected);
+        Assert.True(plan.Entries[1].Selected);
+        var main = plan.Apply("Undead Zone", true);
+        Assert.NotNull(main);
+        await WaitForChecks(root);
+        Assert.Equal(2419345608UL, main!.PublishedFileId);
+        Assert.Equal("2419345608", main.Name);
+        var pack = main.Group!.Children.OfType<WorkshopVpkAddon>().Single(n => n.PublishedFileId == 2618683747);
+        Assert.Equal([pack.Id], main.DependentAddonIds);
+        Assert.True(File.Exists(pack.VpkFilePath));
+
+        var unavailableDeps = new WorkshopDependencies(
+        [
+            new(999, null, false, WorkshopDependencyLookupStatus.Unavailable),
+            new(2618683747, new PublishedFileDetails
+            {
+                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true
+            }, true, WorkshopDependencyLookupStatus.Succeeded)
+        ], false);
+        var blockedPlan = new WorkshopDependencyPlan(unavailableDeps, root, null, null);
+        Assert.False(blockedPlan.CanApplyMain);
+        Assert.False(blockedPlan.CanApplySingle);
+        Assert.Null(blockedPlan.Apply("Blocked", true));
+        Assert.Null(blockedPlan.ApplySingle());
+    }
+
+    [Fact]
+    public async Task BothUnverified_AddLinkReusesExistingAndCompletesWithKey()
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var oldClient = root.HttpClient;
+        using var keylessClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.Result9));
+        root.HttpClient = keylessClient;
+        using var block = root.BlockAutoCheck();
+
+        var bothUnverified = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)"),
+            new(2618683747, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone [Content Pack]")
+        ], false);
+        var plan = new WorkshopDependencyPlan(bothUnverified, root, null, null);
+        Assert.True(plan.CanApplyMain);
+        Assert.True(plan.Entries[0].Selected);
+        Assert.True(plan.Entries[1].Selected);
+        var main = plan.Apply("Undead Zone", true);
+        Assert.NotNull(main);
+        await WaitForChecks(root);
+        Assert.Equal("The Undead Zone (Remastered)", main!.Name);
+        var pack = main.Group!.Children.OfType<WorkshopVpkAddon>().Single(n => n.PublishedFileId == 2618683747);
+        Assert.Equal("The Undead Zone [Content Pack]", pack.Name);
+        Assert.Equal([pack.Id], main.DependentAddonIds);
+
+        // Now simulate configuring a Steam API key and running check/download on both nodes.
+        using var keyedClient = new HttpClient(new StubHttpMessageHandler().Map("IPublishedFileService/GetDetails", HttpStatusCode.OK, """
+            {"response":{"publishedfiledetails":[
+              {"publishedfileid":"2419345608","result":1,"consumer_appid":550,"title":"The Undead Zone (Remastered)","url":"https://example.invalid/main.vpk","time_updated":30},
+              {"publishedfileid":"2618683747","result":1,"consumer_appid":550,"title":"The Undead Zone [Content Pack]","url":"https://example.invalid/pack.vpk","time_updated":30}
+            ]}}
+            """));
+        root.HttpClient = keyedClient;
+        root.ParentSettings = new KeySettings("0123456789ABCDEF0123456789ABCDEF");
+        await main.DownloadMissingAsync(2419345608);
+        await pack.DownloadMissingAsync(2618683747);
+        Assert.True(File.Exists(main.VpkFilePath));
+        Assert.True(File.Exists(pack.VpkFilePath));
+
+        // Existing dependency in library is reused without creating a duplicate.
+        var existingGroup = AddonNode.Create<AddonGroup>(root);
+        existingGroup.Name = "Shared";
+        var existingDep = Add(root, 9002, existingGroup);
+        var withExisting = new WorkshopDependencies(
+        [
+            new(9001, null, false, WorkshopDependencyLookupStatus.Unverified, "Pending Root"),
+            new(9002, null, false, WorkshopDependencyLookupStatus.Unverified, "Existing Dep")
+        ], false);
+        var reusePlan = new WorkshopDependencyPlan(withExisting, root, null, null);
+        int beforeCount = root.GetDescendants().OfType<WorkshopVpkAddon>().Count();
+        var reusedMain = reusePlan.Apply("New Group", true);
+        Assert.NotNull(reusedMain);
+        await WaitForChecks(root);
+        Assert.Equal(beforeCount + 1, root.GetDescendants().OfType<WorkshopVpkAddon>().Count());
+        Assert.Same(existingGroup, existingDep.Group);
+        Assert.Equal([existingDep.Id], reusedMain!.DependentAddonIds);
+
+        // Unverified root with no dependencies can be added via ApplySingle with fallback title.
+        var solo = new WorkshopDependencies(
+            [new(9003, null, false, WorkshopDependencyLookupStatus.Unverified, "Solo Campaign")], false);
+        var soloPlan = new WorkshopDependencyPlan(solo, root, null, null);
+        Assert.False(soloPlan.CanApplyMain);
+        Assert.True(soloPlan.CanApplySingle);
+        var soloNode = soloPlan.ApplySingle();
+        Assert.NotNull(soloNode);
+        await WaitForChecks(root);
+        Assert.Equal(9003UL, soloNode!.PublishedFileId);
+        Assert.Equal("Solo Campaign", soloNode.Name);
     }
 }

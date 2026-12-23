@@ -1,6 +1,8 @@
-﻿using FireAxe.ViewModels;
+﻿using Avalonia.Controls;
+using FireAxe.ViewModels;
 using FireAxe.Views;
 using System;
+using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -13,6 +15,12 @@ public interface IAppWindowManager
     MainWindow CreateMainWindow(MainWindowViewModel viewModel);
 
     void OpenSettingsWindow();
+
+    Task OpenSettingsWindowForSteamApiKeyAsync(Window? owner = null)
+    {
+        OpenSettingsWindow();
+        return Task.CompletedTask;
+    }
 
     void OpenDownloadListWindow();
 

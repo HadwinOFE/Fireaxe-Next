@@ -4,6 +4,7 @@ using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -18,6 +19,7 @@ public sealed class WorkshopReview
     public CancellationToken Cancellation { get; private init; }
     public Task<WorkshopChoice?> Ready { get; private set; } = null!;
     public WorkshopDependencyViewModel? Model { get; private set; }
+    public Func<bool, CancellationToken, Task<WorkshopChoice?>>? ReloadAsync { get; private set; }
 
     public static async Task<(WorkshopChoice Choice, WorkshopVpkAddon? Main)> RunAsync(
         AddonRoot root, AddonGroup? parent, ulong id, WorkshopVpkAddon? target, bool recheck,
@@ -31,22 +33,24 @@ public sealed class WorkshopReview
             using var parentInvalid = parent?.RegisterInvalidHandler(request.Cancel);
             using var targetInvalid = target?.RegisterInvalidHandler(request.Cancel);
             var review = new WorkshopReview { Cancellation = request.Token };
-            async Task<WorkshopChoice?> LoadAsync()
+            async Task<WorkshopChoice?> LoadAsync(bool isRetry, CancellationToken loadToken)
             {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(request.Token, loadToken);
                 try
                 {
                     using var lease = root.ProxyGenerations!.Acquire();
-                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, request.Token, root.UseThirdPartyWorkshopApi);
-                    if (!Active() || request.IsCancellationRequested) return WorkshopChoice.Cancel;
+                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token, root.UseThirdPartyWorkshopApi);
+                    if (!Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
-                    review.Model = new WorkshopDependencyViewModel(result, root, parent, target, recheck);
+                    review.Model = new WorkshopDependencyViewModel(result, root, parent, target, recheck, isRetry);
                     return null;
                 }
                 catch (OperationCanceledException) { return WorkshopChoice.Cancel; }
             }
 
-            review.Ready = LoadAsync();
+            review.ReloadAsync = LoadAsync;
+            review.Ready = LoadAsync(false, CancellationToken.None);
             try
             {
                 // Fast single-item lookups need no additional dialog.
@@ -60,6 +64,12 @@ public sealed class WorkshopReview
                 {
                     var main = model.Plan.Apply(model.GroupNew && model.CanGroup ? model.GroupName : null, model.Link);
                     if (main is null) continue; // Library changed while the dialog was open.
+                    return (WorkshopChoice.Apply, main);
+                }
+                if (choice == WorkshopChoice.Single && target is null && review.Model is { } singleModel && singleModel.Plan.CanApplySingle)
+                {
+                    var main = singleModel.Plan.ApplySingle();
+                    if (main is null) continue;
                     return (WorkshopChoice.Apply, main);
                 }
                 return (choice.Value, null);
@@ -76,9 +86,16 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     public WorkshopDependencyPlan Plan { get; }
     public WorkshopDependencyEntryRow[] Rows { get; }
     public bool Incomplete { get; }
+    public bool HasUnverified { get; }
+    public bool ShowUnverifiedBanner => HasUnverified;
+    public bool CanEnableThirdParty { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public string? RetryErrorMessage { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public bool HasRetryError => !string.IsNullOrEmpty(RetryErrorMessage);
     public bool CanApply { get; }
     public bool CanSingle { get; }
     public bool HasDependencies => Rows.Length > 1;
+    public bool HasDownloadableSelection => Rows.Any(row => row.Selected && row.Entry.NeedsCheck && row.Entry.Item.Available);
+    public string ApplyButtonText => HasDownloadableSelection ? Texts.RequiredApply : Texts.RequiredApplyPending;
     public bool CanGroup => Rows.Any(row => row.Selected && row.Existing is null);
     public bool GroupNew { get; set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool Link { get; set; } = false;
@@ -88,32 +105,79 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     {
         get
         {
-            var missing = Rows.Where(row => row.Selected && row.Entry.NeedsCheck).ToArray();
-            string size = Utils.GetReadableBytes(missing.Sum(row => (double)(row.Entry.Item.Details?.FileSize ?? 0)));
-            if (missing.Any(row => row.Entry.Item.Details?.FileSize is null)) size += " + ?";
-            return Texts.RequiredSummary.FormatNoThrow(Rows.Count(row => row.Selected), missing.Length, size);
+            var selected = Rows.Where(row => row.Selected).ToArray();
+            var readyDownload = selected.Where(row => row.Entry.NeedsCheck && row.Entry.Item.Available).ToArray();
+            var pendingUnverified = selected.Where(row => row.Entry.NeedsCheck && !row.Entry.Item.Available).ToArray();
+            if (pendingUnverified.Length > 0)
+            {
+                if (readyDownload.Length == 0)
+                    return Texts.RequiredSummaryPendingOnly.FormatNoThrow(selected.Length, pendingUnverified.Length);
+                string pendingSize = Utils.GetReadableBytes(readyDownload.Sum(row => (double)(row.Entry.Item.Details?.FileSize ?? 0)));
+                if (readyDownload.Any(row => row.Entry.Item.Details?.FileSize is null)) pendingSize += " + ?";
+                return Texts.RequiredSummaryPending.FormatNoThrow(selected.Length, readyDownload.Length, pendingUnverified.Length, pendingSize);
+            }
+            string size = Utils.GetReadableBytes(readyDownload.Sum(row => (double)(row.Entry.Item.Details?.FileSize ?? 0)));
+            if (readyDownload.Any(row => row.Entry.Item.Details?.FileSize is null)) size += " + ?";
+            return Texts.RequiredSummary.FormatNoThrow(selected.Length, readyDownload.Length, size);
         }
     }
 
-    public WorkshopDependencyViewModel(WorkshopDependencies result, AddonRoot root, AddonGroup? parent, WorkshopVpkAddon? target, bool recheck)
+    public WorkshopDependencyViewModel(WorkshopDependencies result, AddonRoot root, AddonGroup? parent, WorkshopVpkAddon? target, bool recheck, bool isRetry = false)
     {
         _root = root;
         Plan = new(result, root, parent, target);
-        Rows = Plan.Entries.Select((entry, index) => new WorkshopDependencyEntryRow(entry, index == 0, SelectionChanged)).ToArray();
         Incomplete = result.Incomplete;
-        CanApply = Rows[0].Entry.Item.Available && HasDependencies;
-        CanSingle = !recheck;
+        CanApply = Plan.Entries.Count > 1 && Plan.CanApplyMain;
+        Rows = Plan.Entries.Select((entry, index) => new WorkshopDependencyEntryRow(entry, index == 0, CanApply, SelectionChanged)).ToArray();
+        HasUnverified = Rows.Any(row => row.Entry.Item.LookupStatus == WorkshopDependencyLookupStatus.Unverified);
+        CanEnableThirdParty = !root.UseThirdPartyWorkshopApi;
+        RetryErrorMessage = isRetry && HasUnverified ? BuildRetryErrorMessage(result.Items) : null;
+        CanSingle = !recheck && Plan.CanApplySingle;
         string title = Rows[0].Title;
         string name = Regex.Replace(title, @"[\s\-–_:\[(]*\bpart\s*\d+(?:\s*(?:/|of)\s*\d+)?[\s\])]*$", "", RegexOptions.IgnoreCase);
         GroupName = string.IsNullOrWhiteSpace(name) ? title : name.Trim();
-        Message = result.Truncated ? Texts.RequiredLimit : Incomplete ? Texts.RequiredIncomplete :
-            HasDependencies ? Texts.RequiredHint : Texts.RequiredNone;
+        Message = result.Truncated ? Texts.RequiredLimit
+            : HasUnverified ? Texts.RequiredUnverifiedHint
+            : Incomplete ? Texts.RequiredIncomplete
+            : HasDependencies ? Texts.RequiredHint : Texts.RequiredNone;
+    }
+
+    private static string BuildRetryErrorMessage(IReadOnlyList<WorkshopDependency> items)
+    {
+        var unverified = items.Where(i => i.LookupStatus == WorkshopDependencyLookupStatus.Unverified).ToArray();
+        if (unverified.Any(i => i.FailureStatus == HttpStatusCode.TooManyRequests))
+            return Texts.RequiredRetryFailedRateLimited;
+        if (unverified.Any(i => i.FailureReason == NetworkError.Timeout))
+            return Texts.RequiredRetryFailedTimeout;
+        if (unverified.Any(i => i.FailureReason is NetworkError.ProxyAuthentication or NetworkError.ProxyConnection))
+            return Texts.RequiredRetryFailedProxy;
+        if (unverified.FirstOrDefault(i => i.FailureStatus is not null) is { FailureStatus: { } code })
+            return Texts.RequiredRetryFailedHttp.FormatNoThrow((int)code);
+        return Texts.RequiredRetryStillUnverified;
+    }
+
+    public async Task<bool> TryEnableThirdPartyAndRetryAsync(
+        Func<Task<bool>> confirmAsync,
+        Action enableThirdPartySetting,
+        Func<Task> retryAsync)
+    {
+        ArgumentNullException.ThrowIfNull(confirmAsync);
+        ArgumentNullException.ThrowIfNull(enableThirdPartySetting);
+        ArgumentNullException.ThrowIfNull(retryAsync);
+        if (!await confirmAsync()) return false;
+        enableThirdPartySetting();
+        _root.UseThirdPartyWorkshopApi = true;
+        CanEnableThirdParty = false;
+        await retryAsync();
+        return true;
     }
 
     private void SelectionChanged()
     {
         this.RaisePropertyChanged(nameof(Summary));
         this.RaisePropertyChanged(nameof(CanGroup));
+        this.RaisePropertyChanged(nameof(HasDownloadableSelection));
+        this.RaisePropertyChanged(nameof(ApplyButtonText));
     }
 
     public void Select(bool value)
@@ -147,13 +211,14 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         }));
     }
 
-    public sealed class WorkshopDependencyEntryRow(WorkshopDependencyPlan.Entry entry, bool main, Action changed) : ViewModelBase
+    public sealed class WorkshopDependencyEntryRow(WorkshopDependencyPlan.Entry entry, bool main, bool canApply, Action changed) : ViewModelBase
     {
         public WorkshopDependencyPlan.Entry Entry => entry;
-        public string Title => string.IsNullOrWhiteSpace(entry.Item.Details?.Title) ? entry.Item.Id.ToString() : entry.Item.Details.Title;
+        public string Title => entry.Item.DisplayTitle;
         public string Id => entry.Item.Id.ToString();
         public string Size => entry.Item.Details?.FileSize is { } size ? Utils.GetReadableBytes(size) : "?";
-        public bool CanSelect => !main && entry.Item.Available;
+        public string? SizeTooltip => entry.Item.Details?.FileSize is null ? Texts.RequiredUnknownSizeTooltip : null;
+        public bool CanSelect => !main && entry.Item.CanAdd && canApply;
         public bool Multiple => Matches.Count > 1;
         public IReadOnlyList<WorkshopVpkAddon> Matches => entry.Matches;
         public string? ImageError { get; set => this.RaiseAndSetIfChanged(ref field, value); }
@@ -189,7 +254,10 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
             {
                 var parts = new List<string>();
                 if (main) parts.Add(Texts.RequiredMain);
-                if (!entry.Item.Available) parts.Add(Texts.RequiredUnavailable);
+                if (!entry.Item.CanAdd)
+                {
+                    parts.Add(Texts.RequiredUnavailable);
+                }
                 else
                 {
                     if (Existing is not { IsValid: true } node) parts.Add(Texts.RequiredNew);
@@ -201,7 +269,8 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
                         if (!node.IsEnabledInHierarchy) parts.Add(Texts.RequiredDisabled);
                         if (!Multiple) parts.Add(node.NodePath);
                     }
-                    if (!entry.Item.Verified) parts.Add(Texts.RequiredUnknown);
+                    if (!entry.Item.Available) parts.Add(Texts.RequiredDetailsUnverified);
+                    else if (!entry.Item.Verified) parts.Add(Texts.RequiredUnknown);
                 }
                 if (entry.Converted) parts.Add(Texts.RequiredLocal);
                 return string.Join(" · ", parts);

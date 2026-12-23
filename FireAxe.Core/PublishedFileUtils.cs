@@ -14,7 +14,9 @@ public static class PublishedFileUtils
     private static readonly Regex s_publishedFileIdLinkRegex = new(@"steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/\?.*id=(\d+)");
 
     public const int MaxDetailsBatchSize = 50;
-    private const int WorkshopPageProbeMaxBytes = 64 * 1024;
+    private const int WorkshopPageProbeMaxBytes = 256 * 1024;
+    private const int WorkshopPageProbeChunkBytes = 16 * 1024;
+    private const int WorkshopPageProbeOverlapBytes = 256;
 
     private static readonly SemaphoreSlim s_steamApiGate = new(4, 4);
     private static readonly SemaphoreSlim s_workshopPageGate = new(3, 3);
@@ -41,13 +43,38 @@ public static class PublishedFileUtils
         return GetPublishedFileDetailsAsync(publishedFileIds, httpClient, null, cancellationToken, useThirdParty: useThirdParty);
     }
 
-    public static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
+    public static Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
         IEnumerable<ulong> publishedFileIds,
         HttpClient httpClient,
         string? steamApiKey,
         CancellationToken cancellationToken,
         bool includeChildren = false,
         bool useThirdParty = false)
+    {
+        return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: false);
+    }
+
+    internal static Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsForDependenciesAsync(
+        IEnumerable<ulong> publishedFileIds,
+        HttpClient httpClient,
+        string? steamApiKey,
+        CancellationToken cancellationToken,
+        bool includeChildren = true,
+        bool useThirdParty = false)
+    {
+        return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true);
+    }
+
+    private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
+        IEnumerable<ulong> publishedFileIds,
+        HttpClient httpClient,
+        string? steamApiKey,
+        CancellationToken cancellationToken,
+        bool includeChildren,
+        bool useThirdParty,
+        bool captureFailedPageHtml)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -133,12 +160,25 @@ public static class PublishedFileUtils
                 HttpStatusCode? failureStatus = null;
                 WorkshopFailureStage? failureStage = null;
 
+                bool workshopPageChecked = false;
+                string? workshopPageHtml = null;
+
                 if (content is null && apiSaysInvalid)
                 {
                     // NOTE: The Steam Web API reports some existing workshop items as
                     // result 9 (not found); see ktxiaok/FireAxe issue #21. Verify the
                     // item against its workshop page before calling the ID invalid.
-                    var (exists, pageFailure) = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
+                    bool? exists;
+                    NetworkFailure? pageFailure;
+                    if (captureFailedPageHtml)
+                    {
+                        (exists, pageFailure, workshopPageHtml) = await FetchWorkshopPageForProbeAndParseAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
+                        workshopPageChecked = true;
+                    }
+                    else
+                    {
+                        (exists, pageFailure) = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
+                    }
                     if (exists is not false)
                     {
                         status = GetPublishedFileDetailsResultStatus.Failed;
@@ -163,7 +203,8 @@ public static class PublishedFileUtils
                     status = GetPublishedFileDetailsResultStatus.Succeeded;
                 }
 
-                results[id] = new GetPublishedFileDetailsResult(content, status, failureReason, failureStatus, failureStage);
+                results[id] = new GetPublishedFileDetailsResult(content, status, failureReason, failureStatus, failureStage,
+                    workshopPageChecked, workshopPageHtml);
             }
         }
 
@@ -204,7 +245,8 @@ public static class PublishedFileUtils
         {
             token.ThrowIfCancellationRequested();
             if (!ulong.TryParse(item["publishedfileid"]?.ToString(), out var id) || !ids.Contains(id)
-                || item["consumer_appid"]?.ToString() != "550" || item["visibility"]?.ToString() != "0"
+                || item["consumer_appid"]?.ToString() != "550"
+                || !SteamWorkshopDownloaderMetadataSource.IsAllowedPublicOrUnlistedVisibility(item["visibility"])
                 || item["banned"] is { } banned && (banned.Type != JTokenType.Boolean || (bool)banned))
                 continue;
 
@@ -543,7 +585,7 @@ public static class PublishedFileUtils
         return (content, apiSaysInvalid);
     }
 
-    private static async Task<(bool? Exists, NetworkFailure? Failure)> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    internal static async Task<(bool? Exists, NetworkFailure? Failure)> CheckWorkshopPageExistsAsync(ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
     {
         await s_workshopPageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -563,29 +605,42 @@ public static class PublishedFileUtils
             {
                 return (null, new NetworkFailure(NetworkError.Service, response.StatusCode));
             }
+            if (response.RequestMessage?.RequestUri?.Host is not (null or "steamcommunity.com"))
+            {
+                return (null, new NetworkFailure(NetworkError.InvalidContent));
+            }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var buffer = new byte[WorkshopPageProbeMaxBytes];
+            var buffer = new byte[WorkshopPageProbeOverlapBytes + WorkshopPageProbeChunkBytes];
+            int carry = 0;
             int totalRead = 0;
-            while (totalRead < buffer.Length)
+            while (totalRead < WorkshopPageProbeMaxBytes)
             {
-                int read = await stream.ReadAsync(buffer.AsMemory(totalRead, buffer.Length - totalRead), cancellationToken).ConfigureAwait(false);
+                int toRead = Math.Min(WorkshopPageProbeChunkBytes, WorkshopPageProbeMaxBytes - totalRead);
+                int read = await stream.ReadAsync(buffer.AsMemory(carry, toRead), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
                     break;
                 }
                 totalRead += read;
+                int windowLength = carry + read;
+                var window = Encoding.UTF8.GetString(buffer, 0, windowLength);
+                if (window.Contains("error_ctn", StringComparison.Ordinal))
+                {
+                    return (false, null);
+                }
+                if (HasSelfWorkshopLink(window, publishedFileId)
+                    || window.Contains("class=\"workshopItemTitle\"", StringComparison.Ordinal)
+                    || window.Contains("class='workshopItemTitle'", StringComparison.Ordinal)
+                    || window.Contains("id=\"RequiredItems\"", StringComparison.Ordinal)
+                    || window.Contains("id='RequiredItems'", StringComparison.Ordinal))
+                {
+                    return (true, null);
+                }
+                carry = Math.Min(WorkshopPageProbeOverlapBytes, windowLength);
+                Buffer.BlockCopy(buffer, windowLength - carry, buffer, 0, carry);
             }
 
-            var html = Encoding.UTF8.GetString(buffer, 0, totalRead);
-            if (html.Contains("error_ctn", StringComparison.Ordinal))
-            {
-                return (false, null);
-            }
-            if (html.Contains($"sharedfiles/filedetails/?id={publishedFileId}", StringComparison.Ordinal))
-            {
-                return (true, null);
-            }
             return (null, new NetworkFailure(NetworkError.InvalidContent));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -607,6 +662,97 @@ public static class PublishedFileUtils
         {
             s_workshopPageGate.Release();
         }
+    }
+
+    private const int WorkshopPageParseMaxBytes = 512 * 1024;
+
+    internal static async Task<(bool? Exists, NetworkFailure? Failure, string? Html)> FetchWorkshopPageForProbeAndParseAsync(
+        ulong publishedFileId, HttpClient httpClient, CancellationToken cancellationToken)
+    {
+        await s_workshopPageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"https://steamcommunity.com/sharedfiles/filedetails/?id={publishedFileId}&l=english");
+            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return (false, null, null);
+            }
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+            {
+                return (null, new NetworkFailure(NetworkError.ProxyAuthentication), null);
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                return (null, new NetworkFailure(NetworkError.Service, response.StatusCode), null);
+            }
+            if (response.RequestMessage?.RequestUri?.Host is not (null or "steamcommunity.com"))
+            {
+                return (null, new NetworkFailure(NetworkError.InvalidContent), null);
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            byte[] buffer = new byte[WorkshopPageParseMaxBytes];
+            int read = await stream.ReadAtLeastAsync(buffer, WorkshopPageParseMaxBytes, false, timeout.Token).ConfigureAwait(false);
+            string html = Encoding.UTF8.GetString(buffer, 0, read);
+            if (html.Contains("error_ctn", StringComparison.Ordinal))
+            {
+                return (false, null, null);
+            }
+            if (HasSelfWorkshopLink(html, publishedFileId)
+                || html.Contains("class=\"workshopItemTitle\"", StringComparison.Ordinal)
+                || html.Contains("class='workshopItemTitle'", StringComparison.Ordinal)
+                || html.Contains("id=\"RequiredItems\"", StringComparison.Ordinal)
+                || html.Contains("id='RequiredItems'", StringComparison.Ordinal))
+            {
+                return (true, null, html);
+            }
+            return (null, new NetworkFailure(NetworkError.InvalidContent), html);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            Log.Warning("Steam request failed ({Error})", NetworkError.Timeout);
+            return (null, new NetworkFailure(NetworkError.Timeout), null);
+        }
+        catch (Exception ex)
+        {
+            var nf = NetworkFailure.Classify(ex);
+            Log.Warning("Steam request failed ({Error})", nf.Reason);
+            return (null, nf, null);
+        }
+        finally
+        {
+            s_workshopPageGate.Release();
+        }
+    }
+
+    private static bool HasSelfWorkshopLink(string html, ulong publishedFileId)
+    {
+        return ContainsExactWorkshopIdLink(html, $"sharedfiles/filedetails/?id={publishedFileId}")
+            || ContainsExactWorkshopIdLink(html, $"workshop/filedetails/?id={publishedFileId}");
+    }
+
+    private static bool ContainsExactWorkshopIdLink(string html, string needle)
+    {
+        int index = 0;
+        while ((index = html.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
+        {
+            int end = index + needle.Length;
+            if (end >= html.Length || !char.IsAsciiDigit(html[end]))
+            {
+                return true;
+            }
+            index = end;
+        }
+        return false;
     }
 
     public static bool IsValidSteamApiKeyFormat(string? key)
@@ -735,7 +881,9 @@ public class GetPublishedFileDetailsResult
         GetPublishedFileDetailsResultStatus status,
         NetworkError? failureReason = null,
         HttpStatusCode? failureStatus = null,
-        WorkshopFailureStage? failureStage = null)
+        WorkshopFailureStage? failureStage = null,
+        bool workshopPageChecked = false,
+        string? workshopPageHtml = null)
     {
         if (status == GetPublishedFileDetailsResultStatus.Succeeded && content == null)
         {
@@ -747,6 +895,8 @@ public class GetPublishedFileDetailsResult
         FailureReason = failureReason;
         FailureStatus = failureStatus;
         FailureStage = failureStage;
+        WorkshopPageChecked = workshopPageChecked;
+        WorkshopPageHtml = workshopPageHtml;
     }
 
     public PublishedFileDetails Content
@@ -770,6 +920,10 @@ public class GetPublishedFileDetailsResult
     public HttpStatusCode? FailureStatus { get; }
 
     public WorkshopFailureStage? FailureStage { get; }
+
+    internal bool WorkshopPageChecked { get; }
+
+    internal string? WorkshopPageHtml { get; }
 }
 
 public enum GetPublishedFileDetailsResultStatus

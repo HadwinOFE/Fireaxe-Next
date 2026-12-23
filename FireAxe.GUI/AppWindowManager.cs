@@ -3,6 +3,7 @@ using FireAxe.ViewModels;
 using FireAxe.Views;
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -66,6 +67,32 @@ public class AppWindowManager : IAppWindowManager
         {
             DataContext = new AppSettingsViewModel(_settings, mainWindowViewModel)
         });
+    }
+
+    public async Task OpenSettingsWindowForSteamApiKeyAsync(Window? owner = null)
+    {
+        var mainWindowViewModel = MainWindowViewModel;
+        if (mainWindowViewModel is null)
+        {
+            return;
+        }
+        if (owner is null)
+        {
+            OpenSettingsWindow();
+            _settingsWindowRef?.Get()?.FocusSteamApiKey();
+            return;
+        }
+
+        // If a modeless settings window is already open, close it so only one
+        // instance manages the Steam API key draft while this dialog is active.
+        _settingsWindowRef?.Get()?.Close();
+        var window = new AppSettingsWindow
+        {
+            DataContext = new AppSettingsViewModel(_settings, mainWindowViewModel)
+        };
+        window.Opened += (_, _) => window.FocusSteamApiKey();
+        _settingsWindowRef = new(window);
+        await window.ShowDialog(owner);
     }
 
     public void OpenDownloadListWindow()

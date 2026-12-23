@@ -1173,7 +1173,7 @@ Host: {2}</value>
 After entering a key, select “Test API Key”. The key takes effect once the test passes. Keep your key private.</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
-    <value>Get a Steam API key</value>
+    <value>Get a free Steam Web API Key</value>
   </data>
   <data name="TestSteamApiKey" xml:space="preserve">
     <value>Test API Key</value>
@@ -1640,6 +1640,54 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
   </data>
   <data name="RequiredUnavailable" xml:space="preserve">
     <value>Unavailable or unsupported</value>
+  </data>
+  <data name="RequiredDetailsUnverified" xml:space="preserve">
+    <value>Details unverified</value>
+  </data>
+  <data name="RequiredUnverifiedHint" xml:space="preserve">
+    <value>Dependencies were identified, but some item details are unverified. Adding now creates pending entries; downloading becomes available once details are completed. Enable the third-party option or configure a Steam API key — either one completes them.</value>
+  </data>
+  <data name="RequiredSummaryPending" xml:space="preserve">
+    <value>{0} selected · {1} to download · {2} pending details · {3}</value>
+  </data>
+  <data name="RequiredSummaryPendingOnly" xml:space="preserve">
+    <value>{0} selected · {1} pending details</value>
+  </data>
+  <data name="RequiredApplyPending" xml:space="preserve">
+    <value>Confirm and add</value>
+  </data>
+  <data name="RequiredUnverifiedBannerTitle" xml:space="preserve">
+    <value>Some item details are unverified — download unavailable for now</value>
+  </data>
+  <data name="RequiredUnverifiedBannerBody" xml:space="preserve">
+    <value>Required items were identified, but Steam did not return full details (common for unlisted items). Adding now creates pending entries; downloading becomes available once details are completed. Enable the third-party option (steamworkshopdownloader.io) or configure a Steam API key — either one completes them.</value>
+  </data>
+  <data name="RequiredEnableThirdPartyAndRetry" xml:space="preserve">
+    <value>Enable third-party option and retry</value>
+  </data>
+  <data name="RequiredOpenApiKeySettings" xml:space="preserve">
+    <value>Open API Key settings</value>
+  </data>
+  <data name="RequiredConfirmEnableThirdParty" xml:space="preserve">
+    <value>Enable the optional third-party option (steamworkshopdownloader.io) and retry this dependency check?&#xA;&#xA;• Only Workshop item IDs are sent; your Steam API key and account credentials are never sent.&#xA;• Mod download URLs are still strictly verified to official Steam CDN domains.</value>
+  </data>
+  <data name="RequiredRetryFailedRateLimited" xml:space="preserve">
+    <value>Retry failed: Steam rate-limited requests (HTTP 429). Please wait a moment and try again, or enable the third-party option / configure a Steam API key.</value>
+  </data>
+  <data name="RequiredRetryFailedTimeout" xml:space="preserve">
+    <value>Retry failed: request timed out. Check your network or proxy settings and try again.</value>
+  </data>
+  <data name="RequiredRetryFailedProxy" xml:space="preserve">
+    <value>Retry failed: proxy connection or authentication failed. Check your proxy settings.</value>
+  </data>
+  <data name="RequiredRetryFailedHttp" xml:space="preserve">
+    <value>Retry failed: server returned HTTP {0}.</value>
+  </data>
+  <data name="RequiredRetryStillUnverified" xml:space="preserve">
+    <value>Details are still unverified after retry. Check that the third-party option is enabled or a valid Steam API key is configured.</value>
+  </data>
+  <data name="RequiredUnknownSizeTooltip" xml:space="preserve">
+    <value>File size unavailable (enable the third-party option or configure a Steam API key to fetch full details)</value>
   </data>
   <data name="RequiredNew" xml:space="preserve">
     <value>New item</value>

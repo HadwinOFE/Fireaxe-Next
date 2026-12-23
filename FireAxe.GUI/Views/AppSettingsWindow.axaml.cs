@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using FireAxe.ViewModels;
 using FireAxe.Resources;
 using ReactiveUI;
@@ -26,6 +27,27 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         });
 
         this.RegisterViewModelConnection(ConnectViewModel);
+    }
+
+    public void FocusSteamApiKey()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateLayout();
+            if (settingsScrollViewer.Content is Visual content
+                && steamApiKeyTextBox.TranslatePoint(new Point(0, steamApiKeyTextBox.Bounds.Height / 2), content) is { } center
+                && settingsScrollViewer.Viewport.Height > 0)
+            {
+                double maxOffset = Math.Max(0, settingsScrollViewer.Extent.Height - settingsScrollViewer.Viewport.Height);
+                double targetY = Math.Clamp(center.Y - settingsScrollViewer.Viewport.Height / 2, 0, maxOffset);
+                settingsScrollViewer.Offset = new Vector(settingsScrollViewer.Offset.X, targetY);
+            }
+            else
+            {
+                steamApiKeyTextBox.BringIntoView();
+            }
+            steamApiKeyTextBox.Focus();
+        }, DispatcherPriority.Loaded);
     }
 
     private void SteamApiKeyTextBox_LostFocus(object? sender, RoutedEventArgs e)

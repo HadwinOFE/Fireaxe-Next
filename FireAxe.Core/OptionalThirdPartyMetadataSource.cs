@@ -213,8 +213,7 @@ public sealed class SteamWorkshopDownloaderMetadataSource : IOptionalWorkshopMet
             return new OptionalMetadataFetchResult(OptionalMetadataFetchStatus.NotFoundOrRestricted);
         }
 
-        var visibilityToken = item.GetValue("visibility");
-        if (visibilityToken is { Type: JTokenType.Integer } && (int)visibilityToken != 0)
+        if (!IsAllowedPublicOrUnlistedVisibility(item.GetValue("visibility")))
         {
             return new OptionalMetadataFetchResult(OptionalMetadataFetchStatus.NotFoundOrRestricted);
         }
@@ -262,6 +261,13 @@ public sealed class SteamWorkshopDownloaderMetadataSource : IOptionalWorkshopMet
                 tags,
                 validatedPreviewUrl));
     }
+
+    internal static bool IsAllowedPublicOrUnlistedVisibility(JToken? visibilityToken) => visibilityToken switch
+    {
+        { Type: JTokenType.Integer } => (long)visibilityToken is 0 or 3,
+        { Type: JTokenType.String } => visibilityToken.Value<string>() is "0" or "3",
+        _ => false
+    };
 
     private static bool TryReadUInt64(JToken? token, out ulong value)
     {

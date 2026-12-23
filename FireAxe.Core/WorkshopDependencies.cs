@@ -1,26 +1,44 @@
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace FireAxe;
 
-public sealed record WorkshopDependency(ulong Id, PublishedFileDetails? Details, bool Verified)
+public enum WorkshopDependencyLookupStatus { Succeeded, Unverified, Unavailable }
+
+public sealed record WorkshopDependency(
+    ulong Id,
+    PublishedFileDetails? Details,
+    bool Verified,
+    WorkshopDependencyLookupStatus LookupStatus = WorkshopDependencyLookupStatus.Succeeded,
+    string? FallbackTitle = null,
+    NetworkError? FailureReason = null,
+    HttpStatusCode? FailureStatus = null)
 {
     public bool Available => Details is { HasGameId: true, IsCollection: false, FileType: null or 0 }
         && !string.IsNullOrWhiteSpace(Details.FileUrl);
+    public bool CanAdd => Available || LookupStatus == WorkshopDependencyLookupStatus.Unverified;
+    public string DisplayTitle =>
+        !string.IsNullOrWhiteSpace(Details?.Title) ? Details.Title.Trim()
+        : !string.IsNullOrWhiteSpace(FallbackTitle) ? FallbackTitle
+        : Id.ToString();
 }
 
 public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Items, bool Truncated)
 {
     public const int MaxItems = 100;
     public const int MaxDepth = 5;
+    internal const int MaxFallbackTitleLength = 120;
     private const int PageLimit = 512 * 1024;
     private static readonly SemaphoreSlim PageGate = new(3);
+    private static readonly IReadOnlyDictionary<ulong, string> EmptyTitles = new Dictionary<ulong, string>();
     public bool Incomplete => Truncated || Items.Any(item => !item.Verified || !item.Available);
 
     public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
+        var discoveredTitles = new Dictionary<ulong, string>();
         List<ulong> level = [id];
         bool truncated = false;
         for (int depth = 0; level.Count != 0; depth++)
@@ -29,13 +47,16 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
+                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
-                foreach (ulong pending in level) items.Add(new(pending, null, false));
+                var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);
+                foreach (ulong pending in level)
+                    items.Add(new(pending, null, false, WorkshopDependencyLookupStatus.Unverified,
+                        discoveredTitles.GetValueOrDefault(pending), nf.Reason, nf.Status));
                 break;
             }
 
@@ -43,22 +64,75 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             {
                 var result = results[current];
                 var details = result.IsSucceeded ? result.Content : null;
+                var fallbackTitle = discoveredTitles.GetValueOrDefault(current);
                 var item = new WorkshopDependency(current, details, false);
-                if (!item.Available) return (item, children: Array.Empty<ulong>());
-                var ids = details!.ChildIds ?? [];
-                if (details.ChildCount == ids.Count)
-                    return (item with { Verified = true }, children: ids.ToArray());
+                if (result.IsSucceeded)
+                {
+                    if (!item.Available)
+                        return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
-                var page = await ReadPageAsync(current, client, token).ConfigureAwait(false);
-                bool verified = page is not null && (details.ChildCount is null || details.ChildCount == page.Count)
-                    && ids.All(page.Contains);
-                return (item with { Verified = verified }, children: ids.Union(page ?? []).ToArray());
+                    var ids = details!.ChildIds ?? [];
+                    if (details.ChildCount == ids.Count)
+                        return (item with { Verified = true }, children: ids.ToArray(), childTitles: EmptyTitles);
+
+                    var pageResult = await ReadPageAsync(current, client, token).ConfigureAwait(false);
+                    var page = pageResult.Parsed?.Children;
+                    bool verified = page is not null && (details.ChildCount is null || details.ChildCount == page.Count)
+                        && ids.All(page.Contains);
+                    return (item with { Verified = verified }, children: ids.Union(page ?? []).ToArray(),
+                        childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
+                }
+
+                if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)
+                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle },
+                        children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+
+                // Reuse the workshop page HTML already fetched during the result-9
+                // probe so we never hit Steam Community twice for the same item.
+                if (result.WorkshopPageChecked)
+                {
+                    if (result.WorkshopPageHtml is not { } html)
+                        return (item with
+                        {
+                            LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                            FallbackTitle = fallbackTitle,
+                            FailureReason = result.FailureReason,
+                            FailureStatus = result.FailureStatus
+                        }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+
+                    var parsed = ParsePageDetails(html);
+                    return (item with
+                    {
+                        LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                        FallbackTitle = parsed.Title ?? fallbackTitle,
+                        FailureReason = result.FailureReason,
+                        FailureStatus = result.FailureStatus
+                    }, children: (parsed.Children ?? []).ToArray(), childTitles: parsed.ChildTitles);
+                }
+
+                // Details lookup failed without running the page probe (e.g., HTTP 500):
+                // fetch the page once to extract RequiredItems and a fallback title.
+                var fallbackPage = await ReadPageAsync(current, client, token).ConfigureAwait(false);
+                if (fallbackPage.ConfirmedMissing)
+                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle },
+                        children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+
+                return (item with
+                {
+                    LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                    FallbackTitle = fallbackPage.Parsed?.Title ?? fallbackTitle,
+                    FailureReason = fallbackPage.FailureReason ?? result.FailureReason,
+                    FailureStatus = fallbackPage.FailureStatus ?? result.FailureStatus
+                }, children: (fallbackPage.Parsed?.Children ?? []).ToArray(),
+                    childTitles: fallbackPage.Parsed?.ChildTitles ?? EmptyTitles);
             })).ConfigureAwait(false);
 
             level = [];
-            foreach (var (item, children) in resolved)
+            foreach (var (item, children, childTitles) in resolved)
             {
                 items.Add(item);
+                foreach (var (childId, childTitle) in childTitles)
+                    discoveredTitles.TryAdd(childId, childTitle);
                 foreach (ulong child in children)
                 {
                     if (seen.Contains(child)) continue;
@@ -76,7 +150,18 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         return new(items, truncated);
     }
 
-    private static async Task<IReadOnlyList<ulong>?> ReadPageAsync(ulong id, HttpClient client, CancellationToken token)
+    internal sealed record WorkshopPageParseResult(
+        IReadOnlyList<ulong>? Children,
+        string? Title,
+        IReadOnlyDictionary<ulong, string> ChildTitles);
+
+    private readonly record struct PageReadResult(
+        WorkshopPageParseResult? Parsed,
+        bool ConfirmedMissing,
+        NetworkError? FailureReason = null,
+        HttpStatusCode? FailureStatus = null);
+
+    private static async Task<PageReadResult> ReadPageAsync(ulong id, HttpClient client, CancellationToken token)
     {
         await PageGate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -87,17 +172,31 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}&l=english");
             request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36");
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode || response.RequestMessage?.RequestUri?.Host is not (null or "steamcommunity.com"))
-                return null;
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return new(null, ConfirmedMissing: true);
+            if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+                return new(null, ConfirmedMissing: false, NetworkError.ProxyAuthentication, response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+                return new(null, ConfirmedMissing: false, NetworkError.Service, response.StatusCode);
+            if (response.RequestMessage?.RequestUri?.Host is not (null or "steamcommunity.com"))
+                return new(null, ConfirmedMissing: false, NetworkError.InvalidContent);
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             byte[] buffer = new byte[PageLimit];
             int read = await stream.ReadAtLeastAsync(buffer, PageLimit, false, timeout.Token).ConfigureAwait(false);
-            return ParsePage(Encoding.UTF8.GetString(buffer, 0, read));
+            string html = Encoding.UTF8.GetString(buffer, 0, read);
+            if (html.Contains("error_ctn", StringComparison.Ordinal))
+                return new(null, ConfirmedMissing: true);
+            return new(ParsePageDetails(html), ConfirmedMissing: false);
         }
         catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
         {
             token.ThrowIfCancellationRequested();
-            return null;
+            if (ex is OperationCanceledException)
+                return new(null, ConfirmedMissing: false, NetworkError.Timeout);
+            if (ex is RegexMatchTimeoutException)
+                return new(null, ConfirmedMissing: false, NetworkError.InvalidContent);
+            var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);
+            return new(null, ConfirmedMissing: false, nf.Reason, nf.Status);
         }
         finally { PageGate.Release(); }
     }
@@ -108,14 +207,69 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     private static readonly Regex Link = new(
         """\shref\s*=\s*["']https://steamcommunity\.com/(?:workshop|sharedfiles)/filedetails/\?id=(\d+)["']""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    private static readonly Regex PageTitleRegex = new(
+        """<div\b[^>]*\bclass\s*=\s*["'][^"']*\bworkshopItemTitle\b[^"']*["'][^>]*>([\s\S]*?)</div>""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
+    private static readonly Regex HtmlTagRegex = new(
+        """<[^>]+>""",
+        RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    internal static IReadOnlyList<ulong>? ParsePage(string html)
+    internal static string? SanitizeTitle(string? raw)
     {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        string stripped;
+        try
+        {
+            stripped = HtmlTagRegex.Replace(raw, " ");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+        string decoded = WebUtility.HtmlDecode(stripped);
+        var builder = new StringBuilder(Math.Min(decoded.Length, MaxFallbackTitleLength + 1));
+        bool pendingSpace = false;
+        foreach (char c in decoded)
+        {
+            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            {
+                if (builder.Length > 0) pendingSpace = true;
+                continue;
+            }
+            if (pendingSpace)
+            {
+                if (builder.Length >= MaxFallbackTitleLength) break;
+                builder.Append(' ');
+                pendingSpace = false;
+            }
+            if (builder.Length >= MaxFallbackTitleLength) break;
+            builder.Append(c);
+        }
+        string result = builder.ToString().TrimEnd();
+        return result.Length == 0 ? null : result;
+    }
+
+    internal static IReadOnlyList<ulong>? ParsePage(string html) => ParsePageDetails(html).Children;
+
+    internal static WorkshopPageParseResult ParsePageDetails(string html)
+    {
+        string? pageTitle = null;
+        try
+        {
+            var titleMatch = PageTitleRegex.Match(html);
+            if (titleMatch.Success)
+                pageTitle = SanitizeTitle(titleMatch.Groups[1].Value);
+        }
+        catch (RegexMatchTimeoutException) { }
+
         // Only the bounded RequiredItems section is authoritative. Descriptions
         // and related collections can contain arbitrary workshop links.
         int depth = 0;
         bool title = false, sidebar = false, suspicious = false;
         List<ulong> ids = [];
+        var childTitles = new Dictionary<ulong, string>();
+        ulong? activeChildId = null;
+        int activeLinkEnd = 0;
         foreach (Match match in Tags.Matches(html))
         {
             string tag = match.Value.Replace('\'', '"');
@@ -131,15 +285,29 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             }
             else if (depth > 0 && tag.StartsWith("</div", StringComparison.OrdinalIgnoreCase))
             {
-                if (--depth == 0) return ids.Count > 0 ? ids.Distinct().ToArray() : null;
+                if (--depth == 0)
+                    return new(ids.Count > 0 ? ids.Distinct().ToArray() : null, pageTitle, childTitles);
             }
             else if (depth > 0 && tag.StartsWith("<a", StringComparison.OrdinalIgnoreCase))
             {
-                if (!ulong.TryParse(Link.Match(tag).Groups[1].Value, out ulong child) || child == 0) return null;
+                if (!ulong.TryParse(Link.Match(tag).Groups[1].Value, out ulong child) || child == 0)
+                    return new(null, pageTitle, childTitles);
                 ids.Add(child);
+                activeChildId = child;
+                activeLinkEnd = match.Index + match.Length;
+            }
+            else if (depth > 0 && activeChildId is { } childId && tag.StartsWith("</a", StringComparison.OrdinalIgnoreCase))
+            {
+                if (match.Index > activeLinkEnd)
+                {
+                    string? clean = SanitizeTitle(html[activeLinkEnd..match.Index]);
+                    if (clean is not null) childTitles.TryAdd(childId, clean);
+                }
+                activeChildId = null;
             }
         }
-        return depth == 0 && !suspicious && title && sidebar && html.Contains("</html>", StringComparison.OrdinalIgnoreCase)
+        IReadOnlyList<ulong>? empty = depth == 0 && !suspicious && title && sidebar && html.Contains("</html>", StringComparison.OrdinalIgnoreCase)
             ? [] : null;
+        return new(empty, pageTitle, childTitles);
     }
 }

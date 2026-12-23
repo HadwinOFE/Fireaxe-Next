@@ -31,6 +31,7 @@
     <dt:ExceptionExplainer Scene="Input"/>
   </Window.DataTemplates>
   <ScrollViewer
+    x:Name="settingsScrollViewer"
     VerticalScrollBarVisibility="Visible">
     <StackPanel
       Orientation="Vertical"
@@ -332,6 +333,7 @@
               placeholder text; typing starts a fresh entry and an empty
               entry preserves the stored key-->
           <TextBox
+            x:Name="steamApiKeyTextBox"
             AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
             AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
             Text="{Binding SteamApiKeyInput}"

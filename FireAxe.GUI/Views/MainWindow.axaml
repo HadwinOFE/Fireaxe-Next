@@ -14,22 +14,7 @@
         WindowStartupLocation="CenterScreen"
         Width="1145" Height="700">
   <Window.Styles>
-    <Style Selector="Border.Announcement">
-      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
-      <Style Selector="^ PathIcon">
-        <Setter Property="Data" Value="{StaticResource icon_info}"/>
-        <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
-      </Style>
-      <Style Selector="^.warning">
-        <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
-        <Style Selector="^ PathIcon">
-          <Setter Property="Data" Value="{StaticResource icon_warning}"/>
-          <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
-        </Style>
-      </Style>
-    </Style>
+    <StyleInclude Source="/Assets/AnnouncementStyles.axaml"/>
     <!-- Modern header toolbar buttons (ghost with subtle hover) -->
     <Style Selector="Button.HeaderButton">
       <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>

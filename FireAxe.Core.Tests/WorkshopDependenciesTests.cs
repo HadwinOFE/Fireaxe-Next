@@ -237,4 +237,212 @@ public class WorkshopDependenciesTests
             WorkshopDependencies.ResolveAsync(1, client, Key, new CancellationToken(true)));
         Assert.Empty(handler.Requests);
     }
+
+    [Fact]
+    public async Task KeylessResult9_DiscoversRequiredItemsFromPageAndKeepsRootUnverified()
+    {
+        const ulong rootId = 2419345608;
+        const ulong packId = 2618683747;
+        const string rootPage = """
+            <html><head><title>The Undead Zone</title></head><body>
+            <div class="workshopItemTitle">The Undead Zone (Remastered)</div>
+            <div class="requiredItemsContainer" id="RequiredItems">
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=2618683747">
+                <div class="requiredItem">[Content Pack]</div></a>
+            </div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        var handler = new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "steamcommunity.com")
+                return request.RequestUri.Query.Contains($"id={rootId}") ? rootPage : NoDependencies;
+            string body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (body.Contains($"={rootId}")) return Fixtures.Result9;
+            return JsonConvert.SerializeObject(new
+            {
+                response = new
+                {
+                    publishedfiledetails = new[]
+                    {
+                        new
+                        {
+                            publishedfileid = packId.ToString(), consumer_app_id = 550, result = 1, file_type = 0,
+                            title = "[Content Pack]", file_url = "https://example.invalid/pack.vpk", num_children = 0
+                        }
+                    }
+                }
+            });
+        });
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(rootId, client, null, default);
+        Assert.True(result.Incomplete);
+        Assert.Equal([rootId, packId], result.Items.Select(i => i.Id));
+        var rootItem = result.Items[0];
+        var packItem = result.Items[1];
+        Assert.False(rootItem.Available);
+        Assert.False(rootItem.Verified);
+        Assert.Equal(WorkshopDependencyLookupStatus.Unverified, rootItem.LookupStatus);
+        Assert.True(packItem.Available);
+        Assert.True(packItem.Verified);
+        Assert.Equal(WorkshopDependencyLookupStatus.Succeeded, packItem.LookupStatus);
+    }
+
+    [Fact]
+    public async Task KeyedEmptyGetDetails_WithLegacyResult9_StillDiscoversRequiredItems()
+    {
+        const ulong rootId = 2419345608;
+        const ulong packId = 2618683747;
+        const string rootPage = """
+            <html><body>
+            <div class="workshopItemTitle">Campaign</div>
+            <div class="requiredItemsContainer" id="RequiredItems">
+              <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2618683747">
+                <div class="requiredItem">Content Pack</div></a>
+            </div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        var handler = new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "steamcommunity.com")
+                return request.RequestUri.Query.Contains($"id={rootId}") ? rootPage : NoDependencies;
+            if (request.RequestUri.AbsoluteUri.Contains("IPublishedFileService/GetDetails"))
+                return """{"response":{"publishedfiledetails":[]}}""";
+            string body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (body.Contains($"={rootId}")) return Fixtures.Result9;
+            return JsonConvert.SerializeObject(new
+            {
+                response = new
+                {
+                    publishedfiledetails = new[]
+                    {
+                        new
+                        {
+                            publishedfileid = packId.ToString(), consumer_app_id = 550, result = 1, file_type = 0,
+                            title = "Content Pack", file_url = "https://example.invalid/pack.vpk", num_children = 0
+                        }
+                    }
+                }
+            });
+        });
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(rootId, client, Key, default);
+        Assert.True(result.Incomplete);
+        Assert.Equal([rootId, packId], result.Items.Select(i => i.Id));
+        Assert.Equal(WorkshopDependencyLookupStatus.Unverified, result.Items[0].LookupStatus);
+        Assert.True(result.Items[1].Available);
+    }
+
+    [Fact]
+    public async Task TrulyMissingItem_WithErrorCtn_IsUnavailableWithoutFakeDependencies()
+    {
+        var handler = new Handler(request =>
+            request.RequestUri!.Host == "steamcommunity.com"
+                ? """<html><div class="error_ctn">Not found</div></html>"""
+                : Fixtures.Result9);
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(9999999999, client, null, default);
+        Assert.True(result.Incomplete);
+        var item = Assert.Single(result.Items);
+        Assert.False(item.Available);
+        Assert.Equal(WorkshopDependencyLookupStatus.Unavailable, item.LookupStatus);
+    }
+
+    [Fact]
+    public async Task FailedRoot_WithDescriptionAndCollectionLinksButNoRequiredItems_AddsNoFakeDependencies()
+    {
+        const string pageWithNoiseOnly = """
+            <html><body>
+            <div class="workshopItemTitle">Mod</div>
+            <div class="workshopItemDescription">
+              <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=111">related mod</a>
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=222">related collection</a>
+            </div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        var handler = new Handler(request =>
+            request.RequestUri!.Host == "steamcommunity.com" ? pageWithNoiseOnly : Fixtures.Result9);
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(333, client, null, default);
+        Assert.True(result.Incomplete);
+        var item = Assert.Single(result.Items);
+        Assert.Equal(333UL, item.Id);
+        Assert.False(item.Available);
+        Assert.Equal(WorkshopDependencyLookupStatus.Unverified, item.LookupStatus);
+    }
+
+    [Fact]
+    public async Task BothResult9_FetchEachPageOnce_AndExtractSanitizedTitles()
+    {
+        const ulong rootId = 2419345608;
+        const ulong packId = 2618683747;
+        const string rootPage = """
+            <html><body>
+            <div class="workshopItemTitle">The Undead Zone &amp; &#39;Remastered&#39;</div>
+            <div class="requiredItemsContainer" id="RequiredItems">
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=2618683747">
+                <div class="requiredItem">The Undead Zone [Content Pack]</div></a>
+            </div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        const string packPage = """
+            <html><body>
+            <div class="workshopItemTitle">The Undead Zone (Remastered) [Content Pack]&#10;</div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        var handler = new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "steamcommunity.com")
+                return request.RequestUri.Query.Contains($"id={rootId}") ? rootPage : packPage;
+            return Fixtures.Result9;
+        });
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(rootId, client, null, default);
+        Assert.True(result.Incomplete);
+        Assert.Equal([rootId, packId], result.Items.Select(i => i.Id));
+        Assert.Equal(2, handler.Requests.Count(uri => uri.Host == "steamcommunity.com"));
+        Assert.All(result.Items, item =>
+        {
+            Assert.False(item.Available);
+            Assert.True(item.CanAdd);
+            Assert.Equal(WorkshopDependencyLookupStatus.Unverified, item.LookupStatus);
+        });
+        Assert.Equal("The Undead Zone & 'Remastered'", result.Items[0].FallbackTitle);
+        Assert.Equal("The Undead Zone (Remastered) [Content Pack]", result.Items[1].FallbackTitle);
+    }
+
+    [Fact]
+    public async Task ChildPageFailure_FallsBackToParentRequiredItemTitle()
+    {
+        const ulong rootId = 2419345608;
+        const ulong packId = 2618683747;
+        const string rootPage = """
+            <html><body>
+            <div class="workshopItemTitle">Main Campaign</div>
+            <div class="requiredItemsContainer" id="RequiredItems">
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=2618683747">
+                <div class="requiredItem">Fallback Pack Title</div></a>
+            </div>
+            <div class="creatorsBlock"></div></body></html>
+            """;
+        var handler = new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "steamcommunity.com")
+                return request.RequestUri.Query.Contains($"id={rootId}") ? rootPage : Fixtures.HtmlError;
+            return Fixtures.Result9;
+        });
+        using var client = new HttpClient(handler);
+        var result = await WorkshopDependencies.ResolveAsync(rootId, client, null, default);
+        Assert.Equal([rootId, packId], result.Items.Select(i => i.Id));
+        Assert.Equal("Main Campaign", result.Items[0].FallbackTitle);
+        Assert.Equal("Fallback Pack Title", result.Items[1].FallbackTitle);
+    }
+
+    [Fact]
+    public void SanitizeTitle_StripsTagsDecodesEntitiesRemovesControlsAndCapsLength()
+    {
+        Assert.Equal("A & B 'C'", WorkshopDependencies.SanitizeTitle("  <span>A</span>\t&amp;\r\n B &#39;C&#39;\0  "));
+        Assert.Null(WorkshopDependencies.SanitizeTitle("   \r\n\t  "));
+        string longTitle = new string('X', 200);
+        Assert.Equal(WorkshopDependencies.MaxFallbackTitleLength, WorkshopDependencies.SanitizeTitle(longTitle)!.Length);
+    }
 }

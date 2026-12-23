@@ -4314,6 +4314,22 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("RequiredUnknown", resourceCulture);
             }
         }
+        public static string RequiredDetailsUnverified => ResourceManager.GetString("RequiredDetailsUnverified", resourceCulture);
+        public static string RequiredUnverifiedHint => ResourceManager.GetString("RequiredUnverifiedHint", resourceCulture);
+        public static string RequiredSummaryPending => ResourceManager.GetString("RequiredSummaryPending", resourceCulture);
+        public static string RequiredSummaryPendingOnly => ResourceManager.GetString("RequiredSummaryPendingOnly", resourceCulture);
+        public static string RequiredApplyPending => ResourceManager.GetString("RequiredApplyPending", resourceCulture);
+        public static string RequiredUnverifiedBannerTitle => ResourceManager.GetString("RequiredUnverifiedBannerTitle", resourceCulture);
+        public static string RequiredUnverifiedBannerBody => ResourceManager.GetString("RequiredUnverifiedBannerBody", resourceCulture);
+        public static string RequiredEnableThirdPartyAndRetry => ResourceManager.GetString("RequiredEnableThirdPartyAndRetry", resourceCulture);
+        public static string RequiredOpenApiKeySettings => ResourceManager.GetString("RequiredOpenApiKeySettings", resourceCulture);
+        public static string RequiredConfirmEnableThirdParty => ResourceManager.GetString("RequiredConfirmEnableThirdParty", resourceCulture);
+        public static string RequiredRetryFailedRateLimited => ResourceManager.GetString("RequiredRetryFailedRateLimited", resourceCulture);
+        public static string RequiredRetryFailedTimeout => ResourceManager.GetString("RequiredRetryFailedTimeout", resourceCulture);
+        public static string RequiredRetryFailedProxy => ResourceManager.GetString("RequiredRetryFailedProxy", resourceCulture);
+        public static string RequiredRetryFailedHttp => ResourceManager.GetString("RequiredRetryFailedHttp", resourceCulture);
+        public static string RequiredRetryStillUnverified => ResourceManager.GetString("RequiredRetryStillUnverified", resourceCulture);
+        public static string RequiredUnknownSizeTooltip => ResourceManager.GetString("RequiredUnknownSizeTooltip", resourceCulture);
 
         public static string RequiredLocal {
             get {

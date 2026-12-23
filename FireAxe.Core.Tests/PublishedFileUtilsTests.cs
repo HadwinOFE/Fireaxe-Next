@@ -220,6 +220,47 @@ public class PublishedFileUtilsTests
     }
 
     [Fact]
+    public async Task PageProbe_FindsSignalsBeyond64KbAndClassifiesStrictly()
+    {
+        string padded = new string(' ', 90 * 1024) + "<html><a href=\"https://steamcommunity.com/sharedfiles/filedetails/?id=701\">item</a></html>";
+        using (var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.PageFragment, HttpStatusCode.OK, padded)))
+        {
+            var (exists, failure) = await PublishedFileUtils.CheckWorkshopPageExistsAsync(701, client, CancellationToken.None);
+            Assert.True(exists);
+            Assert.Null(failure);
+        }
+
+        foreach (string page in new[]
+        {
+            "<html><div class=\"workshopItemTitle\">Campaign</div></html>",
+            "<html><div class=\"requiredItemsContainer\" id=\"RequiredItems\"></div></html>",
+            "<html><a href=\"https://steamcommunity.com/workshop/filedetails/?id=702\">item</a></html>"
+        })
+        {
+            using var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.PageFragment, HttpStatusCode.OK, page));
+            var (exists, failure) = await PublishedFileUtils.CheckWorkshopPageExistsAsync(702, client, CancellationToken.None);
+            Assert.True(exists);
+            Assert.Null(failure);
+        }
+
+        using (var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.PageFragment, HttpStatusCode.OK,
+            "<html><div class=\"error_ctn\">That item does not exist</div></html>")))
+        {
+            var (exists, failure) = await PublishedFileUtils.CheckWorkshopPageExistsAsync(703, client, CancellationToken.None);
+            Assert.False(exists);
+            Assert.Null(failure);
+        }
+
+        // Prefix ID collision (7010 must not confirm 701).
+        using (var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.PageFragment, HttpStatusCode.OK,
+            "<html><a href=\"https://steamcommunity.com/sharedfiles/filedetails/?id=7010\">other</a></html>")))
+        {
+            var (exists, _) = await PublishedFileUtils.CheckWorkshopPageExistsAsync(701, client, CancellationToken.None);
+            Assert.Null(exists);
+        }
+    }
+
+    [Fact]
     public async Task KeyRoute_Success_SkipsLegacy()
     {
         const string key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

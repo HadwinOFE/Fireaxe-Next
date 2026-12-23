@@ -8,13 +8,38 @@
         Title="{x:Static r:Texts.CheckRequiredItems}"
         Width="760" Height="600" MinWidth="660" MinHeight="450"
         WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <StyleInclude Source="/Assets/AnnouncementStyles.axaml"/>
+  </Window.Styles>
   <Grid Margin="16" RowDefinitions="*,Auto" RowSpacing="12">
     <StackPanel x:Name="Loading" VerticalAlignment="Center" Spacing="12">
       <TextBlock HorizontalAlignment="Center" Text="{x:Static r:Texts.RequiredLoading}"/>
       <ProgressBar IsIndeterminate="True" Width="280"/>
     </StackPanel>
     <Grid x:Name="ContentGrid" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
-      <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !ShowUnverifiedBanner}"/>
+        <Border Classes="Announcement warning" BorderThickness="1" CornerRadius="8" Padding="12,8"
+                IsVisible="{Binding ShowUnverifiedBanner}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <PathIcon Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"/>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Text="{x:Static r:Texts.RequiredUnverifiedBannerTitle}" FontWeight="SemiBold"
+                         TextWrapping="Wrap" Foreground="{DynamicResource color_text}"/>
+              <TextBlock Text="{x:Static r:Texts.RequiredUnverifiedBannerBody}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text}"/>
+              <TextBlock Text="{Binding RetryErrorMessage}" TextWrapping="Wrap" Classes="Caption"
+                         Foreground="{DynamicResource color_warning}" IsVisible="{Binding HasRetryError}"/>
+              <WrapPanel ItemSpacing="8" LineSpacing="6">
+                <Button Classes="Primary" Content="{x:Static r:Texts.RequiredEnableThirdPartyAndRetry}"
+                        Click="EnableThirdPartyAndRetry" IsVisible="{Binding CanEnableThirdParty}"/>
+                <Button Content="{x:Static r:Texts.RequiredOpenApiKeySettings}"
+                        Click="OpenApiKeySettings"/>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
       <DockPanel Grid.Row="1">
         <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right" IsVisible="{Binding CanApply}">
           <Button Content="{x:Static r:Texts.RequiredSelectAll}" Click="SelectAll"/>
@@ -38,7 +63,8 @@
                   </StackPanel>
                   <StackPanel Grid.Column="3" Spacing="3">
                     <Button Content="{Binding Id}" Command="{Binding OpenPage}" ToolTip.Tip="{x:Static r:Texts.OpenWorkshopPage}"/>
-                    <TextBlock Text="{Binding Size}" HorizontalAlignment="Right" Classes="Caption"/>
+                    <TextBlock Text="{Binding Size}" ToolTip.Tip="{Binding SizeTooltip}" Padding="4,0"
+                               PointerPressed="SizeHint_PointerPressed" HorizontalAlignment="Right" Classes="Caption"/>
                   </StackPanel>
                   <ComboBox Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,6,0,0"
                             HorizontalAlignment="Stretch" IsVisible="{Binding Multiple}"
@@ -68,7 +94,7 @@
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding #ContentGrid.IsVisible}">
         <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding Incomplete}"/>
         <Button Content="{x:Static r:Texts.RequiredSingle}" Click="Single" IsVisible="{Binding CanSingle}"/>
-        <Button Content="{x:Static r:Texts.RequiredApply}" Click="Apply" IsVisible="{Binding CanApply}" Classes="Primary"/>
+        <Button Content="{Binding ApplyButtonText}" Click="Apply" IsVisible="{Binding CanApply}" Classes="Primary"/>
       </StackPanel>
     </DockPanel>
   </Grid>

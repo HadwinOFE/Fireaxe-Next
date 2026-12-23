@@ -130,11 +130,84 @@ public sealed class OptionalThirdPartyMetadataTests
     [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":4000}]")]
     [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"file_type\":2}]")]
     [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"banned\":true}]")]
+    [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"visibility\":1}]")]
     [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"visibility\":2}]")]
+    [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550}]")]
+    [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"visibility\":null}]")]
+    [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"visibility\":\"bad\"}]")]
+    [InlineData("[{\"result\":1,\"publishedfileid\":\"2121557118\",\"consumer_appid\":550,\"visibility\":4}]")]
     public void ParseResponse_RejectsRestrictedWrongAppCollectionsOrMissing(string json)
     {
         var res = SteamWorkshopDownloaderMetadataSource.ParseResponse(json, 2121557118UL, WorkshopRouteDiagnostics.IsSteamPreviewImage);
         Assert.Equal(OptionalMetadataFetchStatus.NotFoundOrRestricted, res.Status);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("3")]
+    [InlineData("\"0\"")]
+    [InlineData("\"3\"")]
+    public async Task Visibility_PublicAndUnlisted_AcceptedInBothPaths(string visibilityJson)
+    {
+        string displayJson = $$"""
+        [{"result":1,"publishedfileid":"2419345608","consumer_appid":550,"visibility":{{visibilityJson}},"banned":false,
+          "title":"The Undead Zone (Remastered)","preview_url":"https://images.steamusercontent.com/ugc/1/cover.jpg"}]
+        """;
+        var display = SteamWorkshopDownloaderMetadataSource.ParseResponse(
+            displayJson, 2419345608UL, WorkshopRouteDiagnostics.IsSteamPreviewImage);
+        Assert.Equal(OptionalMetadataFetchStatus.Succeeded, display.Status);
+        Assert.Equal("The Undead Zone (Remastered)", display.Metadata!.Title);
+
+        string detailsJson = $$"""
+        [{"result":1,"publishedfileid":"2419345608","consumer_appid":550,"visibility":{{visibilityJson}},"banned":false,
+          "title":"The Undead Zone (Remastered)","file_url":"https://cdn.steamusercontent.com/ugc/1/mod.vpk",
+          "preview_url":"https://images.steamusercontent.com/ugc/1/cover.jpg","file_size":"381084317",
+          "time_updated":1781019932,"num_children":1,"children":[{"publishedfileid":"2618683747","sortorder":1,"file_type":0}]}]
+        """;
+        using var handler = new RecordingRoutes(request =>
+        {
+            Assert.Equal("steamworkshopdownloader.io", request.RequestUri!.Host);
+            return new(HttpStatusCode.OK) { Content = new StringContent(detailsJson) };
+        });
+        using var client = new HttpClient(handler);
+        var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+            [2419345608UL], client, null, default, useThirdParty: true);
+        Assert.Equal(1, handler.Hits);
+        Assert.True(results[2419345608UL].IsSucceeded);
+        Assert.Equal([2618683747UL], results[2419345608UL].Content.ChildIds);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("missing")]
+    [InlineData("null")]
+    [InlineData("\"bad\"")]
+    [InlineData("4")]
+    [InlineData("true")]
+    public async Task FetchThirdParty_RejectsRestrictedMissingOrInvalidVisibility(string visibility)
+    {
+        string visibilityField = visibility == "missing" ? "" : $"\"visibility\":{visibility},";
+        string rejectedItem = $$"""
+            {"publishedfileid":"2","result":1,"consumer_appid":550,{{visibilityField}}"banned":false,
+             "file_url":"https://cdn.steamusercontent.com/mod.vpk","preview_url":"https://images.steamusercontent.com/a.jpg",
+             "file_size":"456","time_updated":123,"file_description":"thirdparty"}
+            """;
+        using var handler = new RecordingRoutes((request, body) =>
+        {
+            if (request.RequestUri!.Host == "steamworkshopdownloader.io")
+                return new(HttpStatusCode.OK) { Content = new StringContent("[" + Item(1) + "," + rejectedItem + "]") };
+            Assert.Equal("api.steampowered.com", request.RequestUri.Host);
+            Assert.NotNull(body);
+            Assert.Contains("itemcount=1", body);
+            return new(HttpStatusCode.OK) { Content = new StringContent(
+                "{\"response\":{\"publishedfiledetails\":[" + Item(2).Replace("\"description\"", "\"official\"") + "]}}") };
+        });
+        using var client = new HttpClient(handler);
+        var results = await PublishedFileUtils.GetPublishedFileDetailsAsync(
+            [1UL, 2UL], client, null, default, useThirdParty: true);
+        Assert.Equal("description", results[1UL].Content.Description);
+        Assert.Equal("official", results[2UL].Content.Description);
     }
 
     [Theory]
@@ -144,7 +217,7 @@ public sealed class OptionalThirdPartyMetadataTests
     public void ParseResponse_DropsUntrustedPreviewUrls(string previewUrl)
     {
         string json = $$"""
-        [{"result":1,"publishedfileid":"2121557118","consumer_appid":550,"title":"X","preview_url":"{{previewUrl}}"}]
+        [{"result":1,"publishedfileid":"2121557118","consumer_appid":550,"visibility":0,"title":"X","preview_url":"{{previewUrl}}"}]
         """;
         var res = SteamWorkshopDownloaderMetadataSource.ParseResponse(json, 2121557118UL, WorkshopRouteDiagnostics.IsSteamPreviewImage);
         Assert.Equal(OptionalMetadataFetchStatus.Succeeded, res.Status);
@@ -301,7 +374,7 @@ public sealed class OptionalThirdPartyMetadataTests
                 Interlocked.Increment(ref thirdPartyHits);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""[{"result":1,"publishedfileid":"2121557118","consumer_appid":550,"title":"X"}]""")
+                    Content = new StringContent("""[{"result":1,"publishedfileid":"2121557118","consumer_appid":550,"visibility":0,"title":"X"}]""")
                 };
             }
             if (url.Contains("/api"))
