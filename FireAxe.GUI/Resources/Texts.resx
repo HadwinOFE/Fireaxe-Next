@@ -2491,7 +2491,7 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
     <value>VPK Resource Usage</value>
   </data>
   <data name="ToolHelpVpkResourceUsage" xml:space="preserve">
-    <value>Estimates include all texture mip levels, frames and cube faces. Actual GPU use depends on loading. LOD0 counts the most detailed mesh. Resident totals exclude BSP packages. Elevated at 50k triangles per model, 120k total, 64 MiB, uncompressed textures ≥2048 px or 128 bones. High at 100k per model, 250k total, 128 MiB or 4096 px.</value>
+    <value>Estimates include all texture mip levels, frames and cube faces. Actual GPU use depends on loading. LOD0 counts the most detailed mesh. Resident totals exclude BSP packages. Composite score (~100 = High baseline) combines VRAM, LOD0 triangles, VPK size and bones. Elevated at 50k triangles per model, 120k total, 64 MiB, uncompressed textures ≥2048 px or 128 bones. High at 100k per model, 250k total, 128 MiB or 4096 px.</value>
   </data>
   <data name="UsageScan" xml:space="preserve">
     <value>Scan</value>
@@ -2503,7 +2503,7 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
     <value>All;Resident (exclude maps);Campaign maps only;Usage warnings</value>
   </data>
   <data name="UsageSorts" xml:space="preserve">
-    <value>Estimated texture VRAM;Total triangles (LOD0);Peak model triangles;Total vertices;VPK size;File count</value>
+    <value>Composite usage (Smart);Estimated texture VRAM;Total triangles (LOD0);Peak model triangles;Total vertices;VPK size;File count</value>
   </data>
   <data name="UsageSearch" xml:space="preserve">
     <value>Name or group path</value>
@@ -2552,5 +2552,59 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   </data>
   <data name="UsageStats" xml:space="preserve">
     <value>{0} textures · {1} ≥2K · {2} uncompressed · {3} animated · {4} models</value>
+  </data>
+  <data name="UsageScoreBadge" xml:space="preserve">
+    <value>Score {0}</value>
+  </data>
+  <data name="UsagePrimaryFactors" xml:space="preserve">
+    <value>Balanced;VRAM;Triangles;Disk;Bones</value>
+  </data>
+  <data name="UsageCompositeBreakdown" xml:space="preserve">
+    <value>Composite {0} · Primary: {1} (VRAM {2} · Models {3} · Disk {4} · Bones {5})</value>
+  </data>
+  <data name="UsageTagAll" xml:space="preserve">
+    <value>All tags</value>
+  </data>
+  <data name="UsageTagNone" xml:space="preserve">
+    <value>Untagged ({0})</value>
+  </data>
+  <data name="UsageTagOption" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="UsageTexturesHeader" xml:space="preserve">
+    <value>Textures by VRAM ({0}/{1})</value>
+  </data>
+  <data name="UsageTexturesHeaderAll" xml:space="preserve">
+    <value>Textures by VRAM ({0})</value>
+  </data>
+  <data name="UsageModelsHeader" xml:space="preserve">
+    <value>Models by triangles ({0}/{1})</value>
+  </data>
+  <data name="UsageModelsHeaderAll" xml:space="preserve">
+    <value>Models by triangles ({0})</value>
+  </data>
+  <data name="UsageExpandAll" xml:space="preserve">
+    <value>Show all ({0})</value>
+  </data>
+  <data name="UsageCollapse" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="UsageAssetLegend" xml:space="preserve">
+    <value>{0} ({1}) · {2} · {3:0.#}%</value>
+  </data>
+  <data name="UsageTagSelectedOne" xml:space="preserve">
+    <value>Tag: {0}</value>
+  </data>
+  <data name="UsageTagSelectedCount" xml:space="preserve">
+    <value>Tags ({0})</value>
+  </data>
+  <data name="UsageTagMatchModes" xml:space="preserve">
+    <value>Match any;Match all</value>
+  </data>
+  <data name="UsageTagClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="UsageTagUntaggedName" xml:space="preserve">
+    <value>Untagged</value>
   </data>
 </root>

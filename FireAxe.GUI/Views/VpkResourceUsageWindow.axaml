@@ -13,6 +13,23 @@
     <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
     </Style>
+    <Style Selector="Button.TagFilterButton.active">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="Button.ExpandLink">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.ExpandLink:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+    </Style>
     <Style Selector="ListBoxItem">
       <Setter Property="Padding" Value="0"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -44,6 +61,33 @@
       <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
+    <Style Selector="Border.LegendDot">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Height" Value="8"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat0">
+      <Setter Property="Background" Value="{DynamicResource color_usage_textures}"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat1">
+      <Setter Property="Background" Value="{DynamicResource color_usage_models}"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat2">
+      <Setter Property="Background" Value="{DynamicResource color_usage_audio}"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat3">
+      <Setter Property="Background" Value="{DynamicResource color_usage_maps}"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat4">
+      <Setter Property="Background" Value="{DynamicResource color_usage_scripts}"/>
+    </Style>
+    <Style Selector="Border.LegendDot.cat5">
+      <Setter Property="Background" Value="{DynamicResource color_usage_other}"/>
+    </Style>
+    <Style Selector="Grid.LegendItem.empty">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
     <Style Selector="TextBlock.Section">
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Margin" Value="0,8,0,0"/>
@@ -66,11 +110,41 @@
       </v:ToolWindowHeader.RightContent>
     </v:ToolWindowHeader>
     <ProgressBar Grid.Row="1" Height="4" Value="{Binding Percent}" IsVisible="{Binding Busy}" v:Motion.FadeOnShow="True"/>
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-      <ComboBox ItemsSource="{Binding Scopes}" SelectedIndex="{Binding Scope}" MinWidth="154"/>
-      <ComboBox Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" MinWidth="184"/>
-      <TextBox Grid.Column="2" Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.UsageSearch}"/>
-      <ComboBox Grid.Column="3" ItemsSource="{Binding Sorts}" SelectedIndex="{Binding Sort}" MinWidth="191"/>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+      <ComboBox ItemsSource="{Binding Scopes}" SelectedIndex="{Binding Scope}" MinWidth="132"/>
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" MinWidth="152"/>
+      <Button Grid.Column="2" Classes="TagFilterButton" Classes.active="{Binding HasSelectedTags}"
+              IsEnabled="{Binding HasTagOptions}" MinWidth="130" MaxWidth="190" HorizontalContentAlignment="Stretch">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBlock Text="{Binding TagFilterButtonText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Text="▾" FontSize="11" Opacity="0.7" VerticalAlignment="Center"/>
+        </Grid>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft">
+            <StackPanel Spacing="8" MinWidth="220" MaxWidth="280">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding TagMatchModes}" SelectedIndex="{Binding TagMatchMode}"
+                          HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="1" Content="{x:Static r:Texts.UsageTagClear}"
+                        Command="{Binding ClearTagSelection}" IsEnabled="{Binding HasSelectedTags}"/>
+              </Grid>
+              <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding TagFilterItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UsageTagFilterItem">
+                      <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <TextBox Grid.Column="3" Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.UsageSearch}" MinWidth="120"/>
+      <ComboBox Grid.Column="4" ItemsSource="{Binding Sorts}" SelectedIndex="{Binding Sort}" MinWidth="166"/>
     </Grid>
     <StackPanel Grid.Row="3" Spacing="4">
       <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
@@ -90,10 +164,15 @@
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Group}" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
                 <StackPanel Grid.Column="2" Grid.RowSpan="2" Spacing="2">
-                  <Border Classes="Badge" Classes.warning="{Binding Warning}" Classes.high="{Binding High}">
-                    <TextBlock Text="{Binding Risk}" FontSize="11"/>
-                  </Border>
-                  <Border Classes="Badge" IsVisible="{Binding Usage.IsMapAddon}">
+                  <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                    <Border Classes="Badge" IsVisible="{Binding !Usage.Failed}">
+                      <TextBlock Text="{Binding CompositeBadge}" FontSize="11"/>
+                    </Border>
+                    <Border Classes="Badge" Classes.warning="{Binding Warning}" Classes.high="{Binding High}">
+                      <TextBlock Text="{Binding Risk}" FontSize="11"/>
+                    </Border>
+                  </StackPanel>
+                  <Border Classes="Badge" IsVisible="{Binding Usage.IsMapAddon}" HorizontalAlignment="Right">
                     <TextBlock Text="{x:Static r:Texts.UsageMap}" FontSize="11"/>
                   </Border>
                 </StackPanel>
@@ -108,29 +187,81 @@
               Padding="14" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" v:Motion.FadeOnShow="True">
         <Grid RowDefinitions="Auto,*" RowSpacing="8">
           <WrapPanel>
-            <Button Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Selected.Jump}" Margin="0,0,6,4"/>
-            <Button Content="{Binding Selected.ActionText}" Command="{Binding Toggle}" Margin="0,0,6,4"/>
-            <Button Content="{x:Static r:Texts.UsageCopy}" Click="Copy"/>
+            <Button Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Selected.Jump}"
+                    Margin="0,0,6,4" VerticalAlignment="Center"/>
+            <Button Content="{Binding Selected.ActionText}" Command="{Binding Toggle}"
+                    Margin="0,0,6,4" VerticalAlignment="Center"/>
+            <Button Content="{x:Static r:Texts.UsageCopy}" Click="Copy"
+                    Margin="0,0,0,4" VerticalAlignment="Center"/>
           </WrapPanel>
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="6" Margin="0,0,14,0">
               <TextBlock Text="{Binding Selected.FullName}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding Selected.Stats}" TextWrapping="Wrap" FontSize="12"/>
+              <TextBlock Text="{Binding Selected.CompositeSummary}" TextWrapping="Wrap" FontSize="12"
+                         Foreground="{DynamicResource color_text_secondary}"/>
               <TextBlock Classes="Section" Text="{Binding Selected.Breakdown}"/>
-              <ItemsControl ItemsSource="{Binding Selected.Bars}">
+              <Border Height="10" CornerRadius="5" ClipToBounds="True"
+                      Background="{DynamicResource color_surface_3}" Margin="0,2,0,4">
+                <v:SegmentedBarPanel Gap="1" MinSegmentWidth="3" IsVisible="{Binding Selected.HasAnyAssets}">
+                  <Border Background="{DynamicResource color_usage_textures}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio0}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip0}"/>
+                  <Border Background="{DynamicResource color_usage_models}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio1}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip1}"/>
+                  <Border Background="{DynamicResource color_usage_audio}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio2}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip2}"/>
+                  <Border Background="{DynamicResource color_usage_maps}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio3}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip3}"/>
+                  <Border Background="{DynamicResource color_usage_scripts}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio4}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip4}"/>
+                  <Border Background="{DynamicResource color_usage_other}"
+                          v:SegmentedBarPanel.Weight="{Binding Selected.Ratio5}"
+                          ToolTip.Tip="{Binding Selected.SegmentTooltip5}"/>
+                </v:SegmentedBarPanel>
+              </Border>
+              <ItemsControl ItemsSource="{Binding Selected.AssetLegend}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="2"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:UsageBar">
-                    <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="8" Margin="0,3">
-                      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="12"/>
-                      <ProgressBar Grid.Column="1" Height="6" Value="{Binding Percent}" VerticalAlignment="Center"/>
+                  <DataTemplate x:DataType="vm:UsageAssetLegendItem">
+                    <Grid Classes="LegendItem" Classes.empty="{Binding Empty}"
+                          ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,2,8,2">
+                      <Border Classes="LegendDot"
+                              Classes.cat0="{Binding IsCat0}"
+                              Classes.cat1="{Binding IsCat1}"
+                              Classes.cat2="{Binding IsCat2}"
+                              Classes.cat3="{Binding IsCat3}"
+                              Classes.cat4="{Binding IsCat4}"
+                              Classes.cat5="{Binding IsCat5}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11.5" TextWrapping="Wrap"/>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Classes="Section" Text="{x:Static r:Texts.UsageTextures}"/>
-              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.Textures}"/>
-              <TextBlock Classes="Section" Text="{x:Static r:Texts.UsageModels}"/>
-              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.Models}"/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Selected.TexturesHeader}" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Classes="ExpandLink" Cursor="Hand"
+                        Content="{Binding Selected.TexturesToggleText}"
+                        Command="{Binding Selected.ToggleTexturesExpanded}"
+                        IsVisible="{Binding Selected.CanExpandTextures}"/>
+              </Grid>
+              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.VisibleTextures}"/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Selected.ModelsHeader}" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Classes="ExpandLink" Cursor="Hand"
+                        Content="{Binding Selected.ModelsToggleText}"
+                        Command="{Binding Selected.ToggleModelsExpanded}"
+                        IsVisible="{Binding Selected.CanExpandModels}"/>
+              </Grid>
+              <ItemsControl Classes="Details" ItemsSource="{Binding Selected.VisibleModels}"/>
             </StackPanel>
           </ScrollViewer>
         </Grid>

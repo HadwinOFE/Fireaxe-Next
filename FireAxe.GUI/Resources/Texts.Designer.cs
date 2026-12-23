@@ -4893,6 +4893,24 @@ namespace FireAxe.Resources {
         public static string UsageFailed => ResourceManager.GetString("UsageFailed", resourceCulture);
         public static string UsageEmpty => ResourceManager.GetString("UsageEmpty", resourceCulture);
         public static string UsageStats => ResourceManager.GetString("UsageStats", resourceCulture);
+        public static string UsageScoreBadge => ResourceManager.GetString("UsageScoreBadge", resourceCulture);
+        public static string UsagePrimaryFactors => ResourceManager.GetString("UsagePrimaryFactors", resourceCulture);
+        public static string UsageCompositeBreakdown => ResourceManager.GetString("UsageCompositeBreakdown", resourceCulture);
+        public static string UsageTagAll => ResourceManager.GetString("UsageTagAll", resourceCulture);
+        public static string UsageTagNone => ResourceManager.GetString("UsageTagNone", resourceCulture);
+        public static string UsageTagOption => ResourceManager.GetString("UsageTagOption", resourceCulture);
+        public static string UsageTexturesHeader => ResourceManager.GetString("UsageTexturesHeader", resourceCulture);
+        public static string UsageTexturesHeaderAll => ResourceManager.GetString("UsageTexturesHeaderAll", resourceCulture);
+        public static string UsageModelsHeader => ResourceManager.GetString("UsageModelsHeader", resourceCulture);
+        public static string UsageModelsHeaderAll => ResourceManager.GetString("UsageModelsHeaderAll", resourceCulture);
+        public static string UsageExpandAll => ResourceManager.GetString("UsageExpandAll", resourceCulture);
+        public static string UsageCollapse => ResourceManager.GetString("UsageCollapse", resourceCulture);
+        public static string UsageAssetLegend => ResourceManager.GetString("UsageAssetLegend", resourceCulture);
+        public static string UsageTagSelectedOne => ResourceManager.GetString("UsageTagSelectedOne", resourceCulture);
+        public static string UsageTagSelectedCount => ResourceManager.GetString("UsageTagSelectedCount", resourceCulture);
+        public static string UsageTagMatchModes => ResourceManager.GetString("UsageTagMatchModes", resourceCulture);
+        public static string UsageTagClear => ResourceManager.GetString("UsageTagClear", resourceCulture);
+        public static string UsageTagUntaggedName => ResourceManager.GetString("UsageTagUntaggedName", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

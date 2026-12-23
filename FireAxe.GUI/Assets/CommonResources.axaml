@@ -74,6 +74,14 @@
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
 
+      <!-- VPK resource usage chart categories -->
+      <SolidColorBrush x:Key="color_usage_textures">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_models">#FF722ED1</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_audio">#FF009A7A</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_maps">#FFE06E00</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_scripts">#FFD93678</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_other">#FF86909C</SolidColorBrush>
+
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Light">
@@ -123,6 +131,13 @@
       <SolidColorBrush x:Key="color_warning_subtle">#FFFFF3E8</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FFFFECE8</SolidColorBrush>
 
+      <SolidColorBrush x:Key="color_usage_textures">#FF3370FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_models">#FF722ED1</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_audio">#FF009A7A</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_maps">#FFE06E00</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_scripts">#FFD93678</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_other">#FF86909C</SolidColorBrush>
+
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -164,6 +179,13 @@
       <SolidColorBrush x:Key="color_success_subtle">#FF1F3D29</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning_subtle">#FF3D3020</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_subtle">#FF3D2424</SolidColorBrush>
+
+      <SolidColorBrush x:Key="color_usage_textures">#FF4C82FF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_models">#FF9E6BFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_audio">#FF2AC9A5</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_maps">#FFFF9A2E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_scripts">#FFF26B9E</SolidColorBrush>
+      <SolidColorBrush x:Key="color_usage_other">#FF7A828E</SolidColorBrush>
 
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>

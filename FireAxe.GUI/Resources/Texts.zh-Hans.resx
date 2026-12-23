@@ -2491,7 +2491,7 @@
     <value>VPK 资源占用分析</value>
   </data>
   <data name="ToolHelpVpkResourceUsage" xml:space="preserve">
-    <value>显存按贴图各级 Mip、帧数和立方体面数估算，实际占用取决于加载情况。LOD0 统计最高精度网格。常驻合计排除含 BSP 的包。偏高阈值为单模型 5 万面、总计 12 万面、64 MiB、未压缩贴图 ≥2048 px 或 128 根骨骼。高占用阈值为单模型 10 万面、总计 25 万面、128 MiB 或 4096 px。</value>
+    <value>显存按贴图各级 Mip、帧数和立方体面数估算，实际占用取决于加载情况。LOD0 统计最高精度网格。常驻合计排除含 BSP 的包。综合指数（约 100 分达到高占用基线）综合显存、LOD0 面数、VPK 体积与骨骼数计算。偏高阈值为单模型 5 万面、总计 12 万面、64 MiB、未压缩贴图 ≥2048 px 或 128 根骨骼。高占用阈值为单模型 10 万面、总计 25 万面、128 MiB 或 4096 px。</value>
   </data>
   <data name="UsageScan" xml:space="preserve">
     <value>扫描</value>
@@ -2503,7 +2503,7 @@
     <value>全部;常驻模组（排除地图）;仅战役地图;高占用告警</value>
   </data>
   <data name="UsageSorts" xml:space="preserve">
-    <value>估算贴图显存;模型总面数 (LOD0);单模型最高面数;模型总顶点数;VPK 总大小;文件数</value>
+    <value>综合占用（智能）;估算贴图显存;模型总面数 (LOD0);单模型最高面数;模型总顶点数;VPK 总大小;文件数</value>
   </data>
   <data name="UsageSearch" xml:space="preserve">
     <value>名称或分组路径</value>
@@ -2552,5 +2552,59 @@
   </data>
   <data name="UsageStats" xml:space="preserve">
     <value>{0} 张贴图 · {1} 张 ≥2K · {2} 张未压缩 · {3} 张动图 · {4} 个模型</value>
+  </data>
+  <data name="UsageScoreBadge" xml:space="preserve">
+    <value>综合 {0}</value>
+  </data>
+  <data name="UsagePrimaryFactors" xml:space="preserve">
+    <value>均衡;显存;面数;体积;骨骼</value>
+  </data>
+  <data name="UsageCompositeBreakdown" xml:space="preserve">
+    <value>综合指数 {0} · {1}主导（显存 {2} · 模型 {3} · 体积 {4} · 骨骼 {5}）</value>
+  </data>
+  <data name="UsageTagAll" xml:space="preserve">
+    <value>全部标签</value>
+  </data>
+  <data name="UsageTagNone" xml:space="preserve">
+    <value>无标签 ({0})</value>
+  </data>
+  <data name="UsageTagOption" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="UsageTexturesHeader" xml:space="preserve">
+    <value>贴图显存排行（显示 {0} / 共 {1} 张）</value>
+  </data>
+  <data name="UsageTexturesHeaderAll" xml:space="preserve">
+    <value>贴图显存排行（共 {0} 张）</value>
+  </data>
+  <data name="UsageModelsHeader" xml:space="preserve">
+    <value>模型面数排行（显示 {0} / 共 {1} 个）</value>
+  </data>
+  <data name="UsageModelsHeaderAll" xml:space="preserve">
+    <value>模型面数排行（共 {0} 个）</value>
+  </data>
+  <data name="UsageExpandAll" xml:space="preserve">
+    <value>展开全部 ({0})</value>
+  </data>
+  <data name="UsageCollapse" xml:space="preserve">
+    <value>收起</value>
+  </data>
+  <data name="UsageAssetLegend" xml:space="preserve">
+    <value>{0} ({1}) · {2} · {3:0.#}%</value>
+  </data>
+  <data name="UsageTagSelectedOne" xml:space="preserve">
+    <value>标签：{0}</value>
+  </data>
+  <data name="UsageTagSelectedCount" xml:space="preserve">
+    <value>标签 ({0})</value>
+  </data>
+  <data name="UsageTagMatchModes" xml:space="preserve">
+    <value>匹配任一;全部匹配</value>
+  </data>
+  <data name="UsageTagClear" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="UsageTagUntaggedName" xml:space="preserve">
+    <value>无标签</value>
   </data>
 </root>

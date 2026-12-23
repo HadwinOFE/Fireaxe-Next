@@ -5,11 +5,14 @@ namespace FireAxe;
 
 public enum VpkResourceScope { EnabledOnly, All }
 public enum VpkResourceRiskLevel { Normal, Elevated, High }
+public enum VpkResourcePrimaryFactor { None, Vram, Geometry, Disk, Bones }
 public record VpkResourceScanProgress(int Completed, int Total);
 public record VpkTextureUsage(string Path, int Width, int Height, string Format, int Frames, long Bytes, bool Uncompressed);
 public record VpkModelUsage(string Path, long Triangles, int Vertices, int Bones);
 public record VpkAssetUsage(long Bytes, int Count);
 public record VpkResourceTarget(VpkAddon Addon, string? Path, AddonNode[] Entries);
+public record VpkResourceCompositeBreakdown(int Score, double ExactScore, int VramPoints, int GeometryPoints,
+    int DiskPoints, int BonePoints, int TextureRiskBonus, VpkResourcePrimaryFactor PrimaryFactor);
 
 public sealed class VpkResourceUsage
 {
@@ -31,12 +34,101 @@ public sealed class VpkResourceUsage
     public long TotalLod0Vertices { get; internal set; }
     public int MaxModelVertices { get; internal set; }
     public int MaxBoneCount { get; internal set; }
-    public List<VpkTextureUsage> TopTextures { get; } = [];
-    public List<VpkModelUsage> TopModels { get; } = [];
+    private readonly List<VpkTextureUsage> _textures = [];
+    private readonly List<VpkModelUsage> _models = [];
+    private bool _texturesSorted = true;
+    private bool _modelsSorted = true;
+    public IReadOnlyList<VpkTextureUsage> Textures
+    {
+        get
+        {
+            EnsureTexturesSorted();
+            return _textures;
+        }
+    }
+    public IReadOnlyList<VpkModelUsage> Models
+    {
+        get
+        {
+            EnsureModelsSorted();
+            return _models;
+        }
+    }
+    public IReadOnlyList<VpkTextureUsage> TopTextures
+    {
+        get
+        {
+            EnsureTexturesSorted();
+            return _textures.Count <= 5 ? _textures : _textures.GetRange(0, 5);
+        }
+    }
+    public IReadOnlyList<VpkModelUsage> TopModels
+    {
+        get
+        {
+            EnsureModelsSorted();
+            return _models.Count <= 5 ? _models : _models.GetRange(0, 5);
+        }
+    }
+    public VpkResourceCompositeBreakdown Composite
+    {
+        get
+        {
+            if (Failed) return new(0, 0, 0, 0, 0, 0, 0, VpkResourcePrimaryFactor.None);
+            double vramRaw = 40.0 * TotalEstimatedVramBytes / (128d * 1024 * 1024);
+            int bonus = (MaxTextureEdge >= 4096 ? 8 : 0) + (HighResUncompressed ? 8 : 0);
+            double vramTotalRaw = vramRaw + bonus;
+            double totalTri = TotalLod0Triangles / 250_000.0;
+            double peakTri = MaxModelTriangles / 100_000.0;
+            double geoRaw = 40.0 * (Math.Max(totalTri, peakTri) + 0.35 * Math.Min(totalTri, peakTri));
+            double diskRaw = 12.0 * DiskSizeBytes / (200d * 1024 * 1024);
+            double boneRaw = 8.0 * MaxBoneCount / 128.0;
+            int vramPts = (int)Math.Round(vramTotalRaw, MidpointRounding.AwayFromZero);
+            int geoPts = (int)Math.Round(geoRaw, MidpointRounding.AwayFromZero);
+            int diskPts = (int)Math.Round(diskRaw, MidpointRounding.AwayFromZero);
+            int bonePts = (int)Math.Round(boneRaw, MidpointRounding.AwayFromZero);
+            double exactScore = vramTotalRaw + geoRaw + diskRaw + boneRaw;
+            int score = vramPts + geoPts + diskPts + bonePts;
+            var primary = VpkResourcePrimaryFactor.None;
+            double maxComponent = 0;
+            if (vramTotalRaw > maxComponent) { maxComponent = vramTotalRaw; primary = VpkResourcePrimaryFactor.Vram; }
+            if (geoRaw > maxComponent) { maxComponent = geoRaw; primary = VpkResourcePrimaryFactor.Geometry; }
+            if (diskRaw > maxComponent) { maxComponent = diskRaw; primary = VpkResourcePrimaryFactor.Disk; }
+            if (boneRaw > maxComponent) { primary = VpkResourcePrimaryFactor.Bones; }
+            return new(score, exactScore, vramPts, geoPts, diskPts, bonePts, bonus, primary);
+        }
+    }
+    public int CompositeScore => Composite.Score;
     public VpkResourceRiskLevel Risk => MaxModelTriangles >= 100000 || TotalLod0Triangles >= 250000 ||
         TotalEstimatedVramBytes >= 128L << 20 || MaxTextureEdge >= 4096 ? VpkResourceRiskLevel.High :
         MaxModelTriangles >= 50000 || TotalLod0Triangles >= 120000 || TotalEstimatedVramBytes >= 64L << 20 ||
         HighResUncompressed || MaxBoneCount >= 128 ? VpkResourceRiskLevel.Elevated : VpkResourceRiskLevel.Normal;
+
+    private void EnsureTexturesSorted()
+    {
+        if (_texturesSorted) return;
+        _textures.Sort((a, b) => a.Bytes == b.Bytes
+            ? StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path)
+            : b.Bytes.CompareTo(a.Bytes));
+        _texturesSorted = true;
+    }
+
+    private void EnsureModelsSorted()
+    {
+        if (_modelsSorted) return;
+        _models.Sort((a, b) => a.Triangles != b.Triangles
+            ? b.Triangles.CompareTo(a.Triangles)
+            : a.Vertices != b.Vertices
+                ? b.Vertices.CompareTo(a.Vertices)
+                : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
+        _modelsSorted = true;
+    }
+
+    internal void EnsureSorted()
+    {
+        EnsureTexturesSorted();
+        EnsureModelsSorted();
+    }
 
     internal void Add(VpkTextureUsage texture)
     {
@@ -48,9 +140,8 @@ public sealed class VpkResourceUsage
         HighResUncompressed |= texture.Uncompressed && edge >= 2048;
         if (texture.Frames > 1) AnimatedTextureCount++;
         TotalEstimatedVramBytes += Math.Min(long.MaxValue - TotalEstimatedVramBytes, texture.Bytes);
-        TopTextures.Add(texture);
-        TopTextures.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
-        if (TopTextures.Count > 5) TopTextures.RemoveAt(5);
+        _textures.Add(texture);
+        _texturesSorted = false;
     }
 
     internal void Add(VpkModelUsage model)
@@ -61,10 +152,8 @@ public sealed class VpkResourceUsage
         MaxModelTriangles = Math.Max(MaxModelTriangles, model.Triangles);
         MaxModelVertices = Math.Max(MaxModelVertices, model.Vertices);
         MaxBoneCount = Math.Max(MaxBoneCount, model.Bones);
-        TopModels.Add(model);
-        TopModels.Sort((a, b) => a.Triangles == b.Triangles
-            ? b.Vertices.CompareTo(a.Vertices) : b.Triangles.CompareTo(a.Triangles));
-        if (TopModels.Count > 5) TopModels.RemoveAt(5);
+        _models.Add(model);
+        _modelsSorted = false;
     }
 }
 
@@ -201,6 +290,7 @@ public static class VpkResourceAnalyzer
             Serilog.Log.Warning(ex, "Could not scan VPK {VpkPath}", path);
             result.Failed = true;
         }
+        result.EnsureSorted();
         return result;
     }
 }

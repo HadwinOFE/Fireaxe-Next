@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +22,7 @@ public class VpkResourceAnalyzerTests
 {
     private static void Write(string path, params (string Name, byte[] Bytes)[] files)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var package = new Package();
         foreach (var (name, bytes) in files) package.AddFile("assets/" + name, bytes);
         package.Write(path);
@@ -274,7 +276,49 @@ public class VpkResourceAnalyzerTests
             u.Add(new VpkTextureUsage("t", 1, 1, "I8", 1, 100 + i, false));
         }
         Assert.Equal([10, 9, 8, 7, 6], u.TopModels.Select(m => m.Vertices));
+        Assert.Equal([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0], u.Models.Select(m => m.Vertices));
         Assert.Equal([110L, 109, 108, 107, 106], u.TopTextures.Select(t => t.Bytes));
+        Assert.Equal([110L, 109, 108, 107, 106, 105, 104, 103, 102, 101, 64], u.Textures.Select(t => t.Bytes));
+    }
+
+    [Fact]
+    public void CompositeScoreAndPrimaryFactor()
+    {
+        var failed = new VpkResourceUsage { Failed = true, TotalEstimatedVramBytes = 256L << 20 };
+        Assert.Equal(0, failed.CompositeScore);
+        Assert.Equal(VpkResourcePrimaryFactor.None, failed.Composite.PrimaryFactor);
+
+        var vramHeavy = new VpkResourceUsage
+        {
+            TotalEstimatedVramBytes = 128L << 20,
+            MaxTextureEdge = 4096,
+            HighResUncompressed = true
+        };
+        Assert.Equal(VpkResourcePrimaryFactor.Vram, vramHeavy.Composite.PrimaryFactor);
+        Assert.Equal(vramHeavy.Composite.VramPoints + vramHeavy.Composite.GeometryPoints
+            + vramHeavy.Composite.DiskPoints + vramHeavy.Composite.BonePoints, vramHeavy.CompositeScore);
+        Assert.Equal(56, vramHeavy.Composite.VramPoints);
+        Assert.Equal(16, vramHeavy.Composite.TextureRiskBonus);
+
+        var geoHeavy = new VpkResourceUsage
+        {
+            TotalLod0Triangles = 250_000,
+            MaxModelTriangles = 100_000
+        };
+        Assert.Equal(VpkResourcePrimaryFactor.Geometry, geoHeavy.Composite.PrimaryFactor);
+        Assert.Equal(54, geoHeavy.Composite.GeometryPoints);
+
+        var diskHeavy = new VpkResourceUsage { DiskSizeBytes = 200L << 20 };
+        Assert.Equal(VpkResourcePrimaryFactor.Disk, diskHeavy.Composite.PrimaryFactor);
+        Assert.Equal(12, diskHeavy.Composite.DiskPoints);
+
+        var boneHeavy = new VpkResourceUsage { MaxBoneCount = 128 };
+        Assert.Equal(VpkResourcePrimaryFactor.Bones, boneHeavy.Composite.PrimaryFactor);
+        Assert.Equal(8, boneHeavy.Composite.BonePoints);
+
+        Assert.True(vramHeavy.Composite.ExactScore > geoHeavy.Composite.ExactScore);
+        Assert.True(geoHeavy.Composite.ExactScore > diskHeavy.Composite.ExactScore);
+        Assert.True(diskHeavy.Composite.ExactScore > boneHeavy.Composite.ExactScore);
     }
 
     [Fact]
@@ -331,19 +375,29 @@ public class VpkResourceAnalyzerTests
             HttpClient = new HttpClient(new StubHttpMessageHandler()), DirectoryPath = dir.Path
         };
         using var block = root.BlockAutoCheck();
-        var a = AddonNode.Create<LocalVpkAddon>(root);
+        var group = AddonNode.Create<AddonGroup>(root);
+        group.Name = "Survivors";
+        group.AddTag("group-tag");
+        var a = AddonNode.Create<LocalVpkAddon>(root, group);
         a.Name = "Alpha";
         a.IsEnabled = false;
-        Write(a.VpkFilePath!, ("a.vtf", Texture(13, 4096)));
+        Write(a.VpkFilePath!,
+            ("a1.vtf", Texture(13, 4096)), ("a2.vtf", Texture(13, 1024)), ("a3.vtf", Texture(13, 512)),
+            ("a4.vtf", Texture(13, 256)), ("a5.vtf", Texture(13, 128)), ("a6.vtf", Texture(13, 64)),
+            ("a7.vtf", Texture(13, 32)),
+            ("m1.dx90.vtx", Mesh(0, 1, 30)), ("m2.dx90.vtx", Mesh(0, 1, 27)), ("m3.dx90.vtx", Mesh(0, 1, 24)),
+            ("m4.dx90.vtx", Mesh(0, 1, 21)), ("m5.dx90.vtx", Mesh(0, 1, 18)), ("m6.dx90.vtx", Mesh(0, 1, 15)),
+            ("m7.dx90.vtx", Mesh(0, 1, 12)));
         var map = AddonNode.Create<LocalVpkAddon>(root);
         map.Name = "Beta";
         map.IsEnabled = true;
-        Write(map.VpkFilePath!, ("map.bsp", [1]), ("map.vtx", Mesh(0, 1, 30)));
+        Write(map.VpkFilePath!, ("map.bsp", [1]), ("map.vtx", Mesh(0, 1, 300)));
         for (int i = 0; i < 2; i++)
         {
             var reference = AddonNode.Create<RefAddonNode>(root);
             reference.SourceAddonId = a.Id;
             reference.IsEnabled = true;
+            if (i == 0) reference.AddTag("ref-tag");
         }
         Assert.Equal(2, VpkResourceAnalyzer.Snapshot(root, VpkResourceScope.EnabledOnly).Single(x => x.Addon == a).Entries.Length);
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -358,6 +412,7 @@ public class VpkResourceAnalyzerTests
             }
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(2, vm.Rows.Length);
+            Assert.Equal(0, vm.Sort);
             Assert.Same(a, vm.Rows[0].Target.Addon);
             var preview = window.GetVisualDescendants().OfType<Button>()
                 .Single(b => b.Classes.Contains("PreviewLocateButton") && b.DataContext == vm.Rows[0]);
@@ -367,6 +422,87 @@ public class VpkResourceAnalyzerTests
             Dispatcher.UIThread.RunJobs();
             Assert.Same(a, jumped);
             Assert.Contains("DXT1", vm.Selected!.Details);
+            // Expandable textures and models.
+            Assert.True(vm.Selected.CanExpandTextures);
+            Assert.True(vm.Selected.CanExpandModels);
+            Assert.Equal(5, vm.Selected.VisibleTextures.Length);
+            Assert.Equal(5, vm.Selected.VisibleModels.Length);
+            vm.Selected.ToggleTexturesExpanded();
+            vm.Selected.ToggleModelsExpanded();
+            Assert.Equal(7, vm.Selected.VisibleTextures.Length);
+            Assert.Equal(7, vm.Selected.VisibleModels.Length);
+            vm.Selected.ToggleTexturesExpanded();
+            vm.Selected.ToggleModelsExpanded();
+            Assert.Equal(5, vm.Selected.VisibleTextures.Length);
+            Assert.Equal(5, vm.Selected.VisibleModels.Length);
+            // Switching selection resets expanded state.
+            vm.Selected.ToggleTexturesExpanded();
+            Assert.Equal(7, vm.Selected.VisibleTextures.Length);
+            vm.Selected = vm.Rows[1];
+            vm.Selected = vm.Rows[0];
+            Assert.Equal(5, vm.Selected.VisibleTextures.Length);
+            // Action button alignment check (Locate, Toggle, Copy).
+            var actionWrap = window.GetVisualDescendants().OfType<WrapPanel>()
+                .First(w => w.Children.OfType<Button>().Count() == 3);
+            var actionButtons = actionWrap.Children.OfType<Button>().ToArray();
+            Assert.All(actionButtons, b =>
+            {
+                Assert.Equal(4, b.Margin.Bottom);
+                Assert.Equal(VerticalAlignment.Center, b.VerticalAlignment);
+            });
+            // ScrollViewer clearance and segmented bar bounds check.
+            var detailScroll = window.GetVisualDescendants().OfType<ScrollViewer>()
+                .First(s => s.Content is StackPanel sp && sp.Margin.Right >= 12);
+            Assert.True(((StackPanel)detailScroll.Content!).Margin.Right >= 12);
+            var segmentedPanel = window.GetVisualDescendants()
+                .First(v => v.GetType().Name == "SegmentedBarPanel") as Panel;
+            Assert.NotNull(segmentedPanel);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(segmentedPanel!.Bounds.Width > 0);
+            foreach (var child in segmentedPanel.Children.Where(c => c.Bounds.Width > 0))
+                Assert.True(child.Bounds.Right <= segmentedPanel.Bounds.Width + 0.01);
+            // Multi-select tag filtering (group tag, ref tag, untagged, OR/AND, clear, preserve on scan).
+            var groupTagItem = vm.TagFilterItems.Single(o => o.Tag == "group-tag");
+            var refTagItem = vm.TagFilterItems.Single(o => o.Tag == "ref-tag");
+            var untaggedItem = vm.TagFilterItems.Single(o => o.UntaggedOnly);
+            groupTagItem.IsSelected = true;
+            Assert.Same(a, Assert.Single(vm.Rows).Target.Addon);
+            groupTagItem.IsSelected = false;
+            refTagItem.IsSelected = true;
+            Assert.Same(a, Assert.Single(vm.Rows).Target.Addon);
+            refTagItem.IsSelected = false;
+            untaggedItem.IsSelected = true;
+            Assert.Same(map, Assert.Single(vm.Rows).Target.Addon);
+            // OR mode (Match any): group-tag OR Untagged -> both mods.
+            vm.TagMatchMode = 0;
+            groupTagItem.IsSelected = true;
+            Assert.Equal(2, vm.Rows.Length);
+            Assert.Contains("2", vm.TagFilterButtonText);
+            // AND mode (Match all): group-tag AND ref-tag -> Alpha; adding Untagged -> empty.
+            untaggedItem.IsSelected = false;
+            refTagItem.IsSelected = true;
+            vm.TagMatchMode = 1;
+            Assert.Same(a, Assert.Single(vm.Rows).Target.Addon);
+            untaggedItem.IsSelected = true;
+            Assert.Empty(vm.Rows);
+            Assert.True(vm.ShowEmpty);
+            // Multi-select state survives Scan().
+            untaggedItem.IsSelected = false;
+            var rescanTask = vm.Scan();
+            for (int i = 0; i < 100 && (vm.Busy || i < 2); i++)
+            {
+                using var delay = new CancellationTokenSource(15);
+                Dispatcher.UIThread.MainLoop(delay.Token);
+            }
+            Dispatcher.UIThread.RunJobs();
+            rescanTask.GetAwaiter().GetResult();
+            Assert.True(vm.TagFilterItems.Single(o => o.Tag == "group-tag").IsSelected);
+            Assert.True(vm.TagFilterItems.Single(o => o.Tag == "ref-tag").IsSelected);
+            Assert.Same(a, Assert.Single(vm.Rows).Target.Addon);
+            vm.ClearTagSelection();
+            Assert.False(vm.HasSelectedTags);
+            Assert.Equal(2, vm.Rows.Length);
+            vm.TagMatchMode = 0;
             vm.Selected = null;
             Assert.False(vm.ShowEmpty);
             vm.Selected = vm.Rows[0];
@@ -377,7 +513,9 @@ public class VpkResourceAnalyzerTests
             vm.Toggle();
             Assert.True(vm.Selected.Active);
             Assert.False(a.IsEnabled);
-            vm.Sort = 1;
+            vm.Sort = 1; // VRAM
+            Assert.Same(a, vm.Rows[0].Target.Addon);
+            vm.Sort = 2; // Total triangles
             Assert.Same(map, vm.Rows[0].Target.Addon);
             vm.Filter = 2;
             Assert.Same(map, Assert.Single(vm.Rows).Target.Addon);
