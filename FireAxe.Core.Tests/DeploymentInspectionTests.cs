@@ -6,11 +6,17 @@ using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ReactiveUI;
 using ReactiveUI.Avalonia;
 using Xunit;
 using AppSettings = Gui::FireAxe.AppSettings;
 using DeploymentWindow = Gui::FireAxe.Views.DeploymentWindow;
 using DeploymentModel = Gui::FireAxe.ViewModels.DeploymentViewModel;
+using Entry = Gui::FireAxe.ViewModels.DeploymentEntryRow;
+using Header = Gui::FireAxe.ViewModels.DeploymentGroupHeaderRow;
+using PathText = Gui::FireAxe.Views.DeploymentPathText;
+using JumpMessage = Gui::FireAxe.AddonNodeJumpMessage;
+using Texts = Gui::FireAxe.Resources.Texts;
 
 namespace FireAxe.Core.Tests;
 
@@ -37,9 +43,9 @@ public class DeploymentInspectionTests
             Directory.CreateDirectory(Dir);
         }
 
-        public LocalVpkAddon Add(string name, int priority)
+        public LocalVpkAddon Add(string name, int priority, AddonGroup? group = null)
         {
-            var addon = AddonNode.Create<LocalVpkAddon>(Root);
+            var addon = AddonNode.Create<LocalVpkAddon>(Root, group);
             addon.Name = name;
             addon.Priority = priority;
             addon.IsEnabled = true;
@@ -83,11 +89,44 @@ public class DeploymentInspectionTests
         var bytes = File.ReadAllBytes(lib.List);
         var report = await lib.Root.InspectDeploymentAsync();
         Assert.Equal(DeploymentStatus.Complete, report.Status);
-        Assert.Equal(alias.NodePath, Assert.Single(report.Items).Name);
+        var item = Assert.Single(report.Items);
+        Assert.Equal(a.NodePath, item.Name);
+        Assert.Equal(a.Id, item.AddonId);
         Assert.Equal((0, 0, 1, 0), (report.ToAdd, report.ToRemove, report.Unchanged, report.OrderChanged));
         Assert.Empty(report.Diagnostics);
         Assert.Equal(before, lib.Inventory());
         Assert.Equal(bytes, File.ReadAllBytes(lib.List));
+    }
+
+    [Fact]
+    public async Task RemovalUsesDisabledLibrarySourceOrTargetFilename()
+    {
+        using var lib = new Library();
+        var folder = AddonNode.Create<AddonGroup>(lib.Root);
+        folder.Name = "Models";
+        var source = lib.Add("Disabled", 1, folder);
+        source.IsEnabled = false;
+        lib.Link(1, source.FullFilePath);
+        lib.Link(2, Path.Join(lib.Root.GamePath, "external.vpk"));
+        lib.Entries((1, "1"), (2, "1"));
+        var report = await lib.Root.InspectDeploymentAsync();
+        Assert.Equal(2, report.ToRemove);
+        var found = Assert.Single(report.Items, i => i.AddonId == source.Id);
+        Assert.Equal(source.NodePath, found.Name);
+        Assert.Equal(Path.Join(lib.Dir, "fireaxe_link_1.vpk"), found.LinkPath);
+        Assert.Equal("external.vpk", Assert.Single(report.Items, i => i.AddonId == null).Name);
+    }
+
+    [Fact]
+    public void MiddleEllipsisPreservesShortPathsAndBothEnds()
+    {
+        const string path = "C:/Game/VeryLongDirectory/AnotherLongDirectory/Mods/sample.vpk";
+        Assert.Equal(path, PathText.Fit(path, s => s.Length <= path.Length));
+        var trimmed = PathText.Fit(path, s => s.Length <= 30);
+        Assert.StartsWith("C:/Game/", trimmed);
+        Assert.Contains("…", trimmed);
+        Assert.EndsWith("Mods/sample.vpk", trimmed);
+        Assert.Equal(30, trimmed.Length);
     }
 
     [Fact]
@@ -209,7 +248,7 @@ public class DeploymentInspectionTests
         });
         if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(25)));
+        Assert.True(thread.Join(TimeSpan.FromSeconds(60)));
         context.Unload();
         failure?.Throw();
     }
@@ -225,10 +264,17 @@ public class DeploymentInspectionTests
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
             using var lib = new Library();
-            lib.Add("Example", 1);
-            lib.Entries();
+            var disabled = lib.Add("Disabled", 1);
+            disabled.IsEnabled = false;
+            lib.Link(1, disabled.FullFilePath);
+            lib.Link(2, Path.Join(lib.Root.GamePath, "gone.vpk"));
+            for (int i = 3; i <= 205; i++)
+                lib.Link(i, lib.Add("Example" + i, 206 - i).FullFilePath);
+            lib.Entries(Enumerable.Range(1, 205).Select(i => (i, "1")).ToArray());
+            var added = lib.Add("New", 300);
+            var before = lib.Inventory();
             var model = new DeploymentModel(lib.Root, theme == ThemeVariant.Dark);
-            var window = new DeploymentWindow { DataContext = model, RequestedThemeVariant = theme };
+            var window = new DeploymentWindow { DataContext = model, RequestedThemeVariant = theme, Width = 640 };
             window.Show();
             for (int i = 0; i < 100 && (model.Busy || i < 3); i++)
             {
@@ -237,8 +283,45 @@ public class DeploymentInspectionTests
             }
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(1, model.Report?.ToAdd);
-            Assert.Single(model.Groups);
-            Assert.Contains(window.GetVisualDescendants().OfType<Expander>(), e => e.Bounds.Width > 0);
+            Assert.Equal(203, model.Report?.Unchanged);
+            var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
+            Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
+            Assert.Single(model.VisibleRows.OfType<Header>(), h => !h.Expanded).ToggleExpand();
+            Dispatcher.UIThread.RunJobs();
+            var rows = model.VisibleRows;
+            Assert.True(rows.Length > 200);
+            Assert.InRange(list.GetRealizedContainers().Count(), 1, 50);
+            var entries = rows.OfType<Entry>().ToArray();
+            var add = Assert.Single(entries, r => r.Addon == added);
+            var remove = Assert.Single(entries, r => r.Addon == disabled);
+            var broken = entries.First(r => r.Addon == null);
+            Assert.False(add.CanRevealLink);
+            Assert.True(add.CanRevealTarget);
+            Assert.True(remove.CanRevealLink && remove.CanRevealTarget);
+            Assert.True(broken.CanRevealLink && !broken.CanRevealTarget && broken.CanCopy);
+            Assert.False(broken.CanLocate);
+            Assert.Equal(Texts.DeploymentCannotLocate, broken.LocateHint);
+            AddonNode? jumped = null;
+            using var subscription = MessageBus.Current.Listen<JumpMessage>().Subscribe(m => jumped = m.Target);
+            add.ToggleExpand();
+            remove.Jump();
+            Assert.Same(disabled, jumped);
+            jumped = null;
+            broken.Jump();
+            Assert.Null(jumped);
+            Assert.True(add.Expanded);
+            remove.ToggleExpand();
+            Assert.False(add.Expanded);
+            Assert.True(remove.Expanded);
+            remove.ToggleExpand();
+            Assert.False(remove.Expanded);
+            Assert.Same(rows, model.VisibleRows);
+            var path = list.GetVisualDescendants().OfType<PathText>().First(t => t.DataContext == add);
+            var order = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.DataContext == add && t.Text == add.Order);
+            Assert.True(path.TranslatePoint(new Point(path.Bounds.Width, 0), list)!.Value.X <=
+                order.TranslatePoint(default, list)!.Value.X);
+            Assert.True(order.Bounds.Width >= order.DesiredSize.Width - order.Margin.Left - order.Margin.Right - 1);
+            Assert.Equal(before, lib.Inventory());
             lib.Root.Push();
             Dispatcher.UIThread.RunJobs();
             Assert.True(model.Stale);

@@ -3,6 +3,7 @@ using FireAxe.Resources;
 using ReactiveUI;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,8 +11,100 @@ using System.Threading.Tasks;
 namespace FireAxe.ViewModels;
 
 public enum DeploymentDecision { Cancel, Push, DisableAndPush }
-public sealed record DeploymentLine(string Title, string Detail = "", string Order = "");
-public sealed record DeploymentGroup(string Title, DeploymentLine[] Lines, bool Expanded);
+public abstract class DeploymentRow : ViewModelBase
+{
+    public bool Expanded { get; internal set => this.RaiseAndSetIfChanged(ref field, value); }
+    public abstract void ToggleExpand();
+}
+
+public sealed class DeploymentGroupHeaderRow : DeploymentRow
+{
+    private readonly DeploymentViewModel _owner;
+    internal DeploymentEntryRow[] Entries { get; }
+    public string Title { get; }
+
+    internal DeploymentGroupHeaderRow(DeploymentViewModel owner, string title, DeploymentEntryRow[] entries, bool expanded)
+    {
+        _owner = owner;
+        Entries = entries;
+        Title = $"{title} ({entries.Length})";
+        Expanded = expanded;
+    }
+
+    public override void ToggleExpand() => _owner.ToggleGroup(this);
+}
+
+public sealed class DeploymentEntryRow : DeploymentRow, IDisposable
+{
+    private readonly DeploymentViewModel _owner;
+    public VpkAddon? Addon { get; }
+    public DeploymentItem? Item { get; }
+    public string Title { get; }
+    public string? Target { get; }
+    public string? LinkPath => Item?.LinkPath;
+    public string Order { get; }
+    public string Badge { get; }
+    public bool CanLocate => Addon is { IsValid: true, IsPendingDeletion: false };
+    public string LocateHint => CanLocate ? Texts.ToolLocateThumbnailHint : Texts.DeploymentCannotLocate;
+    public AddonNodeSimpleViewModel? Preview => CanLocate ? field ??= new CompactAddonPreviewViewModel(Addon!) : null;
+    public bool CanRevealLink => File.Exists(LinkPath);
+    public bool CanRevealTarget => File.Exists(Target) || Directory.Exists(Target);
+    public bool CanCopy => Target != null;
+
+    internal DeploymentEntryRow(DeploymentViewModel owner, string title, string? target, DeploymentItem? item = null,
+        VpkAddon? addon = null)
+    {
+        _owner = owner;
+        Item = item;
+        Title = title;
+        Target = target;
+        Addon = addon;
+        if (addon != null) addon.PropertyChanged += OnAddonChanged;
+        Order = item == null ? "" : $"{item.OldIndex?.ToString() ?? "–"} → {item.NewIndex?.ToString() ?? "–"}";
+        var flags = item?.Flags ?? DeploymentItemFlags.None;
+        Badge = flags.HasFlag(DeploymentItemFlags.BrokenSymlink) ? Texts.DeploymentBroken :
+            flags.HasFlag(DeploymentItemFlags.Duplicate) ? Texts.DeploymentDuplicate :
+            flags.HasFlag(DeploymentItemFlags.WillEnable) ? Texts.DeploymentEnable :
+            flags.HasFlag(DeploymentItemFlags.OrderChanged) ? Texts.DeploymentOrderChanged :
+            flags.HasFlag(DeploymentItemFlags.InvalidValue) ? Texts.DeploymentInvalid :
+            flags.HasFlag(DeploymentItemFlags.LinkWithoutEntry) ? Texts.DeploymentMissingEntry : "";
+    }
+
+    private void OnAddonChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(AddonNode.IsValid) or nameof(AddonNode.IsPendingDeletion))) return;
+        this.RaisePropertyChanged(nameof(CanLocate));
+        this.RaisePropertyChanged(nameof(LocateHint));
+        this.RaisePropertyChanged(nameof(Preview));
+    }
+
+    public void Jump()
+    {
+        if (CanLocate) MessageBus.Current.SendMessage(new AddonNodeJumpMessage(Addon!));
+    }
+
+    public void RevealLink()
+    {
+        if (CanRevealLink) Utils.ShowInFileExplorer(LinkPath!);
+    }
+
+    public void RevealTarget()
+    {
+        if (CanRevealTarget) Utils.ShowInFileExplorer(Target!);
+    }
+
+    public override void ToggleExpand()
+    {
+        _owner.ToggleEntry(this);
+        this.RaisePropertyChanged(nameof(CanRevealLink));
+        this.RaisePropertyChanged(nameof(CanRevealTarget));
+    }
+
+    public void Dispose()
+    {
+        if (Addon != null) Addon.PropertyChanged -= OnAddonChanged;
+    }
+}
 
 public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewModelBase, IDisposable
 {
@@ -24,7 +117,9 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
     public bool Busy { get => _busy; private set => this.RaiseAndSetIfChanged(ref _busy, value); }
     public bool Stale { get => _stale; private set => this.RaiseAndSetIfChanged(ref _stale, value); }
     public DeploymentReport? Report { get => _report; private set => this.RaiseAndSetIfChanged(ref _report, value); }
-    public DeploymentGroup[] Groups { get; private set; } = [];
+    private DeploymentGroupHeaderRow[] _groups = [];
+    private DeploymentEntryRow? _expanded;
+    public DeploymentRow[] VisibleRows { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
     public string Warning { get; private set; } = "";
 
     public async Task RefreshAsync()
@@ -36,11 +131,14 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
         root.Pushed += OnPushed;
         try
         {
+            var game = root.GamePath;
             var report = await root.InspectDeploymentAsync(_lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
             Stale |= report.Stale;
             Report = report;
-            Groups = GroupItems(report).ToArray();
+            ClearGroups();
+            _groups = GroupItems(report, game).ToArray();
+            UpdateRows();
             var reason = report.AddonListStatus switch
             {
                 AddonListReadStatus.Missing => Texts.DeploymentMissing,
@@ -56,15 +154,54 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
                 _ when report.Items.IsEmpty && report.Diagnostics.IsEmpty => Texts.DeploymentEmpty,
                 _ => ""
             };
-            this.RaisePropertyChanged(nameof(Groups));
             this.RaisePropertyChanged(nameof(Warning));
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         finally { Busy = false; }
     }
 
-    private static IEnumerable<DeploymentGroup> GroupItems(DeploymentReport report)
+    internal void ToggleEntry(DeploymentEntryRow entry)
     {
+        var close = entry == _expanded;
+        if (_expanded != null) _expanded.Expanded = false;
+        _expanded = close ? null : entry;
+        if (_expanded != null) _expanded.Expanded = true;
+    }
+
+    internal void ToggleGroup(DeploymentGroupHeaderRow group)
+    {
+        group.Expanded = !group.Expanded;
+        if (!group.Expanded && _expanded != null && group.Entries.Contains(_expanded)) ToggleEntry(_expanded);
+        UpdateRows();
+    }
+
+    private void UpdateRows()
+    {
+        var rows = new List<DeploymentRow>();
+        foreach (var group in _groups)
+        {
+            rows.Add(group);
+            if (group.Expanded) rows.AddRange(group.Entries);
+        }
+        VisibleRows = rows.ToArray();
+    }
+
+    private void ClearGroups()
+    {
+        foreach (var entry in _groups.SelectMany(g => g.Entries)) entry.Dispose();
+        _expanded = null;
+        _groups = [];
+    }
+
+    private IEnumerable<DeploymentGroupHeaderRow> GroupItems(DeploymentReport report, string game)
+    {
+        DeploymentEntryRow Entry(DeploymentItem item)
+        {
+            var addon = item.AddonId is Guid id && root.TryGetNodeById(id, out var node) ? node as VpkAddon : null;
+            return new(this, item.Name, item.Target, item, addon);
+        }
+
+        var links = report.Items.Where(i => i.LinkName != null).ToDictionary(i => i.LinkName!);
         foreach (var group in report.Items.GroupBy(i => i.Change).OrderBy(g => g.Key))
         {
             var title = group.Key switch
@@ -73,15 +210,7 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
                 DeploymentChangeKind.ToRemove => Texts.DeploymentToRemove,
                 _ => Texts.DeploymentUnchanged
             };
-            var lines = group.Select(i =>
-            {
-                var label = i.Flags.HasFlag(DeploymentItemFlags.WillEnable) ? Texts.DeploymentEnable :
-                    i.Flags.HasFlag(DeploymentItemFlags.OrderChanged) ? Texts.DeploymentOrderChanged : "";
-                return new DeploymentLine(label == "" ? i.Name : $"{i.Name} · {label}",
-                    i.LinkName == null ? i.Target : $"{i.LinkName} → {i.Target}",
-                    $"{i.OldIndex?.ToString() ?? "–"} → {i.NewIndex?.ToString() ?? "–"}");
-            }).ToArray();
-            yield return new($"{title} ({lines.Length})", lines, group.Key != DeploymentChangeKind.Unchanged
+            yield return new(this, title, group.Select(Entry).ToArray(), group.Key != DeploymentChangeKind.Unchanged
                 || group.Any(i => i.Flags != DeploymentItemFlags.None));
         }
         foreach (var group in report.Diagnostics.GroupBy(d => d.Kind))
@@ -96,17 +225,19 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
                 _ => null
             };
             if (title != null)
-                yield return new($"{title} ({group.Count()})", group.Select(d => new DeploymentLine(d.Name)).ToArray(), true);
+                yield return new(this, title, group.Select(d => links.TryGetValue(d.Name, out var item)
+                    ? Entry(item) : new DeploymentEntryRow(this, d.Name, null)).ToArray(), true);
         }
         if (!report.ManualFiles.IsEmpty)
-            yield return new($"{Texts.DeploymentManual} ({report.ManualFiles.Length})",
-                report.ManualFiles.Select(n => new DeploymentLine(n)).ToArray(), false);
+            yield return new(this, Texts.DeploymentManual, report.ManualFiles.Select(n =>
+                new DeploymentEntryRow(this, n, Path.Join(GamePathUtils.GetAddonsPath(game), n))).ToArray(), false);
     }
 
     private void OnPushed() => Dispatcher.UIThread.Post(() => Stale = true);
 
     public void Dispose()
     {
+        ClearGroups();
         root.Pushed -= OnPushed;
         _lifetime.Cancel();
         _lifetime.Dispose();

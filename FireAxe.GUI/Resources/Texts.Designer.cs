@@ -4927,6 +4927,10 @@ namespace FireAxe.Resources {
         public static string UsageTagMatchModes => ResourceManager.GetString("UsageTagMatchModes", resourceCulture);
         public static string UsageTagClear => ResourceManager.GetString("UsageTagClear", resourceCulture);
         public static string UsageTagUntaggedName => ResourceManager.GetString("UsageTagUntaggedName", resourceCulture);
+        public static string DeploymentCannotLocate => ResourceManager.GetString("DeploymentCannotLocate", resourceCulture);
+        public static string DeploymentRevealLink => ResourceManager.GetString("DeploymentRevealLink", resourceCulture);
+        public static string DeploymentRevealTarget => ResourceManager.GetString("DeploymentRevealTarget", resourceCulture);
+        public static string DeploymentCopyTarget => ResourceManager.GetString("DeploymentCopyTarget", resourceCulture);
         public static string DeploymentTitle => ResourceManager.GetString("DeploymentTitle", resourceCulture);
         public static string DeploymentSetting => ResourceManager.GetString("DeploymentSetting", resourceCulture);
         public static string DeploymentDisable => ResourceManager.GetString("DeploymentDisable", resourceCulture);

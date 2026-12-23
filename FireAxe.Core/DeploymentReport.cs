@@ -20,7 +20,7 @@ public enum DeploymentDiagnosticKind
 
 public sealed record DeploymentDiagnostic(DeploymentDiagnosticKind Kind, string Name);
 public sealed record DeploymentItem(string Name, string Target, string? LinkName, DeploymentChangeKind Change,
-    DeploymentItemFlags Flags, int? OldIndex, int? NewIndex);
+    DeploymentItemFlags Flags, int? OldIndex, int? NewIndex, string? LinkPath, Guid? AddonId);
 
 public sealed record DeploymentReport(DeploymentStatus Status, AddonListReadStatus AddonListStatus,
     ImmutableArray<DeploymentItem> Items, ImmutableArray<string> ManualFiles,
@@ -42,6 +42,13 @@ public sealed partial class AddonRoot
         var generation = Volatile.Read(ref _pushGeneration);
         var game = GamePath;
         var plan = EffectivePushPlan().ToArray();
+        var library = new Dictionary<string, (string Name, Guid? Id)>();
+        foreach (var addon in _idToNode.Values.OfType<VpkAddon>())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!addon.IsPendingDeletion && addon.VpkFilePath is { Length: > 0 } path)
+                library.TryAdd(Normalize(path), (addon.NodePath, addon.Id));
+        }
         return Task.Run(() =>
         {
             var stale = false;
@@ -50,7 +57,7 @@ public sealed partial class AddonRoot
                 if (GamePathUtils.CheckValidity(game))
                 {
                     stale = PushRecovery.HasJournal(game);
-                    var report = InspectDisk(game, plan, ct);
+                    var report = InspectDisk(game, plan, library, ct);
                     return report with { Stale = stale || PushRecovery.HasJournal(game)
                         || generation != Volatile.Read(ref _pushGeneration) };
                 }
@@ -103,7 +110,7 @@ public sealed partial class AddonRoot
     }
 
     private static DeploymentReport InspectDisk(string game, (string Name, string Target, int Priority)[] plan,
-        CancellationToken ct)
+        Dictionary<string, (string Name, Guid? Id)> library, CancellationToken ct)
     {
         var dir = GamePathUtils.GetAddonsPath(game);
         var entries = new Dictionary<string, ListEntry>(OperatingSystem.IsWindows()
@@ -156,9 +163,10 @@ public sealed partial class AddonRoot
                 else if (entry.Value == "0" && matched) flags |= DeploymentItemFlags.WillEnable;
                 else if (entry.Value is not ("0" or "1"))
                     Flag(DeploymentItemFlags.InvalidValue, DeploymentDiagnosticKind.InvalidValue);
-                items.Add(new(next.Name ?? link.Name, link.Target, link.Name,
+                var source = library.GetValueOrDefault(link.Key);
+                items.Add(new(source.Name ?? Path.GetFileName(link.Target), link.Target, link.Name,
                     matched ? DeploymentChangeKind.Unchanged : DeploymentChangeKind.ToRemove,
-                    flags, entry?.Index, matched ? next.Index : null));
+                    flags, entry?.Index, matched ? next.Index : null, Path.Join(dir, link.Name), source.Id));
             }
         }
         foreach (var (name, entry) in entries)
@@ -167,8 +175,12 @@ public sealed partial class AddonRoot
             diagnostics.Add(new(DeploymentDiagnosticKind.EntryWithoutLink, name));
             if (entry.Value is not ("0" or "1")) diagnostics.Add(new(DeploymentDiagnosticKind.InvalidValue, name));
         }
-        foreach (var p in planned.Values)
-            items.Add(new(p.Name, p.Target, null, DeploymentChangeKind.ToAdd, DeploymentItemFlags.None, null, p.Index));
+        foreach (var (key, p) in planned)
+        {
+            var source = library.GetValueOrDefault(key);
+            items.Add(new(source.Name ?? Path.GetFileName(p.Target), p.Target, null,
+                DeploymentChangeKind.ToAdd, DeploymentItemFlags.None, null, p.Index, null, source.Id));
+        }
 
         // Compare ranks in the intersection. Display indices remain absolute and one-based.
         var common = items.Where(i => i.OldIndex != null && i.NewIndex != null && i.Flags == DeploymentItemFlags.None);

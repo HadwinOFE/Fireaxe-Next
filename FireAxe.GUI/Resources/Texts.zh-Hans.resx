@@ -2681,4 +2681,8 @@
   <data name="DeploymentCorrupt" xml:space="preserve"><value>文件格式损坏</value></data>
   <data name="DeploymentOrder" xml:space="preserve"><value>原顺序 → 新顺序</value></data>
   <data name="DeploymentEmpty" xml:space="preserve"><value>没有托管链接或计划推送的模组。</value></data>
+  <data name="DeploymentCannotLocate" xml:space="preserve"><value>该模组已不在当前库中，无法定位</value></data>
+  <data name="DeploymentRevealLink" xml:space="preserve"><value>在文件管理器中显示链接文件</value></data>
+  <data name="DeploymentRevealTarget" xml:space="preserve"><value>在文件管理器中显示目标文件</value></data>
+  <data name="DeploymentCopyTarget" xml:space="preserve"><value>复制目标路径</value></data>
 </root>
