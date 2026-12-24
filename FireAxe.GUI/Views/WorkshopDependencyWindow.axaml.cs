@@ -49,11 +49,6 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     private void RefreshBusy() =>
         Checking.IsVisible = Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
 
-    private void ToggleBranch(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: WorkshopDependencyProgressRow row }) _review?.Progress.Toggle(row);
-    }
-
     private void RowChanged(object? sender, EventArgs e)
     {
         if (sender is Grid { IsLoaded: true } grid) PresentRow(grid);

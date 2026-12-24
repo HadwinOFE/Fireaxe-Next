@@ -80,13 +80,19 @@ public class WorkshopDependencyProgressTests
         var branch = model.Rows[1];
         Assert.Single(model.Rows, r => r.IsShared && r.Id == 4);
         Assert.Single(model.Rows, r => r.IsCycle && r.Id == 1);
-        model.Toggle(branch);
+        Assert.False(model.Rows[0].ShowGuide);
+        Assert.Equal(2, model.Rows[0].ChildCount);
+        Assert.True(branch.ShowGuide);
+        Assert.Equal(22d, branch.IndentMargin.Left);
+        Assert.True(branch.IsResolved);
+        Assert.All(model.Rows.Where(r => r.IsReference), r => Assert.True(r.IsMuted));
+        branch.IsExpanded = false;
         model.Report(end);
         model.Flush();
         Assert.Same(branch, model.Rows[1]);
         Assert.False(branch.IsExpanded);
         Assert.DoesNotContain(model.Rows, r => r.IsCycle);
-        model.Toggle(branch);
+        branch.IsExpanded = true;
         Assert.True(branch.IsExpanded);
         Assert.Equal(6, model.Rows.Count);
     }
@@ -105,7 +111,9 @@ public class WorkshopDependencyProgressTests
         using var model = new ProgressModel(end.SessionId, post: action => action());
         model.BeginAttempt(1);
         model.Report(end);
-        Assert.Single(model.Rows, r => r.IsNotice);
+        var notice = Assert.Single(model.Rows, r => r.IsNotice);
+        Assert.True(notice.IsBlocked);
+        Assert.True(notice.ShowWarning);
     }
 
     [Theory]
@@ -184,6 +192,6 @@ public class WorkshopDependencyProgressTests
         model.Report(recorder.Events[0] with { AttemptId = 2 });
         model.Flush();
         Assert.Same(current, model.Snapshot);
-        Assert.Single(model.Rows);
+        Assert.True(Assert.Single(model.Rows).IsActive);
     }
 }

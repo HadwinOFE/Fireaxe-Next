@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -113,10 +114,11 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
         this.RaisePropertyChanged(string.Empty);
     }
 
-    public void Toggle(WorkshopDependencyProgressRow row)
+    private void SetExpanded(ulong id, bool expanded)
     {
-        if (!row.HasChildren || _disposed) return;
-        if (!_collapsed.Add(row.Id)) _collapsed.Remove(row.Id);
+        if (_disposed) return;
+        if (expanded) _collapsed.Remove(id);
+        else _collapsed.Add(id);
         Project();
     }
 
@@ -151,7 +153,7 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
             bool branch = !notice && !cycle && !shared && (node.ChildIds.Count > 0 || node.HasTruncatedChildren);
             var key = (parent, id, notice);
             if (!_entries.TryGetValue(key, out var row) || row.IsCycle != cycle)
-                _entries[key] = row = new(id, cycle, shared, notice, entrances++ < 8, LoadVisibleAsync);
+                _entries[key] = row = new(id, cycle, shared, notice, entrances++ < 8, LoadVisibleAsync, SetExpanded);
             row.Update(node, last, ancestors, branch, !_collapsed.Contains(id));
             if (index == Rows.Count || Rows[index] != row)
             {
@@ -211,7 +213,7 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
 }
 
 public sealed class WorkshopDependencyProgressRow(ulong id, bool cycle, bool shared, bool notice, bool animate,
-    Func<WorkshopDependencyProgressRow, Task> loadVisible) : ViewModelBase
+    Func<WorkshopDependencyProgressRow, Task> loadVisible, Action<ulong, bool> setExpanded) : ViewModelBase
 {
     public ulong Id => id;
     public bool IsCycle => cycle;
@@ -223,11 +225,27 @@ public sealed class WorkshopDependencyProgressRow(ulong id, bool cycle, bool sha
     public bool IsLastSibling { get; private set; }
     public bool[] AncestorHasMore { get; private set; } = [];
     public bool HasChildren { get; private set; }
-    public bool IsExpanded { get; private set; }
+    private bool _expanded;
+    public bool IsExpanded
+    {
+        get => _expanded;
+        set
+        {
+            if (HasChildren && value != _expanded) setExpanded(id, value);
+        }
+    }
     public string ToggleLabel => IsExpanded ? Texts.DiscoveryCollapse : Texts.DiscoveryExpand;
-    public string Chevron => IsExpanded ? "⌄" : "›";
-    public string Connector => Depth == 0 ? "" :
-        string.Concat(AncestorHasMore.Select(more => more ? "│ " : "  ")) + (IsLastSibling ? "└─" : "├─");
+    public Thickness IndentMargin => new(Depth * 22, 0, 0, 0);
+    public bool ShowGuide => Depth > 0;
+    public int ChildCount => HasChildren ? _node?.ChildIds.Count ?? 0 : 0;
+    public bool ShowCount => ChildCount > 0;
+    public bool IsResolved => !IsReference && _node?.State == State.Resolved;
+    public bool IsActive => !IsReference && _node?.State is State.Querying or State.ResolvingDependencies;
+    public bool IsBlocked => notice || (!IsReference && _node?.State == State.Unverified);
+    public bool IsUnavailable => !IsReference && _node?.State == State.Unavailable;
+    public bool IsMuted => !IsResolved && !IsActive && !IsBlocked && !IsUnavailable;
+    public bool ShowWarning => IsBlocked || IsUnavailable;
+    public string StatusTip => notice ? Texts.RequiredLimit : Failure ?? Status;
     public string Title { get; private set; } = "";
     public string Status { get; private set; } = "";
     public string? Failure => _node?.FailureReason is { } reason
@@ -259,20 +277,20 @@ public sealed class WorkshopDependencyProgressRow(ulong id, bool cycle, bool sha
         IsLastSibling = last;
         AncestorHasMore = ancestors;
         HasChildren = branch;
-        IsExpanded = branch && expanded;
+        _expanded = branch && expanded;
         PreviewUrl = node.PreviewUrl;
         Title = notice ? Texts.DiscoveryLimit : node.Title ?? Id.ToString();
-        Status = notice ? "…" : cycle ? "↻ " + Texts.DiscoveryCycle : shared ? "↗ " + Texts.DiscoveryShared :
+        Status = notice ? Texts.Warning : cycle ? Texts.DiscoveryCycle : shared ? Texts.DiscoveryShared :
             node.State switch
             {
-                State.Discovered => "○ " + Texts.DiscoveryDiscovered,
-                State.Queued => "◷ " + Texts.DiscoveryQueued,
-                State.Querying => "● " + Texts.DiscoveryQuerying,
-                State.ResolvingDependencies => "● " + Texts.DiscoveryResolvingDependencies,
-                State.Resolved => "✓ " + Texts.DiscoveryResolved,
-                State.Unverified => "? " + Texts.DiscoveryUnverified,
-                State.Unavailable => "× " + Texts.DiscoveryUnavailable,
-                _ => "– " + Texts.DiscoveryCancelled
+                State.Discovered => Texts.DiscoveryDiscovered,
+                State.Queued => Texts.DiscoveryQueued,
+                State.Querying => Texts.DiscoveryQuerying,
+                State.ResolvingDependencies => Texts.DiscoveryResolvingDependencies,
+                State.Resolved => Texts.DiscoveryResolved,
+                State.Unverified => Texts.DiscoveryUnverified,
+                State.Unavailable => Texts.DiscoveryUnavailable,
+                _ => Texts.DiscoveryCancelled
             };
         this.RaisePropertyChanged(string.Empty);
     }
