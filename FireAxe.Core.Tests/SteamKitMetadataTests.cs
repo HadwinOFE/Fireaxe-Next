@@ -279,4 +279,136 @@ public sealed class SteamKitMetadataTests
         Assert.False(saved.IsThirdPartyWorkshopMetadataEnabled);
         Assert.Equal(Priority.AnonymousBeforeKeylessHttp, saved.WorkshopMetadataSourcePriority);
     }
+
+    [Fact]
+    public async Task WorkshopSourceTestUsesUnsavedProxyDraftAndInvalidatesOnEdit()
+    {
+        using var temp = new TempDirectory();
+        using var settings = DocumentDirectoryMigrationTests.Open(temp.Path);
+        var proxy = new Gui::FireAxe.ViewModels.ProxyDraft(settings)
+        {
+            Mode = (int)ProxyMode.Custom,
+            Address = "http://127.0.0.1:7890"
+        };
+        Assert.Equal(ProxyMode.System, settings.Proxy.Mode);
+
+        ProxyRoute? observed = null;
+        var test = new Gui::FireAxe.ViewModels.WorkshopSourceTest(proxy, (routes, _) =>
+        {
+            using var lease = routes.Acquire();
+            observed = lease.Route;
+            return Task.FromResult(Gui::FireAxe.Resources.Texts.Success);
+        });
+        await test.RunAsync();
+        Assert.True(test.Verified);
+        Assert.Contains(Gui::FireAxe.Resources.Texts.Success, test.Result);
+        Assert.Equal(new ProxyRoute(ProxyMode.Custom, new Uri("http://127.0.0.1:7890")), observed);
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inFlightTest = new Gui::FireAxe.ViewModels.WorkshopSourceTest(proxy, async (_, token) =>
+        {
+            started.TrySetResult();
+            using var reg = token.Register(() => cancelled.TrySetResult());
+            await Task.Delay(Timeout.Infinite, token);
+            return Gui::FireAxe.Resources.Texts.Success;
+        });
+        var pending = inFlightTest.RunAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.True(inFlightTest.Running);
+        proxy.Address = "http://127.0.0.1:7891";
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await pending;
+        Assert.False(inFlightTest.Running);
+        Assert.False(inFlightTest.Verified);
+        Assert.Equal("", inFlightTest.Result);
+    }
+
+    [Fact]
+    public async Task UnverifiedBannerSwitchesPrimaryActionAndExplainsAllFailureKinds()
+    {
+        using var temp = new TempDirectory();
+        await using var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path,
+            GamePath = "",
+            TaskScheduler = TaskScheduler.Default,
+            DownloadService = new FakeDownloadService(),
+            UseSteamAnonymousWorkshopApi = false
+        };
+        var result = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)") { FailureKind = Kind.LegacyResultNotFound },
+            new(2618683747, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone [Content Pack]") { FailureKind = Kind.LegacyResultNotFound }
+        ], false);
+
+        var vm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(result, root, null, null, false);
+        Assert.True(vm.CanEnableAnonymous);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.MetadataEnableRetry, vm.PrimaryAction);
+        Assert.False(vm.ShowFooterRetry);
+
+        int enableCalls = 0, retryCalls = 0;
+        Assert.False(await vm.TryAnonymousAndRetryAsync(
+            () => Task.FromResult(false),
+            () => enableCalls++,
+            () => { retryCalls++; return Task.CompletedTask; }));
+        Assert.False(root.UseSteamAnonymousWorkshopApi);
+        Assert.Equal(0, enableCalls);
+        Assert.Equal(0, retryCalls);
+
+        Assert.True(await vm.TryAnonymousAndRetryAsync(
+            () => Task.FromResult(true),
+            () => enableCalls++,
+            () => { retryCalls++; return Task.CompletedTask; }));
+        Assert.True(root.UseSteamAnonymousWorkshopApi);
+        Assert.Equal(1, enableCalls);
+        Assert.Equal(1, retryCalls);
+        Assert.False(vm.CanEnableAnonymous);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.MetadataRetry, vm.PrimaryAction);
+
+        var failedAfterEnable = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)") { FailureKind = Kind.SteamAnonymousFailed }
+        ], false);
+        var retryVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(failedAfterEnable, root, null, null, false, isRetry: true);
+        Assert.False(retryVm.CanEnableAnonymous);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.MetadataRetry, retryVm.PrimaryAction);
+        int directRetries = 0;
+        Assert.True(await retryVm.TryAnonymousAndRetryAsync(
+            () => throw new InvalidOperationException("Must not prompt when already enabled"),
+            () => throw new InvalidOperationException("Must not re-enable when already enabled"),
+            () => { directRetries++; return Task.CompletedTask; }));
+        Assert.Equal(1, directRetries);
+
+        foreach (Kind kind in Enum.GetValues<Kind>())
+            Assert.False(string.IsNullOrWhiteSpace(Gui::FireAxe.ViewModels.WorkshopDependencyViewModel.Explain(kind)));
+        Assert.Contains("2419345608", retryVm.ErrorDetails);
+        Assert.Contains(Gui::FireAxe.Resources.Texts.MetadataAnonymousFailed, retryVm.ErrorDetails);
+    }
+
+    [Fact]
+    public void EmbeddedOpenSourceLicenseAssetsAreCompleteOffline()
+    {
+        static string ReadAsset(string name)
+        {
+            using var reader = new StreamReader(Gui::FireAxe.AppGlobal.OpenExportedAsset(name));
+            return reader.ReadToEnd();
+        }
+
+        string apache = ReadAsset("Apache-2.0.txt");
+        Assert.Contains("Apache License", apache);
+        Assert.Contains("Version 2.0", apache);
+
+        string lgpl = ReadAsset("LGPL-2.1.txt");
+        Assert.Contains("GNU LESSER GENERAL PUBLIC LICENSE", lgpl);
+        Assert.Contains("Version 2.1, February 1999", lgpl);
+
+        string notice = ReadAsset("NOTICE.txt");
+        foreach (string expected in new[] { "SteamKit2", "3.5.0", "LGPL-2.1-only", "protobuf-net", "protobuf-net.Core", "System.IO.Hashing", "ZstdSharp.Port", "Downloader", "7.1.0" })
+            Assert.Contains(expected, notice);
+
+        string relink = ReadAsset("LGPL-RELINKING.md");
+        Assert.Contains("relink-steamkit2.ps1", relink);
+        Assert.Contains("SteamKit2AssemblyPath", relink);
+    }
 }

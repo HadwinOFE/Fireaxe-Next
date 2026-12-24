@@ -242,8 +242,16 @@ public static class PublishedFileUtils
         return results;
     }
 
+    public static async Task<bool> TestThirdPartyAsync(HttpClient client, CancellationToken token)
+    {
+        const ulong control = 2847580324;
+        var results = new Dictionary<ulong, GetPublishedFileDetailsResult>();
+        await FetchThirdPartyAsync([control], client, results, token, diagnostic: true).ConfigureAwait(false);
+        return results.ContainsKey(control);
+    }
+
     private static async Task FetchThirdPartyAsync(ulong[] ids, HttpClient client,
-        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token)
+        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token, bool diagnostic = false)
     {
         // The application handler disables cookies. Never inherit credentials from a caller's defaults.
         var headers = client.DefaultRequestHeaders;
@@ -260,6 +268,8 @@ public static class PublishedFileUtils
             };
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
+            if (diagnostic && response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+                throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode) return;
             await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
             items = JArray.Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
@@ -268,6 +278,7 @@ public static class PublishedFileUtils
             or JsonException or InvalidOperationException)
         {
             token.ThrowIfCancellationRequested();
+            if (diagnostic) throw NetworkFailure.Classify(ex);
             return;
         }
 
@@ -828,7 +839,7 @@ public static class PublishedFileUtils
     // returns its full details.
     internal const ulong SteamApiKeyTestPublishedFileId = 2121557118;
 
-    public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken)
+    public static async Task<SteamApiKeyTestResult> TestSteamApiKeyAsync(string? steamApiKey, HttpClient httpClient, CancellationToken cancellationToken, bool diagnostic = false)
     {
         string key = (steamApiKey ?? "").Trim();
         if (!IsValidSteamApiKeyFormat(key))
@@ -842,6 +853,8 @@ public static class PublishedFileUtils
             using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                if (diagnostic && response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
+                    throw new NetworkFailure(NetworkError.ProxyAuthentication);
                 Log.Information("Steam API key test failed with HTTP status {StatusCode}.", (int)response.StatusCode);
                 if (response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
                 {
@@ -868,6 +881,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
+            if (diagnostic) throw NetworkFailure.Classify(ex);
             Log.Warning("Steam key test failed ({ErrorType}).", ex.GetType().Name);
             return SteamApiKeyTestResult.NetworkError;
         }

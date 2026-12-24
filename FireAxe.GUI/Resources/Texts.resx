@@ -1168,15 +1168,13 @@ Host: {2}</value>
     <value>Why use a Steam API key?</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>A key is optional. It lets FireAxe Next query Workshop dependencies directly through the Steam Web API. It can reduce false “not found” reports and improve update checks and download details.
-
-After entering a key, select “Test API Key”. The key takes effect once the test passes. Keep your key private.</value>
+    <value>Optional. A key can help Steam return details for unlisted items. Verify the key, then select Apply key to use it. Verification uses the current proxy form without saving changes. Keep your key private.</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
     <value>Get a free Steam Web API Key</value>
   </data>
   <data name="TestSteamApiKey" xml:space="preserve">
-    <value>Test API Key</value>
+    <value>Verify key</value>
   </data>
   <data name="SteamApiKeyStatusNotTested" xml:space="preserve">
     <value>Not tested yet. Checks will not use the Web API until the test passes.</value>
@@ -1660,13 +1658,13 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>Some item details are unverified — download unavailable for now</value>
   </data>
   <data name="RequiredUnverifiedBannerBody" xml:space="preserve">
-    <value>Required items were identified, but Steam did not return full details (common for unlisted items). Adding now creates pending entries; downloading becomes available once details are completed. Enable the third-party option (steamworkshopdownloader.io) or configure a Steam API key — either one completes them.</value>
+    <value>Steam did not return all download details. Adding now creates pending entries. Try an anonymous query, a Steam API key or the third-party API to complete them.</value>
   </data>
   <data name="RequiredEnableThirdPartyAndRetry" xml:space="preserve">
-    <value>Enable third-party option and retry</value>
+    <value>Enable third-party API and retry</value>
   </data>
   <data name="RequiredOpenApiKeySettings" xml:space="preserve">
-    <value>Open API Key settings</value>
+    <value>Set or verify a Steam API key</value>
   </data>
   <data name="RequiredConfirmEnableThirdParty" xml:space="preserve">
     <value>Enable the optional third-party option (steamworkshopdownloader.io) and retry this dependency check?&#xA;&#xA;• Only Workshop item IDs are sent; your Steam API key and account credentials are never sent.&#xA;• Mod download URLs are still strictly verified to official Steam CDN domains.</value>
@@ -1878,15 +1876,13 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>Preview CDN download failed ({0}). Check your network or proxy settings and reopen the view to retry.</value>
   </data>
   <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>Use a third-party Workshop data source</value>
+    <value>Third-party API</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
     <value>What is the third-party Workshop data source?</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
-    <value>FireAxe first requests Workshop mod details and updates from steamworkshopdownloader.io and falls back to the Steam API for failed or missing results. No Steam API key is required. This may be more reliable on some networks in China.
-
-Only public Workshop item IDs are sent. Your API key and mod library stay private. VPKs and cover images still download directly from Steam.</value>
+    <value>When enabled, steamworkshopdownloader.io is queried in the selected order. Testing sends only a control item ID. The service receives Workshop IDs, never your API key or account credentials. Files still come from Steam.</value>
   </data>
   <data name="ConflictIgnoreManager" xml:space="preserve">
     <value>Manage VPK Conflict Ignore Rules</value>
@@ -2825,4 +2821,79 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="PushRollbackLinksChanged" xml:space="preserve"><value>Managed links have changed since the last push. Rollback stopped.</value></data>
   <data name="PushRollbackNameCollision" xml:space="preserve"><value>A file or directory occupies a link name needed for rollback.</value></data>
   <data name="PushRollbackUncertainList" xml:space="preserve"><value>The original addonlist.txt was absent. The current list may contain third-party entries and will not be deleted.</value></data>
+  <data name="MetadataOfficial" xml:space="preserve">
+    <value>Steam public API · Always enabled</value>
+  </data>
+  <data name="MetadataAnonymous" xml:space="preserve">
+    <value>Steam anonymous query (SteamKit2)</value>
+  </data>
+  <data name="MetadataAnonymousHint" xml:space="preserve">
+    <value>No personal Steam account or API key required.</value>
+  </data>
+  <data name="MetadataPriority" xml:space="preserve">
+    <value>Source priority</value>
+  </data>
+  <data name="MetadataOfficialFirst" xml:space="preserve">
+    <value>Steam APIs → anonymous → third-party</value>
+  </data>
+  <data name="MetadataThirdFirst" xml:space="preserve">
+    <value>Third-party first</value>
+  </data>
+  <data name="MetadataAnonymousFirst" xml:space="preserve">
+    <value>Key → anonymous → public → third-party</value>
+  </data>
+  <data name="MetadataApplyKey" xml:space="preserve">
+    <value>Apply key</value>
+  </data>
+  <data name="MetadataSaveFailed" xml:space="preserve">
+    <value>Could not save Workshop sources. The previous settings remain active.</value>
+  </data>
+  <data name="MetadataEnableRetry" xml:space="preserve">
+    <value>Enable Steam anonymous query and retry</value>
+  </data>
+  <data name="MetadataRetry" xml:space="preserve">
+    <value>Query again</value>
+  </data>
+  <data name="MetadataAlternatives" xml:space="preserve">
+    <value>Other options ▾</value>
+  </data>
+  <data name="MetadataErrors" xml:space="preserve">
+    <value>View error details</value>
+  </data>
+  <data name="MetadataConfirm" xml:space="preserve">
+    <value>Enable anonymous queries and retry? SteamKit2 sends Workshop item IDs to Steam over a Steam3 WebSocket connection. No personal Steam account or API key is needed. Downloads still come from the official Steam CDN.</value>
+  </data>
+  <data name="MetadataLegacyMissing" xml:space="preserve">
+    <value>Steam’s public API could not find this item. Unlisted items may still exist.</value>
+  </data>
+  <data name="MetadataAnonymousFailed" xml:space="preserve">
+    <value>Steam3 anonymous query failed. Check the WebSocket connection and try again.</value>
+  </data>
+  <data name="MetadataThirdFailed" xml:space="preserve">
+    <value>The third-party API did not return usable Workshop details.</value>
+  </data>
+  <data name="MetadataRestricted" xml:space="preserve">
+    <value>Steam restricts access to this item. No other source will be tried.</value>
+  </data>
+  <data name="MetadataPending" xml:space="preserve">
+    <value>Download details are incomplete. Try again later.</value>
+  </data>
+  <data name="OpenSourceLicenses" xml:space="preserve">
+    <value>Open Source Licenses</value>
+  </data>
+  <data name="LicenseNotices" xml:space="preserve">
+    <value>Third-party notices</value>
+  </data>
+  <data name="LicenseCopy" xml:space="preserve">
+    <value>Copy text</value>
+  </data>
+  <data name="LicenseComponents" xml:space="preserve">
+    <value>Components</value>
+  </data>
+  <data name="LicenseCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="LicenseCopyFailed" xml:space="preserve">
+    <value>Copy failed</value>
+  </data>
 </root>

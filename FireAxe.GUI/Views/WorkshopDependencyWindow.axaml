@@ -31,10 +31,18 @@
               <TextBlock Text="{Binding RetryErrorMessage}" TextWrapping="Wrap" Classes="Caption"
                          Foreground="{DynamicResource color_warning}" IsVisible="{Binding HasRetryError}"/>
               <WrapPanel ItemSpacing="8" LineSpacing="6">
-                <Button Classes="Primary" Content="{x:Static r:Texts.RequiredEnableThirdPartyAndRetry}"
-                        Click="EnableThirdPartyAndRetry" IsVisible="{Binding CanEnableThirdParty}"/>
-                <Button Content="{x:Static r:Texts.RequiredOpenApiKeySettings}"
-                        Click="OpenApiKeySettings"/>
+                <Button Classes="Primary" Content="{Binding PrimaryAction}" Click="AnonymousOrRetry"/>
+                <Button Content="{x:Static r:Texts.MetadataAlternatives}">
+                  <Button.Flyout>
+                    <MenuFlyout>
+                      <MenuItem Header="{x:Static r:Texts.MetadataRetry}" Click="Retry" IsVisible="{Binding CanEnableAnonymous}"/>
+                      <MenuItem Header="{x:Static r:Texts.RequiredOpenApiKeySettings}" Click="OpenApiKeySettings"/>
+                      <MenuItem Header="{x:Static r:Texts.RequiredEnableThirdPartyAndRetry}" IsVisible="{Binding CanEnableThirdParty}"
+                                Click="EnableThirdPartyAndRetry"/>
+                      <MenuItem Header="{x:Static r:Texts.MetadataErrors}" Click="ShowErrors"/>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
               </WrapPanel>
             </StackPanel>
           </Grid>
@@ -92,7 +100,7 @@
     <DockPanel Grid.Row="1">
       <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Cancel}" Click="Cancel" Margin="8,0,0,0"/>
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding #ContentGrid.IsVisible}">
-        <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding Incomplete}"/>
+        <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding ShowFooterRetry}"/>
         <Button Content="{x:Static r:Texts.RequiredSingle}" Click="Single" IsVisible="{Binding CanSingle}"/>
         <Button Content="{Binding ApplyButtonText}" Click="Apply" IsVisible="{Binding CanApply}" Classes="Primary"/>
       </StackPanel>

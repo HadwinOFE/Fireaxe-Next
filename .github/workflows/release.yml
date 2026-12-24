@@ -101,6 +101,38 @@ jobs:
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path $PWD "$zipName.sha256"), "$hash  $zipName`n", $utf8NoBom)
 
+      - name: Package LGPL relinking materials
+        shell: pwsh
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          $zipName = "FireAxe-Next-${version}-lgpl-relink-materials.zip"
+          New-Item -ItemType Directory -Path relink/scripts, relink/docs | Out-Null
+          # Archive only tracked files, using the checked-out LFS contents at the tag.
+          @'
+          import pathlib, subprocess, zipfile
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode("utf-8").split("\0")
+          with zipfile.ZipFile("relink/FireAxe-Next-source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+              for name in filter(None, paths):
+                  with pathlib.Path(name).open("rb") as stream:
+                      if stream.read(64).startswith(b"version https://git-lfs.github.com/spec/v1"):
+                          raise RuntimeError("Unresolved LFS pointer: " + name)
+                  archive.write(name, name)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "Cannot archive release source." }
+          Invoke-WebRequest 'https://github.com/SteamRE/SteamKit/archive/refs/tags/3.5.0.tar.gz' -OutFile relink/SteamKit-3.5.0.tar.gz
+          if ((Get-FileHash relink/SteamKit-3.5.0.tar.gz).Hash -ne '148C83545DA8D583C5AFB7FE3579CA55749CA85587E7CCF0CC694C54A96CB121') {
+            throw "SteamKit source archive changed. Verify upstream before updating the pin."
+          }
+          Copy-Item Directory.Packages.props, NOTICE, LICENSE -Destination relink
+          Copy-Item scripts/relink-steamkit2.ps1 -Destination relink/scripts
+          Copy-Item docs/LGPL-RELINKING.md -Destination relink/docs
+          dotnet --version | Set-Content relink/dotnet-sdk.txt
+          Compress-Archive -Path relink/* -DestinationPath $zipName
+          $hash = (Get-FileHash $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zipName" | Set-Content "$zipName.sha256" -Encoding utf8NoBOM
+          "`nSteamKit2 3.5.0 (LGPL 2.1 §6) · Source and relinking materials / 源码及重新链接材料 — $zipName and $zipName.sha256" |
+            Add-Content release-notes.md -Encoding utf8NoBOM
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
@@ -116,3 +148,5 @@ jobs:
           files: |
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip.sha256
+            FireAxe-Next-${{ steps.ver.outputs.version }}-lgpl-relink-materials.zip
+            FireAxe-Next-${{ steps.ver.outputs.version }}-lgpl-relink-materials.zip.sha256

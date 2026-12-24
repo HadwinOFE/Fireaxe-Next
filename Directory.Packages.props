@@ -5,6 +5,11 @@
   <ItemGroup>
     <!-- FireAxe.Core -->
     <PackageVersion Include="SteamKit2" Version="3.5.0" />
+    <!-- Direct references only when rebuilding with a replacement SteamKit2.dll. -->
+    <PackageVersion Include="protobuf-net" Version="3.4.30" />
+    <PackageVersion Include="protobuf-net.Core" Version="3.4.30" />
+    <PackageVersion Include="System.IO.Hashing" Version="10.0.12" />
+    <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
     <PackageVersion Include="Downloader" Version="7.1.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Serilog" Version="4.3.0" />

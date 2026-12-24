@@ -302,19 +302,95 @@
             </u:FormItem.Label>
           </ToggleSwitch>
 
+          <TextBlock u:FormItem.NoLabel="True" TextWrapping="Wrap" Text="{x:Static r:Texts.MetadataOfficial}"/>
+          <ToggleSwitch AutomationProperties.Name="{x:Static r:Texts.MetadataAnonymous}"
+                        u:FormItem.Label="{x:Static r:Texts.MetadataAnonymous}" HorizontalAlignment="Left"
+                        OnContent="" OffContent="" IsChecked="{Binding IsSteamAnonymousWorkshopMetadataEnabled, Mode=TwoWay}"/>
+          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{x:Static r:Texts.MetadataAnonymousHint}"/>
+          <StackPanel u:FormItem.NoLabel="True" Spacing="4">
+            <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding AnonymousTest.Start}" IsVisible="{Binding !AnonymousTest.Running}"/>
+            <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding AnonymousTest.Cancel}" IsVisible="{Binding AnonymousTest.Running}"/>
+            <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding AnonymousTest.Result}"
+                       IsVisible="{Binding AnonymousTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <!--steam api key: the stored key is only ever shown masked as
+              placeholder text; typing starts a fresh entry and an empty
+              entry preserves the stored key-->
+          <TextBox
+            x:Name="steamApiKeyTextBox"
+            AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
+            AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
+            Text="{Binding SteamApiKeyInput}"
+            PlaceholderText="{Binding SteamApiKeyPlaceholder}"
+            HorizontalAlignment="Stretch"
+            PasswordChar="●"
+            KeyDown="SteamApiKeyTextBox_KeyDown">
+            <u:FormItem.Label>
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.SteamApiKey}"
+                                   HelpTitle="{x:Static r:Texts.SteamApiKeyHelpTitle}"
+                                   HelpText="{x:Static r:Texts.SteamApiKeyHelp}"/>
+            </u:FormItem.Label>
+          </TextBox>
+          <TextBlock
+            u:FormItem.NoLabel="True"
+            Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
+            Foreground="{DynamicResource color_danger}"
+            FontSize="{DynamicResource font_caption}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
+          <WrapPanel ItemSpacing="8" LineSpacing="6" u:FormItem.NoLabel="True">
+            <Button Content="{x:Static r:Texts.TestSteamApiKey}" Command="{Binding KeyTest.Start}" IsVisible="{Binding !KeyTest.Running}"/>
+            <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding KeyTest.Cancel}" IsVisible="{Binding KeyTest.Running}"/>
+            <Button Content="{x:Static r:Texts.MetadataApplyKey}" Click="ApplySteamApiKey"/>
+            <Button
+              Content="{x:Static r:Texts.ClearSteamApiKey}"
+              Command="{Binding ClearSteamApiKeyCommand}"
+              IsVisible="{Binding HasStoredSteamApiKey}"/>
+          </WrapPanel>
+          <TextBlock u:FormItem.NoLabel="True" Classes="Caption" TextWrapping="Wrap" Text="{Binding KeyTest.Result}"
+                     IsVisible="{Binding KeyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <!-- Status on its own full-width row: inside the horizontal
+               button row it was measured at unbounded width and clipped. -->
+          <TextBlock
+            u:FormItem.NoLabel="True"
+            Classes="Caption"
+            Text="{Binding SteamApiKeyStatusText}"
+            TextWrapping="Wrap"
+            IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <HyperlinkButton
+            u:FormItem.NoLabel="True"
+            HorizontalAlignment="Left"
+            Padding="0"
+            Content="{x:Static r:Texts.GetSteamApiKey}"
+            NavigateUri="https://steamcommunity.com/dev/apikey"
+            ToolTip.Tip="steamcommunity.com/dev/apikey"/>
           <!--optional third-party display metadata source-->
           <ToggleSwitch
             AutomationProperties.Name="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
             AutomationProperties.HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"
             HorizontalAlignment="Left"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsThirdPartyWorkshopMetadataEnabled}">
+            IsChecked="{Binding IsThirdPartyWorkshopMetadataEnabled, Mode=TwoWay}">
             <u:FormItem.Label>
               <v:SettingsHelpLabel Caption="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
                                    HelpTitle="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelpTitle}"
                                    HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"/>
             </u:FormItem.Label>
           </ToggleSwitch>
+          <StackPanel u:FormItem.NoLabel="True" Spacing="4">
+            <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding ThirdPartyTest.Start}" IsVisible="{Binding !ThirdPartyTest.Running}"/>
+            <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding ThirdPartyTest.Cancel}" IsVisible="{Binding ThirdPartyTest.Running}"/>
+            <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding ThirdPartyTest.Result}"
+                       IsVisible="{Binding ThirdPartyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <ComboBox u:FormItem.Label="{x:Static r:Texts.MetadataPriority}" SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="{x:Static r:Texts.MetadataOfficialFirst}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.MetadataThirdFirst}"/>
+            <ComboBoxItem Content="{x:Static r:Texts.MetadataAnonymousFirst}"/>
+          </ComboBox>
+          <TextBlock u:FormItem.NoLabel="True" Foreground="{DynamicResource color_danger}" TextWrapping="Wrap"
+                     Text="{Binding MetadataSaveError}" IsVisible="{Binding MetadataSaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </u:FormGroup>
 
         <!--download-->
@@ -335,55 +411,6 @@
             OnContent="" OffContent=""
             IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
 
-          <!--steam api key: the stored key is only ever shown masked as
-              placeholder text; typing starts a fresh entry and an empty
-              entry preserves the stored key-->
-          <TextBox
-            x:Name="steamApiKeyTextBox"
-            AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
-            AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
-            Text="{Binding SteamApiKeyInput}"
-            PlaceholderText="{Binding SteamApiKeyPlaceholder}"
-            HorizontalAlignment="Stretch"
-            LostFocus="SteamApiKeyTextBox_LostFocus"
-            KeyDown="SteamApiKeyTextBox_KeyDown">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.SteamApiKey}"
-                                   HelpTitle="{x:Static r:Texts.SteamApiKeyHelpTitle}"
-                                   HelpText="{x:Static r:Texts.SteamApiKeyHelp}"/>
-            </u:FormItem.Label>
-          </TextBox>
-          <TextBlock
-            u:FormItem.NoLabel="True"
-            Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
-            Foreground="{DynamicResource color_danger}"
-            FontSize="{DynamicResource font_caption}"
-            TextWrapping="Wrap"
-            IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
-          <WrapPanel ItemSpacing="8" LineSpacing="6" u:FormItem.NoLabel="True">
-            <Button
-              Content="{x:Static r:Texts.TestSteamApiKey}"
-              Command="{Binding TestSteamApiKeyCommand}"/>
-            <Button
-              Content="{x:Static r:Texts.ClearSteamApiKey}"
-              Command="{Binding ClearSteamApiKeyCommand}"
-              IsVisible="{Binding HasStoredSteamApiKey}"/>
-          </WrapPanel>
-          <!-- Status on its own full-width row: inside the horizontal
-               button row it was measured at unbounded width and clipped. -->
-          <TextBlock
-            u:FormItem.NoLabel="True"
-            Classes="Caption"
-            Text="{Binding SteamApiKeyStatusText}"
-            TextWrapping="Wrap"
-            IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <HyperlinkButton
-            u:FormItem.NoLabel="True"
-            HorizontalAlignment="Left"
-            Padding="0"
-            Content="{x:Static r:Texts.GetSteamApiKey}"
-            NavigateUri="https://steamcommunity.com/dev/apikey"
-            ToolTip.Tip="steamcommunity.com/dev/apikey"/>
         </u:FormGroup>
 
         <!--web proxy-->

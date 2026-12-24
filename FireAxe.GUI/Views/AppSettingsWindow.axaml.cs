@@ -20,6 +20,7 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
     public AppSettingsWindow()
     {
         InitializeComponent();
+        Closed += (_, _) => ViewModel?.Proxy.CancelTests();
 
         this.WhenActivated((MultipleDisposable disposables) =>
         {
@@ -50,7 +51,7 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         }, DispatcherPriority.Loaded);
     }
 
-    private void SteamApiKeyTextBox_LostFocus(object? sender, RoutedEventArgs e)
+    private void ApplySteamApiKey(object? sender, RoutedEventArgs e)
     {
         ViewModel?.CommitSteamApiKeyInput();
     }

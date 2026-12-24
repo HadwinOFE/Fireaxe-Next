@@ -119,8 +119,11 @@ public sealed class ProxyDraft : ViewModelBase
         DraftChanged();
     }
 
+    internal event Action? Edited;
+
     private void DraftChanged()
     {
+        Edited?.Invoke();
         _state.Update(_settings.Proxy, (ProxyMode)Mode, Address, User, Password, _clear);
         this.RaisePropertyChanged(nameof(HasChanges));
         InvalidateRows();
@@ -133,6 +136,7 @@ public sealed class ProxyDraft : ViewModelBase
 
     public void CancelTests()
     {
+        Edited?.Invoke();
         _state.CancelTests();
         InvalidateRows();
     }
@@ -143,10 +147,10 @@ public sealed class ProxyDraft : ViewModelBase
         foreach (var row in Rows) row.Invalidate();
     }
 
-    private ProxySettings? Snapshot()
+    internal ProxySettings? Snapshot()
     {
-        DraftChanged();
-        if (Message != "") return null;
+        if (Custom && !_clear && Password.Length == 0 && _settings.Proxy.HasPassword
+            && (_settings.Proxy.DecryptionFailed || CredentialsChanged)) return null;
         try { return _settings.Proxy.Edit((ProxyMode)Mode, Address, User, Password, _clear); }
         catch (NetworkFailure) { Message = Texts.ProxyInvalid; return null; }
     }

@@ -110,6 +110,7 @@
         Text="{x:Static local:AppGlobal.License}"/>
     </StackPanel>
 
+    <Button Name="openLicensesButton" Content="{x:Static r:Texts.OpenSourceLicenses}" Margin="0,6,0,0"/>
     <Button
       Name="openLogDirectoryButton"
       Content="{x:Static r:Texts.OpenLogDirectory}"

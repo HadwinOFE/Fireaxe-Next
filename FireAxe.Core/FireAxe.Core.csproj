@@ -15,7 +15,7 @@
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="Serilog" />
-    <PackageReference Include="SteamKit2" />
+    <PackageReference Include="SteamKit2" Condition="'$(CustomSteamKit2AssemblyPath)' == ''" />
     <PackageReference Include="SharpCompress">
       <PrivateAssets>compile;contentfiles;analyzers;build</PrivateAssets>
     </PackageReference>
@@ -29,6 +29,17 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="FireAxe.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CustomSteamKit2AssemblyPath)' != ''">
+    <Reference Include="SteamKit2">
+      <HintPath>$(CustomSteamKit2AssemblyPath)</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <PackageReference Include="protobuf-net" />
+    <PackageReference Include="protobuf-net.Core" />
+    <PackageReference Include="System.IO.Hashing" />
+    <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
 
 </Project>

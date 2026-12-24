@@ -87,7 +87,47 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     public WorkshopDependencyEntryRow[] Rows { get; }
     public bool Incomplete { get; }
     public bool HasUnverified { get; }
+    public bool ShowFooterRetry => Incomplete && !HasUnverified;
     public bool ShowUnverifiedBanner => HasUnverified;
+    public bool CanEnableAnonymous => !_root.UseSteamAnonymousWorkshopApi;
+    public string PrimaryAction => CanEnableAnonymous ? Texts.MetadataEnableRetry : Texts.MetadataRetry;
+    public string ErrorDetails => string.Join(Environment.NewLine, Rows.Select(row => row.Entry.Item)
+        .Where(item => item.LookupStatus == WorkshopDependencyLookupStatus.Unverified || item.FailureKind != null)
+        .GroupBy(item => (item.FailureKind, item.FailureReason, item.FailureStatus))
+        .Select(group => $"{string.Join(", ", group.Select(item => item.Id))} — {Explain(group.Key.FailureKind)}"
+            + (group.Key.FailureReason is { } reason ? $" {ProxyDraft.Explain(reason, group.Key.FailureStatus)}" : "")));
+
+    public static string Explain(WorkshopMetadataFailureKind? kind) => kind switch
+    {
+        WorkshopMetadataFailureKind.LegacyResultNotFound => Texts.MetadataLegacyMissing,
+        WorkshopMetadataFailureKind.SteamAnonymousFailed => Texts.MetadataAnonymousFailed,
+        WorkshopMetadataFailureKind.ApiKeyRejected => Texts.SteamApiKeyTestRejected,
+        WorkshopMetadataFailureKind.SteamApiTimeout => Texts.RequiredRetryFailedTimeout,
+        WorkshopMetadataFailureKind.ThirdPartyFailed => Texts.MetadataThirdFailed,
+        WorkshopMetadataFailureKind.AccessRestricted => Texts.MetadataRestricted,
+        _ => Texts.MetadataPending
+    };
+
+    public void RefreshSources()
+    {
+        CanEnableThirdParty = !_root.UseThirdPartyWorkshopApi;
+        this.RaisePropertyChanged(nameof(CanEnableAnonymous));
+        this.RaisePropertyChanged(nameof(PrimaryAction));
+    }
+
+    public async Task<bool> TryAnonymousAndRetryAsync(Func<Task<bool>> confirm, Action enable, Func<Task> retry)
+    {
+        if (CanEnableAnonymous)
+        {
+            if (!await confirm()) return false;
+            enable();
+            _root.UseSteamAnonymousWorkshopApi = true;
+            RefreshSources();
+        }
+        await retry();
+        return true;
+    }
+
     public bool CanEnableThirdParty { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public string? RetryErrorMessage { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool HasRetryError => !string.IsNullOrEmpty(RetryErrorMessage);

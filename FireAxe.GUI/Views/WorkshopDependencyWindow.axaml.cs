@@ -138,22 +138,41 @@ public partial class WorkshopDependencyWindow : Window
         else
             Close(WorkshopChoice.Retry);
     }
-    private async void EnableThirdPartyAndRetry(object? sender, RoutedEventArgs e)
+    private async void AnonymousOrRetry(object? sender, RoutedEventArgs e) => await EnableAndRetryAsync(true);
+    private async void EnableThirdPartyAndRetry(object? sender, RoutedEventArgs e) => await EnableAndRetryAsync(false);
+
+    private async Task EnableAndRetryAsync(bool anonymous)
     {
-        if (DataContext is not WorkshopDependencyViewModel model) return;
-        await model.TryEnableThirdPartyAndRetryAsync(
-            () => CommonMessageBoxes.Confirm(this, Texts.RequiredConfirmEnableThirdParty, Texts.ThirdPartyWorkshopMetadata),
-            () =>
+        if (_isRetrying || DataContext is not WorkshopDependencyViewModel model) return;
+        try
+        {
+            void Enable()
             {
-                if ((Application.Current as App)?.Services.GetService<AppSettings>() is { } settings)
-                    settings.IsThirdPartyWorkshopMetadataEnabled = true;
-            },
-            RunInPlaceRetryAsync);
+                var settings = ((App)Application.Current!).Services.GetRequiredService<AppSettings>();
+                settings.SaveWorkshopMetadata(anonymous || settings.IsSteamAnonymousWorkshopMetadataEnabled,
+                    !anonymous || settings.IsThirdPartyWorkshopMetadataEnabled, settings.WorkshopMetadataSourcePriority);
+            }
+            if (anonymous)
+                await model.TryAnonymousAndRetryAsync(
+                    () => CommonMessageBoxes.Confirm(this, Texts.MetadataConfirm, Texts.MetadataAnonymous), Enable, RunInPlaceRetryAsync);
+            else
+                await model.TryEnableThirdPartyAndRetryAsync(
+                    () => CommonMessageBoxes.Confirm(this, Texts.RequiredConfirmEnableThirdParty, Texts.ThirdPartyWorkshopMetadata),
+                    Enable, RunInPlaceRetryAsync);
+        }
+        catch (Exception) { if (IsVisible) await CommonMessageBoxes.ShowError(this, Texts.MetadataSaveFailed); }
+    }
+
+    private async void ShowErrors(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkshopDependencyViewModel model)
+            await CommonMessageBoxes.ShowInfo(this, model.ErrorDetails, Texts.MetadataErrors);
     }
     private async void OpenApiKeySettings(object? sender, RoutedEventArgs e)
     {
         if ((Application.Current as App)?.Services.GetService<IAppWindowManager>() is { } windowManager)
             await windowManager.OpenSettingsWindowForSteamApiKeyAsync(this);
+        (DataContext as WorkshopDependencyViewModel)?.RefreshSources();
     }
     private void Single(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Single);
     private void Apply(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Apply);

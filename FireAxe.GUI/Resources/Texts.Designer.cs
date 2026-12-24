@@ -5013,6 +5013,31 @@ namespace FireAxe.Resources {
         public static string PushRollbackLinksChanged => ResourceManager.GetString("PushRollbackLinksChanged", resourceCulture);
         public static string PushRollbackNameCollision => ResourceManager.GetString("PushRollbackNameCollision", resourceCulture);
         public static string PushRollbackUncertainList => ResourceManager.GetString("PushRollbackUncertainList", resourceCulture);
+        public static string MetadataOfficial => ResourceManager.GetString("MetadataOfficial", resourceCulture);
+        public static string MetadataAnonymous => ResourceManager.GetString("MetadataAnonymous", resourceCulture);
+        public static string MetadataAnonymousHint => ResourceManager.GetString("MetadataAnonymousHint", resourceCulture);
+        public static string MetadataPriority => ResourceManager.GetString("MetadataPriority", resourceCulture);
+        public static string MetadataOfficialFirst => ResourceManager.GetString("MetadataOfficialFirst", resourceCulture);
+        public static string MetadataThirdFirst => ResourceManager.GetString("MetadataThirdFirst", resourceCulture);
+        public static string MetadataAnonymousFirst => ResourceManager.GetString("MetadataAnonymousFirst", resourceCulture);
+        public static string MetadataApplyKey => ResourceManager.GetString("MetadataApplyKey", resourceCulture);
+        public static string MetadataSaveFailed => ResourceManager.GetString("MetadataSaveFailed", resourceCulture);
+        public static string MetadataEnableRetry => ResourceManager.GetString("MetadataEnableRetry", resourceCulture);
+        public static string MetadataRetry => ResourceManager.GetString("MetadataRetry", resourceCulture);
+        public static string MetadataAlternatives => ResourceManager.GetString("MetadataAlternatives", resourceCulture);
+        public static string MetadataErrors => ResourceManager.GetString("MetadataErrors", resourceCulture);
+        public static string MetadataConfirm => ResourceManager.GetString("MetadataConfirm", resourceCulture);
+        public static string MetadataLegacyMissing => ResourceManager.GetString("MetadataLegacyMissing", resourceCulture);
+        public static string MetadataAnonymousFailed => ResourceManager.GetString("MetadataAnonymousFailed", resourceCulture);
+        public static string MetadataThirdFailed => ResourceManager.GetString("MetadataThirdFailed", resourceCulture);
+        public static string MetadataRestricted => ResourceManager.GetString("MetadataRestricted", resourceCulture);
+        public static string MetadataPending => ResourceManager.GetString("MetadataPending", resourceCulture);
+        public static string OpenSourceLicenses => ResourceManager.GetString("OpenSourceLicenses", resourceCulture);
+        public static string LicenseNotices => ResourceManager.GetString("LicenseNotices", resourceCulture);
+        public static string LicenseCopy => ResourceManager.GetString("LicenseCopy", resourceCulture);
+        public static string LicenseComponents => ResourceManager.GetString("LicenseComponents", resourceCulture);
+        public static string LicenseCopied => ResourceManager.GetString("LicenseCopied", resourceCulture);
+        public static string LicenseCopyFailed => ResourceManager.GetString("LicenseCopyFailed", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }
