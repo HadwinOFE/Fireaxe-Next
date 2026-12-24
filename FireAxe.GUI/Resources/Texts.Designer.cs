@@ -4949,6 +4949,21 @@ namespace FireAxe.Resources {
         public static string ConflictDiffUnavailable => ResourceManager.GetString("ConflictDiffUnavailable", resourceCulture);
         public static string ConflictModEnabled => ResourceManager.GetString("ConflictModEnabled", resourceCulture);
         public static string ConflictModDisabled => ResourceManager.GetString("ConflictModDisabled", resourceCulture);
+        public static string VpkDuplicateFinder => ResourceManager.GetString("VpkDuplicateFinder", resourceCulture);
+        public static string ToolHelpVpkDuplicateFinder => ResourceManager.GetString("ToolHelpVpkDuplicateFinder", resourceCulture);
+        public static string VpkDuplicateStart => ResourceManager.GetString("VpkDuplicateStart", resourceCulture);
+        public static string VpkDuplicateRestart => ResourceManager.GetString("VpkDuplicateRestart", resourceCulture);
+        public static string VpkDuplicateIdle => ResourceManager.GetString("VpkDuplicateIdle", resourceCulture);
+        public static string VpkDuplicateSafety => ResourceManager.GetString("VpkDuplicateSafety", resourceCulture);
+        public static string VpkDuplicateSizing => ResourceManager.GetString("VpkDuplicateSizing", resourceCulture);
+        public static string VpkDuplicateHashing => ResourceManager.GetString("VpkDuplicateHashing", resourceCulture);
+        public static string VpkDuplicateSummary => ResourceManager.GetString("VpkDuplicateSummary", resourceCulture);
+        public static string VpkDuplicateSkipped => ResourceManager.GetString("VpkDuplicateSkipped", resourceCulture);
+        public static string VpkDuplicateCancelled => ResourceManager.GetString("VpkDuplicateCancelled", resourceCulture);
+        public static string VpkDuplicateGroup => ResourceManager.GetString("VpkDuplicateGroup", resourceCulture);
+        public static string VpkDuplicateSearch => ResourceManager.GetString("VpkDuplicateSearch", resourceCulture);
+        public static string VpkDuplicateEmpty => ResourceManager.GetString("VpkDuplicateEmpty", resourceCulture);
+        public static string VpkDuplicateNoMatch => ResourceManager.GetString("VpkDuplicateNoMatch", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

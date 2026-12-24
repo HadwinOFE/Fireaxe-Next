@@ -31,6 +31,7 @@ public interface IAppWindowManager
     void OpenProblemListWindow();
 
     void OpenVpkResourceUsageWindow();
+    void OpenVpkDuplicateFinderWindow();
 
     void OpenTagManagerWindow();
 

@@ -155,6 +155,24 @@ public class AppWindowManager : IAppWindowManager
         });
     }
 
+    private WindowReference<VpkDuplicateFinderWindow>? _duplicateFinder;
+
+    public void OpenVpkDuplicateFinderWindow()
+    {
+        if (MainWindowViewModel is not { AddonRoot: { } root } main) return;
+        OpenWindow(ref _duplicateFinder, () =>
+        {
+            var window = new VpkDuplicateFinderWindow { DataContext = new VpkDuplicateFinderViewModel(root) };
+            void RootChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+            }
+            main.PropertyChanged += RootChanged;
+            window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+            return window;
+        });
+    }
+
     public void OpenTagManagerWindow()
     {
         var mainWindowViewModel = MainWindowViewModel;

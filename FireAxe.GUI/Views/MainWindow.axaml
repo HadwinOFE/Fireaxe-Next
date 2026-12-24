@@ -216,6 +216,11 @@
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_chart}"/>
                   </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{x:Static r:Texts.VpkDuplicateFinder}" Command="{Binding OpenVpkDuplicateFinderWindowCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_duplicate}"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
                   <MenuItem.Icon>
                     <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>

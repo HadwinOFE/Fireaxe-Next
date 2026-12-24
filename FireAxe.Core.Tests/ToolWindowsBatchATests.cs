@@ -97,6 +97,24 @@ public sealed class ToolWindowsBatchATests
                     Texts.ToolHelpProblemList, w => CheckTabs(w, Texts.ToolEmptyProblemList));
                 CheckWindow(new GuiViews.VpkAddonConflictListWindow(), new Models.VpkAddonConflictListViewModel(root, manager),
                     Texts.ToolHelpVpkConflictList, w => CheckTabs(w, Texts.ToolEmptyVpkConflictList));
+                using var finder = new Models.VpkDuplicateFinderViewModel(root);
+                CheckWindow(new GuiViews.VpkDuplicateFinderWindow(), finder, Texts.ToolHelpVpkDuplicateFinder, window =>
+                {
+                    if (finder.Report == null)
+                    {
+                        Assert.False(finder.Busy);
+                        Assert.Equal(Texts.VpkDuplicateIdle, finder.Prompt);
+                        var start = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.VpkDuplicateStart);
+                        start.Command!.Execute(null);
+                        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                        using var watch = finder.Changed.Subscribe(_ => { if (!finder.Busy) deadline.Cancel(); });
+                        if (finder.Busy) Dispatcher.UIThread.MainLoop(deadline.Token);
+                        Layout(window);
+                    }
+                    Assert.Equal(2, Assert.Single(finder.Groups).Mods.Length);
+                    Assert.Contains(window.GetVisualDescendants().OfType<Expander>(), e => e.IsEffectivelyVisible && e.IsExpanded);
+                    CheckBounds(window);
+                });
                 CheckWindow(new GuiViews.DownloadItemListWindow(), downloads, Texts.ToolHelpDownloadList, CheckDownloads);
 
                 for (int i = 0; i < 100; i++)

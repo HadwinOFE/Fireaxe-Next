@@ -2721,4 +2721,49 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="ConflictModDisabled" xml:space="preserve">
     <value>Disabled</value>
   </data>
+  <data name="VpkDuplicateFinder" xml:space="preserve">
+    <value>Find duplicate VPKs</value>
+  </data>
+  <data name="ToolHelpVpkDuplicateFinder" xml:space="preserve">
+    <value>Compares complete VPK files in this library, including disabled mods. Each distinct path counts once.</value>
+  </data>
+  <data name="VpkDuplicateStart" xml:space="preserve">
+    <value>Start search</value>
+  </data>
+  <data name="VpkDuplicateRestart" xml:space="preserve">
+    <value>Search again</value>
+  </data>
+  <data name="VpkDuplicateIdle" xml:space="preserve">
+    <value>Start a read-only scan to group VPK files by size. Only files of matching sizes are streamed through SHA-256.</value>
+  </data>
+  <data name="VpkDuplicateSafety" xml:space="preserve">
+    <value>Read-only results. No files or mod settings were changed.</value>
+  </data>
+  <data name="VpkDuplicateSizing" xml:space="preserve">
+    <value>Checking file sizes · {0} / {1}</value>
+  </data>
+  <data name="VpkDuplicateHashing" xml:space="preserve">
+    <value>Computing SHA-256 · {0} / {1} files · {2} / {3}</value>
+  </data>
+  <data name="VpkDuplicateSummary" xml:space="preserve">
+    <value>{0} groups · {1} duplicate files · {2} redundant</value>
+  </data>
+  <data name="VpkDuplicateSkipped" xml:space="preserve">
+    <value>Skipped {0}</value>
+  </data>
+  <data name="VpkDuplicateCancelled" xml:space="preserve">
+    <value>Cancelled · partial results</value>
+  </data>
+  <data name="VpkDuplicateGroup" xml:space="preserve">
+    <value>{0} files · {1} each · {2} redundant</value>
+  </data>
+  <data name="VpkDuplicateSearch" xml:space="preserve">
+    <value>Search by mod, path or SHA-256</value>
+  </data>
+  <data name="VpkDuplicateEmpty" xml:space="preserve">
+    <value>No duplicate VPKs found</value>
+  </data>
+  <data name="VpkDuplicateNoMatch" xml:space="preserve">
+    <value>No matching groups</value>
+  </data>
 </root>
