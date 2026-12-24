@@ -2825,4 +2825,28 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="PushRollbackLinksChanged" xml:space="preserve"><value>Managed links have changed since the last push. Rollback stopped.</value></data>
   <data name="PushRollbackNameCollision" xml:space="preserve"><value>A file or directory occupies a link name needed for rollback.</value></data>
   <data name="PushRollbackUncertainList" xml:space="preserve"><value>The original addonlist.txt was absent. The current list may contain third-party entries and will not be deleted.</value></data>
+  <data name="DiscoverySubtitle" xml:space="preserve"><value>Checking the main item and its dependencies</value></data>
+  <data name="DiscoveryBusy" xml:space="preserve"><value>Checking {0}</value></data>
+  <data name="DiscoveryCounts" xml:space="preserve"><value>{0} discovered  ·  {1} processed  ·  {2} active  ·  {3} waiting</value></data>
+  <data name="DiscoveryMore" xml:space="preserve"><value>Still discovering dependencies · Final count unknown</value></data>
+  <data name="DiscoveryShared" xml:space="preserve"><value>Shown in another branch</value></data>
+  <data name="DiscoveryCycle" xml:space="preserve"><value>Cycle reference</value></data>
+  <data name="DiscoveryLimit" xml:space="preserve"><value>More dependencies omitted at the scan limit</value></data>
+  <data name="DiscoveryExpand" xml:space="preserve"><value>Expand branch</value></data>
+  <data name="DiscoveryCollapse" xml:space="preserve"><value>Collapse branch</value></data>
+  <data name="DiscoveryStarting" xml:space="preserve"><value>Preparing to check dependencies</value></data>
+  <data name="DiscoveryQueryingSteamApi" xml:space="preserve"><value>Querying Steam Web API</value></data>
+  <data name="DiscoveryQueryingThirdParty" xml:space="preserve"><value>Querying the third-party service</value></data>
+  <data name="DiscoveryReadingWorkshopPage" xml:space="preserve"><value>Reading Workshop pages</value></data>
+  <data name="DiscoveryWaitingRetry" xml:space="preserve"><value>Waiting to retry Steam Web API</value></data>
+  <data name="DiscoveryFinalizing" xml:space="preserve"><value>Preparing results</value></data>
+  <data name="DiscoveryCompleted" xml:space="preserve"><value>Check finished</value></data>
+  <data name="DiscoveryCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="DiscoveryDiscovered" xml:space="preserve"><value>Discovered</value></data>
+  <data name="DiscoveryQueued" xml:space="preserve"><value>Queued</value></data>
+  <data name="DiscoveryQuerying" xml:space="preserve"><value>Querying</value></data>
+  <data name="DiscoveryResolvingDependencies" xml:space="preserve"><value>Reading dependencies</value></data>
+  <data name="DiscoveryResolved" xml:space="preserve"><value>Verified</value></data>
+  <data name="DiscoveryUnverified" xml:space="preserve"><value>Unverified</value></data>
+  <data name="DiscoveryUnavailable" xml:space="preserve"><value>Unavailable</value></data>
 </root>

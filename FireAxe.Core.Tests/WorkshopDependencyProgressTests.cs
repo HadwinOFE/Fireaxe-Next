@@ -1,0 +1,189 @@
+extern alias Gui;
+
+using System.Net;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+using Xunit;
+using ProgressModel = Gui::FireAxe.ViewModels.WorkshopDependencyProgressViewModel;
+using Stage = FireAxe.WorkshopDependencyStage;
+using State = FireAxe.WorkshopDependencyNodeState;
+
+namespace FireAxe.Core.Tests;
+
+public class WorkshopDependencyProgressTests
+{
+    private sealed class Recorder(Action<WorkshopDependencyProgressSnapshot>? callback = null)
+        : IProgress<WorkshopDependencyProgressSnapshot>
+    {
+        public List<WorkshopDependencyProgressSnapshot> Events { get; } = [];
+        public void Report(WorkshopDependencyProgressSnapshot value)
+        {
+            Events.Add(value);
+            callback?.Invoke(value);
+        }
+    }
+
+    private sealed class Graph(Func<ulong, ulong[]> edges) : HttpMessageHandler
+    {
+        public List<ulong> Queries { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var ids = Regex.Matches(Uri.UnescapeDataString(request.RequestUri!.Query), @"publishedfileids\[\d+\]=(\d+)")
+                .Select(match => ulong.Parse(match.Groups[1].Value)).ToArray();
+            Queries.AddRange(ids);
+            var publishedfiledetails = ids.Select(id => new
+            {
+                publishedfileid = id, consumer_appid = 550, result = 1, file_type = 0,
+                url = "https://example.invalid/a.vpk", num_children = edges(id).Length,
+                children = edges(id).Select((child, i) => new { publishedfileid = child.ToString(), sortorder = i, file_type = 0 })
+            });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonConvert.SerializeObject(new { response = new { publishedfiledetails } }))
+            });
+        }
+    }
+
+    private static async Task<Recorder> Run(Graph graph)
+    {
+        using var client = new HttpClient(graph);
+        var recorder = new Recorder();
+        await WorkshopDependencies.ResolveAsync(1, client, "1234567890ABCDEF1234567890ABCDEF", default, progress: recorder);
+        Assert.Equal(graph.Queries.Count, graph.Queries.Distinct().Count());
+        long sequence = 0;
+        foreach (var s in recorder.Events)
+        {
+            Assert.True(s.Sequence > sequence);
+            sequence = s.Sequence;
+            Assert.Equal(s.DiscoveredCount, s.WaitingCount + s.ActiveCount + s.ProcessedCount);
+            Assert.Equal(s.DiscoveredCount, s.Nodes.Select(n => n.Id).Distinct().Count());
+        }
+        Assert.Equal(Stage.Finalizing, recorder.Events[^2].Stage);
+        Assert.True(recorder.Events[^1].IsCompleted);
+        return recorder;
+    }
+
+    [Fact]
+    public async Task SharedAndCyclicEdgesKeepOneQueryAndStableRows()
+    {
+        var recorder = await Run(new Graph(id => id switch { 1 => [2, 3], 2 or 3 => [4], 4 => [1], _ => [] }));
+        var end = recorder.Events[^1];
+        Assert.Equal(4, end.ResolvedCount);
+        Assert.Equal(new ulong[] { 2, 3 }, end.Nodes.Single(n => n.Id == 4).ParentIds);
+        Assert.Contains(recorder.Events, s => s.DiscoveredCount == 3 && s.WaitingCount == 2);
+        using var model = new ProgressModel(end.SessionId, post: _ => { });
+        model.BeginAttempt(1);
+        model.Report(recorder.Events[^2]);
+        model.Flush();
+        var branch = model.Rows[1];
+        Assert.Single(model.Rows, r => r.IsShared && r.Id == 4);
+        Assert.Single(model.Rows, r => r.IsCycle && r.Id == 1);
+        model.Toggle(branch);
+        model.Report(end);
+        model.Flush();
+        Assert.Same(branch, model.Rows[1]);
+        Assert.False(branch.IsExpanded);
+        Assert.DoesNotContain(model.Rows, r => r.IsCycle);
+        model.Toggle(branch);
+        Assert.True(branch.IsExpanded);
+        Assert.Equal(6, model.Rows.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TruncationMarksParentAndRendersNotice(bool deep)
+    {
+        var recorder = await Run(new Graph(id => deep ? [id + 1] :
+            id == 1 ? Enumerable.Range(2, 101).Select(i => (ulong)i).ToArray() : []));
+        var end = recorder.Events[^1];
+        Assert.True(end.Truncated);
+        Assert.Equal(deep ? 6 : 100, end.DiscoveredCount);
+        Assert.Single(end.Nodes, n => n.HasTruncatedChildren);
+        using var model = new ProgressModel(end.SessionId, post: action => action());
+        model.BeginAttempt(1);
+        model.Report(end);
+        Assert.Single(model.Rows, r => r.IsNotice);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, State.Unverified)]
+    [InlineData(HttpStatusCode.NotFound, State.Unavailable)]
+    public async Task RealFallbackStagesAndOnePageProbe(HttpStatusCode status, State expected)
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.Result9)
+            .Map(Fixtures.PageFragment, status, "")
+            .Map("https://", HttpStatusCode.OK, "[]");
+        using var client = new HttpClient(handler);
+        var recorder = new Recorder();
+        await WorkshopDependencies.ResolveAsync(1, client, null, default, true, recorder);
+        Assert.Equal(1, handler.Hits(Fixtures.PageFragment));
+        Assert.Equal(new[] { Stage.Starting, Stage.QueryingThirdParty, Stage.QueryingSteamApi,
+            Stage.ReadingWorkshopPage, Stage.Finalizing, Stage.Completed }, recorder.Events.Select(s => s.Stage).Distinct());
+        var node = Assert.Single(recorder.Events[^1].Nodes);
+        Assert.Equal(expected, node.State);
+        Assert.Equal(status, node.FailureStatus);
+        if (expected == State.Unverified)
+        {
+            Assert.Equal(NetworkError.Service, node.FailureReason);
+        }
+    }
+
+    [Fact]
+    public async Task CredentialGuardDoesNotAnnounceSkippedThirdParty()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk)
+            .Map(Fixtures.PageFragment, HttpStatusCode.OK, "<html></html>");
+        using var client = new HttpClient(handler);
+        client.DefaultRequestHeaders.Add("Cookie", "test=1");
+        var recorder = new Recorder();
+        await WorkshopDependencies.ResolveAsync(1, client, null, default, true, recorder);
+        Assert.DoesNotContain(recorder.Events, s => s.Stage is Stage.QueryingSteamAnonymous or Stage.QueryingThirdParty);
+        Assert.Contains(recorder.Events, s => s.Stage == Stage.QueryingSteamApi);
+    }
+
+    [Fact]
+    public async Task CancellationPreservesFinishedItems()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var client = new HttpClient(new Graph(id => id == 1 ? [2, 3] : []));
+        var recorder = new Recorder(s => { if (s.WaitingCount == 2) cancel.Cancel(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WorkshopDependencies.ResolveAsync(
+            1, client, "1234567890ABCDEF1234567890ABCDEF", cancel.Token, progress: recorder));
+        var end = recorder.Events[^1];
+        Assert.True(end.IsCancelled);
+        Assert.Equal(2, end.CancelledCount);
+        Assert.Equal(1, end.ResolvedCount);
+        Assert.Equal(0, end.ActiveCount + end.WaitingCount);
+    }
+
+    [Fact]
+    public async Task LargeBurstCoalescesAndRetryRejectsStaleUpdates()
+    {
+        var recorder = await Run(new Graph(id => id == 1 ?
+            Enumerable.Range(2, 90).Select(i => (ulong)i).ToArray() : id == 92 ? [1] : [92]));
+        var end = recorder.Events[^1];
+        int posts = 0;
+        using var model = new ProgressModel(end.SessionId, post: _ => Interlocked.Increment(ref posts));
+        model.BeginAttempt(1);
+        foreach (var s in recorder.Events) model.Report(s);
+        Assert.InRange(posts, 1, 2);
+        model.Flush();
+        Assert.Equal(92, model.Snapshot!.DiscoveredCount);
+        Assert.Equal(89, model.Rows.Count(r => r.IsShared));
+        Assert.Single(model.Rows, r => r.IsCycle);
+        model.BeginAttempt(2);
+        var current = recorder.Events[1] with { AttemptId = 2 };
+        model.Report(current);
+        model.Report(end);
+        model.Report(end with { SessionId = Guid.NewGuid(), AttemptId = 2 });
+        model.Report(recorder.Events[0] with { AttemptId = 2 });
+        model.Flush();
+        Assert.Same(current, model.Snapshot);
+        Assert.Single(model.Rows);
+    }
+}

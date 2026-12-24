@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:FireAxe.Views"
         xmlns:r="using:FireAxe.Resources"
         xmlns:vm="using:FireAxe.ViewModels"
         xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
@@ -12,11 +13,74 @@
     <StyleInclude Source="/Assets/AnnouncementStyles.axaml"/>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="*,Auto" RowSpacing="12">
-    <StackPanel x:Name="Loading" VerticalAlignment="Center" Spacing="12">
-      <TextBlock HorizontalAlignment="Center" Text="{x:Static r:Texts.RequiredLoading}"/>
-      <ProgressBar IsIndeterminate="True" Width="280"/>
-    </StackPanel>
-    <Grid x:Name="ContentGrid" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+    <Grid x:Name="Loading" x:DataType="vm:WorkshopDependencyProgressViewModel"
+          RowDefinitions="Auto,*,Auto" RowSpacing="12"
+          v:Motion.FadeOnShow="True" v:Motion.FadeDuration="190" v:Motion.SlideOffsetY="5">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="3">
+          <TextBlock Text="{x:Static r:Texts.CheckRequiredItems}" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Text="{x:Static r:Texts.DiscoverySubtitle}" Foreground="{DynamicResource color_text_secondary}"/>
+        </StackPanel>
+        <Border Grid.Column="1" CornerRadius="12" Padding="10,4" VerticalAlignment="Center"
+                Background="{DynamicResource color_accent_subtle}">
+          <v:BusyIndicator x:Name="Checking" Text="{Binding Busy}"/>
+        </Border>
+      </Grid>
+      <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:WorkshopDependencyProgressRow">
+            <Grid ColumnDefinitions="Auto,32,36,*,Auto" ColumnSpacing="4" Margin="0,2"
+                  AutomationProperties.Name="{Binding Accessible}" Loaded="RowLoaded" DataContextChanged="RowChanged"
+                  v:Motion.FadeDuration="190" v:Motion.SlideOffsetY="4">
+              <TextBlock Text="{Binding Connector}" FontFamily="Consolas" VerticalAlignment="Center"
+                         Foreground="{DynamicResource color_text_secondary}"/>
+              <Button Grid.Column="1" Content="{Binding Chevron}" Click="ToggleBranch" Padding="6,1"
+                      AutomationProperties.Name="{Binding ToggleLabel}" IsVisible="{Binding HasChildren}"/>
+              <Border Grid.Column="2" Width="32" Height="32" CornerRadius="5" ClipToBounds="True"
+                      Background="{DynamicResource color_surface_3}" IsVisible="{Binding !IsReference}">
+                <Grid>
+                  <TextBlock Text="◇" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                </Grid>
+              </Border>
+              <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
+                <TextBlock Text="{Binding Id}" Classes="Caption" IsVisible="{Binding !IsNotice}"
+                           Foreground="{DynamicResource color_text_secondary}"/>
+              </StackPanel>
+              <TextBlock Grid.Column="4" Text="{Binding Status}" VerticalAlignment="Center"
+                         ToolTip.Tip="{Binding Failure}" AutomationProperties.Name="{Binding Status}" Foreground="{DynamicResource color_text_secondary}"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="2" Spacing="6">
+        <Grid Height="6" ClipToBounds="True">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{Binding Processed}"/>
+            <ColumnDefinition Width="{Binding Active}"/>
+            <ColumnDefinition Width="{Binding Waiting}"/>
+          </Grid.ColumnDefinitions>
+          <Border Background="{DynamicResource color_accent}"/>
+          <Border Grid.Column="1" Background="{DynamicResource color_accent}" Opacity="0.45"/>
+          <Border Grid.Column="2" Background="{DynamicResource color_surface_3}"/>
+        </Grid>
+        <TextBlock Text="{Binding Counts}" TextWrapping="Wrap"/>
+        <TextBlock Text="{x:Static r:Texts.DiscoveryMore}" IsVisible="{Binding IsDiscoveringMore}"
+                   Classes="Caption" Foreground="{DynamicResource color_text_secondary}"/>
+        <TextBlock Text="{Binding StageText}" Foreground="{DynamicResource color_accent}"/>
+      </StackPanel>
+    </Grid>
+    <Grid x:Name="ContentGrid" v:Motion.FadeOnShow="True" v:Motion.FadeDuration="190" v:Motion.SlideOffsetY="5" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
       <StackPanel Spacing="6">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !ShowUnverifiedBanner}"/>
         <Border Classes="Announcement warning" BorderThickness="1" CornerRadius="8" Padding="12,8"

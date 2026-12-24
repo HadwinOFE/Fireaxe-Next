@@ -2825,4 +2825,28 @@
   <data name="PushRollbackLinksChanged" xml:space="preserve"><value>上次推送后托管链接发生变化，已停止回退。</value></data>
   <data name="PushRollbackNameCollision" xml:space="preserve"><value>回退所需的链接名称已被文件或目录占用。</value></data>
   <data name="PushRollbackUncertainList" xml:space="preserve"><value>推送前没有 addonlist.txt，当前清单可能含第三方条目，已停止回退并保留清单。</value></data>
+  <data name="DiscoverySubtitle" xml:space="preserve"><value>检查主项目及其依赖关系</value></data>
+  <data name="DiscoveryBusy" xml:space="preserve"><value>正在检查 {0} 项</value></data>
+  <data name="DiscoveryCounts" xml:space="preserve"><value>已发现 {0} 项  ·  已处理 {1} 项  ·  处理中 {2} 项  ·  等待中 {3} 项</value></data>
+  <data name="DiscoveryMore" xml:space="preserve"><value>仍在发现更多依赖 · 最终数量尚未确定</value></data>
+  <data name="DiscoveryShared" xml:space="preserve"><value>已在其他分支显示</value></data>
+  <data name="DiscoveryCycle" xml:space="preserve"><value>循环依赖</value></data>
+  <data name="DiscoveryLimit" xml:space="preserve"><value>已达检查上限，部分依赖未列出</value></data>
+  <data name="DiscoveryExpand" xml:space="preserve"><value>展开分支</value></data>
+  <data name="DiscoveryCollapse" xml:space="preserve"><value>收起分支</value></data>
+  <data name="DiscoveryStarting" xml:space="preserve"><value>正在准备检查依赖</value></data>
+  <data name="DiscoveryQueryingSteamApi" xml:space="preserve"><value>正在查询 Steam Web API</value></data>
+  <data name="DiscoveryQueryingThirdParty" xml:space="preserve"><value>正在查询第三方服务</value></data>
+  <data name="DiscoveryReadingWorkshopPage" xml:space="preserve"><value>正在读取工坊页面</value></data>
+  <data name="DiscoveryWaitingRetry" xml:space="preserve"><value>正在等待重试 Steam Web API</value></data>
+  <data name="DiscoveryFinalizing" xml:space="preserve"><value>正在整理结果</value></data>
+  <data name="DiscoveryCompleted" xml:space="preserve"><value>检查结束</value></data>
+  <data name="DiscoveryCancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="DiscoveryDiscovered" xml:space="preserve"><value>已发现</value></data>
+  <data name="DiscoveryQueued" xml:space="preserve"><value>排队中</value></data>
+  <data name="DiscoveryQuerying" xml:space="preserve"><value>查询中</value></data>
+  <data name="DiscoveryResolvingDependencies" xml:space="preserve"><value>读取依赖中</value></data>
+  <data name="DiscoveryResolved" xml:space="preserve"><value>已验证</value></data>
+  <data name="DiscoveryUnverified" xml:space="preserve"><value>未验证</value></data>
+  <data name="DiscoveryUnavailable" xml:space="preserve"><value>不可用</value></data>
 </root>

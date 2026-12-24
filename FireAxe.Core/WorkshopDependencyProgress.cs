@@ -1,0 +1,111 @@
+using System.Net;
+using State = FireAxe.WorkshopDependencyNodeState;
+using Stage = FireAxe.WorkshopDependencyStage;
+
+namespace FireAxe;
+
+public enum WorkshopDependencyNodeState
+{
+    Discovered, Queued, Querying, ResolvingDependencies, Resolved, Unverified, Unavailable, Cancelled
+}
+
+public enum WorkshopDependencyStage
+{
+    Starting, QueryingSteamApi, QueryingSteamAnonymous, QueryingThirdParty, ReadingWorkshopPage,
+    WaitingRetry, Finalizing, Completed, Cancelled
+}
+
+public sealed record WorkshopDependencyNodeProgress(
+    ulong Id, State State, string? Title, string? PreviewUrl, bool Verified, bool Available,
+    NetworkError? FailureReason, HttpStatusCode? FailureStatus, int Depth,
+    IReadOnlyList<ulong> ParentIds, IReadOnlyList<ulong> ChildIds, bool HasTruncatedChildren);
+
+public sealed record WorkshopDependencyProgressSnapshot(
+    Guid SessionId, int AttemptId, long Sequence, ulong RootId, WorkshopDependencyStage Stage,
+    string? StageDetail, bool IsDiscoveringMore, bool IsCompleted, bool IsCancelled, bool Truncated,
+    IReadOnlyList<WorkshopDependencyNodeProgress> Nodes)
+{
+    public int DiscoveredCount => Nodes.Count;
+    public int WaitingCount => Nodes.Count(n => n.State is State.Discovered or State.Queued);
+    public int ActiveCount => Nodes.Count(n => n.State is State.Querying or State.ResolvingDependencies);
+    public int ProcessedCount => ResolvedCount + UnverifiedCount + UnavailableCount;
+    public int ResolvedCount => Nodes.Count(n => n.State == State.Resolved);
+    public int UnverifiedCount => Nodes.Count(n => n.State == State.Unverified);
+    public int UnavailableCount => Nodes.Count(n => n.State == State.Unavailable);
+    public int CancelledCount => Nodes.Count(n => n.State == State.Cancelled);
+}
+
+// Parallel page reads publish immutable node versions. Only the BFS coordinator admits new IDs.
+internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
+    IProgress<WorkshopDependencyProgressSnapshot> sink)
+{
+    private readonly Dictionary<ulong, WorkshopDependencyNodeProgress> _nodes = new()
+    {
+        [root] = new(root, State.Discovered, null, null, false, false, null, null, 0, [], [], false)
+    };
+    private long _sequence;
+    private Stage _stage;
+    private bool _truncated;
+
+    private void Publish()
+    {
+        sink.Report(new(session, attempt, ++_sequence, root, _stage, null,
+            _stage is not (Stage.Finalizing or Stage.Completed or Stage.Cancelled),
+            _stage == Stage.Completed, _stage == Stage.Cancelled, _truncated, _nodes.Values.ToArray()));
+    }
+
+    public void Switch(Stage stage)
+    {
+        lock (_nodes)
+        {
+            _stage = stage;
+            if (stage == Stage.Cancelled)
+                foreach (var n in _nodes.Values.ToArray())
+                    if (n.State is State.Discovered or State.Queued or State.Querying or State.ResolvingDependencies)
+                        _nodes[n.Id] = n with { State = State.Cancelled };
+            Publish();
+        }
+    }
+
+    public void Batch(IEnumerable<ulong> ids, State state)
+    {
+        foreach (var id in ids) _nodes[id] = _nodes[id] with { State = state };
+        Publish();
+    }
+
+    public void Update(WorkshopDependency item, bool reading = false)
+    {
+        lock (_nodes)
+        {
+            if (reading) _stage = Stage.ReadingWorkshopPage;
+            var n = _nodes[item.Id];
+            _nodes[item.Id] = n with
+            {
+                State = reading ? State.ResolvingDependencies
+                    : item.LookupStatus == WorkshopDependencyLookupStatus.Unavailable ? State.Unavailable
+                    : item.Verified && item.Available ? State.Resolved : State.Unverified,
+                Title = item.Details?.Title ?? item.FallbackTitle ?? n.Title,
+                PreviewUrl = item.Details?.PreviewUrl, Verified = item.Verified, Available = item.Available,
+                FailureReason = item.FailureReason, FailureStatus = item.FailureStatus
+            };
+            Publish();
+        }
+    }
+
+    public void Children(ulong parent, ulong[] ids, HashSet<ulong> seen, Dictionary<ulong, string> titles)
+    {
+        if (ids.Length == 0) return;
+        var children = ids.Where(seen.Contains).Distinct().ToArray();
+        bool cut = ids.Any(id => !seen.Contains(id));
+        _truncated |= cut;
+        _nodes[parent] = _nodes[parent] with { ChildIds = children, HasTruncatedChildren = cut };
+        foreach (var id in children)
+        {
+            if (!_nodes.TryGetValue(id, out var node))
+                node = new(id, State.Discovered, titles.GetValueOrDefault(id), null, false, false,
+                    null, null, _nodes[parent].Depth + 1, [], [], false);
+            _nodes[id] = node with { ParentIds = [.. node.ParentIds, parent] };
+        }
+        Publish();
+    }
+}

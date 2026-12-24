@@ -97,7 +97,7 @@ internal static class PreviewLoader
     }
 
     // Cached thumbnails also decode a bitmap. Release the slot before any download.
-    private static async Task<Bitmap?> LoadCachedAsync(AddonRoot root, string key, CancellationToken token)
+    internal static async Task<Bitmap?> LoadCachedAsync(AddonRoot root, string key, CancellationToken token)
     {
         await DecodeGate.WaitAsync(token).ConfigureAwait(false);
         try { return await Task.Run(() => ThumbnailCache.TryLoad(root, key), token).ConfigureAwait(false); }

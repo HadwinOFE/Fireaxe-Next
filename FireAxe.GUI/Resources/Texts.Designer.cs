@@ -5013,6 +5013,30 @@ namespace FireAxe.Resources {
         public static string PushRollbackLinksChanged => ResourceManager.GetString("PushRollbackLinksChanged", resourceCulture);
         public static string PushRollbackNameCollision => ResourceManager.GetString("PushRollbackNameCollision", resourceCulture);
         public static string PushRollbackUncertainList => ResourceManager.GetString("PushRollbackUncertainList", resourceCulture);
+        public static string DiscoverySubtitle => ResourceManager.GetString("DiscoverySubtitle", resourceCulture);
+        public static string DiscoveryBusy => ResourceManager.GetString("DiscoveryBusy", resourceCulture);
+        public static string DiscoveryCounts => ResourceManager.GetString("DiscoveryCounts", resourceCulture);
+        public static string DiscoveryMore => ResourceManager.GetString("DiscoveryMore", resourceCulture);
+        public static string DiscoveryShared => ResourceManager.GetString("DiscoveryShared", resourceCulture);
+        public static string DiscoveryCycle => ResourceManager.GetString("DiscoveryCycle", resourceCulture);
+        public static string DiscoveryLimit => ResourceManager.GetString("DiscoveryLimit", resourceCulture);
+        public static string DiscoveryExpand => ResourceManager.GetString("DiscoveryExpand", resourceCulture);
+        public static string DiscoveryCollapse => ResourceManager.GetString("DiscoveryCollapse", resourceCulture);
+        public static string DiscoveryStarting => ResourceManager.GetString("DiscoveryStarting", resourceCulture);
+        public static string DiscoveryQueryingSteamApi => ResourceManager.GetString("DiscoveryQueryingSteamApi", resourceCulture);
+        public static string DiscoveryQueryingThirdParty => ResourceManager.GetString("DiscoveryQueryingThirdParty", resourceCulture);
+        public static string DiscoveryReadingWorkshopPage => ResourceManager.GetString("DiscoveryReadingWorkshopPage", resourceCulture);
+        public static string DiscoveryWaitingRetry => ResourceManager.GetString("DiscoveryWaitingRetry", resourceCulture);
+        public static string DiscoveryFinalizing => ResourceManager.GetString("DiscoveryFinalizing", resourceCulture);
+        public static string DiscoveryCompleted => ResourceManager.GetString("DiscoveryCompleted", resourceCulture);
+        public static string DiscoveryCancelled => ResourceManager.GetString("DiscoveryCancelled", resourceCulture);
+        public static string DiscoveryDiscovered => ResourceManager.GetString("DiscoveryDiscovered", resourceCulture);
+        public static string DiscoveryQueued => ResourceManager.GetString("DiscoveryQueued", resourceCulture);
+        public static string DiscoveryQuerying => ResourceManager.GetString("DiscoveryQuerying", resourceCulture);
+        public static string DiscoveryResolvingDependencies => ResourceManager.GetString("DiscoveryResolvingDependencies", resourceCulture);
+        public static string DiscoveryResolved => ResourceManager.GetString("DiscoveryResolved", resourceCulture);
+        public static string DiscoveryUnverified => ResourceManager.GetString("DiscoveryUnverified", resourceCulture);
+        public static string DiscoveryUnavailable => ResourceManager.GetString("DiscoveryUnavailable", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

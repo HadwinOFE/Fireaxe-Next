@@ -61,10 +61,12 @@ public static class PublishedFileUtils
         string? steamApiKey,
         CancellationToken cancellationToken,
         bool includeChildren = true,
-        bool useThirdParty = false)
+        bool useThirdParty = false,
+        Action<WorkshopDependencyStage>? onStage = null,
+        Action<ulong>? onProbe = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, onStage, onProbe);
     }
 
     private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
@@ -74,7 +76,9 @@ public static class PublishedFileUtils
         CancellationToken cancellationToken,
         bool includeChildren,
         bool useThirdParty,
-        bool captureFailedPageHtml)
+        bool captureFailedPageHtml,
+        Action<WorkshopDependencyStage>? onStage = null,
+        Action<ulong>? onProbe = null)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -91,7 +95,7 @@ public static class PublishedFileUtils
             var chunk = batch;
             if (useThirdParty)
             {
-                await FetchThirdPartyAsync(batch, httpClient, results, cancellationToken).ConfigureAwait(false);
+                await FetchThirdPartyAsync(batch, httpClient, results, cancellationToken, onStage).ConfigureAwait(false);
                 chunk = batch.Where(id => !results.ContainsKey(id)).ToArray();
                 if (chunk.Length == 0) continue;
             }
@@ -107,7 +111,7 @@ public static class PublishedFileUtils
                 Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> keyResults;
                 try
                 {
-                    keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                    keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren, onStage).ConfigureAwait(false);
                 }
                 catch (NetworkFailure nf)
                 {
@@ -137,7 +141,7 @@ public static class PublishedFileUtils
                 // The key route produced nothing usable for these items: fall back
                 // to the legacy endpoint, whose verdict then decides.
                 Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> legacyResults;
-                (legacyResults, legacyFailure) = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken).ConfigureAwait(false);
+                (legacyResults, legacyFailure) = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, onStage).ConfigureAwait(false);
                 foreach (var (id, parsed) in legacyResults)
                 {
                     parsedById[id] = parsed;
@@ -172,6 +176,8 @@ public static class PublishedFileUtils
                     NetworkFailure? pageFailure;
                     if (captureFailedPageHtml)
                     {
+                        onStage?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
+                        onProbe?.Invoke(id);
                         (exists, pageFailure, workshopPageHtml) = await FetchWorkshopPageForProbeAndParseAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                         workshopPageChecked = true;
                     }
@@ -179,6 +185,8 @@ public static class PublishedFileUtils
                     {
                         (exists, pageFailure) = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                     }
+                    if (exists is false && captureFailedPageHtml)
+                        failureStatus = pageFailure?.Status;
                     if (exists is not false)
                     {
                         status = GetPublishedFileDetailsResultStatus.Failed;
@@ -212,7 +220,8 @@ public static class PublishedFileUtils
     }
 
     private static async Task FetchThirdPartyAsync(ulong[] ids, HttpClient client,
-        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token)
+        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token,
+        Action<WorkshopDependencyStage>? onStage)
     {
         // The application handler disables cookies. Never inherit credentials from a caller's defaults.
         var headers = client.DefaultRequestHeaders;
@@ -220,6 +229,7 @@ public static class PublishedFileUtils
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        onStage?.Invoke(WorkshopDependencyStage.QueryingThirdParty);
         JArray items;
         try
         {
@@ -272,12 +282,14 @@ public static class PublishedFileUtils
         HttpClient httpClient,
         Func<HttpRequestMessage> requestFactory,
         HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         const int maxRetries = 2;
         for (int attempt = 0; ; attempt++)
         {
             HttpResponseMessage response;
+            onStage?.Invoke(WorkshopDependencyStage.QueryingSteamApi);
             await s_steamApiGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -305,6 +317,7 @@ public static class PublishedFileUtils
             response.Dispose();
             if (delay > TimeSpan.Zero)
             {
+                onStage?.Invoke(WorkshopDependencyStage.WaitingRetry);
                 await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -322,7 +335,8 @@ public static class PublishedFileUtils
         string steamApiKey,
         HttpClient httpClient,
         CancellationToken cancellationToken,
-        bool includeChildren)
+        bool includeChildren,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         try
         {
@@ -339,7 +353,7 @@ public static class PublishedFileUtils
                 httpClient,
                 () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, onStage).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired) throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode)
             {
@@ -387,7 +401,8 @@ public static class PublishedFileUtils
     private static async Task<(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> Parsed, NetworkFailure? Failure)> FetchBatchDetailsLegacyAsync(
         IReadOnlyList<ulong> publishedFileIds,
         HttpClient httpClient,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         try
         {
@@ -406,7 +421,7 @@ public static class PublishedFileUtils
                     Content = new StringContent(formBody, Encoding.UTF8, "application/x-www-form-urlencoded"),
                 },
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, onStage).ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {
@@ -680,7 +695,7 @@ public static class PublishedFileUtils
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return (false, null, null);
+                return (false, new NetworkFailure(NetworkError.Service, response.StatusCode), null);
             }
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {

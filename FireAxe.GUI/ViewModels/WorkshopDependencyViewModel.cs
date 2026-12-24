@@ -16,6 +16,13 @@ public enum WorkshopChoice { Cancel, Single, Collection, Apply, Retry }
 
 public sealed class WorkshopReview
 {
+    private int _attempt;
+    public Guid SessionId { get; } = Guid.NewGuid();
+    public int AttemptId => Volatile.Read(ref _attempt);
+    public WorkshopDependencyProgressViewModel Progress { get; }
+
+    private WorkshopReview(AddonRoot root) => Progress = new(SessionId, root);
+
     public CancellationToken Cancellation { get; private init; }
     public Task<WorkshopChoice?> Ready { get; private set; } = null!;
     public WorkshopDependencyViewModel? Model { get; private set; }
@@ -32,15 +39,19 @@ public sealed class WorkshopReview
             using var rootInvalid = root.RegisterInvalidHandler(request.Cancel);
             using var parentInvalid = parent?.RegisterInvalidHandler(request.Cancel);
             using var targetInvalid = target?.RegisterInvalidHandler(request.Cancel);
-            var review = new WorkshopReview { Cancellation = request.Token };
+            var review = new WorkshopReview(root) { Cancellation = request.Token };
+            using var progress = review.Progress;
             async Task<WorkshopChoice?> LoadAsync(bool isRetry, CancellationToken loadToken)
             {
+                int attempt = Interlocked.Increment(ref review._attempt);
+                progress.BeginAttempt(attempt);
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(request.Token, loadToken);
                 try
                 {
                     using var lease = root.ProxyGenerations!.Acquire();
-                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token, root.UseThirdPartyWorkshopApi);
-                    if (!Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
+                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token, root.UseThirdPartyWorkshopApi,
+                        progress, review.SessionId, attempt);
+                    if (attempt != review.AttemptId || !Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
                     review.Model = new WorkshopDependencyViewModel(result, root, parent, target, recheck, isRetry);

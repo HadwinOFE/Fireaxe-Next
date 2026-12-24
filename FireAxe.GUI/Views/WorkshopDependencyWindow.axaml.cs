@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace FireAxe.Views;
 
-public partial class WorkshopDependencyWindow : Window
+public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
 {
     private readonly CancellationTokenSource _closed = new();
     private CancellationTokenSource? _imageCts;
@@ -22,8 +22,19 @@ public partial class WorkshopDependencyWindow : Window
     public WorkshopDependencyWindow()
     {
         InitializeComponent();
+        Motion.TrackMotionAware(this);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty) RefreshBusy();
+        };
+        Loading.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) RefreshBusy();
+        };
         Closed += (_, _) =>
         {
+            Checking.IsVisible = false;
+            _review?.Progress.Dispose();
             _closed.Cancel();
             _imageCts?.Cancel();
             _imageCts?.Dispose();
@@ -33,9 +44,44 @@ public partial class WorkshopDependencyWindow : Window
         };
     }
 
+    public void OnMotionSettingChanged(bool enabled) => RefreshBusy();
+
+    private void RefreshBusy() =>
+        Checking.IsVisible = Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
+
+    private void ToggleBranch(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: WorkshopDependencyProgressRow row }) _review?.Progress.Toggle(row);
+    }
+
+    private void RowChanged(object? sender, EventArgs e)
+    {
+        if (sender is Grid { IsLoaded: true } grid) PresentRow(grid);
+    }
+
+    private void RowLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Grid grid) PresentRow(grid);
+    }
+
+    private void PresentRow(Grid grid)
+    {
+        if (grid.DataContext is not WorkshopDependencyProgressRow row || _review is null) return;
+        if (row.Animate && Motion.IsEnabled && Checking.IsVisible)
+        {
+            row.Animate = false;
+            Motion.SetFadeOnShow(grid, true);
+            grid.IsVisible = false;
+            grid.IsVisible = true;
+            Motion.SetFadeOnShow(grid, false);
+        }
+    }
+
     public static async Task<WorkshopChoice> ReviewAsync(Window owner, WorkshopReview review)
     {
         var window = new WorkshopDependencyWindow { _review = review };
+        review.Progress.Flush();
+        window.Loading.DataContext = review.Progress;
         using var cancellation = review.Cancellation.Register(() => Dispatcher.UIThread.Post(() =>
         {
             if (window.IsVisible) window.Close(WorkshopChoice.Cancel);

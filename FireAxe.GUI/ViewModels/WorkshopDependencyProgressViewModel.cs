@@ -1,0 +1,279 @@
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using FireAxe.Resources;
+using ReactiveUI;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Stage = FireAxe.WorkshopDependencyStage;
+using State = FireAxe.WorkshopDependencyNodeState;
+
+namespace FireAxe.ViewModels;
+
+public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
+    IProgress<WorkshopDependencyProgressSnapshot>, IDisposable
+{
+    private readonly object _gate = new();
+    private readonly Guid _session;
+    private readonly Timer _timer;
+    private readonly Action<Action> _post;
+    private readonly AddonRoot? _root;
+    private readonly HashSet<ulong> _collapsed = [];
+    private readonly Dictionary<(ulong?, ulong, bool), WorkshopDependencyProgressRow> _entries = [];
+    private CancellationTokenSource _images = new();
+    private WorkshopDependencyProgressSnapshot? _pending;
+    private int _attempt;
+    private long _sequence;
+    private bool _scheduled, _terminal, _disposed, _reportedFailure;
+
+    public WorkshopDependencyProgressViewModel(Guid session, AddonRoot? root = null, Action<Action>? post = null)
+    {
+        _session = session;
+        _root = root;
+        _post = post ?? (action => Dispatcher.UIThread.Post(action));
+        _timer = new Timer(_ => _post(Flush));
+    }
+
+    public ObservableCollection<WorkshopDependencyProgressRow> Rows { get; } = [];
+    public WorkshopDependencyProgressSnapshot? Snapshot { get; private set; }
+    public string Counts => Texts.DiscoveryCounts.FormatNoThrow(Snapshot?.DiscoveredCount ?? 0,
+        Snapshot?.ProcessedCount ?? 0, Snapshot?.ActiveCount ?? 0, Snapshot?.WaitingCount ?? 0);
+    public string Busy => Texts.DiscoveryBusy.FormatNoThrow(Snapshot?.ActiveCount ?? 0);
+    public bool IsDiscoveringMore => Snapshot?.IsDiscoveringMore == true;
+    private GridLength Segment(int count) => new((double)count / Math.Max(1, Snapshot?.DiscoveredCount ?? 0), GridUnitType.Star);
+    public GridLength Processed => Segment(Snapshot?.ProcessedCount ?? 0);
+    public GridLength Active => Segment(Snapshot?.ActiveCount ?? 0);
+    public GridLength Waiting => Segment((Snapshot?.WaitingCount ?? 1) + (Snapshot?.CancelledCount ?? 0));
+    public string StageText => Snapshot?.Stage switch
+    {
+        Stage.QueryingThirdParty => Texts.DiscoveryQueryingThirdParty,
+        Stage.QueryingSteamApi => Texts.DiscoveryQueryingSteamApi,
+        Stage.ReadingWorkshopPage => Texts.DiscoveryReadingWorkshopPage,
+        Stage.WaitingRetry => Texts.DiscoveryWaitingRetry,
+        Stage.Finalizing => Texts.DiscoveryFinalizing,
+        Stage.Completed => Texts.DiscoveryCompleted,
+        Stage.Cancelled => Texts.DiscoveryCancelled,
+        _ => Texts.DiscoveryStarting
+    };
+
+    public void BeginAttempt(int attempt)
+    {
+        lock (_gate)
+        {
+            if (_disposed || attempt <= _attempt) return;
+            _attempt = attempt;
+            _sequence = -1;
+            _terminal = _reportedFailure = false;
+            _pending = null;
+        }
+        ClearRows();
+        _images = new();
+        Snapshot = null;
+        this.RaisePropertyChanged(string.Empty);
+    }
+
+    public void Report(WorkshopDependencyProgressSnapshot value)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _terminal || value.SessionId != _session ||
+                value.AttemptId != _attempt || value.Sequence <= _sequence) return;
+            _sequence = value.Sequence;
+            _pending = value;
+            _terminal = value.IsCompleted || value.IsCancelled;
+            bool failure = !_reportedFailure && value.Nodes.Any(n =>
+                n.Id == value.RootId && (n.FailureReason != null || n.State == State.Unavailable));
+            _reportedFailure |= failure;
+            if (!_terminal && !failure)
+            {
+                if (!_scheduled) _timer.Change(70, Timeout.Infinite);
+                _scheduled = true;
+                return;
+            }
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+        _post(Flush);
+    }
+
+    // Called on the UI thread, including just before showing a slow review.
+    public void Flush()
+    {
+        lock (_gate)
+        {
+            _scheduled = false;
+            if (_disposed || _pending is null) return;
+            Snapshot = _pending;
+            _pending = null;
+        }
+        Project();
+        this.RaisePropertyChanged(string.Empty);
+    }
+
+    public void Toggle(WorkshopDependencyProgressRow row)
+    {
+        if (!row.HasChildren || _disposed) return;
+        if (!_collapsed.Add(row.Id)) _collapsed.Remove(row.Id);
+        Project();
+    }
+
+    private void Project()
+    {
+        if (Snapshot is null) return;
+        var nodes = Snapshot.Nodes.ToDictionary(n => n.Id);
+        var path = new HashSet<ulong>();
+        // A back edge can also join sibling branches. Classify it even when a branch is collapsed.
+        var visited = new HashSet<ulong>();
+        var backEdges = new HashSet<(ulong, ulong)>();
+        void FindCycles(ulong id)
+        {
+            if (!visited.Add(id)) return;
+            path.Add(id);
+            foreach (var child in nodes[id].ChildIds)
+            {
+                if (path.Contains(child)) backEdges.Add((id, child));
+                else FindCycles(child);
+            }
+            path.Remove(id);
+        }
+        FindCycles(Snapshot.RootId);
+        var existing = Rows.ToHashSet();
+        int index = 0, entrances = 0;
+        void Visit(ulong? parent, ulong id, bool last, bool[] ancestors, bool notice = false)
+        {
+            var node = nodes[id];
+            bool cycle = !notice && parent is { } from && (path.Contains(id) ||
+                (node.ParentIds.FirstOrDefault() != from && backEdges.Contains((from, id))));
+            bool shared = !notice && !cycle && parent.HasValue && node.ParentIds.FirstOrDefault() != parent;
+            bool branch = !notice && !cycle && !shared && (node.ChildIds.Count > 0 || node.HasTruncatedChildren);
+            var key = (parent, id, notice);
+            if (!_entries.TryGetValue(key, out var row) || row.IsCycle != cycle)
+                _entries[key] = row = new(id, cycle, shared, notice, entrances++ < 8, LoadVisibleAsync);
+            row.Update(node, last, ancestors, branch, !_collapsed.Contains(id));
+            if (index == Rows.Count || Rows[index] != row)
+            {
+                if (existing.Contains(row))
+                    while (Rows[index] != row) Rows.RemoveAt(index);
+                else Rows.Insert(index, row);
+            }
+            index++;
+            if (!branch || !row.IsExpanded) return;
+            path.Add(id);
+            bool[] next = parent.HasValue ? [.. ancestors, !last] : [];
+            foreach (var child in node.ChildIds)
+                Visit(id, child, child == node.ChildIds[^1] && !node.HasTruncatedChildren, next);
+            if (node.HasTruncatedChildren) Visit(id, id, true, next, true);
+            path.Remove(id);
+        }
+        Visit(null, Snapshot.RootId, true, []);
+        while (Rows.Count > index) Rows.RemoveAt(Rows.Count - 1);
+    }
+
+    private async Task LoadVisibleAsync(WorkshopDependencyProgressRow row)
+    {
+        if (_disposed || _root is null || row.Requested || row.IsReference ||
+            !Uri.TryCreate(row.PreviewUrl, UriKind.Absolute, out var uri)) return;
+        row.Requested = true;
+        var token = _images.Token;
+        try
+        {
+            var image = await PreviewLoader.LoadCachedAsync(_root, $"url|{PreviewFiles.Hash(uri.AbsoluteUri)}|96", token);
+            if (token.IsCancellationRequested) image?.Dispose();
+            else row.Image = image;
+        }
+        catch (Exception) { /* A missing or unreadable cached preview leaves the placeholder. */ }
+    }
+
+    private void ClearRows()
+    {
+        _images.Cancel();
+        _images.Dispose();
+        foreach (var row in _entries.Values) row.CachedImage?.Dispose();
+        _entries.Clear();
+        _collapsed.Clear();
+        Rows.Clear();
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _pending = null;
+            _timer.Dispose();
+        }
+        ClearRows();
+    }
+}
+
+public sealed class WorkshopDependencyProgressRow(ulong id, bool cycle, bool shared, bool notice, bool animate,
+    Func<WorkshopDependencyProgressRow, Task> loadVisible) : ViewModelBase
+{
+    public ulong Id => id;
+    public bool IsCycle => cycle;
+    public bool IsShared => shared;
+    public bool IsNotice => notice;
+    public bool IsReference => cycle || shared || notice;
+    public bool Animate { get; internal set; } = animate;
+    public int Depth { get; private set; }
+    public bool IsLastSibling { get; private set; }
+    public bool[] AncestorHasMore { get; private set; } = [];
+    public bool HasChildren { get; private set; }
+    public bool IsExpanded { get; private set; }
+    public string ToggleLabel => IsExpanded ? Texts.DiscoveryCollapse : Texts.DiscoveryExpand;
+    public string Chevron => IsExpanded ? "⌄" : "›";
+    public string Connector => Depth == 0 ? "" :
+        string.Concat(AncestorHasMore.Select(more => more ? "│ " : "  ")) + (IsLastSibling ? "└─" : "├─");
+    public string Title { get; private set; } = "";
+    public string Status { get; private set; } = "";
+    public string? Failure => _node?.FailureReason is { } reason
+        ? ProxyDraft.Explain(reason, _node.FailureStatus)
+        : _node?.FailureStatus is { } code ? $"HTTP {(int)code}" : null;
+    public string Accessible => $"{Title} {Id} {Status} {Failure}";
+    public string? PreviewUrl { get; private set; }
+    internal bool Requested { get; set; }
+    internal Bitmap? CachedImage;
+    // Avalonia reads this binding only for realized rows, including when a late URL arrives.
+    public Bitmap? Image
+    {
+        get
+        {
+            if (!Requested && PreviewUrl is not null) _ = loadVisible(this);
+            return CachedImage;
+        }
+        internal set => this.RaiseAndSetIfChanged(ref CachedImage, value);
+    }
+
+    private WorkshopDependencyNodeProgress? _node;
+
+    internal void Update(WorkshopDependencyNodeProgress node, bool last, bool[] ancestors, bool branch, bool expanded)
+    {
+        if (ReferenceEquals(_node, node) && IsLastSibling == last && IsExpanded == (branch && expanded)
+            && AncestorHasMore.SequenceEqual(ancestors)) return;
+        _node = node;
+        Depth = notice ? node.Depth + 1 : cycle || shared ? ancestors.Length + 1 : node.Depth;
+        IsLastSibling = last;
+        AncestorHasMore = ancestors;
+        HasChildren = branch;
+        IsExpanded = branch && expanded;
+        PreviewUrl = node.PreviewUrl;
+        Title = notice ? Texts.DiscoveryLimit : node.Title ?? Id.ToString();
+        Status = notice ? "…" : cycle ? "↻ " + Texts.DiscoveryCycle : shared ? "↗ " + Texts.DiscoveryShared :
+            node.State switch
+            {
+                State.Discovered => "○ " + Texts.DiscoveryDiscovered,
+                State.Queued => "◷ " + Texts.DiscoveryQueued,
+                State.Querying => "● " + Texts.DiscoveryQuerying,
+                State.ResolvingDependencies => "● " + Texts.DiscoveryResolvingDependencies,
+                State.Resolved => "✓ " + Texts.DiscoveryResolved,
+                State.Unverified => "? " + Texts.DiscoveryUnverified,
+                State.Unavailable => "× " + Texts.DiscoveryUnavailable,
+                _ => "– " + Texts.DiscoveryCancelled
+            };
+        this.RaisePropertyChanged(string.Empty);
+    }
+}

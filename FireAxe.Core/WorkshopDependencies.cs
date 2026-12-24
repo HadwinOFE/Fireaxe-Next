@@ -34,7 +34,29 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     private static readonly IReadOnlyDictionary<ulong, string> EmptyTitles = new Dictionary<ulong, string>();
     public bool Incomplete => Truncated || Items.Any(item => !item.Verified || !item.Available);
 
-    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false)
+    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false,
+        IProgress<WorkshopDependencyProgressSnapshot>? progress = null, Guid sessionId = default, int attemptId = 1)
+    {
+        var reporter = progress is null ? null : new DependencyReporter(id,
+            sessionId == default ? Guid.NewGuid() : sessionId, attemptId, progress);
+        reporter?.Switch(WorkshopDependencyStage.Starting);
+        try
+        {
+            var result = await DiscoverAsync(id, client, key, token, useThirdParty, reporter).ConfigureAwait(false);
+            reporter?.Switch(WorkshopDependencyStage.Finalizing);
+            token.ThrowIfCancellationRequested();
+            reporter?.Switch(WorkshopDependencyStage.Completed);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            reporter?.Switch(WorkshopDependencyStage.Cancelled);
+            throw;
+        }
+    }
+
+    private static async Task<WorkshopDependencies> DiscoverAsync(ulong id, HttpClient client, string? key,
+        CancellationToken token, bool useThirdParty, DependencyReporter? reporter)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
@@ -44,10 +66,13 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         for (int depth = 0; level.Count != 0; depth++)
         {
             token.ThrowIfCancellationRequested();
+            reporter?.Batch(level, WorkshopDependencyNodeState.Querying);
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
+                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty,
+                    onStage: reporter is null ? null : reporter.Switch,
+                    onProbe: current => reporter?.Update(new(current, null, false), reading: true))
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
@@ -55,12 +80,15 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 token.ThrowIfCancellationRequested();
                 var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);
                 foreach (ulong pending in level)
+                {
                     items.Add(new(pending, null, false, WorkshopDependencyLookupStatus.Unverified,
                         discoveredTitles.GetValueOrDefault(pending), nf.Reason, nf.Status));
+                    reporter?.Update(items[^1]);
+                }
                 break;
             }
 
-            var resolved = await Task.WhenAll(level.Select(async current =>
+            async Task<(WorkshopDependency item, ulong[] children, IReadOnlyDictionary<ulong, string> childTitles)> ResolveItemAsync(ulong current)
             {
                 var result = results[current];
                 var details = result.IsSucceeded ? result.Content : null;
@@ -75,16 +103,18 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     if (details.ChildCount == ids.Count)
                         return (item with { Verified = true }, children: ids.ToArray(), childTitles: EmptyTitles);
 
+                    reporter?.Update(item, reading: true);
                     var pageResult = await ReadPageAsync(current, client, token).ConfigureAwait(false);
                     var page = pageResult.Parsed?.Children;
                     bool verified = page is not null && (details.ChildCount is null || details.ChildCount == page.Count)
                         && ids.All(page.Contains);
-                    return (item with { Verified = verified }, children: ids.Union(page ?? []).ToArray(),
+                    return (item with { Verified = verified, FailureReason = pageResult.FailureReason, FailureStatus = pageResult.FailureStatus }, children: ids.Union(page ?? []).ToArray(),
                         childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
                 }
 
                 if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)
-                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle },
+                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle,
+                        FailureStatus = result.FailureStatus },
                         children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
                 // Reuse the workshop page HTML already fetched during the result-9
@@ -112,9 +142,11 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
 
                 // Details lookup failed without running the page probe (e.g., HTTP 500):
                 // fetch the page once to extract RequiredItems and a fallback title.
+                reporter?.Update(item, reading: true);
                 var fallbackPage = await ReadPageAsync(current, client, token).ConfigureAwait(false);
                 if (fallbackPage.ConfirmedMissing)
-                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle },
+                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle,
+                        FailureStatus = fallbackPage.FailureStatus },
                         children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
                 return (item with
@@ -125,6 +157,13 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     FailureStatus = fallbackPage.FailureStatus ?? result.FailureStatus
                 }, children: (fallbackPage.Parsed?.Children ?? []).ToArray(),
                     childTitles: fallbackPage.Parsed?.ChildTitles ?? EmptyTitles);
+            }
+
+            var resolved = await Task.WhenAll(level.Select(async current =>
+            {
+                var resolvedItem = await ResolveItemAsync(current).ConfigureAwait(false);
+                reporter?.Update(resolvedItem.item);
+                return resolvedItem;
             })).ConfigureAwait(false);
 
             level = [];
@@ -144,7 +183,9 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     seen.Add(child);
                     level.Add(child);
                 }
+                reporter?.Children(item.Id, children, seen, discoveredTitles);
             }
+            if (level.Count > 0) reporter?.Batch(level, WorkshopDependencyNodeState.Queued);
         }
         token.ThrowIfCancellationRequested();
         return new(items, truncated);
@@ -173,7 +214,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36");
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new(null, ConfirmedMissing: true);
+                return new(null, ConfirmedMissing: true, FailureStatus: response.StatusCode);
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
                 return new(null, ConfirmedMissing: false, NetworkError.ProxyAuthentication, response.StatusCode);
             if (!response.IsSuccessStatusCode)
