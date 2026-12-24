@@ -2,10 +2,8 @@ using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using FireAxe.ViewModels;
 
@@ -14,12 +12,6 @@ namespace FireAxe.Views;
 public partial class DeploymentPreviewView : UserControl
 {
     public DeploymentPreviewView() => InitializeComponent();
-
-    private void ToggleRow(object? sender, TappedEventArgs e)
-    {
-        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) != null) return;
-        if (sender is Grid { DataContext: DeploymentEntryRow row }) row.ToggleExpand();
-    }
 
     private async void Copy(object? sender, RoutedEventArgs e)
     {

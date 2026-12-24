@@ -13,8 +13,7 @@ namespace FireAxe.ViewModels;
 public enum DeploymentDecision { Cancel, Push, DisableAndPush }
 public abstract class DeploymentRow : ViewModelBase
 {
-    public bool Expanded { get; internal set => this.RaiseAndSetIfChanged(ref field, value); }
-    public abstract void ToggleExpand();
+    public abstract bool Expanded { get; set; }
 }
 
 public sealed class DeploymentGroupHeaderRow : DeploymentRow
@@ -28,10 +27,20 @@ public sealed class DeploymentGroupHeaderRow : DeploymentRow
         _owner = owner;
         Entries = entries;
         Title = $"{title} ({entries.Length})";
-        Expanded = expanded;
+        _expanded = expanded;
     }
 
-    public override void ToggleExpand() => _owner.ToggleGroup(this);
+    private bool _expanded;
+    public override bool Expanded
+    {
+        get => _expanded;
+        set
+        {
+            if (_expanded == value) return;
+            this.RaiseAndSetIfChanged(ref _expanded, value);
+            _owner.GroupChanged(this);
+        }
+    }
 }
 
 public sealed class DeploymentEntryRow : DeploymentRow, IDisposable
@@ -93,9 +102,17 @@ public sealed class DeploymentEntryRow : DeploymentRow, IDisposable
         if (CanRevealTarget) Utils.ShowInFileExplorer(Target!);
     }
 
-    public override void ToggleExpand()
+    private bool _expanded;
+    public override bool Expanded
     {
-        _owner.ToggleEntry(this);
+        get => _expanded;
+        set => _owner.SetEntryExpanded(this, value);
+    }
+
+    internal void ApplyExpanded(bool value)
+    {
+        this.RaiseAndSetIfChanged(ref _expanded, value, nameof(Expanded));
+        if (!value) return;
         this.RaisePropertyChanged(nameof(CanRevealLink));
         this.RaisePropertyChanged(nameof(CanRevealTarget));
     }
@@ -160,18 +177,19 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
         finally { Busy = false; }
     }
 
-    internal void ToggleEntry(DeploymentEntryRow entry)
+    internal void SetEntryExpanded(DeploymentEntryRow entry, bool value)
     {
-        var close = entry == _expanded;
-        if (_expanded != null) _expanded.Expanded = false;
-        _expanded = close ? null : entry;
-        if (_expanded != null) _expanded.Expanded = true;
+        if (entry.Expanded == value) return;
+        // Update directly so closing the previous row cannot re-enter the public setter.
+        var previous = _expanded;
+        _expanded = value ? entry : null;
+        if (value) previous?.ApplyExpanded(false);
+        entry.ApplyExpanded(value);
     }
 
-    internal void ToggleGroup(DeploymentGroupHeaderRow group)
+    internal void GroupChanged(DeploymentGroupHeaderRow group)
     {
-        group.Expanded = !group.Expanded;
-        if (!group.Expanded && _expanded != null && group.Entries.Contains(_expanded)) ToggleEntry(_expanded);
+        if (!group.Expanded && _expanded != null && group.Entries.Contains(_expanded)) _expanded.Expanded = false;
         UpdateRows();
     }
 

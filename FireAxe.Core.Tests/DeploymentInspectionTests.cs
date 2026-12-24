@@ -286,7 +286,7 @@ public class DeploymentInspectionTests
             Assert.Equal(203, model.Report?.Unchanged);
             var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
             Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
-            Assert.Single(model.VisibleRows.OfType<Header>(), h => !h.Expanded).ToggleExpand();
+            Assert.Single(model.VisibleRows.OfType<Header>(), h => !h.Expanded).Expanded = true;
             Dispatcher.UIThread.RunJobs();
             var rows = model.VisibleRows;
             Assert.True(rows.Length > 200);
@@ -303,17 +303,48 @@ public class DeploymentInspectionTests
             Assert.Equal(Texts.DeploymentCannotLocate, broken.LocateHint);
             AddonNode? jumped = null;
             using var subscription = MessageBus.Current.Listen<JumpMessage>().Subscribe(m => jumped = m.Target);
-            add.ToggleExpand();
+            var header = Assert.IsType<Header>(rows[0]);
+            Expander FindExpander(object row) => list.GetVisualDescendants().OfType<Expander>()
+                .Single(e => e.DataContext == row);
+            var groupExpander = FindExpander(header);
+            Assert.True(groupExpander.IsExpanded);
+            foreach (var selected in new object[] { header, add })
+            {
+                list.SelectedItem = selected;
+                Dispatcher.UIThread.RunJobs();
+                var container = Assert.IsType<ListBoxItem>(list.ContainerFromItem(selected));
+                Assert.True(container.IsSelected);
+                Assert.Equal(default, container.BorderThickness);
+                Assert.Equal(default, container.Presenter!.BorderThickness);
+                Assert.Equal(0, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(container.Presenter.Background).Color.A);
+            }
+            var entryExpander = FindExpander(add);
+            Assert.Contains("ListRow", entryExpander.Classes);
+            entryExpander.SetCurrentValue(Expander.IsExpandedProperty, true);
+            Assert.True(add.Expanded);
+            using (var delay = new CancellationTokenSource(350))
+                Dispatcher.UIThread.MainLoop(delay.Token);
+            var actions = Assert.IsType<StackPanel>(entryExpander.Content);
+            Assert.Equal(3, actions.Children.Count);
+            Assert.True(actions.Bounds.Width > 0);
+            Assert.True(actions.Children[^1].Bounds.Right <= actions.Bounds.Width + 1);
+            var groupBody = groupExpander.GetVisualDescendants().OfType<Control>()
+                .Single(c => c.Name == "ExpanderContentLayoutContainer");
+            Assert.Equal(0, groupBody.Bounds.Height);
+            Assert.True(actions.Children[^1].TranslatePoint(new Point(actions.Children[^1].Bounds.Width, 0), list)!.Value.X
+                <= list.Bounds.Width);
             remove.Jump();
             Assert.Same(disabled, jumped);
             jumped = null;
             broken.Jump();
             Assert.Null(jumped);
             Assert.True(add.Expanded);
-            remove.ToggleExpand();
+            remove.Expanded = true;
+            remove.Expanded = true;
             Assert.False(add.Expanded);
+            Assert.False(entryExpander.IsExpanded);
             Assert.True(remove.Expanded);
-            remove.ToggleExpand();
+            remove.Expanded = false;
             Assert.False(remove.Expanded);
             Assert.Same(rows, model.VisibleRows);
             var path = list.GetVisualDescendants().OfType<PathText>().First(t => t.DataContext == add);
@@ -321,6 +352,14 @@ public class DeploymentInspectionTests
             Assert.True(path.TranslatePoint(new Point(path.Bounds.Width, 0), list)!.Value.X <=
                 order.TranslatePoint(default, list)!.Value.X);
             Assert.True(order.Bounds.Width >= order.DesiredSize.Width - order.Margin.Left - order.Margin.Right - 1);
+            add.Expanded = true;
+            groupExpander.SetCurrentValue(Expander.IsExpandedProperty, false);
+            Assert.False(header.Expanded);
+            Assert.False(add.Expanded);
+            Assert.DoesNotContain(add, model.VisibleRows);
+            header.Expanded = true;
+            Assert.Contains(add, model.VisibleRows);
+            Assert.False(add.Expanded);
             Assert.Equal(before, lib.Inventory());
             lib.Root.Push();
             Dispatcher.UIThread.RunJobs();
