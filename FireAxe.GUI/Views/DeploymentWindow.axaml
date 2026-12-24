@@ -6,7 +6,7 @@
   <Grid Margin="20" RowDefinitions="*,Auto">
     <v:DeploymentPreviewView/>
     <Grid Grid.Row="1" Margin="0,16,0,0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding Confirm}">
-      <Button Content="{x:Static r:Texts.DeploymentDisable}" Click="Disable" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left"/>
+      <Button Content="{x:Static r:Texts.DeploymentDisable}" ToolTip.Tip="{x:Static r:Texts.DeploymentDisableTip}" Click="Disable" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left"/>
       <Button Grid.Column="1" Content="{x:Static r:Texts.Cancel}" Click="Cancel" IsCancel="True"/>
       <Button Grid.Column="2" Classes="Primary" Content="{x:Static r:Texts.Push}" Click="Push" IsEnabled="{Binding !Busy}"/>
     </Grid>

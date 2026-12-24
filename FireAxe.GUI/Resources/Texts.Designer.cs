@@ -4976,6 +4976,7 @@ namespace FireAxe.Resources {
         public static string DeploymentTitle => ResourceManager.GetString("DeploymentTitle", resourceCulture);
         public static string DeploymentSetting => ResourceManager.GetString("DeploymentSetting", resourceCulture);
         public static string DeploymentDisable => ResourceManager.GetString("DeploymentDisable", resourceCulture);
+        public static string DeploymentDisableTip => ResourceManager.GetString("DeploymentDisableTip", resourceCulture);
         public static string DeploymentNotice => ResourceManager.GetString("DeploymentNotice", resourceCulture);
         public static string DeploymentToAdd => ResourceManager.GetString("DeploymentToAdd", resourceCulture);
         public static string DeploymentToRemove => ResourceManager.GetString("DeploymentToRemove", resourceCulture);

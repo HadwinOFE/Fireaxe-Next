@@ -2783,7 +2783,8 @@
   </data>
   <data name="DeploymentTitle" xml:space="preserve"><value>推送预览</value></data>
   <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
-  <data name="DeploymentDisable" xml:space="preserve"><value>关闭此功能</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>不再推送时弹出</value></data>
+  <data name="DeploymentDisableTip" xml:space="preserve"><value>可在设置中重新打开</value></data>
   <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>
   <data name="DeploymentToAdd" xml:space="preserve"><value>待添加</value></data>
   <data name="DeploymentToRemove" xml:space="preserve"><value>待移除</value></data>

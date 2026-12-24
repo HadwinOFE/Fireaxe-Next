@@ -2783,7 +2783,8 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   </data>
   <data name="DeploymentTitle" xml:space="preserve"><value>Deployment preview</value></data>
   <data name="DeploymentSetting" xml:space="preserve"><value>Show deployment preview before push</value></data>
-  <data name="DeploymentDisable" xml:space="preserve"><value>Turn off this preview</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>Don't show before push</value></data>
+  <data name="DeploymentDisableTip" xml:space="preserve"><value>You can re-enable this in Settings</value></data>
   <data name="DeploymentNotice" xml:space="preserve"><value>Checks disk deployment state only; in-game loading must be verified separately.</value></data>
   <data name="DeploymentToAdd" xml:space="preserve"><value>To add</value></data>
   <data name="DeploymentToRemove" xml:space="preserve"><value>To remove</value></data>
