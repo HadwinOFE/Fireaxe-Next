@@ -17,7 +17,7 @@ using ValveKeyValue;
 
 namespace FireAxe;
 
-public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
+public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
 {
     public const string SaveFileName = ".addonroot";
     public const string VersionFileName = ".addonrootversion";
@@ -1029,14 +1029,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
         => TargetSignature(gamePath, plan.Select(item => item.Target));
 
+    private static string Normalize(string path)
+    {
+        var full = FileSystemUtils.GetFullAndNormalizedPath(path);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+    }
+
     private static string TargetSignature(string gamePath, IEnumerable<string> targets)
     {
-        static string Normalize(string path)
-        {
-            var full = FileSystemUtils.GetFullAndNormalizedPath(path);
-            return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
-        }
-
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
         writer.Write(GamePathUtils.CheckValidity(gamePath) ? Normalize(gamePath) : gamePath);
@@ -1066,6 +1066,30 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return PublishPlan(EnsureValidGamePath(), EffectivePushPlan().ToList(), createLink, writeList, probeLink);
     }
 
+    private static void ProbePushLink(string addonsPath, string? target, Action<string, string>? probeLink)
+    {
+        // Test the actual directory. A token or Developer Mode alone cannot prove
+        // that the volume supports links or that this directory is writable.
+        if (target != null)
+        {
+            string probe = Path.Join(addonsPath, $".fireaxe-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                if (probeLink is null) File.CreateSymbolicLink(probe, target);
+                else probeLink(probe, target);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException ||
+                ex is IOException && (ex.HResult & 0xffff) is 1314 or 5)
+            {
+                throw new PushPermissionException(ex);
+            }
+            // Never delete a pre-existing file on failure, or a replacement.
+            if (new FileInfo(probe).LinkTarget != target)
+                throw new IOException($"Unexpected link target at {probe}.");
+            File.Delete(probe);
+        }
+    }
+
     private PushResult PublishPlan(string gamePath, List<(string Name, string Target, int Priority)> plan,
         Action<string, string> createLink, Action<string, string> writeList, Action<string, string>? probeLink)
     {
@@ -1073,6 +1097,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         var failedItems = new List<PushFailedItem>();
         using var pushLock = PushRecovery.Acquire(gamePath);
         PushRecovery.Recover(gamePath);
+        // Reject an inaccessible or redirected snapshot destination before staging links.
+        PushRecovery.ReadRegular(PushSnapshot.FilePath(gamePath));
 
         // Read addonlist.txt before touching any existing symbolic links: if the user's
         // addonlist is corrupted, back it up and abort without losing custom entries.
@@ -1130,27 +1156,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             links.Add(name, item);
         }
 
-        // Test the actual directory. A token or Developer Mode alone cannot prove
-        // that the volume supports links or that this directory is writable.
-        if (plan.Count > 0)
-        {
-            string probe = Path.Join(addonsPath, $".fireaxe-{Guid.NewGuid():N}.tmp");
-            try
-            {
-                if (probeLink is null) File.CreateSymbolicLink(probe, plan[0].Target);
-                else probeLink(probe, plan[0].Target);
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException ||
-                ex is IOException && (ex.HResult & 0xffff) is 1314 or 5)
-            {
-                throw new PushPermissionException(ex);
-            }
-            // Never delete a pre-existing file on failure, or a replacement.
-            if (new FileInfo(probe).LinkTarget != plan[0].Target)
-                throw new IOException($"Unexpected link target at {probe}.");
-            File.Delete(probe);
-        }
-
+        ProbePushLink(addonsPath, plan.FirstOrDefault().Target, probeLink);
+        var savedAtUtc = DateTime.UtcNow;
         var transaction = PushRecovery.Start(gamePath, previous, oldLinks,
             links.ToDictionary(pair => pair.Key, pair => pair.Value.Target));
         var created = new Dictionary<string, string>();
@@ -1189,7 +1196,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             kv.Serialize(ms, output, "AddonList");
             ms.Position = 0;
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            transaction.Prepare(created, reader.ReadToEnd(), writeList);
+            transaction.Prepare(created, reader.ReadToEnd(), writeList,
+                failedItems.Count == 0 ? savedAtUtc : null, previous);
             transaction.Commit();
         }
         catch (Exception ex)
@@ -1203,14 +1211,20 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             throw new PushRollbackException(restored, ex);
         }
 
+        CompletePushTransaction(transaction, gamePath);
+        return new PushResult(created.Count, totalFileSize, failedItems);
+    }
+
+    private void CompletePushTransaction(PushRecovery transaction, string gamePath)
+    {
         // The atomic list replacement is the commit point. Never roll it back on cleanup failure.
         try { transaction.Finish(); }
         catch (Exception ex)
         {
             throw new PushRecoveryException(PushRecovery.JournalPath(gamePath), ex);
         }
+        Interlocked.Increment(ref _pushGeneration);
         Pushed?.Invoke();
-        return new PushResult(created.Count, totalFileSize, failedItems);
     }
 
     public bool BackUpIfNeed(int maxRetainedFileCount, int backupIntervalMinutes, DateTime? overrideCurrentDateTime = null)

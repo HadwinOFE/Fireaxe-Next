@@ -137,6 +137,30 @@ public class AppWindowManager : IAppWindowManager
         });
     }
 
+    private WindowReference<DeploymentWindow>? _deployment;
+
+    public void OpenDeploymentWindow()
+    {
+        if (MainWindowViewModel?.AddonRoot is { } root)
+            OpenWindow(ref _deployment, () => CreateDeploymentWindow(root, false));
+    }
+
+    public Task<DeploymentDecision> ConfirmDeploymentAsync(AddonRoot root) =>
+        CreateDeploymentWindow(root, true).ShowDialog<DeploymentDecision>(MainWindow!);
+
+    private DeploymentWindow CreateDeploymentWindow(AddonRoot root, bool confirm)
+    {
+        var main = MainWindowViewModel!;
+        var window = new DeploymentWindow { DataContext = new DeploymentViewModel(root, confirm) };
+        void RootChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+        }
+        main.PropertyChanged += RootChanged;
+        window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+        return window;
+    }
+
     private WindowReference<VpkResourceUsageWindow>? _usage;
 
     public void OpenVpkResourceUsageWindow()

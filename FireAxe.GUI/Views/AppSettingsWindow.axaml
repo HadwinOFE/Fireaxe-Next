@@ -159,6 +159,12 @@
             </u:FormItem.Label>
           </ToggleSwitch>
 
+          <ToggleSwitch
+            AutomationProperties.Name="{x:Static r:Texts.DeploymentSetting}"
+            u:FormItem.Label="{x:Static r:Texts.DeploymentSetting}"
+            HorizontalAlignment="Left" OnContent="" OffContent=""
+            IsChecked="{Binding Settings.ShowPushPreview}"/>
+
           <!--push success message-->
           <ToggleSwitch
             AutomationProperties.Name="{x:Static r:Texts.ShowPushSuccessMessage}"

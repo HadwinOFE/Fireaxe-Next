@@ -590,6 +590,18 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    private bool _showPushPreview = true;
+
+    [JsonProperty]
+    public bool ShowPushPreview
+    {
+        get => _showPushPreview;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _showPushPreview, value)) RequestSave = true;
+        }
+    }
+
     [JsonProperty]
     public bool IsPushSuccessMessageVisible
     {

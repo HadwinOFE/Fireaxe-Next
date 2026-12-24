@@ -389,6 +389,38 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+        viewModel.ConfirmRollbackInteraction.RegisterHandler(async context =>
+        {
+            var summary = context.Input;
+            var message = Texts.PushRollbackConfirm.FormatNoThrow(summary.SavedAtUtc.ToLocalTime(),
+                summary.WillAddCount, summary.WillRemoveCount, summary.WillKeepCount);
+            context.SetOutput(await CommonMessageBoxes.ConfirmAction(this, message,
+                Texts.PushRollbackAction, Texts.Cancel, Texts.PushRollbackTip));
+        }).DisposeWith(disposables);
+        viewModel.RollbackRefusedInteraction.RegisterHandler(async context =>
+        {
+            var error = context.Input;
+            var message = error.Reason switch
+            {
+                PushRollbackRefusalReason.MissingSnapshot => Texts.PushRollbackMissingSnapshot,
+                PushRollbackRefusalReason.InvalidSnapshot => Texts.PushRollbackInvalidSnapshot,
+                PushRollbackRefusalReason.SnapshotChanged => Texts.PushRollbackSnapshotChanged,
+                PushRollbackRefusalReason.MissingSources => Texts.PushRollbackMissingSources,
+                PushRollbackRefusalReason.ListChanged => Texts.PushRollbackListChanged,
+                PushRollbackRefusalReason.LinksChanged => Texts.PushRollbackLinksChanged,
+                PushRollbackRefusalReason.NameCollision => Texts.PushRollbackNameCollision,
+                PushRollbackRefusalReason.UncertainList => Texts.PushRollbackUncertainList,
+                _ => Texts.PushRollbackInvalidSnapshot
+            };
+            if (error.Details.Count > 0) message += "\n\n" + string.Join("\n", error.Details);
+            await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.RollbackSucceededInteraction.RegisterHandler(context =>
+        {
+            _notices.Enqueue(Texts.PushRollbackSuccess);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
         viewModel.RequestPushElevationInteraction.RegisterHandler(async context =>
         {
             context.SetOutput(await CommonMessageBoxes.RequestPushElevation(this));

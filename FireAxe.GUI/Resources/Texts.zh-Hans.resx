@@ -2781,4 +2781,47 @@
   <data name="VpkDuplicateNoMatch" xml:space="preserve">
     <value>没有匹配的分组</value>
   </data>
+  <data name="DeploymentTitle" xml:space="preserve"><value>部署预览</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>关闭此功能</value></data>
+  <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>
+  <data name="DeploymentToAdd" xml:space="preserve"><value>待添加</value></data>
+  <data name="DeploymentToRemove" xml:space="preserve"><value>待移除</value></data>
+  <data name="DeploymentUnchanged" xml:space="preserve"><value>未变更</value></data>
+  <data name="DeploymentOrderChanged" xml:space="preserve"><value>顺序变化</value></data>
+  <data name="DeploymentAnomalies" xml:space="preserve"><value>异常</value></data>
+  <data name="DeploymentManual" xml:space="preserve"><value>手动文件 · 不会被修改</value></data>
+  <data name="DeploymentDiagnosticNote" xml:space="preserve"><value>预览不修改，推送时重建托管项</value></data>
+  <data name="DeploymentBroken" xml:space="preserve"><value>失效符号链接</value></data>
+  <data name="DeploymentDuplicate" xml:space="preserve"><value>重复链接</value></data>
+  <data name="DeploymentMissingEntry" xml:space="preserve"><value>链接未列入 addonlist.txt</value></data>
+  <data name="DeploymentMissingLink" xml:space="preserve"><value>addonlist.txt 条目缺少对应链接</value></data>
+  <data name="DeploymentInvalid" xml:space="preserve"><value>addonlist.txt 条目值无效</value></data>
+  <data name="DeploymentEnable" xml:space="preserve"><value>将启用</value></data>
+  <data name="DeploymentStale" xml:space="preserve"><value>部署状态可能已变化，请刷新预览。</value></data>
+  <data name="DeploymentUnavailable" xml:space="preserve"><value>无法检查部署，请检查游戏路径和读取权限。</value></data>
+  <data name="DeploymentPartial" xml:space="preserve"><value>预览不完整，无法核对 addonlist.txt 的顺序和条目。</value></data>
+  <data name="DeploymentMissing" xml:space="preserve"><value>文件不存在</value></data>
+  <data name="DeploymentBlank" xml:space="preserve"><value>文件为空</value></data>
+  <data name="DeploymentLocked" xml:space="preserve"><value>文件被占用</value></data>
+  <data name="DeploymentUnreadable" xml:space="preserve"><value>读取失败</value></data>
+  <data name="DeploymentCorrupt" xml:space="preserve"><value>文件格式损坏</value></data>
+  <data name="DeploymentOrder" xml:space="preserve"><value>原顺序 → 新顺序</value></data>
+  <data name="DeploymentEmpty" xml:space="preserve"><value>没有托管链接或计划推送的模组。</value></data>
+  <data name="DeploymentCannotLocate" xml:space="preserve"><value>该模组已不在当前库中，无法定位</value></data>
+  <data name="DeploymentRevealLink" xml:space="preserve"><value>在文件管理器中显示链接文件</value></data>
+  <data name="DeploymentRevealTarget" xml:space="preserve"><value>在文件管理器中显示目标文件</value></data>
+  <data name="DeploymentCopyTarget" xml:space="preserve"><value>复制目标路径</value></data>
+  <data name="PushRollbackTip" xml:space="preserve"><value>回退到上一次推送前</value></data>
+  <data name="PushRollbackAction" xml:space="preserve"><value>回退</value></data>
+  <data name="PushRollbackConfirm" xml:space="preserve"><value>要恢复到 {0:g} 的推送前状态吗？&#10;&#10;链接：添加 {1}，移除 {2}，保留 {3}。&#10;&#10;仅保留一级快照，回退后该快照将被删除。模组库设置保持不变。</value></data>
+  <data name="PushRollbackSuccess" xml:space="preserve"><value>已恢复到上一次推送前的部署状态。</value></data>
+  <data name="PushRollbackMissingSnapshot" xml:space="preserve"><value>找不到上一次推送的快照。</value></data>
+  <data name="PushRollbackInvalidSnapshot" xml:space="preserve"><value>快照无法读取、已损坏或属于其他游戏目录。</value></data>
+  <data name="PushRollbackSnapshotChanged" xml:space="preserve"><value>快照已变化或不可用，请重新检查部署。</value></data>
+  <data name="PushRollbackMissingSources" xml:space="preserve"><value>以下源文件缺失，无法回退。</value></data>
+  <data name="PushRollbackListChanged" xml:space="preserve"><value>addonlist.txt 已被修改或无法读取，为保护外部更改，已停止回退。</value></data>
+  <data name="PushRollbackLinksChanged" xml:space="preserve"><value>上次推送后托管链接发生变化，已停止回退。</value></data>
+  <data name="PushRollbackNameCollision" xml:space="preserve"><value>回退所需的链接名称已被文件或目录占用。</value></data>
+  <data name="PushRollbackUncertainList" xml:space="preserve"><value>推送前没有 addonlist.txt，当前清单可能含第三方条目，已停止回退并保留清单。</value></data>
 </root>

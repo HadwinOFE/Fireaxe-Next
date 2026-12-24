@@ -217,6 +217,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
+        OpenDeploymentWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDeploymentWindow(), _addonRootNotNullObservable);
         OpenVpkResourceUsageWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkResourceUsageWindow(), _addonRootNotNullObservable);
         OpenVpkDuplicateFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkDuplicateFinderWindow(), _addonRootNotNullObservable);
         OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
@@ -228,6 +229,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenFileNameFixerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenFileNameFixerWindow(), _addonRootNotNullObservable);
 
         PushCommand = ReactiveCommand.CreateFromTask(PushAsync, _addonRootNotNullObservable);
+        RollbackPushCommand = ReactiveCommand.CreateFromTask(RollbackPushAsync, this.WhenAnyValue(x => x.CanRollbackPush));
         CheckCommand = ReactiveCommand.Create(Check, _addonRootNotNullObservable);
         ClearCachesCommand = ReactiveCommand.Create(ClearCaches, _addonRootNotNullObservable);
         RandomlySelectCommand = 
@@ -302,6 +304,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                         QueuePlanRefresh();
                     }
                 }
+                RefreshPushSnapshot();
                 this.RaisePropertyChanged(nameof(IsGamePathValid));
                 this.RaisePropertyChanged(nameof(IsGamePathBannerVisible));
                 this.RaisePropertyChanged(nameof(GamePathBannerMessage));
@@ -717,6 +720,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public ReactiveCommand<RxVoid, RxVoid> OpenTagManagerWindowCommand { get; }
 
+    public ReactiveCommand<RxVoid, RxVoid> OpenDeploymentWindowCommand { get; }
+
     public ReactiveCommand<RxVoid, RxVoid> OpenVpkResourceUsageWindowCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> OpenVpkDuplicateFinderWindowCommand { get; }
     public ReactiveCommand<RxVoid, RxVoid> OpenDependencyTreeWindowCommand { get; }
@@ -781,6 +786,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<AddonRoot.PushResult, Unit> ShowPushSuccessInteraction { get; } = new();
 
+    public ReactiveCommand<RxVoid, RxVoid> RollbackPushCommand { get; }
+    public Interaction<PushSnapshotSummary, bool> ConfirmRollbackInteraction { get; } = new();
+    public Interaction<PushRollbackRefusedException, Unit> RollbackRefusedInteraction { get; } = new();
+    public Interaction<Unit, Unit> RollbackSucceededInteraction { get; } = new();
     public Interaction<Exception, Unit> ShowPushErrorInteraction { get; } = new();
 
     public Interaction<Unit, bool> RequestPushElevationInteraction { get; } = new();
@@ -1002,6 +1011,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     public bool IsPushDirty => _pushState == PushState.Dirty;
     public bool IsPushing => _pushState == PushState.Pushing;
     public bool IsPushError => _pushState == PushState.Error;
+    public bool HasPushSnapshot { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
+    public bool CanRollbackPush => HasPushSnapshot && !IsPushing;
+
+    private void RefreshPushSnapshot()
+    {
+        HasPushSnapshot = _addonRoot?.TryGetLastPushSnapshot() != null;
+        this.RaisePropertyChanged(nameof(CanRollbackPush));
+    }
 
     private void SetPushState(PushState state)
     {
@@ -1009,6 +1026,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         _pushState = state;
         this.RaisePropertyChanged(nameof(IsPushDirty));
         this.RaisePropertyChanged(nameof(IsPushing));
+        this.RaisePropertyChanged(nameof(CanRollbackPush));
         this.RaisePropertyChanged(nameof(IsPushError));
     }
 
@@ -1087,6 +1105,55 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             current == _pushedPlanSignature ? PushState.Synced : PushState.Dirty);
     }
 
+    private Task RollbackPushAsync()
+    {
+        if (!CanRollbackPush || _addonRoot == null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
+            return Task.CompletedTask;
+        return _pushTask = RollbackAndReportAsync(_addonRoot);
+    }
+
+    private async Task RollbackAndReportAsync(AddonRoot root)
+    {
+        var game = root.GamePath;
+        try
+        {
+            var snapshot = root.TryGetLastPushSnapshot();
+            if (snapshot == null)
+                throw new PushRollbackRefusedException(PushRollbackRefusalReason.SnapshotChanged);
+            if (!await ConfirmRollbackInteraction.Handle(snapshot) || root != _addonRoot ||
+                _leavingDirectory || game != root.GamePath) return;
+            SetPushState(PushState.Pushing);
+            await root.RollbackPushAsync(snapshot);
+            if (root != _addonRoot) return;
+            _pushedPlanSignature = root.TryComputeInstalledGamePushPlanSignature();
+            _errorPlanSignature = null;
+            await RollbackSucceededInteraction.Handle(Unit.Default);
+        }
+        catch (PushPermissionException ex) when (OperatingSystem.IsWindows() && !Program.IsElevated())
+        {
+            Log.Warning(ex, "Link permission check failed before rollback.");
+            if (await RequestPushElevationInteraction.Handle(Unit.Default))
+                _appSettings.HostApp.Restart(elevate: true);
+        }
+        catch (PushRollbackRefusedException ex)
+        {
+            await RollbackRefusedInteraction.Handle(ex);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Push rollback failed.");
+            await ShowPushErrorInteraction.Handle(ex);
+        }
+        finally
+        {
+            if (root == _addonRoot)
+            {
+                RefreshPushSnapshot();
+                if (IsPushing) ReconcilePlan(root.ComputeEffectivePushPlanSignature());
+            }
+        }
+    }
+
     private Task PushAsync()
     {
         if (_addonRoot is null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
@@ -1112,6 +1179,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             if (root == _addonRoot)
             {
                 var current = root.ComputeEffectivePushPlanSignature();
+                RefreshPushSnapshot();
                 if (published != null) _pushedPlanSignature = published;
                 _errorPlanSignature = published == null ? current : null;
                 ReconcilePlan(current);
@@ -1121,6 +1189,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async Task PushAndReportAsync(AddonRoot root)
     {
+        if (_appSettings.ShowPushPreview)
+        {
+            var decision = await _windowManager.ConfirmDeploymentAsync(root);
+            if (decision == DeploymentDecision.Cancel || root != _addonRoot || _leavingDirectory) return;
+            if (decision == DeploymentDecision.DisableAndPush) _appSettings.ShowPushPreview = false;
+        }
+
         AddonRoot.PushResult result;
         try
         {
@@ -1681,6 +1756,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private void OnAddonRootPushed()
     {
-        LastPushDateTime = DateTime.Now;
+        Dispatcher.UIThread.Post(() =>
+        {
+            LastPushDateTime = DateTime.Now;
+            if (!IsPushing) RefreshPushSnapshot();
+        });
     }
 }

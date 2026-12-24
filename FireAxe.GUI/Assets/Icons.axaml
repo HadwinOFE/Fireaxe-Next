@@ -256,4 +256,6 @@
     M11 10.5 H13 V18 H11 Z
   </StreamGeometry>
   <StreamGeometry x:Key="icon_chart">M3,24 H25 V26 H3 Z M5,13 H9 V22 H5 Z M12,3 H16 V22 H12 Z M19,8 H23 V22 H19 Z</StreamGeometry>
+  <StreamGeometry x:Key="icon_undo">M9 3 L10.5 4.5 L6 9 H14 A8 8 0 0 1 22 17 V20 H20 V17 A6 6 0 0 0 14 11 H6 L10.5 15.5 L9 17 L2 10 Z</StreamGeometry>
+  <StreamGeometry x:Key="icon_deployment_preview">M1 4 L3 6 L7 2 L8.5 3.5 L3 9 L0 6 Z M11 4 H24 V6.5 H11 Z M1 12 L3 14 L7 10 L8.5 11.5 L3 17 L0 14 Z M11 12 H24 V14.5 H11 Z M1 20 L3 22 L7 18 L8.5 19.5 L3 25 L0 22 Z M11 20 H24 V22.5 H11 Z</StreamGeometry>
 </ResourceDictionary>
