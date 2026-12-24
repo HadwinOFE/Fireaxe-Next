@@ -2896,4 +2896,31 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="LicenseCopyFailed" xml:space="preserve">
     <value>Copy failed</value>
   </data>
+  <data name="MetadataSourcesHeader" xml:space="preserve">
+    <value>Workshop Data Sources</value>
+  </data>
+  <data name="MetadataOfficialTitle" xml:space="preserve">
+    <value>Steam Official Public API</value>
+  </data>
+  <data name="MetadataOfficialSubtitle" xml:space="preserve">
+    <value>Default public Workshop metadata endpoint, no setup required</value>
+  </data>
+  <data name="MetadataAlwaysEnabled" xml:space="preserve">
+    <value>Always On</value>
+  </data>
+  <data name="MetadataAnonymousHelpTitle" xml:space="preserve">
+    <value>What is Steam anonymous query (SteamKit2)?</value>
+  </data>
+  <data name="MetadataAnonymousHelp" xml:space="preserve">
+    <value>When enabled, FireAxe Next uses SteamKit2 to open an anonymous Steam3 WebSocket session for Workshop metadata. No personal Steam account or API key is required, and it can recover unlisted items omitted by the legacy public endpoint. Both queries and tests follow the current proxy form, send only Workshop item IDs, and still download VPK files from Steam's official CDN.</value>
+  </data>
+  <data name="MetadataThirdPartyHint" xml:space="preserve">
+    <value>Uses steamworkshopdownloader.io for metadata; files still download from Steam</value>
+  </data>
+  <data name="MetadataPriorityHelpTitle" xml:space="preserve">
+    <value>How does source priority work?</value>
+  </data>
+  <data name="MetadataPriorityHelp" xml:space="preserve">
+    <value>Enabled sources are tried in the selected order. Disabled sources never send network requests. Existing users who already enabled the third-party source keep third-party-first priority automatically.</value>
+  </data>
 </root>

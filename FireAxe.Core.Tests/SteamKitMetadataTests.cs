@@ -411,4 +411,22 @@ public sealed class SteamKitMetadataTests
         Assert.Contains("relink-steamkit2.ps1", relink);
         Assert.Contains("SteamKit2AssemblyPath", relink);
     }
+
+    [Fact]
+    public void LicenseViewerUsesDarkDocumentSurfaceAndSettingsHasAnonymousHelp()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Join(root.FullName, "FireAxe.sln")))
+            root = root.Parent ?? throw new DirectoryNotFoundException("FireAxe.sln");
+
+        string licenseXaml = File.ReadAllText(Path.Join(root.FullName, "FireAxe.GUI", "Views", "OpenSourceLicensesWindow.axaml"));
+        Assert.DoesNotContain("<TextBox", licenseXaml);
+        Assert.Contains("#FF0D0F12", licenseXaml);
+        Assert.Contains("DocumentHost", licenseXaml);
+
+        string settingsXaml = File.ReadAllText(Path.Join(root.FullName, "FireAxe.GUI", "Views", "AppSettingsWindow.axaml"));
+        Assert.Contains("MetadataSourcesHeader", settingsXaml);
+        Assert.Contains("MetadataAnonymousHelp", settingsXaml);
+        Assert.Contains("x:Name=\"steamApiKeyTextBox\"", settingsXaml);
+    }
 }

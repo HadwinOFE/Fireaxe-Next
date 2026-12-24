@@ -2896,4 +2896,31 @@
   <data name="LicenseCopyFailed" xml:space="preserve">
     <value>复制失败</value>
   </data>
+  <data name="MetadataSourcesHeader" xml:space="preserve">
+    <value>工坊数据源</value>
+  </data>
+  <data name="MetadataOfficialTitle" xml:space="preserve">
+    <value>Steam 官方公开接口</value>
+  </data>
+  <data name="MetadataOfficialSubtitle" xml:space="preserve">
+    <value>基础公开工坊查询入口，无需额外配置</value>
+  </data>
+  <data name="MetadataAlwaysEnabled" xml:space="preserve">
+    <value>默认启用</value>
+  </data>
+  <data name="MetadataAnonymousHelpTitle" xml:space="preserve">
+    <value>什么是 Steam 匿名查询（SteamKit2）？</value>
+  </data>
+  <data name="MetadataAnonymousHelp" xml:space="preserve">
+    <value>启用后，FireAxe Next 会通过 SteamKit2 建立匿名 Steam3 WebSocket 会话查询工坊元数据，无需个人 Steam 账号或 API Key，可补全旧公开接口漏报的未列出物品。测试与查询均遵守当前代理表单，仅发送工坊物品 ID，VPK 文件仍从 Steam 官方 CDN 下载。</value>
+  </data>
+  <data name="MetadataThirdPartyHint" xml:space="preserve">
+    <value>使用 steamworkshopdownloader.io 补充查询，文件仍从 Steam 下载</value>
+  </data>
+  <data name="MetadataPriorityHelpTitle" xml:space="preserve">
+    <value>数据源优先级如何生效？</value>
+  </data>
+  <data name="MetadataPriorityHelp" xml:space="preserve">
+    <value>按所选顺序依次尝试已启用的数据源；禁用的数据源不会发起网络请求。升级自旧版且原本开启第三方接口的用户会自动保留第三方优先。</value>
+  </data>
 </root>

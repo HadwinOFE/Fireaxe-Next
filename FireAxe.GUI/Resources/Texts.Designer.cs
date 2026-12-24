@@ -5038,6 +5038,15 @@ namespace FireAxe.Resources {
         public static string LicenseComponents => ResourceManager.GetString("LicenseComponents", resourceCulture);
         public static string LicenseCopied => ResourceManager.GetString("LicenseCopied", resourceCulture);
         public static string LicenseCopyFailed => ResourceManager.GetString("LicenseCopyFailed", resourceCulture);
+        public static string MetadataSourcesHeader => ResourceManager.GetString("MetadataSourcesHeader", resourceCulture);
+        public static string MetadataOfficialTitle => ResourceManager.GetString("MetadataOfficialTitle", resourceCulture);
+        public static string MetadataOfficialSubtitle => ResourceManager.GetString("MetadataOfficialSubtitle", resourceCulture);
+        public static string MetadataAlwaysEnabled => ResourceManager.GetString("MetadataAlwaysEnabled", resourceCulture);
+        public static string MetadataAnonymousHelpTitle => ResourceManager.GetString("MetadataAnonymousHelpTitle", resourceCulture);
+        public static string MetadataAnonymousHelp => ResourceManager.GetString("MetadataAnonymousHelp", resourceCulture);
+        public static string MetadataThirdPartyHint => ResourceManager.GetString("MetadataThirdPartyHint", resourceCulture);
+        public static string MetadataPriorityHelpTitle => ResourceManager.GetString("MetadataPriorityHelpTitle", resourceCulture);
+        public static string MetadataPriorityHelp => ResourceManager.GetString("MetadataPriorityHelp", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }
