@@ -64,10 +64,12 @@ public static class PublishedFileUtils
         CancellationToken cancellationToken,
         bool includeChildren = true,
         bool useThirdParty = false,
-        WorkshopMetadataQueryOptions? metadataOptions = null)
+        WorkshopMetadataQueryOptions? metadataOptions = null,
+        Action<WorkshopDependencyStage>? onStage = null,
+        Action<ulong>? onProbe = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions, onStage, onProbe);
     }
 
     private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
@@ -78,7 +80,9 @@ public static class PublishedFileUtils
         bool includeChildren,
         bool useThirdParty,
         bool captureFailedPageHtml,
-        WorkshopMetadataQueryOptions? metadataOptions = null)
+        WorkshopMetadataQueryOptions? metadataOptions = null,
+        Action<WorkshopDependencyStage>? onStage = null,
+        Action<ulong>? onProbe = null)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -114,6 +118,7 @@ public static class PublishedFileUtils
                 if (!options.UseSteamAnonymous || options.AnonymousClient == null || options.Lease == null) return;
                 var ids = Pending();
                 if (ids.Length == 0) return;
+                onStage?.Invoke(WorkshopDependencyStage.QueryingSteamAnonymous);
                 var replies = await options.AnonymousClient.GetPublishedFileDetailsAsync(ids, options.Lease,
                     includeChildren, cancellationToken).ConfigureAwait(false);
                 foreach (var id in ids)
@@ -134,7 +139,7 @@ public static class PublishedFileUtils
             {
                 if (!options.UseThirdParty) return;
                 var ids = Pending();
-                if (ids.Length > 0) await FetchThirdPartyAsync(ids, httpClient, results, cancellationToken).ConfigureAwait(false);
+                if (ids.Length > 0) await FetchThirdPartyAsync(ids, httpClient, results, cancellationToken, onStage: onStage).ConfigureAwait(false);
             }
 
             if (options.Priority == WorkshopMetadataSourcePriority.ThirdPartyFirst)
@@ -146,7 +151,7 @@ public static class PublishedFileUtils
                 try
                 {
                     Merge(await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken,
-                        includeChildren, restricted).ConfigureAwait(false));
+                        includeChildren, restricted, onStage).ConfigureAwait(false));
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -167,7 +172,7 @@ public static class PublishedFileUtils
             var fallbackIds = Pending();
             if (fallbackIds.Length > 0)
             {
-                var legacy = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, restricted).ConfigureAwait(false);
+                var legacy = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, restricted, onStage).ConfigureAwait(false);
                 legacyFailure = legacy.Failure;
                 missing.Clear();
                 Merge(legacy.Parsed);
@@ -208,6 +213,8 @@ public static class PublishedFileUtils
                     NetworkFailure? pageFailure;
                     if (captureFailedPageHtml)
                     {
+                        onStage?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
+                        onProbe?.Invoke(id);
                         (exists, pageFailure, workshopPageHtml) = await FetchWorkshopPageForProbeAndParseAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                         workshopPageChecked = true;
                     }
@@ -215,6 +222,8 @@ public static class PublishedFileUtils
                     {
                         (exists, pageFailure) = await CheckWorkshopPageExistsAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                     }
+                    if (exists is false && captureFailedPageHtml)
+                        failureStatus = pageFailure?.Status;
                     if (exists is not false)
                     {
                         status = GetPublishedFileDetailsResultStatus.Failed;
@@ -251,7 +260,8 @@ public static class PublishedFileUtils
     }
 
     private static async Task FetchThirdPartyAsync(ulong[] ids, HttpClient client,
-        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token, bool diagnostic = false)
+        Dictionary<ulong, GetPublishedFileDetailsResult> results, CancellationToken token,
+        bool diagnostic = false, Action<WorkshopDependencyStage>? onStage = null)
     {
         // The application handler disables cookies. Never inherit credentials from a caller's defaults.
         var headers = client.DefaultRequestHeaders;
@@ -259,6 +269,7 @@ public static class PublishedFileUtils
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        onStage?.Invoke(WorkshopDependencyStage.QueryingThirdParty);
         JArray items;
         try
         {
@@ -314,12 +325,14 @@ public static class PublishedFileUtils
         HttpClient httpClient,
         Func<HttpRequestMessage> requestFactory,
         HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         const int maxRetries = 2;
         for (int attempt = 0; ; attempt++)
         {
             HttpResponseMessage response;
+            onStage?.Invoke(WorkshopDependencyStage.QueryingSteamApi);
             await s_steamApiGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -347,6 +360,7 @@ public static class PublishedFileUtils
             response.Dispose();
             if (delay > TimeSpan.Zero)
             {
+                onStage?.Invoke(WorkshopDependencyStage.WaitingRetry);
                 await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -364,7 +378,8 @@ public static class PublishedFileUtils
         string steamApiKey,
         HttpClient httpClient,
         CancellationToken cancellationToken,
-        bool includeChildren, HashSet<ulong> restricted)
+        bool includeChildren, HashSet<ulong> restricted,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         try
         {
@@ -381,7 +396,7 @@ public static class PublishedFileUtils
                 httpClient,
                 () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, onStage).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired) throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode)
             {
@@ -429,7 +444,8 @@ public static class PublishedFileUtils
     private static async Task<(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> Parsed, NetworkFailure? Failure)> FetchBatchDetailsLegacyAsync(
         IReadOnlyList<ulong> publishedFileIds,
         HttpClient httpClient,
-        CancellationToken cancellationToken, HashSet<ulong> restricted)
+        CancellationToken cancellationToken, HashSet<ulong> restricted,
+        Action<WorkshopDependencyStage>? onStage = null)
     {
         try
         {
@@ -448,7 +464,7 @@ public static class PublishedFileUtils
                     Content = new StringContent(formBody, Encoding.UTF8, "application/x-www-form-urlencoded"),
                 },
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, onStage).ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {
@@ -729,7 +745,7 @@ public static class PublishedFileUtils
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return (false, null, null);
+                return (false, new NetworkFailure(NetworkError.Service, response.StatusCode), null);
             }
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {

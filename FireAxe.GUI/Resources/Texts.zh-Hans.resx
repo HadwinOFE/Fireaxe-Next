@@ -2923,4 +2923,40 @@
   <data name="MetadataPriorityHelp" xml:space="preserve">
     <value>按所选顺序依次尝试已启用的数据源；禁用的数据源不会发起网络请求。升级自旧版且原本开启第三方接口的用户会自动保留第三方优先。</value>
   </data>
+  <data name="DiscoverySubtitle" xml:space="preserve"><value>检查主项目及其依赖关系</value></data>
+  <data name="DiscoveryBusy" xml:space="preserve"><value>正在检查 {0} 项</value></data>
+  <data name="DiscoveryCounts" xml:space="preserve"><value>已发现 {0} 项  ·  已处理 {1} 项  ·  处理中 {2} 项  ·  等待中 {3} 项</value></data>
+  <data name="DiscoveryMore" xml:space="preserve"><value>仍在发现更多依赖 · 最终数量尚未确定</value></data>
+  <data name="DiscoveryShared" xml:space="preserve"><value>已在其他分支显示</value></data>
+  <data name="DiscoveryCycle" xml:space="preserve"><value>循环依赖</value></data>
+  <data name="DiscoveryLimit" xml:space="preserve"><value>已达检查上限，部分依赖未列出</value></data>
+  <data name="DiscoveryExpand" xml:space="preserve"><value>展开分支</value></data>
+  <data name="DiscoveryCollapse" xml:space="preserve"><value>收起分支</value></data>
+  <data name="DiscoveryStarting" xml:space="preserve"><value>正在准备检查依赖</value></data>
+  <data name="DiscoveryQueryingSteamApi" xml:space="preserve"><value>正在查询 Steam Web API</value></data>
+  <data name="DiscoveryQueryingThirdParty" xml:space="preserve"><value>正在查询第三方服务</value></data>
+  <data name="DiscoveryReadingWorkshopPage" xml:space="preserve"><value>正在读取工坊页面</value></data>
+  <data name="DiscoveryWaitingRetry" xml:space="preserve"><value>正在等待重试 Steam Web API</value></data>
+  <data name="DiscoveryFinalizing" xml:space="preserve"><value>正在整理结果</value></data>
+  <data name="DiscoveryCompleted" xml:space="preserve"><value>检查结束</value></data>
+  <data name="DiscoveryCancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="DiscoveryDiscovered" xml:space="preserve"><value>已发现</value></data>
+  <data name="DiscoveryQueued" xml:space="preserve"><value>排队中</value></data>
+  <data name="DiscoveryQuerying" xml:space="preserve"><value>查询中</value></data>
+  <data name="DiscoveryResolvingDependencies" xml:space="preserve"><value>读取依赖中</value></data>
+  <data name="DiscoveryResolved" xml:space="preserve"><value>已验证</value></data>
+  <data name="DiscoveryUnverified" xml:space="preserve"><value>未验证</value></data>
+  <data name="DiscoveryUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="DiscoveryStageInit" xml:space="preserve"><value>初始化</value></data>
+  <data name="DiscoveryStageSteamApi" xml:space="preserve"><value>Steam 接口</value></data>
+  <data name="DiscoveryStageThirdParty" xml:space="preserve"><value>第三方接口</value></data>
+  <data name="DiscoveryStagePage" xml:space="preserve"><value>工坊页面</value></data>
+  <data name="DiscoveryStageFinalize" xml:space="preserve"><value>整理结果</value></data>
+  <data name="DiscoveryStatePending" xml:space="preserve"><value>等待中</value></data>
+  <data name="DiscoveryStateActive" xml:space="preserve"><value>进行中</value></data>
+  <data name="DiscoveryStateDone" xml:space="preserve"><value>已完成</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>未触发</value></data>
+  <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
+  <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam 匿名</value></data>
+  <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>正在通过 Steam 匿名查询获取资料</value></data>
 </root>

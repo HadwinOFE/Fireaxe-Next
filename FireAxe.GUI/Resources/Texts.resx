@@ -2923,4 +2923,40 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="MetadataPriorityHelp" xml:space="preserve">
     <value>Enabled sources are tried in the selected order. Disabled sources never send network requests. Existing users who already enabled the third-party source keep third-party-first priority automatically.</value>
   </data>
+  <data name="DiscoverySubtitle" xml:space="preserve"><value>Checking the main item and its dependencies</value></data>
+  <data name="DiscoveryBusy" xml:space="preserve"><value>Checking {0}</value></data>
+  <data name="DiscoveryCounts" xml:space="preserve"><value>{0} discovered  ·  {1} processed  ·  {2} active  ·  {3} waiting</value></data>
+  <data name="DiscoveryMore" xml:space="preserve"><value>Still discovering dependencies · Final count unknown</value></data>
+  <data name="DiscoveryShared" xml:space="preserve"><value>Shown in another branch</value></data>
+  <data name="DiscoveryCycle" xml:space="preserve"><value>Cycle reference</value></data>
+  <data name="DiscoveryLimit" xml:space="preserve"><value>More dependencies omitted at the scan limit</value></data>
+  <data name="DiscoveryExpand" xml:space="preserve"><value>Expand branch</value></data>
+  <data name="DiscoveryCollapse" xml:space="preserve"><value>Collapse branch</value></data>
+  <data name="DiscoveryStarting" xml:space="preserve"><value>Preparing to check dependencies</value></data>
+  <data name="DiscoveryQueryingSteamApi" xml:space="preserve"><value>Querying Steam Web API</value></data>
+  <data name="DiscoveryQueryingThirdParty" xml:space="preserve"><value>Querying the third-party service</value></data>
+  <data name="DiscoveryReadingWorkshopPage" xml:space="preserve"><value>Reading Workshop pages</value></data>
+  <data name="DiscoveryWaitingRetry" xml:space="preserve"><value>Waiting to retry Steam Web API</value></data>
+  <data name="DiscoveryFinalizing" xml:space="preserve"><value>Preparing results</value></data>
+  <data name="DiscoveryCompleted" xml:space="preserve"><value>Check finished</value></data>
+  <data name="DiscoveryCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="DiscoveryDiscovered" xml:space="preserve"><value>Discovered</value></data>
+  <data name="DiscoveryQueued" xml:space="preserve"><value>Queued</value></data>
+  <data name="DiscoveryQuerying" xml:space="preserve"><value>Querying</value></data>
+  <data name="DiscoveryResolvingDependencies" xml:space="preserve"><value>Reading dependencies</value></data>
+  <data name="DiscoveryResolved" xml:space="preserve"><value>Verified</value></data>
+  <data name="DiscoveryUnverified" xml:space="preserve"><value>Unverified</value></data>
+  <data name="DiscoveryUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="DiscoveryStageInit" xml:space="preserve"><value>Initialize</value></data>
+  <data name="DiscoveryStageSteamApi" xml:space="preserve"><value>Steam API</value></data>
+  <data name="DiscoveryStageThirdParty" xml:space="preserve"><value>Third-party</value></data>
+  <data name="DiscoveryStagePage" xml:space="preserve"><value>Workshop Page</value></data>
+  <data name="DiscoveryStageFinalize" xml:space="preserve"><value>Finalize</value></data>
+  <data name="DiscoveryStatePending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="DiscoveryStateActive" xml:space="preserve"><value>In progress</value></data>
+  <data name="DiscoveryStateDone" xml:space="preserve"><value>Done</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>Not used</value></data>
+  <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>
+  <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam Anonymous</value></data>
+  <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>Querying via Steam anonymous session</value></data>
 </root>
