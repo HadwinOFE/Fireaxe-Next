@@ -5037,6 +5037,16 @@ namespace FireAxe.Resources {
         public static string DiscoveryResolved => ResourceManager.GetString("DiscoveryResolved", resourceCulture);
         public static string DiscoveryUnverified => ResourceManager.GetString("DiscoveryUnverified", resourceCulture);
         public static string DiscoveryUnavailable => ResourceManager.GetString("DiscoveryUnavailable", resourceCulture);
+        public static string DiscoveryStageInit => ResourceManager.GetString("DiscoveryStageInit", resourceCulture);
+        public static string DiscoveryStageSteamApi => ResourceManager.GetString("DiscoveryStageSteamApi", resourceCulture);
+        public static string DiscoveryStageThirdParty => ResourceManager.GetString("DiscoveryStageThirdParty", resourceCulture);
+        public static string DiscoveryStagePage => ResourceManager.GetString("DiscoveryStagePage", resourceCulture);
+        public static string DiscoveryStageFinalize => ResourceManager.GetString("DiscoveryStageFinalize", resourceCulture);
+        public static string DiscoveryStatePending => ResourceManager.GetString("DiscoveryStatePending", resourceCulture);
+        public static string DiscoveryStateActive => ResourceManager.GetString("DiscoveryStateActive", resourceCulture);
+        public static string DiscoveryStateDone => ResourceManager.GetString("DiscoveryStateDone", resourceCulture);
+        public static string DiscoveryStateSkipped => ResourceManager.GetString("DiscoveryStateSkipped", resourceCulture);
+        public static string DiscoveryChildrenCount => ResourceManager.GetString("DiscoveryChildrenCount", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

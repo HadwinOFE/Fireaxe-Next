@@ -193,5 +193,32 @@ public class WorkshopDependencyProgressTests
         model.Flush();
         Assert.Same(current, model.Snapshot);
         Assert.True(Assert.Single(model.Rows).IsActive);
+        Assert.Equal(5, model.Stages.Count);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Active,
+            model.Stages.Single(s => s.Stage == current.Stage).State);
+        Assert.InRange(model.ProcessedRatio, 0d, 1d);
+        Assert.InRange(model.ActiveEndRatio, model.ProcessedRatio, 1d);
+    }
+
+    [Fact]
+    public async Task StagePipelineMarksUnvisitedOptionalStagesAsSkippedOnCompletion()
+    {
+        var recorder = await Run(new Graph(id => id == 1 ? [2] : []));
+        using var model = new ProgressModel(recorder.Events[^1].SessionId, post: action => action());
+        model.BeginAttempt(1);
+        foreach (var s in recorder.Events) model.Report(s);
+        model.Flush();
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
+            model.Stages.Single(s => s.Stage == Stage.Starting).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
+            model.Stages.Single(s => s.Stage == Stage.QueryingSteamApi).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Skipped,
+            model.Stages.Single(s => s.Stage == Stage.QueryingThirdParty).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Skipped,
+            model.Stages.Single(s => s.Stage == Stage.ReadingWorkshopPage).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
+            model.Stages.Single(s => s.Stage == Stage.Finalizing).State);
+        Assert.Equal(1d, model.ProcessedRatio);
+        Assert.Equal(1d, model.ActiveEndRatio);
     }
 }

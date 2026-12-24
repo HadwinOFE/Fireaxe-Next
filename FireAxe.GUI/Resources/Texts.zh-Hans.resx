@@ -2849,4 +2849,14 @@
   <data name="DiscoveryResolved" xml:space="preserve"><value>已验证</value></data>
   <data name="DiscoveryUnverified" xml:space="preserve"><value>未验证</value></data>
   <data name="DiscoveryUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="DiscoveryStageInit" xml:space="preserve"><value>初始化</value></data>
+  <data name="DiscoveryStageSteamApi" xml:space="preserve"><value>Steam 接口</value></data>
+  <data name="DiscoveryStageThirdParty" xml:space="preserve"><value>第三方接口</value></data>
+  <data name="DiscoveryStagePage" xml:space="preserve"><value>工坊页面</value></data>
+  <data name="DiscoveryStageFinalize" xml:space="preserve"><value>整理结果</value></data>
+  <data name="DiscoveryStatePending" xml:space="preserve"><value>等待中</value></data>
+  <data name="DiscoveryStateActive" xml:space="preserve"><value>进行中</value></data>
+  <data name="DiscoveryStateDone" xml:space="preserve"><value>已完成</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>未触发</value></data>
+  <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
 </root>

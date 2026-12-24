@@ -2849,4 +2849,14 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="DiscoveryResolved" xml:space="preserve"><value>Verified</value></data>
   <data name="DiscoveryUnverified" xml:space="preserve"><value>Unverified</value></data>
   <data name="DiscoveryUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="DiscoveryStageInit" xml:space="preserve"><value>Initialize</value></data>
+  <data name="DiscoveryStageSteamApi" xml:space="preserve"><value>Steam API</value></data>
+  <data name="DiscoveryStageThirdParty" xml:space="preserve"><value>Third-party</value></data>
+  <data name="DiscoveryStagePage" xml:space="preserve"><value>Workshop Page</value></data>
+  <data name="DiscoveryStageFinalize" xml:space="preserve"><value>Finalize</value></data>
+  <data name="DiscoveryStatePending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="DiscoveryStateActive" xml:space="preserve"><value>In progress</value></data>
+  <data name="DiscoveryStateDone" xml:space="preserve"><value>Done</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>Not used</value></data>
+  <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>
 </root>

@@ -50,11 +50,34 @@
     <Style Selector="ToggleButton.Branch:checked > PathIcon">
       <Setter Property="Data" Value="{StaticResource icon_arrow_down}"/>
     </Style>
+    <Style Selector="Border.ActiveBarPulse.motion-on">
+      <Style.Animations>
+        <Animation Duration="0:0:1.1" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.32"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.62"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Ellipse.StageActiveDot.motion-on">
+      <Style.Animations>
+        <Animation Duration="0:0:1.0" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.55"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="*,Auto" RowSpacing="12">
     <Grid x:Name="Loading" x:DataType="vm:WorkshopDependencyProgressViewModel"
-          RowDefinitions="Auto,*,Auto" RowSpacing="12"
-          v:Motion.FadeOnShow="True" v:Motion.FadeDuration="190" v:Motion.SlideOffsetY="5">
+          RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="3">
           <TextBlock Text="{x:Static r:Texts.CheckRequiredItems}" FontSize="18" FontWeight="SemiBold"/>
@@ -65,7 +88,68 @@
           <v:BusyIndicator x:Name="Checking" Text="{Binding Busy}"/>
         </Border>
       </Grid>
-      <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}" Padding="8"
+      <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
+              BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="12,10">
+        <ItemsControl ItemsSource="{Binding Stages}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Rows="1"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WorkshopDependencyStageStep">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,0,6,0">
+                <StackPanel Spacing="2" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Panel Width="16" Height="16">
+                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                               Stroke="{DynamicResource color_border}"
+                               Fill="{DynamicResource color_surface_3}"
+                               IsVisible="{Binding IsPending}"/>
+                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                               Stroke="{DynamicResource color_text_secondary}"
+                               Fill="{DynamicResource color_item_transparent}"
+                               Opacity="0.6"
+                               IsVisible="{Binding IsSkipped}"/>
+                      <Ellipse Classes="StageActiveDot motion-on" Width="12" Height="12"
+                               Fill="{DynamicResource color_accent}"
+                               IsVisible="{Binding IsActive}"/>
+                      <Border Width="16" Height="16" CornerRadius="8"
+                              Background="{DynamicResource color_success_subtle}"
+                              IsVisible="{Binding IsCompleted}">
+                        <PathIcon Width="10" Height="10" Data="{StaticResource icon_enabled}"
+                                  Foreground="{DynamicResource color_success}"/>
+                      </Border>
+                    </Panel>
+                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                               FontWeight="SemiBold" Foreground="{DynamicResource color_accent}"
+                               IsVisible="{Binding IsActive}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource color_text}"
+                               IsVisible="{Binding IsCompleted}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource color_text_secondary}"
+                               IsVisible="{Binding IsPending}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource color_text_secondary}" Opacity="0.65"
+                               IsVisible="{Binding IsSkipped}"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding StateLabel}" Classes="Caption" Margin="22,0,0,0"
+                             Foreground="{DynamicResource color_text_secondary}"/>
+                </StackPanel>
+                <Panel Grid.Column="1" VerticalAlignment="Top" Margin="0,7,0,0" IsVisible="{Binding ShowConnector}">
+                  <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"
+                          Transitions="{DynamicResource motion_background_120}"/>
+                  <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
+                          IsVisible="{Binding IsConnectorFilled}"
+                          Transitions="{DynamicResource motion_opacity_150}"/>
+                </Panel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}" Padding="8"
               BorderBrush="{DynamicResource color_border}" BorderThickness="1">
         <ListBox ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
@@ -134,17 +218,20 @@
                       <TextBlock Text="{Binding ChildCount}"/>
                     </Border>
                   </Grid>
-                  <TextBlock Classes="Caption" Text="{Binding Id}" IsVisible="{Binding !IsNotice}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Classes="Caption" Text="{Binding StepSubtitle}" IsVisible="{Binding !IsNotice}" TextTrimming="CharacterEllipsis"
+                             Foreground="{DynamicResource color_text_secondary}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                             AutomationProperties.Name="{Binding Status}" ToolTip.Tip="{Binding StatusTip}">
                   <Border Classes="Badge StatusBadge" Classes.status-on="{Binding IsResolved}"
                           Classes.status-off="{Binding IsMuted}" Classes.status-blocked="{Binding IsBlocked}"
-                          Classes.status-missing="{Binding IsUnavailable}" IsVisible="{Binding !IsActive}">
+                          Classes.status-missing="{Binding IsUnavailable}" IsVisible="{Binding !IsActive}"
+                          Transitions="{DynamicResource motion_background_120}">
                     <TextBlock Text="{Binding Status}"/>
                   </Border>
-                  <Border Classes="Badge" IsVisible="{Binding IsActive}" Background="{DynamicResource color_accent_subtle}">
-                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource color_accent}"/>
+                  <Border Classes="Badge" IsVisible="{Binding IsActive}" Background="{DynamicResource color_accent_subtle}"
+                          Transitions="{DynamicResource motion_background_120}">
+                    <v:BusyIndicator Text="{Binding Status}"/>
                   </Border>
                 </StackPanel>
               </Grid>
@@ -152,24 +239,23 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </Border>
-      <StackPanel Grid.Row="2" Spacing="6">
-        <Grid Height="6" ClipToBounds="True">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{Binding Processed}"/>
-            <ColumnDefinition Width="{Binding Active}"/>
-            <ColumnDefinition Width="{Binding Waiting}"/>
-          </Grid.ColumnDefinitions>
-          <Border Background="{DynamicResource color_accent}"/>
-          <Border Grid.Column="1" Background="{DynamicResource color_accent}" Opacity="0.45"/>
-          <Border Grid.Column="2" Background="{DynamicResource color_surface_3}"/>
-        </Grid>
+      <StackPanel Grid.Row="3" Spacing="6">
+        <Border x:Name="ProgressTrack" Height="8" CornerRadius="4"
+                Background="{DynamicResource color_surface_3}" ClipToBounds="True">
+          <Panel>
+            <Border x:Name="ActiveBar" Classes="ActiveBarPulse" HorizontalAlignment="Left" Height="8" CornerRadius="4"
+                    Background="{DynamicResource color_accent}" Opacity="0.42" Width="0"/>
+            <Border x:Name="ProcessedBar" HorizontalAlignment="Left" Height="8" CornerRadius="4"
+                    Background="{DynamicResource color_accent}" Width="0"/>
+          </Panel>
+        </Border>
         <TextBlock Text="{Binding Counts}" TextWrapping="Wrap"/>
         <TextBlock Text="{x:Static r:Texts.DiscoveryMore}" IsVisible="{Binding IsDiscoveringMore}"
                    Classes="Caption" Foreground="{DynamicResource color_text_secondary}"/>
         <TextBlock Text="{Binding StageText}" Foreground="{DynamicResource color_accent}"/>
       </StackPanel>
     </Grid>
-    <Grid x:Name="ContentGrid" v:Motion.FadeOnShow="True" v:Motion.FadeDuration="190" v:Motion.SlideOffsetY="5" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+    <Grid x:Name="ContentGrid" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
       <StackPanel Spacing="6">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !ShowUnverifiedBanner}"/>
         <Border Classes="Announcement warning" BorderThickness="1" CornerRadius="8" Padding="12,8"
