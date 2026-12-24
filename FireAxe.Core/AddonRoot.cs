@@ -293,6 +293,13 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
 
     public bool IsAutoDownloadOnCheck => ParentSettings?.IsAutoDownloadOnCheck ?? false;
 
+    public bool UseSteamAnonymousWorkshopApi { get; set; }
+    public WorkshopMetadataSourcePriority WorkshopMetadataSourcePriority { get; set; }
+    public ISteamAnonymousWorkshopMetadataClient? SteamAnonymousMetadataClient { get; set; }
+
+    public WorkshopMetadataQueryOptions MetadataOptions(IProxyLease? lease) =>
+        new(UseSteamAnonymousWorkshopApi, UseThirdPartyWorkshopApi, WorkshopMetadataSourcePriority, SteamAnonymousMetadataClient, lease);
+
     public bool UseThirdPartyWorkshopApi { get; set; } = false;
 
     public string SteamApiKey => ParentSettings?.SteamApiKey ?? "";

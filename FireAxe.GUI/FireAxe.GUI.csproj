@@ -22,6 +22,8 @@
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' and '$(SelfContained)' == 'true'">
+    <!-- protobuf-net reads DefaultValueAttribute.Value during message serialization. -->
+    <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>

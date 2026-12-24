@@ -28,9 +28,10 @@ public static class PublishedFileUtils
         return await GetPublishedFileDetailsAsync(publishedFileId, httpClient, null, cancellationToken, useThirdParty).ConfigureAwait(false);
     }
 
-    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken, bool useThirdParty = false)
+    public static async Task<GetPublishedFileDetailsResult> GetPublishedFileDetailsAsync(ulong publishedFileId, HttpClient httpClient, string? steamApiKey, CancellationToken cancellationToken, bool useThirdParty = false,
+        WorkshopMetadataQueryOptions? metadataOptions = null)
     {
-        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken, useThirdParty: useThirdParty).ConfigureAwait(false);
+        var results = await GetPublishedFileDetailsAsync([publishedFileId], httpClient, steamApiKey, cancellationToken, useThirdParty: useThirdParty, metadataOptions: metadataOptions).ConfigureAwait(false);
         return results[publishedFileId];
     }
 
@@ -49,10 +50,11 @@ public static class PublishedFileUtils
         string? steamApiKey,
         CancellationToken cancellationToken,
         bool includeChildren = false,
-        bool useThirdParty = false)
+        bool useThirdParty = false,
+        WorkshopMetadataQueryOptions? metadataOptions = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: false);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: false, metadataOptions);
     }
 
     internal static Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsForDependenciesAsync(
@@ -61,10 +63,11 @@ public static class PublishedFileUtils
         string? steamApiKey,
         CancellationToken cancellationToken,
         bool includeChildren = true,
-        bool useThirdParty = false)
+        bool useThirdParty = false,
+        WorkshopMetadataQueryOptions? metadataOptions = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions);
     }
 
     private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
@@ -74,7 +77,8 @@ public static class PublishedFileUtils
         CancellationToken cancellationToken,
         bool includeChildren,
         bool useThirdParty,
-        bool captureFailedPageHtml)
+        bool captureFailedPageHtml,
+        WorkshopMetadataQueryOptions? metadataOptions = null)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -86,70 +90,102 @@ public static class PublishedFileUtils
             return results;
         }
 
+        var options = metadataOptions ?? new(UseThirdParty: useThirdParty, Priority: WorkshopMetadataSourcePriority.ThirdPartyFirst);
         foreach (var batch in uniqueIds.Chunk(MaxDetailsBatchSize))
         {
-            var chunk = batch;
-            if (useThirdParty)
+            var restricted = new HashSet<ulong>();
+            var failures = new Dictionary<ulong, GetPublishedFileDetailsResult>();
+            var missing = new HashSet<ulong>();
+            bool keyedTimeout = false;
+            ulong[] Pending() => batch.Where(id => !results.ContainsKey(id) && !restricted.Contains(id)).ToArray();
+
+            void Merge(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> parsed)
             {
-                await FetchThirdPartyAsync(batch, httpClient, results, cancellationToken).ConfigureAwait(false);
-                chunk = batch.Where(id => !results.ContainsKey(id)).ToArray();
-                if (chunk.Length == 0) continue;
+                foreach (var (id, value) in parsed)
+                {
+                    if (restricted.Contains(id)) continue;
+                    if (value.Content != null) results[id] = new(value.Content, GetPublishedFileDetailsResultStatus.Succeeded);
+                    else if (value.ApiSaysInvalid) missing.Add(id);
+                }
             }
 
-            var parsedById = new Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>(chunk.Length);
+            async Task AnonymousAsync()
+            {
+                if (!options.UseSteamAnonymous || options.AnonymousClient == null || options.Lease == null) return;
+                var ids = Pending();
+                if (ids.Length == 0) return;
+                var replies = await options.AnonymousClient.GetPublishedFileDetailsAsync(ids, options.Lease,
+                    includeChildren, cancellationToken).ConfigureAwait(false);
+                foreach (var id in ids)
+                {
+                    if (!replies.TryGetValue(id, out var reply)) continue;
+                    if (reply.IsSucceeded || reply.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
+                        results[id] = reply;
+                    else
+                    {
+                        failures[id] = reply;
+                        if (reply.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId) missing.Add(id);
+                        else if (reply.FailureKind == WorkshopMetadataFailureKind.PendingDetails) missing.Remove(id);
+                    }
+                }
+            }
 
+            async Task ThirdPartyAsync()
+            {
+                if (!options.UseThirdParty) return;
+                var ids = Pending();
+                if (ids.Length > 0) await FetchThirdPartyAsync(ids, httpClient, results, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (options.Priority == WorkshopMetadataSourcePriority.ThirdPartyFirst)
+                await ThirdPartyAsync().ConfigureAwait(false);
+            var chunk = Pending();
+            if (chunk.Length == 0) continue;
             if (!string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
             {
-                // With a Steam API key, IPublishedFileService/GetDetails returns
-                // details (including file_url and time_updated) for items that
-                // the legacy keyless endpoint wrongly reports as not found
-                // (see ktxiaok/FireAxe issue #21).
-                Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> keyResults;
                 try
                 {
-                    keyResults = await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken, includeChildren).ConfigureAwait(false);
+                    Merge(await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken,
+                        includeChildren, restricted).ConfigureAwait(false));
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    keyedTimeout = true;
                 }
                 catch (NetworkFailure nf)
                 {
-                    foreach (var id in useThirdParty ? chunk : uniqueIds)
+                    foreach (var id in options.UseThirdParty ? chunk : uniqueIds)
                         results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed, nf.Reason, nf.Status, WorkshopFailureStage.DetailsApi));
-                    if (useThirdParty) continue;
+                    if (options.UseThirdParty) continue;
                     return results;
                 }
-                foreach (var (id, parsed) in keyResults)
-                {
-                    parsedById[id] = parsed;
-                }
             }
 
-            var fallbackIds = new List<ulong>(chunk.Length);
-            foreach (ulong id in chunk)
-            {
-                if (!parsedById.TryGetValue(id, out var existing) || existing.Content is null)
-                {
-                    fallbackIds.Add(id);
-                }
-            }
-
+            bool early = options.Priority == WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp;
+            if (early) await AnonymousAsync().ConfigureAwait(false);
             NetworkFailure? legacyFailure = null;
-            if (fallbackIds.Count > 0)
+            var fallbackIds = Pending();
+            if (fallbackIds.Length > 0)
             {
-                // The key route produced nothing usable for these items: fall back
-                // to the legacy endpoint, whose verdict then decides.
-                Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> legacyResults;
-                (legacyResults, legacyFailure) = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken).ConfigureAwait(false);
-                foreach (var (id, parsed) in legacyResults)
-                {
-                    parsedById[id] = parsed;
-                }
+                var legacy = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, restricted).ConfigureAwait(false);
+                legacyFailure = legacy.Failure;
+                missing.Clear();
+                Merge(legacy.Parsed);
             }
+            if (!early) await AnonymousAsync().ConfigureAwait(false);
+            if (options.Priority != WorkshopMetadataSourcePriority.ThirdPartyFirst)
+                await ThirdPartyAsync().ConfigureAwait(false);
+            foreach (var id in restricted)
+                results[id] = new(null, GetPublishedFileDetailsResultStatus.Failed, failureKind: WorkshopMetadataFailureKind.AccessRestricted);
 
-            foreach (ulong id in chunk)
+            foreach (ulong id in Pending())
             {
-                parsedById.TryGetValue(id, out var parsed);
-                var content = parsed.Content;
-                bool apiSaysInvalid = parsed.ApiSaysInvalid;
-
+                var anonymous = failures.GetValueOrDefault(id);
+                bool apiSaysInvalid = missing.Contains(id) && anonymous?.FailureKind != WorkshopMetadataFailureKind.PendingDetails;
+                var kind = anonymous?.FailureKind ?? (apiSaysInvalid ? WorkshopMetadataFailureKind.LegacyResultNotFound
+                    : keyedTimeout || legacyFailure?.Reason == NetworkError.Timeout ? WorkshopMetadataFailureKind.SteamApiTimeout
+                    : !string.IsNullOrWhiteSpace(steamApiKey) && IsSteamApiKeyRejected(steamApiKey) ? WorkshopMetadataFailureKind.ApiKeyRejected
+                    : options.UseThirdParty ? WorkshopMetadataFailureKind.ThirdPartyFailed : WorkshopMetadataFailureKind.PendingDetails);
                 var status = GetPublishedFileDetailsResultStatus.Failed;
                 if (apiSaysInvalid)
                 {
@@ -163,7 +199,7 @@ public static class PublishedFileUtils
                 bool workshopPageChecked = false;
                 string? workshopPageHtml = null;
 
-                if (content is null && apiSaysInvalid)
+                if (apiSaysInvalid)
                 {
                     // NOTE: The Steam Web API reports some existing workshop items as
                     // result 9 (not found); see ktxiaok/FireAxe issue #21. Verify the
@@ -191,20 +227,15 @@ public static class PublishedFileUtils
                         Log.Information("The Steam Web API reported published file {PublishedFileId} as invalid, but the workshop page check did not confirm it (exists: {Exists}); treating the result as a failure instead.", id, exists);
                     }
                 }
-                else if (content is null && !apiSaysInvalid && legacyFailure is not null)
+                else if (legacyFailure is not null)
                 {
                     failureReason = legacyFailure.Reason;
                     failureStatus = legacyFailure.Status;
                     failureStage = WorkshopFailureStage.DetailsApi;
                 }
 
-                if (content is not null)
-                {
-                    status = GetPublishedFileDetailsResultStatus.Succeeded;
-                }
-
-                results[id] = new GetPublishedFileDetailsResult(content, status, failureReason, failureStatus, failureStage,
-                    workshopPageChecked, workshopPageHtml);
+                results[id] = new(null, status, failureReason ?? anonymous?.FailureReason, failureStatus, failureStage,
+                    workshopPageChecked, workshopPageHtml, kind);
             }
         }
 
@@ -322,7 +353,7 @@ public static class PublishedFileUtils
         string steamApiKey,
         HttpClient httpClient,
         CancellationToken cancellationToken,
-        bool includeChildren)
+        bool includeChildren, HashSet<ulong> restricted)
     {
         try
         {
@@ -359,7 +390,7 @@ public static class PublishedFileUtils
             }
 
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            var parsed = ParseBatchDetailsResponse(responseContentStr, publishedFileIds);
+            var parsed = ParseBatchDetailsResponse(responseContentStr, publishedFileIds, restricted);
             if (parsed.Count == 0 && publishedFileIds.Count > 0)
             {
                 Log.Information("GetDetails via Steam API key returned no usable details for batch ({Count} items).", publishedFileIds.Count);
@@ -387,7 +418,7 @@ public static class PublishedFileUtils
     private static async Task<(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> Parsed, NetworkFailure? Failure)> FetchBatchDetailsLegacyAsync(
         IReadOnlyList<ulong> publishedFileIds,
         HttpClient httpClient,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, HashSet<ulong> restricted)
     {
         try
         {
@@ -419,7 +450,7 @@ public static class PublishedFileUtils
             }
 
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return (ParseBatchDetailsResponse(responseContentStr, publishedFileIds), null);
+            return (ParseBatchDetailsResponse(responseContentStr, publishedFileIds, restricted), null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -458,7 +489,7 @@ public static class PublishedFileUtils
 
     internal static Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> ParseBatchDetailsResponse(
         string responseContentStr,
-        IReadOnlyList<ulong> requestedIds)
+        IReadOnlyList<ulong> requestedIds, HashSet<ulong>? restricted = null)
     {
         var results = new Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)>(requestedIds.Count);
         var json = JObject.Parse(responseContentStr);
@@ -496,8 +527,15 @@ public static class PublishedFileUtils
                 itemId = requestedIds[0];
             }
 
-            if (itemId is { } id)
+            if (itemId is { } id && requestedIds.Contains(id))
             {
+                if (element["result"]?.ToString() is "15" or "24" or "17"
+                    || element["visibility"]?.ToString() is "1" or "2"
+                    || element["banned"]?.Type == JTokenType.Boolean && (bool)element["banned"]!)
+                {
+                    restricted?.Add(id);
+                    continue;
+                }
                 results[id] = ParseDetailsElement(element);
             }
         }
@@ -883,8 +921,10 @@ public class GetPublishedFileDetailsResult
         HttpStatusCode? failureStatus = null,
         WorkshopFailureStage? failureStage = null,
         bool workshopPageChecked = false,
-        string? workshopPageHtml = null)
+        string? workshopPageHtml = null,
+        WorkshopMetadataFailureKind? failureKind = null)
     {
+        FailureKind = failureKind;
         if (status == GetPublishedFileDetailsResultStatus.Succeeded && content == null)
         {
             throw new ArgumentNullException(nameof(content));
@@ -915,6 +955,7 @@ public class GetPublishedFileDetailsResult
 
     public bool IsSucceeded => _status == GetPublishedFileDetailsResultStatus.Succeeded;
 
+    public WorkshopMetadataFailureKind? FailureKind { get; }
     public NetworkError? FailureReason { get; }
 
     public HttpStatusCode? FailureStatus { get; }

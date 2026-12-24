@@ -310,6 +310,18 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 this.RaisePropertyChanged(nameof(GamePathBannerMessage));
             })
             .DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.IsSteamAnonymousWorkshopMetadataEnabled)
+            .Subscribe(enabled =>
+            {
+                if (_addonRoot is { } root) root.UseSteamAnonymousWorkshopApi = enabled;
+            })
+            .DisposeWith(_disposables);
+        _appSettings.WhenAnyValue(x => x.WorkshopMetadataSourcePriority)
+            .Subscribe(priority =>
+            {
+                if (_addonRoot is { } root) root.WorkshopMetadataSourcePriority = priority;
+            })
+            .DisposeWith(_disposables);
         _appSettings.WhenAnyValue(x => x.IsThirdPartyWorkshopMetadataEnabled)
             .Subscribe(enabled =>
             {
@@ -540,6 +552,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             root.DirectoryPath = path;
             root.ParentSettings = _addonRootParentSettings;
+            root.SteamAnonymousMetadataClient = _appSettings.SteamAnonymousMetadataClient;
+            root.UseSteamAnonymousWorkshopApi = _appSettings.IsSteamAnonymousWorkshopMetadataEnabled;
+            root.WorkshopMetadataSourcePriority = _appSettings.WorkshopMetadataSourcePriority;
             root.UseThirdPartyWorkshopApi = _appSettings.IsThirdPartyWorkshopMetadataEnabled;
             root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
             root.DownloadService = _downloadService;

@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- FireAxe.Core -->
+    <PackageVersion Include="SteamKit2" Version="3.5.0" />
     <PackageVersion Include="Downloader" Version="7.1.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Serilog" Version="4.3.0" />

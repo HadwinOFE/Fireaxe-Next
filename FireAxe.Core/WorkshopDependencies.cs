@@ -15,6 +15,7 @@ public sealed record WorkshopDependency(
     NetworkError? FailureReason = null,
     HttpStatusCode? FailureStatus = null)
 {
+    public WorkshopMetadataFailureKind? FailureKind { get; init; }
     public bool Available => Details is { HasGameId: true, IsCollection: false, FileType: null or 0 }
         && !string.IsNullOrWhiteSpace(Details.FileUrl);
     public bool CanAdd => Available || LookupStatus == WorkshopDependencyLookupStatus.Unverified;
@@ -34,7 +35,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     private static readonly IReadOnlyDictionary<ulong, string> EmptyTitles = new Dictionary<ulong, string>();
     public bool Incomplete => Truncated || Items.Any(item => !item.Verified || !item.Available);
 
-    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false)
+    public static async Task<WorkshopDependencies> ResolveAsync(ulong id, HttpClient client, string? key, CancellationToken token, bool useThirdParty = false,
+        WorkshopMetadataQueryOptions? metadataOptions = null)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
@@ -47,7 +49,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty)
+                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty, metadataOptions: metadataOptions)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
@@ -65,7 +67,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 var result = results[current];
                 var details = result.IsSucceeded ? result.Content : null;
                 var fallbackTitle = discoveredTitles.GetValueOrDefault(current);
-                var item = new WorkshopDependency(current, details, false);
+                var item = new WorkshopDependency(current, details, false) { FailureKind = result.FailureKind };
                 if (result.IsSucceeded)
                 {
                     if (!item.Available)
@@ -83,7 +85,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                         childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
                 }
 
-                if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)
+                if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId
+                    || result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
                     return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle },
                         children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 

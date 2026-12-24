@@ -39,7 +39,7 @@ public sealed class WorkshopReview
                 try
                 {
                     using var lease = root.ProxyGenerations!.Acquire();
-                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token, root.UseThirdPartyWorkshopApi);
+                    var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token, metadataOptions: root.MetadataOptions(lease));
                     if (!Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;

@@ -154,7 +154,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
                 var items = WorkshopCollectionUtils.GetWorkshopCollectionContentDetailedAsync(collectionId,
                     IncludeLinkedCollections, lease.Http, token);
                 var metadata = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, lease.Http,
-                    _addonRoot.SteamApiKey, token, _addonRoot.UseThirdPartyWorkshopApi);
+                    _addonRoot.SteamApiKey, token, metadataOptions: _addonRoot.MetadataOptions(lease));
                 await Task.WhenAll(items, metadata);
                 content = await items;
                 details = await metadata;
