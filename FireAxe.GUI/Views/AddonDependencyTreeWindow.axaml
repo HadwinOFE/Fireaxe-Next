@@ -25,7 +25,7 @@
       <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
     </Style>
     <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle_hover}"/>
     </Style>
     <Style Selector="Border.Badge">
       <Setter Property="CornerRadius" Value="10"/>
@@ -157,16 +157,26 @@
               <Setter Property="Padding" Value="4,0"/>
               <Setter Property="Margin" Value="0,1"/>
               <Setter Property="CornerRadius" Value="10"/>
-              <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderThickness" Value="0"/>
             </Style>
-            <Style Selector="ListBoxItem:pointerover">
-              <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+            <Style Selector="ListBoxItem:pointerover, ListBoxItem:selected, ListBoxItem:selected:pointerover, ListBoxItem:pressed">
+              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderThickness" Value="0"/>
             </Style>
-            <Style Selector="ListBoxItem:selected">
-              <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+            <Style Selector="ListBoxItem /template/ ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderThickness" Value="0"/>
             </Style>
-            <Style Selector="ListBoxItem:pressed">
-              <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter,
+                             ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter,
+                             ListBoxItem:pressed /template/ ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+              <Setter Property="BorderThickness" Value="0"/>
             </Style>
           </ListBox.Styles>
           <ListBox.ItemTemplate>

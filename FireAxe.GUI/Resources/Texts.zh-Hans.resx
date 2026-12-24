@@ -2781,7 +2781,7 @@
   <data name="VpkDuplicateNoMatch" xml:space="preserve">
     <value>没有匹配的分组</value>
   </data>
-  <data name="DeploymentTitle" xml:space="preserve"><value>部署预览</value></data>
+  <data name="DeploymentTitle" xml:space="preserve"><value>推送预览</value></data>
   <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
   <data name="DeploymentDisable" xml:space="preserve"><value>关闭此功能</value></data>
   <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>
