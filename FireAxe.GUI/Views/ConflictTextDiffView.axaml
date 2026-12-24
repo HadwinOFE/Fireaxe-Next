@@ -26,10 +26,18 @@
     </Style>
   </UserControl.Styles>
   <StackPanel>
+    <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6" Margin="4,6" IsVisible="{Binding ShowSelectors}">
+      <TextBlock Text="{x:Static r:Texts.ConflictDiffLeft}" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="1" ItemsSource="{Binding DiffNames}" SelectedIndex="{Binding LeftIndex, Mode=TwoWay}"
+                HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static r:Texts.ConflictDiffLeft}"/>
+      <TextBlock Grid.Column="2" Text="{x:Static r:Texts.ConflictDiffRight}" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="3" ItemsSource="{Binding DiffNames}" SelectedIndex="{Binding RightIndex, Mode=TwoWay}"
+                HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static r:Texts.ConflictDiffRight}"/>
+    </Grid>
     <TextBlock Text="{Binding DiffMessage}" TextWrapping="Wrap" Margin="4"
                IsVisible="{Binding DiffMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     <StackPanel IsVisible="{Binding Diff, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="4">
-      <Grid ColumnDefinitions="*,*" Margin="4,6">
+      <Grid ColumnDefinitions="*,*" Margin="4,6" IsVisible="{Binding !ShowSelectors}">
         <TextBlock Text="{Binding Diff.LeftName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
         <TextBlock Grid.Column="1" Text="{Binding Diff.RightName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       </Grid>

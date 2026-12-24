@@ -121,32 +121,92 @@ public sealed class VpkConflictBatchTests : IDisposable
         var a = Create("a", "first\nold\nend", "a\nb\nc");
         var b = Create("b", "first\nold\nend", "a\nc");
         var c = Create("c", "first\nnew\nend\nextra", "a\nc");
-        var diff = await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, b, c], default);
+        var diff = (await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, b, c], default)).Diff;
         Assert.Equal("c", diff!.RightName);
         Assert.Equal(ConflictLineKind.Same, diff.Lines[0].Left.Kind);
         Assert.True(diff.Lines[1].Right.Changed);
         Assert.True(diff.Lines[3].Left.Empty);
         Assert.True(diff.Lines[3].Right.Added);
         Assert.Equal(4, diff.Lines[3].Right.Number);
-        var cfg = await VpkConflictTextDiff.LoadAsync("scripts/b.cfg", [a, b], default);
+        var cfg = (await VpkConflictTextDiff.LoadAsync("scripts/b.cfg", [a, b], default)).Diff;
         Assert.True(cfg!.Lines[1].Left.Removed);
         Assert.True(cfg.Lines[1].Right.Empty);
         Assert.Equal(2, cfg.Lines[2].Right.Number);
-        var same = await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, b], default);
+        var same = (await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, b], default)).Diff;
         Assert.All(same!.Lines, line => Assert.Equal(ConflictLineKind.Same, line.Left.Kind));
-        Assert.Null(await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, Create("large", new string('a', 262145), "")], default));
-        Assert.Null(await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, Create("binary", "a\0b", "")], default));
+        var identical = await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [a, b, a], default);
+        Assert.Equal(1, identical.RightIndex);
+        Assert.Equal("b", identical.Diff!.RightName);
+    }
+
+    [Fact]
+    public async Task TextFailuresHaveDistinctReasons()
+    {
+        var valid = Create("first", "valid", "");
+        async Task Check(ConflictParticipant other, ConflictTextDiffError expected)
+        {
+            var result = await VpkConflictTextDiff.LoadAsync("scripts/a.txt", [valid, other], default);
+            Assert.Null(result.Diff);
+            Assert.Equal(expected, result.Error);
+        }
+        await Check(Create("large", new string('a', 262145), ""), ConflictTextDiffError.FileTooLarge);
+        await Check(Create("lines", new string('\n', 5001), ""), ConflictTextDiffError.TooManyLines);
+        await Check(Create("binary", "a\0b", ""), ConflictTextDiffError.UnsupportedEncoding);
+        await Check(valid with { Path = Path.Join(_temp.Path, "missing.vpk") }, ConflictTextDiffError.ReadFailed);
+    }
+
+    [Fact]
+    public async Task SelectorsSwitchEitherSideAndAllowSameMod()
+    {
+        await using var root = new AddonRoot
+        {
+            DirectoryPath = _temp.Path, TaskScheduler = TaskScheduler.Default,
+            HttpClient = new HttpClient(new StubHttpMessageHandler()), DownloadService = new FakeDownloadService()
+        };
+        using var block = root.BlockAutoCheck();
+        var ids = new List<Guid>();
+        foreach (string name in new[] { "first", "second", "third" })
+        {
+            var addon = AddonNode.Create<LocalVpkAddon>(root);
+            addon.Name = name;
+            Write(addon.VpkFilePath!, name == "third" ? "changed" : "original", "");
+            ids.Add(addon.Id);
+        }
+        using var model = new FileModel("scripts/a.txt", root, ids);
+        async Task WaitForPair(string left, string right)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (model.Diff?.LeftName != left || model.Diff?.RightName != right)
+                await Task.Delay(5, timeout.Token);
+        }
+        model.Expanded = true;
+        await WaitForPair("first", "third");
+        Assert.True(model.ShowSelectors);
+        Assert.Equal(2, model.RightIndex);
+        model.RightIndex = 1;
+        model.LeftIndex = 2;
+        await WaitForPair("third", "second");
+        Assert.True(model.Diff!.Lines[0].Left.Changed);
+        model.RightIndex = 2;
+        await WaitForPair("third", "third");
+        Assert.Equal(ConflictLineKind.Same, model.Diff!.Lines[0].Right.Kind);
+        model.Expanded = false;
+        Assert.Null(model.Diff);
+        using var pair = new FileModel("scripts/a.txt", root, ids.Take(2));
+        pair.Expanded = true;
+        Assert.False(pair.ShowSelectors);
     }
 
     [Fact]
     public void StrictTextLimitsAndEncoding()
     {
         foreach (var encoding in new[] { Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF8 })
-            Assert.Equal("文本", Assert.Single(VpkConflictTextDiff.Decode([.. encoding.GetPreamble(), .. encoding.GetBytes("文本")])));
-        Assert.Throws<DecoderFallbackException>(() => VpkConflictTextDiff.Decode([0xc0, 0xaf]));
-        Assert.Throws<InvalidDataException>(() => VpkConflictTextDiff.Decode([0x61, 0x01]));
-        Assert.Throws<InvalidDataException>(() => VpkConflictTextDiff.Decode(new byte[262145]));
-        Assert.Equal(5000, VpkConflictTextDiff.Decode(Encoding.UTF8.GetBytes(new string('\n', 5000))).Length);
-        Assert.Throws<InvalidDataException>(() => VpkConflictTextDiff.Decode(Encoding.UTF8.GetBytes(new string('\n', 5001))));
+            Assert.Equal("文本", Assert.Single(VpkConflictTextDiff.Decode([.. encoding.GetPreamble(), .. encoding.GetBytes("文本")]).Lines));
+        Assert.Equal(ConflictTextDiffError.UnsupportedEncoding, VpkConflictTextDiff.Decode([0xc0, 0xaf]).Error);
+        Assert.Equal(ConflictTextDiffError.UnsupportedEncoding, VpkConflictTextDiff.Decode([0xff, 0xfe, 0x61]).Error);
+        Assert.Equal(ConflictTextDiffError.UnsupportedEncoding, VpkConflictTextDiff.Decode([0x61, 0x01]).Error);
+        Assert.Equal(ConflictTextDiffError.FileTooLarge, VpkConflictTextDiff.Decode(new byte[262145]).Error);
+        Assert.Equal(5000, VpkConflictTextDiff.Decode(Encoding.UTF8.GetBytes(new string('\n', 5000))).Lines.Length);
+        Assert.Equal(ConflictTextDiffError.TooManyLines, VpkConflictTextDiff.Decode(Encoding.UTF8.GetBytes(new string('\n', 5001))).Error);
     }
 }

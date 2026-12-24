@@ -123,6 +123,29 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
     }
 
     private CancellationTokenSource? _diff;
+    private int _leftIndex, _rightIndex = 1;
+    private bool _pairChosen;
+    public string[] DiffNames { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = [];
+    public bool ShowSelectors => DiffNames.Length >= 3;
+    public int LeftIndex
+    {
+        get => _leftIndex;
+        set => SelectSide(ref _leftIndex, value, nameof(LeftIndex));
+    }
+    public int RightIndex
+    {
+        get => _rightIndex;
+        set => SelectSide(ref _rightIndex, value, nameof(RightIndex));
+    }
+
+    private void SelectSide(ref int index, int value, string property)
+    {
+        if (!Expanded || _disposed || index == value || (uint)value >= DiffNames.Length) return;
+        _pairChosen = true;
+        this.RaiseAndSetIfChanged(ref index, value, property);
+        _ = LoadDiffAsync();
+    }
+
     public ConflictTextResult? Diff { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public string? DiffMessage { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool Expanded
@@ -135,22 +158,41 @@ public class ConflictingVpkFileWithAddonsViewModel : ViewModelBase, IDisposable
             _diff?.Cancel();
             Diff = null;
             DiffMessage = null;
-            if (value && !_disposed && VpkConflictTextDiff.Supports(File)) _ = LoadDiffAsync();
+            if (value && !_disposed && VpkConflictTextDiff.Supports(File))
+            {
+                DiffNames = Snapshot().Select(p => p.Name).ToArray();
+                this.RaisePropertyChanged(nameof(ShowSelectors));
+                this.RaisePropertyChanged(nameof(LeftIndex));
+                this.RaisePropertyChanged(nameof(RightIndex));
+                _ = LoadDiffAsync();
+            }
         }
     }
 
     private async Task LoadDiffAsync()
     {
+        _diff?.Cancel();
+        Diff = null;
         using var pending = new CancellationTokenSource();
         _diff = pending;
         DiffMessage = Texts.ConflictCompareComparing;
         try
         {
             var snapshot = Snapshot();
-            var result = await VpkConflictTextDiff.LoadAsync(File, snapshot, pending.Token);
+            var result = await VpkConflictTextDiff.LoadAsync(File, snapshot, pending.Token, LeftIndex,
+                _pairChosen ? RightIndex : null);
             if (pending.IsCancellationRequested || !Root.IsValid || !snapshot.SequenceEqual(Snapshot())) return;
-            Diff = result;
-            DiffMessage = result == null ? Texts.ConflictDiffUnavailable : null;
+            _pairChosen = true;
+            this.RaiseAndSetIfChanged(ref _rightIndex, result.RightIndex, nameof(RightIndex));
+            DiffMessage = result.Error switch
+            {
+                ConflictTextDiffError.FileTooLarge => Texts.ConflictDiffTooLarge,
+                ConflictTextDiffError.TooManyLines => Texts.ConflictDiffTooManyLines,
+                ConflictTextDiffError.UnsupportedEncoding => Texts.ConflictDiffUnsupportedEncoding,
+                ConflictTextDiffError.ReadFailed => Texts.ConflictDiffReadFailed,
+                _ => null
+            };
+            Diff = result.Diff;
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
         finally

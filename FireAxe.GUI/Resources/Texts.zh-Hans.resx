@@ -2712,8 +2712,23 @@
   <data name="ConflictBatchSummary" xml:space="preserve">
     <value>相同 {0} · 不同 {1} · 无法读取 {2}</value>
   </data>
-  <data name="ConflictDiffUnavailable" xml:space="preserve">
-    <value>无法显示文本。两侧均需为可读取的 UTF-8 或带 BOM 的 UTF-16 文本，且各自不超过 256 KiB 和 5,000 行。</value>
+  <data name="ConflictDiffLeft" xml:space="preserve">
+    <value>左侧</value>
+  </data>
+  <data name="ConflictDiffRight" xml:space="preserve">
+    <value>右侧</value>
+  </data>
+  <data name="ConflictDiffTooLarge" xml:space="preserve">
+    <value>无法比较文本，文件大小超过 256 KiB。</value>
+  </data>
+  <data name="ConflictDiffTooManyLines" xml:space="preserve">
+    <value>无法比较文本，文件超过 5,000 行。</value>
+  </data>
+  <data name="ConflictDiffUnsupportedEncoding" xml:space="preserve">
+    <value>检测到二进制数据或不支持的编码。仅支持 UTF-8 或带 BOM 的 UTF-16。</value>
+  </data>
+  <data name="ConflictDiffReadFailed" xml:space="preserve">
+    <value>无法读取 VPK 条目，文件可能缺失或损坏。</value>
   </data>
   <data name="ConflictModEnabled" xml:space="preserve">
     <value>已启用</value>

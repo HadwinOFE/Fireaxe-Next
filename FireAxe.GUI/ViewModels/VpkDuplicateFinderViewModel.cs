@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -112,6 +113,13 @@ public sealed class VpkDuplicateFinderViewModel(AddonRoot root) : ViewModelBase,
         public string Status => item.IsEnabledInHierarchy ? Texts.ConflictModEnabled : Texts.ConflictModDisabled;
         public AddonNodeSimpleViewModel? Preview => field ??= root.TryGetNodeById(item.AddonId, out var node)
             ? new CompactAddonPreviewViewModel(node) : null;
+
+        public bool CanReveal => File.Exists(Item.FilePath);
+
+        public void RevealInExplorer()
+        {
+            if (File.Exists(Item.FilePath)) Utils.ShowInFileExplorer(Item.FilePath);
+        }
 
         public void Jump()
         {

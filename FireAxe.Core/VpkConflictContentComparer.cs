@@ -105,14 +105,14 @@ public static class VpkConflictContentComparer
     }
 
     // Reopen only matching candidates. Never retain a library of parsed trees or open handles.
-    internal static byte[] ReadText(ConflictParticipant participant, string file, CancellationToken token)
+    internal static (byte[] Data, ConflictTextDiffError? Error) ReadText(ConflictParticipant participant, string file, CancellationToken token)
     {
         var item = new Candidate(participant);
-        if (Inspect(item, file.Replace('\\', '/'), false, token) != null) throw new InvalidDataException();
-        if (item.Key.Length > VpkConflictTextDiff.MaxBytes) throw new InvalidDataException();
+        if (Inspect(item, file.Replace('\\', '/'), false, token) != null) return ([], ConflictTextDiffError.ReadFailed);
+        if (item.Key.Length > VpkConflictTextDiff.MaxBytes) return ([], ConflictTextDiffError.FileTooLarge);
         var data = new byte[(int)item.Key.Length];
-        if (Inspect(item, file.Replace('\\', '/'), true, token, data) != null) throw new InvalidDataException();
-        return data;
+        if (Inspect(item, file.Replace('\\', '/'), true, token, data) != null) return ([], ConflictTextDiffError.ReadFailed);
+        return (data, null);
     }
 
     private static ConflictReadError? Inspect(Candidate item, string file, bool hash, CancellationToken token, byte[]? buffer = null)

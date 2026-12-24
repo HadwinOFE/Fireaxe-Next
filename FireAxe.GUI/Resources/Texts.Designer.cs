@@ -4946,7 +4946,12 @@ namespace FireAxe.Resources {
         public static string ConflictBatchCheck => ResourceManager.GetString("ConflictBatchCheck", resourceCulture);
         public static string ConflictBatchProgress => ResourceManager.GetString("ConflictBatchProgress", resourceCulture);
         public static string ConflictBatchSummary => ResourceManager.GetString("ConflictBatchSummary", resourceCulture);
-        public static string ConflictDiffUnavailable => ResourceManager.GetString("ConflictDiffUnavailable", resourceCulture);
+        public static string ConflictDiffLeft => ResourceManager.GetString("ConflictDiffLeft", resourceCulture);
+        public static string ConflictDiffRight => ResourceManager.GetString("ConflictDiffRight", resourceCulture);
+        public static string ConflictDiffTooLarge => ResourceManager.GetString("ConflictDiffTooLarge", resourceCulture);
+        public static string ConflictDiffTooManyLines => ResourceManager.GetString("ConflictDiffTooManyLines", resourceCulture);
+        public static string ConflictDiffUnsupportedEncoding => ResourceManager.GetString("ConflictDiffUnsupportedEncoding", resourceCulture);
+        public static string ConflictDiffReadFailed => ResourceManager.GetString("ConflictDiffReadFailed", resourceCulture);
         public static string ConflictModEnabled => ResourceManager.GetString("ConflictModEnabled", resourceCulture);
         public static string ConflictModDisabled => ResourceManager.GetString("ConflictModDisabled", resourceCulture);
         public static string VpkDuplicateFinder => ResourceManager.GetString("VpkDuplicateFinder", resourceCulture);

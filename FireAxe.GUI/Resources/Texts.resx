@@ -2712,8 +2712,23 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="ConflictBatchSummary" xml:space="preserve">
     <value>Identical {0} · Different {1} · Unreadable {2}</value>
   </data>
-  <data name="ConflictDiffUnavailable" xml:space="preserve">
-    <value>Cannot display text. Each file must be readable UTF-8 or BOM-marked UTF-16 text within 256 KiB and 5,000 lines.</value>
+  <data name="ConflictDiffLeft" xml:space="preserve">
+    <value>Left</value>
+  </data>
+  <data name="ConflictDiffRight" xml:space="preserve">
+    <value>Right</value>
+  </data>
+  <data name="ConflictDiffTooLarge" xml:space="preserve">
+    <value>Cannot compare text. A file exceeds 256 KiB.</value>
+  </data>
+  <data name="ConflictDiffTooManyLines" xml:space="preserve">
+    <value>Cannot compare text. A file exceeds 5,000 lines.</value>
+  </data>
+  <data name="ConflictDiffUnsupportedEncoding" xml:space="preserve">
+    <value>Binary data or unsupported encoding. Only UTF-8 and BOM-marked UTF-16 are supported.</value>
+  </data>
+  <data name="ConflictDiffReadFailed" xml:space="preserve">
+    <value>Could not read the VPK entry. The file may be missing or corrupt.</value>
   </data>
   <data name="ConflictModEnabled" xml:space="preserve">
     <value>Enabled</value>

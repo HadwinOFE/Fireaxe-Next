@@ -85,7 +85,10 @@
                                          Foreground="{DynamicResource color_text_secondary}"/>
                             </Grid>
                           </StackPanel>
-                          <Button Grid.Column="2" VerticalAlignment="Center" Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Jump}"/>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Content="{x:Static r:Texts.ShowInFileExplorer}" Command="{Binding RevealInExplorer}" IsEnabled="{Binding CanReveal}"/>
+                            <Button Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Jump}"/>
+                          </StackPanel>
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

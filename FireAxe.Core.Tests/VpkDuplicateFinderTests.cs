@@ -88,6 +88,22 @@ public sealed class VpkDuplicateFinderTests : IDisposable
     };
 
     [Fact]
+    public async Task RevealIsGuardedByFileExistence()
+    {
+        await using var root = CreateRoot();
+        var target = Target("missing", null);
+        var mod = new FinderModel.DuplicateModModel(root, target);
+        Assert.False(mod.CanReveal);
+        mod.RevealInExplorer();
+        Assert.False(File.Exists(target.FilePath));
+        File.WriteAllBytes(target.FilePath!, [1]);
+        Assert.True(mod.CanReveal);
+        var absent = new FinderModel.DuplicateModModel(root, target with { FilePath = null });
+        Assert.False(absent.CanReveal);
+        absent.RevealInExplorer();
+    }
+
+    [Fact]
     public async Task ManualStartAndFilterPreserveGroupContext()
     {
         await using var root = CreateRoot();

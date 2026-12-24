@@ -14,6 +14,12 @@ public sealed record ConflictTextCell(int? Number, string Text, ConflictLineKind
 public sealed record ConflictTextLine(ConflictTextCell Left, ConflictTextCell Right);
 public sealed record ConflictTextResult(string LeftName, string RightName, IReadOnlyList<ConflictTextLine> Lines);
 
+public enum ConflictTextDiffError { FileTooLarge, TooManyLines, UnsupportedEncoding, ReadFailed }
+public sealed record ConflictTextLoadResult(ConflictTextResult? Diff, ConflictTextDiffError? Error)
+{
+    public int RightIndex { get; init; } = 1;
+}
+
 public static class VpkConflictTextDiff
 {
     internal const int MaxBytes = 256 * 1024;
@@ -21,30 +27,45 @@ public static class VpkConflictTextDiff
     public static bool Supports(string file) => Path.GetExtension(file).ToLowerInvariant() is
         ".txt" or ".cfg" or ".vmt" or ".res" or ".nut" or ".vdf" or ".kv" or ".ini" or ".json" or ".xml";
 
-    public static Task<ConflictTextResult?> LoadAsync(string file, ConflictParticipant[] participants, CancellationToken token)
+    public static Task<ConflictTextLoadResult> LoadAsync(string file, ConflictParticipant[] participants,
+        CancellationToken token, int leftIndex = 0, int? rightIndex = null)
     {
         var snapshot = participants.ToArray();
-        return Task.Run<ConflictTextResult?>(() =>
+        (string[] Lines, ConflictTextDiffError? Error) Read(int index)
         {
-            if (!Supports(file) || snapshot.Length < 2) return null;
-            try
+            var (data, error) = VpkConflictContentComparer.ReadText(snapshot[index], file, token);
+            return error == null ? Decode(data) : ([], error);
+        }
+
+        return Task.Run<ConflictTextLoadResult>(() =>
+        {
+            int right = rightIndex ?? 1;
+            if (!Supports(file) || snapshot.Length < 2 || (uint)leftIndex >= snapshot.Length || (uint)right >= snapshot.Length)
+                return new(null, ConflictTextDiffError.ReadFailed);
+            var left = Read(leftIndex);
+            if (left.Error != null) return new(null, left.Error) { RightIndex = right };
+            var other = right == leftIndex ? left : Read(right);
+            if (rightIndex == null && (other.Error != null || left.Lines.SequenceEqual(other.Lines)))
             {
-                var first = Decode(VpkConflictContentComparer.ReadText(snapshot[0], file, token));
-                for (int i = 1; i < snapshot.Length; i++)
+                // Keep index 1 as the fallback, including its error if no readable alternative differs.
+                for (int i = 2; i < snapshot.Length; i++)
                 {
-                    var other = Decode(VpkConflictContentComparer.ReadText(snapshot[i], file, token));
-                    if (first.SequenceEqual(other) && i < snapshot.Length - 1) continue;
-                    return new ConflictTextResult(snapshot[0].Name, snapshot[i].Name, Align(first, other, token));
+                    var candidate = Read(i);
+                    if (candidate.Error != null || left.Lines.SequenceEqual(candidate.Lines)) continue;
+                    right = i;
+                    other = candidate;
+                    break;
                 }
             }
-            catch (Exception ex) when (ex is InvalidDataException or DecoderFallbackException) { }
-            return null;
+            if (other.Error != null) return new(null, other.Error) { RightIndex = right };
+            var lines = Align(left.Lines, other.Lines, token);
+            return new(new(snapshot[leftIndex].Name, snapshot[right].Name, lines), null) { RightIndex = right };
         }, token);
     }
 
-    internal static string[] Decode(ReadOnlySpan<byte> data)
+    internal static (string[] Lines, ConflictTextDiffError? Error) Decode(ReadOnlySpan<byte> data)
     {
-        if (data.Length > MaxBytes) throw new InvalidDataException();
+        if (data.Length > MaxBytes) return ([], ConflictTextDiffError.FileTooLarge);
         Encoding encoding = new UTF8Encoding(false, true);
         if (data.StartsWith(Encoding.UTF8.Preamble)) data = data[3..];
         else if (data.StartsWith(Encoding.Unicode.Preamble) || data.StartsWith(Encoding.BigEndianUnicode.Preamble))
@@ -52,17 +73,19 @@ public static class VpkConflictTextDiff
             encoding = new UnicodeEncoding(data[0] == 0xfe, false, true);
             data = data[2..];
         }
-        var text = encoding.GetString(data);
+        string text;
+        try { text = encoding.GetString(data); }
+        catch (DecoderFallbackException) { return ([], ConflictTextDiffError.UnsupportedEncoding); }
         if (text.Any(c => c == '\ufffd' || char.IsControl(c) && c is not ('\t' or '\r' or '\n')))
-            throw new InvalidDataException();
+            return ([], ConflictTextDiffError.UnsupportedEncoding);
         using var reader = new StringReader(text);
         var lines = new List<string>();
         while (reader.ReadLine() is { } line)
         {
-            if (lines.Count >= 5000) throw new InvalidDataException();
+            if (lines.Count >= 5000) return ([], ConflictTextDiffError.TooManyLines);
             lines.Add(line);
         }
-        return lines.ToArray();
+        return (lines.ToArray(), null);
     }
 
     // LCS with one score row and one direction bit per pair (at most 3 MiB).
