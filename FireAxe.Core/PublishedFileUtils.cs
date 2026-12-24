@@ -66,10 +66,11 @@ public static class PublishedFileUtils
         bool useThirdParty = false,
         WorkshopMetadataQueryOptions? metadataOptions = null,
         Action<WorkshopDependencyStage>? onStage = null,
-        Action<ulong>? onProbe = null)
+        Action<ulong>? onProbe = null,
+        Action<string>? onDetail = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions, onStage, onProbe);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions, onStage, onProbe, onDetail);
     }
 
     private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
@@ -82,7 +83,8 @@ public static class PublishedFileUtils
         bool captureFailedPageHtml,
         WorkshopMetadataQueryOptions? metadataOptions = null,
         Action<WorkshopDependencyStage>? onStage = null,
-        Action<ulong>? onProbe = null)
+        Action<ulong>? onProbe = null,
+        Action<string>? onDetail = null)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -120,7 +122,7 @@ public static class PublishedFileUtils
                 if (ids.Length == 0) return;
                 onStage?.Invoke(WorkshopDependencyStage.QueryingSteamAnonymous);
                 var replies = await options.AnonymousClient.GetPublishedFileDetailsAsync(ids, options.Lease,
-                    includeChildren, cancellationToken).ConfigureAwait(false);
+                    includeChildren, cancellationToken, onDetail).ConfigureAwait(false);
                 foreach (var id in ids)
                 {
                     if (!replies.TryGetValue(id, out var reply)) continue;
@@ -326,13 +328,14 @@ public static class PublishedFileUtils
         Func<HttpRequestMessage> requestFactory,
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken,
-        Action<WorkshopDependencyStage>? onStage = null)
+        Action<WorkshopDependencyStage>? onStage = null,
+        WorkshopDependencyStage apiStage = WorkshopDependencyStage.QueryingSteamApi)
     {
         const int maxRetries = 2;
         for (int attempt = 0; ; attempt++)
         {
             HttpResponseMessage response;
-            onStage?.Invoke(WorkshopDependencyStage.QueryingSteamApi);
+            onStage?.Invoke(apiStage);
             await s_steamApiGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -396,7 +399,7 @@ public static class PublishedFileUtils
                 httpClient,
                 () => CreateKeyedRequest(url, steamApiKey),
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken, onStage).ConfigureAwait(false);
+                cancellationToken, onStage, WorkshopDependencyStage.QueryingSteamApiKey).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired) throw new NetworkFailure(NetworkError.ProxyAuthentication);
             if (!response.IsSuccessStatusCode)
             {
@@ -464,7 +467,7 @@ public static class PublishedFileUtils
                     Content = new StringContent(formBody, Encoding.UTF8, "application/x-www-form-urlencoded"),
                 },
                 HttpCompletionOption.ResponseContentRead,
-                cancellationToken, onStage).ConfigureAwait(false);
+                cancellationToken, onStage, WorkshopDependencyStage.QueryingSteamApiPublic).ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
             {

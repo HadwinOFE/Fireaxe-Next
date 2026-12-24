@@ -117,7 +117,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(995, english.Length);
+        Assert.Equal(1002, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -136,7 +136,7 @@ public sealed class AuditGuiUxTests
         foreach (string key in new[] { "AutoDetectWorkshopItemLinkInClipboard", "WorkshopItemAutoUpdate" })
         {
             var toggle = switches.Single(e => (string?)e.Attribute("AutomationProperties.Name") == $"{{x:Static r:Texts.{key}}}");
-            var label = toggle.Descendants().Single(e => e.Name.LocalName == "SettingsHelpLabel");
+            var label = toggle.Parent!.Descendants().Single(e => e.Name.LocalName == "SettingsHelpLabel");
             Assert.Equal($"{{x:Static r:Texts.{key}Help}}", (string?)label.Attribute("HelpText"));
             Assert.Equal(label.Attribute("HelpText")!.Value, (string?)toggle.Attribute("AutomationProperties.HelpText"));
         }

@@ -75,7 +75,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty,
                     metadataOptions: metadataOptions,
                     onStage: reporter is null ? null : reporter.Switch,
-                    onProbe: current => reporter?.Update(new(current, null, false), reading: true))
+                    onProbe: current => reporter?.Update(new(current, null, false), reading: true),
+                    onDetail: reporter is null ? null : reporter.Detail)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)

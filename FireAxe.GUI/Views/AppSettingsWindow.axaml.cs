@@ -51,16 +51,11 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         }, DispatcherPriority.Loaded);
     }
 
-    private void ApplySteamApiKey(object? sender, RoutedEventArgs e)
-    {
-        ViewModel?.CommitSteamApiKeyInput();
-    }
-
     private void SteamApiKeyTextBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
-            ViewModel?.CommitSteamApiKeyInput();
+            ViewModel?.KeyTest.Start.Execute(null);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -68,6 +63,22 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
             ViewModel?.CancelSteamApiKeyInput();
             e.Handled = true;
         }
+    }
+
+    private void ReorderSourceCards(int priorityIndex)
+    {
+        Control[] ordered = (WorkshopMetadataSourcePriority)priorityIndex switch
+        {
+            WorkshopMetadataSourcePriority.ThirdPartyFirst =>
+                [ThirdPartySourceCard, ApiKeySourceCard, OfficialSourceCard, AnonymousSourceCard],
+            WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp =>
+                [ApiKeySourceCard, AnonymousSourceCard, OfficialSourceCard, ThirdPartySourceCard],
+            _ =>
+                [ApiKeySourceCard, OfficialSourceCard, AnonymousSourceCard, ThirdPartySourceCard]
+        };
+        SourceCardsHost.Children.Clear();
+        foreach (var card in ordered)
+            SourceCardsHost.Children.Add(card);
     }
 
     private void WebProxyPasswordTextBox_KeyDown(object? sender, KeyEventArgs e)
@@ -79,6 +90,9 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
 
     private void ConnectViewModel(AppSettingsViewModel viewModel, CompositeDisposable disposables)
     {
+        viewModel.WhenAnyValue(x => x.PriorityIndex)
+            .Subscribe(ReorderSourceCards)
+            .DisposeWith(disposables);
         viewModel.ChooseGamePathDirectoryInteraction.RegisterHandler(async context =>
         {
             context.SetOutput(await CommonMessageBoxes.ChooseDirectory(this, new ChooseDirectoryOptions { Title = Texts.SelectGamePath }));

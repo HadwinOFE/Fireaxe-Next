@@ -129,7 +129,7 @@ public class WorkshopDependencyProgressTests
         var recorder = new Recorder();
         await WorkshopDependencies.ResolveAsync(1, client, null, default, true, recorder);
         Assert.Equal(1, handler.Hits(Fixtures.PageFragment));
-        Assert.Equal(new[] { Stage.Starting, Stage.QueryingThirdParty, Stage.QueryingSteamApi,
+        Assert.Equal(new[] { Stage.Starting, Stage.QueryingThirdParty, Stage.QueryingSteamApiPublic,
             Stage.ReadingWorkshopPage, Stage.Finalizing, Stage.Completed }, recorder.Events.Select(s => s.Stage).Distinct());
         var node = Assert.Single(recorder.Events[^1].Nodes);
         Assert.Equal(expected, node.State);
@@ -151,7 +151,7 @@ public class WorkshopDependencyProgressTests
         var recorder = new Recorder();
         await WorkshopDependencies.ResolveAsync(1, client, null, default, true, recorder);
         Assert.DoesNotContain(recorder.Events, s => s.Stage is Stage.QueryingSteamAnonymous or Stage.QueryingThirdParty);
-        Assert.Contains(recorder.Events, s => s.Stage == Stage.QueryingSteamApi);
+        Assert.Contains(recorder.Events, s => s.Stage is Stage.QueryingSteamApiPublic or Stage.QueryingSteamApiKey);
     }
 
     [Fact]
@@ -196,6 +196,7 @@ public class WorkshopDependencyProgressTests
         Assert.Equal(6, model.Stages.Count);
         Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Active,
             model.Stages.Single(s => s.Stage == current.Stage).State);
+        Assert.True(model.ShowIndeterminateProgress);
         Assert.InRange(model.ProcessedRatio, 0d, 1d);
         Assert.InRange(model.ActiveEndRatio, model.ProcessedRatio, 1d);
     }
@@ -211,16 +212,49 @@ public class WorkshopDependencyProgressTests
         Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
             model.Stages.Single(s => s.Stage == Stage.Starting).State);
         Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
-            model.Stages.Single(s => s.Stage == Stage.QueryingSteamApi).State);
+            model.Stages.Single(s => s.Stage == Stage.QueryingSteamApiKey).State);
         Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Skipped,
+            model.Stages.Single(s => s.Stage == Stage.QueryingSteamApiPublic).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Disabled,
             model.Stages.Single(s => s.Stage == Stage.QueryingSteamAnonymous).State);
-        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Skipped,
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Disabled,
             model.Stages.Single(s => s.Stage == Stage.QueryingThirdParty).State);
         Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Skipped,
             model.Stages.Single(s => s.Stage == Stage.ReadingWorkshopPage).State);
-        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Completed,
-            model.Stages.Single(s => s.Stage == Stage.Finalizing).State);
+        Assert.False(model.ShowIndeterminateProgress);
         Assert.Equal(1d, model.ProcessedRatio);
         Assert.Equal(1d, model.ActiveEndRatio);
+    }
+
+    [Fact]
+    public void StagePipelineFollowsPriorityAndMarksUnconfiguredApiKey()
+    {
+        using var temp = new TempDirectory();
+        var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path,
+            GamePath = "",
+            TaskScheduler = TaskScheduler.Default,
+            DownloadService = new FakeDownloadService(),
+            WorkshopMetadataSourcePriority = WorkshopMetadataSourcePriority.ThirdPartyFirst
+        };
+        using var model = new ProgressModel(Guid.NewGuid(), root, post: action => action());
+        model.BeginAttempt(1);
+        Assert.Equal(
+            [Stage.Starting, Stage.QueryingThirdParty, Stage.QueryingSteamApiKey,
+                Stage.QueryingSteamApiPublic, Stage.QueryingSteamAnonymous, Stage.ReadingWorkshopPage],
+            model.Stages.Select(s => s.Stage).ToArray());
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.NotConfigured,
+            model.Stages.Single(s => s.Stage == Stage.QueryingSteamApiKey).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Disabled,
+            model.Stages.Single(s => s.Stage == Stage.QueryingSteamAnonymous).State);
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Disabled,
+            model.Stages.Single(s => s.Stage == Stage.QueryingThirdParty).State);
+
+        var detailSnapshot = new WorkshopDependencyProgressSnapshot(
+            Guid.Empty, 1, 1, 1, Stage.QueryingSteamAnonymous, "Connected to Steam3",
+            true, false, false, false,
+            [new(1, State.Querying, null, null, false, false, null, null, 0, [], [], false)]);
+        Assert.Equal("Connected to Steam3", detailSnapshot.StageDetail);
     }
 }

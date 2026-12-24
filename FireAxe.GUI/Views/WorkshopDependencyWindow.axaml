@@ -89,7 +89,7 @@
         </Border>
       </Grid>
       <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-              BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="12,10">
+              BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="10,12">
         <ItemsControl ItemsSource="{Binding Stages}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -98,53 +98,56 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkshopDependencyStageStep">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,0,6,0">
-                <StackPanel Spacing="2" HorizontalAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Panel Width="16" Height="16">
-                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
-                               Stroke="{DynamicResource color_border}"
-                               Fill="{DynamicResource color_surface_3}"
-                               IsVisible="{Binding IsPending}"/>
-                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
-                               Stroke="{DynamicResource color_text_secondary}"
-                               Fill="{DynamicResource color_item_transparent}"
-                               Opacity="0.6"
-                               IsVisible="{Binding IsSkipped}"/>
-                      <Ellipse Classes="StageActiveDot motion-on" Width="12" Height="12"
-                               Fill="{DynamicResource color_accent}"
-                               IsVisible="{Binding IsActive}"/>
-                      <Border Width="16" Height="16" CornerRadius="8"
-                              Background="{DynamicResource color_success_subtle}"
-                              IsVisible="{Binding IsCompleted}">
-                        <PathIcon Width="10" Height="10" Data="{StaticResource icon_enabled}"
-                                  Foreground="{DynamicResource color_success}"/>
-                      </Border>
-                    </Panel>
-                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                               FontWeight="SemiBold" Foreground="{DynamicResource color_accent}"
-                               IsVisible="{Binding IsActive}"/>
-                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource color_text}"
-                               IsVisible="{Binding IsCompleted}"/>
-                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource color_text_secondary}"
-                               IsVisible="{Binding IsPending}"/>
-                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource color_text_secondary}" Opacity="0.65"
-                               IsVisible="{Binding IsSkipped}"/>
-                  </StackPanel>
-                  <TextBlock Text="{Binding StateLabel}" Classes="Caption" Margin="22,0,0,0"
-                             Foreground="{DynamicResource color_text_secondary}"/>
-                </StackPanel>
-                <Panel Grid.Column="1" VerticalAlignment="Top" Margin="0,7,0,0" IsVisible="{Binding ShowConnector}">
-                  <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"
-                          Transitions="{DynamicResource motion_background_120}"/>
-                  <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
-                          IsVisible="{Binding IsConnectorFilled}"
-                          Transitions="{DynamicResource motion_opacity_150}"/>
-                </Panel>
-              </Grid>
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto,*" Height="18">
+                  <Panel Grid.Column="0" VerticalAlignment="Center" IsVisible="{Binding ShowLeftConnector}">
+                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
+                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
+                            IsVisible="{Binding IsLeftConnectorFilled}"
+                            Transitions="{DynamicResource motion_opacity_150}"/>
+                  </Panel>
+                  <Panel Grid.Column="1" Width="18" Height="18" Margin="4,0">
+                    <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                             Stroke="{DynamicResource color_border}"
+                             Fill="{DynamicResource color_surface_3}"
+                             IsVisible="{Binding IsPending}"/>
+                    <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                             Stroke="{DynamicResource color_text_secondary}"
+                             Fill="{DynamicResource color_item_transparent}"
+                             Opacity="0.6"
+                             IsVisible="{Binding IsInactiveDim}"/>
+                    <Ellipse Classes="StageActiveDot motion-on" Width="12" Height="12"
+                             Fill="{DynamicResource color_accent}"
+                             IsVisible="{Binding IsActive}"/>
+                    <Border Width="16" Height="16" CornerRadius="8"
+                            Background="{DynamicResource color_success_subtle}"
+                            IsVisible="{Binding IsCompleted}">
+                      <PathIcon Width="10" Height="10" Data="{StaticResource icon_enabled}"
+                                Foreground="{DynamicResource color_success}"/>
+                    </Border>
+                  </Panel>
+                  <Panel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding ShowRightConnector}">
+                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
+                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
+                            IsVisible="{Binding IsRightConnectorFilled}"
+                            Transitions="{DynamicResource motion_opacity_150}"/>
+                  </Panel>
+                </Grid>
+                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxLines="2" Margin="2,0" FontWeight="SemiBold" Foreground="{DynamicResource color_accent}"
+                           IsVisible="{Binding IsActive}"/>
+                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text}"
+                           IsVisible="{Binding IsCompleted}"/>
+                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text_secondary}"
+                           IsVisible="{Binding IsPending}"/>
+                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text_secondary}" Opacity="0.65"
+                           IsVisible="{Binding IsInactiveDim}"/>
+                <TextBlock Text="{Binding StateLabel}" FontSize="10.5" TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource color_text_secondary}"/>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -240,7 +243,10 @@
         </ListBox>
       </Border>
       <StackPanel Grid.Row="3" Spacing="6">
-        <Border x:Name="ProgressTrack" Height="8" CornerRadius="4"
+        <Border Height="8" CornerRadius="4" ClipToBounds="True" IsVisible="{Binding ShowIndeterminateProgress}">
+          <ProgressBar x:Name="IndeterminateBar" IsIndeterminate="True" Height="8" MinHeight="8" CornerRadius="4"/>
+        </Border>
+        <Border x:Name="ProgressTrack" Height="8" CornerRadius="4" IsVisible="{Binding ShowDeterminateProgress}"
                 Background="{DynamicResource color_surface_3}" ClipToBounds="True">
           <Panel>
             <Border x:Name="ActiveBar" Classes="ActiveBarPulse" HorizontalAlignment="Left" Height="8" CornerRadius="4"
@@ -253,6 +259,9 @@
         <TextBlock Text="{x:Static r:Texts.DiscoveryMore}" IsVisible="{Binding IsDiscoveringMore}"
                    Classes="Caption" Foreground="{DynamicResource color_text_secondary}"/>
         <TextBlock Text="{Binding StageText}" Foreground="{DynamicResource color_accent}"/>
+        <TextBlock Text="{Binding StageDetail}" Classes="Caption" Foreground="{DynamicResource color_text_secondary}"
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StageDetail}"
+                   IsVisible="{Binding HasStageDetail}"/>
       </StackPanel>
     </Grid>
     <Grid x:Name="ContentGrid" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
@@ -338,6 +347,8 @@
     </Grid>
     <DockPanel Grid.Row="1">
       <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Cancel}" Click="Cancel" Margin="8,0,0,0"/>
+      <Button x:Name="ProceedNextButton" DockPanel.Dock="Right" Classes="Primary"
+              IsVisible="False" Click="ProceedNext" Margin="8,0,0,0"/>
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding #ContentGrid.IsVisible}">
         <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding ShowFooterRetry}"/>
         <Button Content="{x:Static r:Texts.RequiredSingle}" Click="Single" IsVisible="{Binding CanSingle}"/>

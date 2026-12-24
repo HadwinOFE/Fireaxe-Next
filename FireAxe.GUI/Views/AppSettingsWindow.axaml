@@ -10,21 +10,30 @@
         xmlns:dt="using:FireAxe.DataTemplates"
         xmlns:local="using:FireAxe"
         xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
-        xmlns:u="https://irihi.tech/ursa"
-        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="2000"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="2200"
         x:Class="FireAxe.Views.AppSettingsWindow"
         x:DataType="vm:AppSettingsViewModel"
         Title="{x:Static r:Texts.Settings}"
-        Width="600" Height="600" MinWidth="520" MinHeight="360"
+        Width="660" Height="640" MinWidth="520" MinHeight="380"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
-    <!-- Ursa measures labels in a horizontal StackPanel. Leave a gap before
-         the input in the 220 DIP label column, even for long translations. -->
-    <Style Selector="u|FormItem /template/ Label#PART_Label">
-      <Setter Property="MaxWidth" Value="210"/>
-      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="TextWrapping" Value="Wrap"/>
-      </Style>
+    <Style Selector="TextBlock.SectionTitle">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+      <Setter Property="Margin" Value="2,6,0,2"/>
+    </Style>
+    <Style Selector="Border.SettingsCard">
+      <Setter Property="CornerRadius" Value="{StaticResource radius_lg}"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="14,12"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.SettingsDivider">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource color_border_subtle}"/>
     </Style>
   </Window.Styles>
   <Window.DataTemplates>
@@ -32,473 +41,496 @@
   </Window.DataTemplates>
   <ScrollViewer
     x:Name="settingsScrollViewer"
-    VerticalScrollBarVisibility="Visible">
+    VerticalScrollBarVisibility="Visible"
+    HorizontalScrollBarVisibility="Disabled">
     <StackPanel
       Orientation="Vertical"
-      Margin="15">
-      <!--settings file location note-->
-      <DockPanel
-        LastChildFill="False"
-        Margin="0, 5, 0, 5">
-        <SelectableTextBlock
-          DockPanel.Dock="Left"
-          Classes="Caption"
-          Text="{Binding Settings.SettingsFilePath, StringFormat={x:Static r:Texts.AppSettingsFileLocationNote}}"
-          TextWrapping="Wrap"
-          TextAlignment="Left"
-          MaxWidth="400"
-          VerticalAlignment="Center"/>
-        <Control DockPanel.Dock="Left" Width="10"/>
-        <Button
-          DockPanel.Dock="Left"
-          Command="{Binding ShowSettingsFileCommand}"
-          Content="{x:Static r:Texts.Open}"/>
-      </DockPanel>
+      Margin="16"
+      Spacing="12"
+      HorizontalAlignment="Stretch">
 
-      <!--log directory location note-->
-      <DockPanel
-        LastChildFill="False"
-        Margin="0, 0, 0, 5">
-        <SelectableTextBlock
-          DockPanel.Dock="Left"
-          Classes="Caption"
-          Text="{Binding LogDirectoryPath, StringFormat={x:Static r:Texts.AppSettingsLogDirectoryNote}}"
-          TextWrapping="Wrap"
-          TextAlignment="Left"
-          MaxWidth="400"
-          VerticalAlignment="Center"/>
-        <Control DockPanel.Dock="Left" Width="10"/>
-        <Button
-          DockPanel.Dock="Left"
-          Command="{Binding OpenLogDirectoryCommand}"
-          Content="{x:Static r:Texts.Open}"/>
-      </DockPanel>
+      <!--path info card-->
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <SelectableTextBlock
+              Classes="Caption"
+              Text="{Binding Settings.SettingsFilePath, StringFormat={x:Static r:Texts.AppSettingsFileLocationNote}}"
+              TextWrapping="Wrap"
+              VerticalAlignment="Center"/>
+            <Button
+              Grid.Column="1"
+              Command="{Binding ShowSettingsFileCommand}"
+              Content="{x:Static r:Texts.Open}"
+              VerticalAlignment="Center"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <SelectableTextBlock
+              Classes="Caption"
+              Text="{Binding LogDirectoryPath, StringFormat={x:Static r:Texts.AppSettingsLogDirectoryNote}}"
+              TextWrapping="Wrap"
+              VerticalAlignment="Center"/>
+            <Button
+              Grid.Column="1"
+              Command="{Binding OpenLogDirectoryCommand}"
+              Content="{x:Static r:Texts.Open}"
+              VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-      <u:Form LabelPosition="Left" LabelWidth="220">
-        <u:FormGroup Header="{x:Static r:Texts.DependencyGeneral}">
+      <!--dependency general-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.DependencyGeneral}"/>
+      <Border Classes="SettingsCard">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <v:SettingsHelpLabel Caption="{x:Static r:Texts.DependencyAuto}"
+                               HelpTitle="{x:Static r:Texts.DependencyAuto}"
+                               HelpText="{x:Static r:Texts.DependencyAutoHelp}"/>
           <ToggleSwitch
+            Grid.Column="1"
             AutomationProperties.Name="{x:Static r:Texts.DependencyAuto}"
             AutomationProperties.HelpText="{x:Static r:Texts.DependencyAutoHelp}"
-            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
             OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoEnableDependenciesOnCheck}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.DependencyAuto}"
-                                   HelpTitle="{x:Static r:Texts.DependencyAuto}"
-                                   HelpText="{x:Static r:Texts.DependencyAutoHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-        </u:FormGroup>
+            IsChecked="{Binding Settings.IsAutoEnableDependenciesOnCheck}"/>
+        </Grid>
+      </Border>
 
-        <!--user interface-->
-        <u:FormGroup Header="{x:Static r:Texts.UserInterface}">
-          <!--language-->
-          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4"
-                     u:FormItem.Label="{x:Static r:Texts.Language}">
-            <ComboBox
-              ItemsSource="{Binding LanguageItemsSource}"
-              SelectedItem="{Binding Settings.Language}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{ReflectionBinding Converter={x:Static conv:LanguageNativeNameConverter.Instance}}"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock
-              Classes="Caption"
-              Text="{x:Static r:Texts.NeedRestartHint}"
-              VerticalAlignment="Center"/>
-          </WrapPanel>
-
-          <!--color theme-->
-          <ComboBox
-            Classes="EnumComboBox"
-            u:FormItem.Label="{x:Static r:Texts.ColorTheme}"
-            ItemsSource="{Binding Source={me:EnumValues {x:Type local:AppColorTheme}}}"
-            SelectedItem="{Binding Settings.ColorTheme}"/>
-
-          <!--source badge-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.ShowSourceBadge}"
-            AutomationProperties.HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsSourceBadgeVisible}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowSourceBadge}"
-                                   HelpTitle="{x:Static r:Texts.ShowSourceBadgeHelpTitle}"
-                                   HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-
-          <!--group count-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.ShowGroupCount}"
-            AutomationProperties.HelpText="{x:Static r:Texts.ShowGroupCountHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsGroupCountVisible}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowGroupCount}"
-                                   HelpTitle="{x:Static r:Texts.ShowGroupCountHelpTitle}"
-                                   HelpText="{x:Static r:Texts.ShowGroupCountHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-
-          <!--tile virtualization-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.TileVirtualization}"
-            AutomationProperties.HelpText="{x:Static r:Texts.TileVirtualizationHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsTileVirtualizationEnabled}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.TileVirtualization}"
-                                   HelpTitle="{x:Static r:Texts.TileVirtualizationHelpTitle}"
-                                   HelpText="{x:Static r:Texts.TileVirtualizationHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.DeploymentSetting}"
-            u:FormItem.Label="{x:Static r:Texts.DeploymentSetting}"
-            HorizontalAlignment="Left" OnContent="" OffContent=""
-            IsChecked="{Binding Settings.ShowPushPreview}"/>
-
-          <!--push success message-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.ShowPushSuccessMessage}"
-            u:FormItem.Label="{x:Static r:Texts.ShowPushSuccessMessage}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsPushSuccessMessageVisible}"/>
-
-          <!--ui animation-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.UiAnimation}"
-            u:FormItem.Label="{x:Static r:Texts.UiAnimation}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsUiAnimationEnabled}"/>
-
-          <!--property panel animation (sub-toggle of interface animation)-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.PropertyPanelAnimation}"
-            u:FormItem.Label="{x:Static r:Texts.PropertyPanelAnimation}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsEnabled="{Binding Settings.IsUiAnimationEnabled}"
-            IsChecked="{Binding Settings.IsPropertyPanelAnimationEnabled}"/>
-        </u:FormGroup>
-
-        <!--update-->
-        <u:FormGroup Header="{x:Static r:Texts.Update}">
-          <ToggleSwitch x:Name="autoCheckAppUpdate" HorizontalAlignment="Left" OnContent="" OffContent=""
-                        AutomationProperties.Name="{x:Static r:Texts.AutoCheckAppUpdate}"
-                        AutomationProperties.HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"
-                        IsChecked="{Binding Settings.IsAutoCheckAppUpdateEnabled}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoCheckAppUpdate}"
-                                   HelpTitle="{x:Static r:Texts.AutoCheckAppUpdate}"
-                                   HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.CheckPrereleaseUpdates}"
-            u:FormItem.Label="{x:Static r:Texts.CheckPrereleaseUpdates}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsCheckPrereleaseUpdateEnabled}"/>
-          <ComboBox x:Name="mirrorMode" Classes="EnumComboBox"
-                    AutomationProperties.Name="{x:Static r:Texts.GitHubMirrorChannel}"
-                    AutomationProperties.HelpText="{x:Static r:Texts.GitHubMirrorHelp}"
-                    ItemsSource="{Binding Source={me:EnumValues {x:Type core:GitHubMirrorMode}}}"
-                    SelectedItem="{Binding Settings.GitHubMirrorMode}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.GitHubMirrorChannel}"
-                                   HelpTitle="{x:Static r:Texts.GitHubMirrorChannel}"
-                                   HelpText="{x:Static r:Texts.GitHubMirrorHelp}"/>
-            </u:FormItem.Label>
-          </ComboBox>
-          <u:FormItem x:Name="mirrorPrefixRow" u:FormItem.Label="{x:Static r:Texts.CustomMirrorPrefix}"
-                      IsVisible="{Binding IsCustomMirror}">
-            <StackPanel Spacing="4">
-              <TextBox x:Name="mirrorPrefix" Text="{Binding MirrorPrefixInput, Mode=TwoWay}"
-                       AutomationProperties.Name="{x:Static r:Texts.CustomMirrorPrefix}"
-                       PlaceholderText="https://mirror.example.com/"/>
-              <TextBlock x:Name="mirrorError" Text="{x:Static r:Texts.CustomMirrorInvalid}"
-                         TextWrapping="Wrap" Foreground="{DynamicResource color_danger}"
-                         IsVisible="{Binding IsMirrorPrefixInvalid}"/>
+      <!--user interface-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.UserInterface}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.Language}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="Caption" Text="{x:Static r:Texts.NeedRestartHint}" VerticalAlignment="Center"
+                         Foreground="{DynamicResource color_text_secondary}"/>
+              <ComboBox ItemsSource="{Binding LanguageItemsSource}" SelectedItem="{Binding Settings.Language}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{ReflectionBinding Converter={x:Static conv:LanguageNativeNameConverter.Instance}}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </StackPanel>
-          </u:FormItem>
-        </u:FormGroup>
-
-        <!--game information-->
-        <u:FormGroup Header="{x:Static r:Texts.GameInformation}">
-          <!--game path-->
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
-                u:FormItem.Label="{x:Static r:Texts.GamePath}">
-            <TextBox Text="{Binding Settings.GamePath}"/>
-            <Button Grid.Column="1"
-              Command="{Binding SelectGamePathCommand}"
-              Content="{x:Static r:Texts.Select}"/>
-            <Button Grid.Column="2"
-              Command="{Binding FindGamePathCommand}"
-              Content="{x:Static r:Texts.Find}"/>
           </Grid>
-        </u:FormGroup>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ColorTheme}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ComboBox
+              Grid.Column="1"
+              Classes="EnumComboBox"
+              ItemsSource="{Binding Source={me:EnumValues {x:Type local:AppColorTheme}}}"
+              SelectedItem="{Binding Settings.ColorTheme}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowSourceBadge}"
+                                 HelpTitle="{x:Static r:Texts.ShowSourceBadgeHelpTitle}"
+                                 HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.ShowSourceBadge}"
+              AutomationProperties.HelpText="{x:Static r:Texts.ShowSourceBadgeHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsSourceBadgeVisible}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.ShowGroupCount}"
+                                 HelpTitle="{x:Static r:Texts.ShowGroupCountHelpTitle}"
+                                 HelpText="{x:Static r:Texts.ShowGroupCountHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.ShowGroupCount}"
+              AutomationProperties.HelpText="{x:Static r:Texts.ShowGroupCountHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsGroupCountVisible}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.TileVirtualization}"
+                                 HelpTitle="{x:Static r:Texts.TileVirtualizationHelpTitle}"
+                                 HelpText="{x:Static r:Texts.TileVirtualizationHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.TileVirtualization}"
+              AutomationProperties.HelpText="{x:Static r:Texts.TileVirtualizationHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsTileVirtualizationEnabled}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.DeploymentSetting}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.DeploymentSetting}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.ShowPushPreview}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ShowPushSuccessMessage}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.ShowPushSuccessMessage}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsPushSuccessMessageVisible}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.UiAnimation}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.UiAnimation}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsUiAnimationEnabled}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.PropertyPanelAnimation}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.PropertyPanelAnimation}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsEnabled="{Binding Settings.IsUiAnimationEnabled}"
+              IsChecked="{Binding Settings.IsPropertyPanelAnimationEnabled}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-        <!--VPK addon conflict-->
-        <u:FormGroup Header="{x:Static r:Texts.VpkAddonConflict}">
-          <!--ignore Half Life 2 files for VPK addon conficts-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
-            u:FormItem.Label="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
-
-          <WrapPanel ItemSpacing="10" LineSpacing="6" u:FormItem.NoLabel="True">
-            <TextBlock Classes="Caption" Text="{x:Static r:Texts.ConflictIgnoreHint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Command="{Binding OpenIgnoreManagerCommand}" Content="{x:Static r:Texts.ConflictIgnoreManager}"/>
-          </WrapPanel>
-        </u:FormGroup>
-
-        <!--workshop-->
-        <u:FormGroup Header="{x:Static r:Texts.Workshop}">
-          <!--workshop item auto update-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.WorkshopItemAutoUpdate}"
-            AutomationProperties.HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.WorkshopItemAutoUpdate}"
-                                   HelpTitle="{x:Static r:Texts.WorkshopItemAutoUpdate}"
-                                   HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-
-          <!--workshop update summary prompt-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
-            u:FormItem.Label="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsWorkshopUpdatePromptEnabled}"/>
-
-          <!--auto detect workshop item link in clipboard-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
-            AutomationProperties.HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
-                                   HelpTitle="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
-                                   HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-        </u:FormGroup>
-
-        <!--workshop data sources-->
-        <u:FormGroup Header="{x:Static r:Texts.MetadataSourcesHeader}">
-          <StackPanel u:FormItem.NoLabel="True" Spacing="10">
-            <!--Card 1: Steam Official Public API-->
-            <Border CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-                    BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="14,12">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <TextBlock Text="{x:Static r:Texts.MetadataOfficialTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                  <TextBlock Classes="Caption" Text="{x:Static r:Texts.MetadataOfficialSubtitle}"
-                             Foreground="{DynamicResource color_text_secondary}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <Border Grid.Column="1" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
-                        Background="{DynamicResource color_success_subtle}">
-                  <TextBlock Text="{x:Static r:Texts.MetadataAlwaysEnabled}" FontSize="11.5" FontWeight="SemiBold"
-                             Foreground="{DynamicResource color_success}"/>
-                </Border>
-              </Grid>
-            </Border>
-
-            <!--Card 2: Steam Anonymous Query (SteamKit2)-->
-            <Border CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-                    BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="14,12">
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                  <v:SettingsHelpLabel Caption="{x:Static r:Texts.MetadataAnonymous}"
-                                       HelpTitle="{x:Static r:Texts.MetadataAnonymousHelpTitle}"
-                                       HelpText="{x:Static r:Texts.MetadataAnonymousHelp}"/>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding AnonymousTest.Start}"
-                            IsVisible="{Binding !AnonymousTest.Running}" MinHeight="28" Padding="10,4"/>
-                    <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding AnonymousTest.Cancel}"
-                            IsVisible="{Binding AnonymousTest.Running}" MinHeight="28" Padding="10,4"/>
-                    <ToggleSwitch AutomationProperties.Name="{x:Static r:Texts.MetadataAnonymous}"
-                                  AutomationProperties.HelpText="{x:Static r:Texts.MetadataAnonymousHelp}"
-                                  OnContent="" OffContent="" VerticalAlignment="Center"
-                                  IsChecked="{Binding IsSteamAnonymousWorkshopMetadataEnabled, Mode=TwoWay}"/>
-                  </StackPanel>
-                </Grid>
-                <TextBlock Classes="Caption" TextWrapping="Wrap"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           Text="{x:Static r:Texts.MetadataAnonymousHint}"/>
-                <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding AnonymousTest.Result}"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           IsVisible="{Binding AnonymousTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              </StackPanel>
-            </Border>
-
-            <!--Card 3: Steam API Key-->
-            <Border CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-                    BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="14,12">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <v:SettingsHelpLabel Caption="{x:Static r:Texts.SteamApiKey}"
-                                       HelpTitle="{x:Static r:Texts.SteamApiKeyHelpTitle}"
-                                       HelpText="{x:Static r:Texts.SteamApiKeyHelp}"/>
-                  <HyperlinkButton Grid.Column="1" Padding="0" VerticalAlignment="Center"
-                                   Content="{x:Static r:Texts.GetSteamApiKey}"
-                                   NavigateUri="https://steamcommunity.com/dev/apikey"
-                                   ToolTip.Tip="steamcommunity.com/dev/apikey"/>
-                </Grid>
-                <TextBox
-                  x:Name="steamApiKeyTextBox"
-                  AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
-                  AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
-                  Text="{Binding SteamApiKeyInput}"
-                  PlaceholderText="{Binding SteamApiKeyPlaceholder}"
-                  HorizontalAlignment="Stretch"
-                  PasswordChar="●"
-                  KeyDown="SteamApiKeyTextBox_KeyDown"/>
-                <TextBlock
-                  Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
-                  Foreground="{DynamicResource color_danger}"
-                  FontSize="{DynamicResource font_caption}"
-                  TextWrapping="Wrap"
-                  IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
-                <WrapPanel ItemSpacing="8" LineSpacing="6">
-                  <Button Content="{x:Static r:Texts.TestSteamApiKey}" Command="{Binding KeyTest.Start}"
-                          IsVisible="{Binding !KeyTest.Running}" MinHeight="28" Padding="10,4"/>
-                  <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding KeyTest.Cancel}"
-                          IsVisible="{Binding KeyTest.Running}" MinHeight="28" Padding="10,4"/>
-                  <Button Content="{x:Static r:Texts.MetadataApplyKey}" Click="ApplySteamApiKey"
-                          MinHeight="28" Padding="10,4"/>
-                  <Button Content="{x:Static r:Texts.ClearSteamApiKey}" Command="{Binding ClearSteamApiKeyCommand}"
-                          IsVisible="{Binding HasStoredSteamApiKey}" MinHeight="28" Padding="10,4"/>
-                </WrapPanel>
-                <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding KeyTest.Result}"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           IsVisible="{Binding KeyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <TextBlock Classes="Caption" Text="{Binding SteamApiKeyStatusText}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              </StackPanel>
-            </Border>
-
-            <!--Card 4: Third-party Workshop API-->
-            <Border CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-                    BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="14,12">
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                  <v:SettingsHelpLabel Caption="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
-                                       HelpTitle="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelpTitle}"
-                                       HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"/>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding ThirdPartyTest.Start}"
-                            IsVisible="{Binding !ThirdPartyTest.Running}" MinHeight="28" Padding="10,4"/>
-                    <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding ThirdPartyTest.Cancel}"
-                            IsVisible="{Binding ThirdPartyTest.Running}" MinHeight="28" Padding="10,4"/>
-                    <ToggleSwitch AutomationProperties.Name="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
-                                  AutomationProperties.HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"
-                                  OnContent="" OffContent="" VerticalAlignment="Center"
-                                  IsChecked="{Binding IsThirdPartyWorkshopMetadataEnabled, Mode=TwoWay}"/>
-                  </StackPanel>
-                </Grid>
-                <TextBlock Classes="Caption" TextWrapping="Wrap"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           Text="{x:Static r:Texts.MetadataThirdPartyHint}"/>
-                <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding ThirdPartyTest.Result}"
-                           Foreground="{DynamicResource color_text_secondary}"
-                           IsVisible="{Binding ThirdPartyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              </StackPanel>
-            </Border>
-
-            <!--Priority Card-->
-            <Border CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_surface_2}"
-                    BorderBrush="{DynamicResource color_border}" BorderThickness="1" Padding="14,12">
-              <StackPanel Spacing="8">
-                <v:SettingsHelpLabel Caption="{x:Static r:Texts.MetadataPriority}"
-                                     HelpTitle="{x:Static r:Texts.MetadataPriorityHelpTitle}"
-                                     HelpText="{x:Static r:Texts.MetadataPriorityHelp}"/>
-                <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                  <ComboBoxItem Content="{x:Static r:Texts.MetadataOfficialFirst}"/>
-                  <ComboBoxItem Content="{x:Static r:Texts.MetadataThirdFirst}"/>
-                  <ComboBoxItem Content="{x:Static r:Texts.MetadataAnonymousFirst}"/>
-                </ComboBox>
-                <TextBlock Foreground="{DynamicResource color_danger}" TextWrapping="Wrap"
-                           Text="{Binding MetadataSaveError}"
-                           IsVisible="{Binding MetadataSaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              </StackPanel>
-            </Border>
+      <!--update-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.Update}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                 HelpTitle="{x:Static r:Texts.AutoCheckAppUpdate}"
+                                 HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              x:Name="autoCheckAppUpdate"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              AutomationProperties.Name="{x:Static r:Texts.AutoCheckAppUpdate}"
+              AutomationProperties.HelpText="{x:Static r:Texts.AutoCheckAppUpdateHelp}"
+              IsChecked="{Binding Settings.IsAutoCheckAppUpdateEnabled}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.CheckPrereleaseUpdates}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.CheckPrereleaseUpdates}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsCheckPrereleaseUpdateEnabled}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.GitHubMirrorChannel}"
+                                 HelpTitle="{x:Static r:Texts.GitHubMirrorChannel}"
+                                 HelpText="{x:Static r:Texts.GitHubMirrorHelp}"/>
+            <ComboBox
+              Grid.Column="1"
+              x:Name="mirrorMode"
+              Classes="EnumComboBox"
+              AutomationProperties.Name="{x:Static r:Texts.GitHubMirrorChannel}"
+              AutomationProperties.HelpText="{x:Static r:Texts.GitHubMirrorHelp}"
+              ItemsSource="{Binding Source={me:EnumValues {x:Type core:GitHubMirrorMode}}}"
+              SelectedItem="{Binding Settings.GitHubMirrorMode}"/>
+          </Grid>
+          <StackPanel x:Name="mirrorPrefixRow" Spacing="6" IsVisible="{Binding IsCustomMirror}">
+            <TextBlock Text="{x:Static r:Texts.CustomMirrorPrefix}" Classes="Caption"
+                       Foreground="{DynamicResource color_text_secondary}"/>
+            <TextBox x:Name="mirrorPrefix" Text="{Binding MirrorPrefixInput, Mode=TwoWay}"
+                     AutomationProperties.Name="{x:Static r:Texts.CustomMirrorPrefix}"
+                     PlaceholderText="https://mirror.example.com/"
+                     HorizontalAlignment="Stretch"/>
+            <TextBlock x:Name="mirrorError" Text="{x:Static r:Texts.CustomMirrorInvalid}"
+                       Classes="Caption" TextWrapping="Wrap"
+                       Foreground="{DynamicResource color_danger}"
+                       IsVisible="{Binding IsMirrorPrefixInvalid}"/>
           </StackPanel>
-        </u:FormGroup>
+        </StackPanel>
+      </Border>
 
-        <!--download-->
-        <u:FormGroup Header="{x:Static r:Texts.Download}">
-          <!--auto redownload-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.AutoRedownload}"
-            u:FormItem.Label="{x:Static r:Texts.AutoRedownload}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoRedownload}"/>
+      <!--game information-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.GameInformation}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{x:Static r:Texts.GamePath}" FontWeight="SemiBold"/>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding Settings.GamePath}" HorizontalAlignment="Stretch"/>
+            <Button Grid.Column="1" Command="{Binding SelectGamePathCommand}" Content="{x:Static r:Texts.Select}"/>
+            <Button Grid.Column="2" Command="{Binding FindGamePathCommand}" Content="{x:Static r:Texts.Find}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-          <!--auto download on check-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.AutoDownloadOnCheck}"
-            u:FormItem.Label="{x:Static r:Texts.AutoDownloadOnCheck}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
+      <!--VPK addon conflict-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.VpkAddonConflict}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.IgnoreHalfLife2FilesForVpkAddonConflicts}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IgnoreHalfLife2FilesForVpkAddonConflicts}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="Caption" Text="{x:Static r:Texts.ConflictIgnoreHint}"
+                       TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource color_text_secondary}"/>
+            <Button Grid.Column="1" Command="{Binding OpenIgnoreManagerCommand}"
+                    Content="{x:Static r:Texts.ConflictIgnoreManager}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-        </u:FormGroup>
+      <!--workshop behavior-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.Workshop}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                 HelpTitle="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+                                 HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.WorkshopItemAutoUpdate}"
+              AutomationProperties.HelpText="{x:Static r:Texts.WorkshopItemAutoUpdateHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsAutoUpdateWorkshopItem}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ShowWorkshopUpdatePrompt}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.ShowWorkshopUpdatePrompt}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsWorkshopUpdatePromptEnabled}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                 HelpTitle="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+                                 HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboard}"
+              AutomationProperties.HelpText="{x:Static r:Texts.AutoDetectWorkshopItemLinkInClipboardHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsAutoDetectWorkshopItemLinkInClipboard}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-        <!--web proxy-->
-        <u:FormGroup Header="{x:Static r:Texts.WebProxy}">
-          <ComboBox SelectedIndex="{Binding Proxy.Mode, Mode=TwoWay}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProxyModeLabel}"
-                                   HelpTitle="{x:Static r:Texts.ProxyHelpTitle}"
-                                   HelpText="{x:Static r:Texts.ProxyHelp}"/>
-            </u:FormItem.Label>
-            <ComboBoxItem Content="{x:Static r:Texts.ProxySystem}"/>
-            <ComboBoxItem Content="{x:Static r:Texts.ProxyDirect}"/>
-            <ComboBoxItem Content="{x:Static r:Texts.ProxyCustom}"/>
-          </ComboBox>
-          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyAddress}" IsVisible="{Binding Proxy.Custom}">
-            <TextBox Text="{Binding Proxy.Address}" PlaceholderText="http://127.0.0.1:7890"/>
-          </u:FormItem>
-          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialUserName}" IsVisible="{Binding Proxy.Custom}">
-            <TextBox Text="{Binding Proxy.User}"/>
-          </u:FormItem>
-          <u:FormItem u:FormItem.Label="{x:Static r:Texts.WebProxyCredentialPassword}" IsVisible="{Binding Proxy.Custom}">
+      <!--workshop data sources (priority card on top + dynamically ordered source cards)-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.MetadataSourcesHeader}"/>
+      <StackPanel Spacing="10" HorizontalAlignment="Stretch">
+        <!--Priority Card (top)-->
+        <Border Classes="SettingsCard">
+          <StackPanel Spacing="8">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.MetadataPriority}"
+                                 HelpTitle="{x:Static r:Texts.MetadataPriorityHelpTitle}"
+                                 HelpText="{x:Static r:Texts.MetadataPriorityHelp}"/>
+            <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{x:Static r:Texts.MetadataOfficialFirst}"/>
+              <ComboBoxItem Content="{x:Static r:Texts.MetadataThirdFirst}"/>
+              <ComboBoxItem Content="{x:Static r:Texts.MetadataAnonymousFirst}"/>
+            </ComboBox>
+            <TextBlock Foreground="{DynamicResource color_danger}" TextWrapping="Wrap"
+                       Text="{Binding MetadataSaveError}"
+                       IsVisible="{Binding MetadataSaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="SourceCardsHost" Spacing="10" HorizontalAlignment="Stretch">
+          <!--Source Card: Steam API Key-->
+          <Border x:Name="ApiKeySourceCard" Classes="SettingsCard">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <v:SettingsHelpLabel Caption="{x:Static r:Texts.SteamApiKey}"
+                                     HelpTitle="{x:Static r:Texts.SteamApiKeyHelpTitle}"
+                                     HelpText="{x:Static r:Texts.SteamApiKeyHelp}"/>
+                <HyperlinkButton Grid.Column="1" Padding="0" VerticalAlignment="Center"
+                                 Content="{x:Static r:Texts.GetSteamApiKey}"
+                                 NavigateUri="https://steamcommunity.com/dev/apikey"
+                                 ToolTip.Tip="steamcommunity.com/dev/apikey"/>
+              </Grid>
+              <TextBox
+                x:Name="steamApiKeyTextBox"
+                AutomationProperties.Name="{x:Static r:Texts.SteamApiKey}"
+                AutomationProperties.HelpText="{x:Static r:Texts.SteamApiKeyHelp}"
+                Text="{Binding SteamApiKeyInput}"
+                PlaceholderText="{Binding SteamApiKeyPlaceholder}"
+                HorizontalAlignment="Stretch"
+                KeyDown="SteamApiKeyTextBox_KeyDown"/>
+              <TextBlock
+                Text="{x:Static r:Texts.SteamApiKeyDecryptFailed}"
+                Foreground="{DynamicResource color_danger}"
+                FontSize="{DynamicResource font_caption}"
+                TextWrapping="Wrap"
+                IsVisible="{Binding Settings.HasUndecryptableSteamApiKey}"/>
+              <WrapPanel ItemSpacing="8" LineSpacing="6">
+                <Button Content="{x:Static r:Texts.TestSteamApiKey}" Command="{Binding KeyTest.Start}"
+                        IsVisible="{Binding !KeyTest.Running}" MinHeight="28" Padding="10,4"/>
+                <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding KeyTest.Cancel}"
+                        IsVisible="{Binding KeyTest.Running}" MinHeight="28" Padding="10,4"/>
+                <Button Content="{x:Static r:Texts.ClearSteamApiKey}" Command="{Binding ClearSteamApiKeyCommand}"
+                        IsVisible="{Binding HasStoredSteamApiKey}" MinHeight="28" Padding="10,4"/>
+              </WrapPanel>
+              <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding KeyTest.Result}"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         IsVisible="{Binding KeyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Classes="Caption" Text="{Binding SteamApiKeyStatusText}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         IsVisible="{Binding SteamApiKeyStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+
+          <!--Source Card: Steam Official Public API-->
+          <Border x:Name="OfficialSourceCard" Classes="SettingsCard">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{x:Static r:Texts.MetadataOfficialTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="Caption" Text="{x:Static r:Texts.MetadataOfficialSubtitle}"
+                           Foreground="{DynamicResource color_text_secondary}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <Border Grid.Column="1" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                      Background="{DynamicResource color_success_subtle}">
+                <TextBlock Text="{x:Static r:Texts.MetadataAlwaysEnabled}" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource color_success}"/>
+              </Border>
+            </Grid>
+          </Border>
+
+          <!--Source Card: Steam Anonymous Query (SteamKit2)-->
+          <Border x:Name="AnonymousSourceCard" Classes="SettingsCard">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <v:SettingsHelpLabel Caption="{x:Static r:Texts.MetadataAnonymous}"
+                                     HelpTitle="{x:Static r:Texts.MetadataAnonymousHelpTitle}"
+                                     HelpText="{x:Static r:Texts.MetadataAnonymousHelp}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding AnonymousTest.Start}"
+                          IsVisible="{Binding !AnonymousTest.Running}" MinHeight="28" Padding="10,4"/>
+                  <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding AnonymousTest.Cancel}"
+                          IsVisible="{Binding AnonymousTest.Running}" MinHeight="28" Padding="10,4"/>
+                  <ToggleSwitch AutomationProperties.Name="{x:Static r:Texts.MetadataAnonymous}"
+                                AutomationProperties.HelpText="{x:Static r:Texts.MetadataAnonymousHelp}"
+                                OnContent="" OffContent="" VerticalAlignment="Center"
+                                IsChecked="{Binding IsSteamAnonymousWorkshopMetadataEnabled, Mode=TwoWay}"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="Caption" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         Text="{x:Static r:Texts.MetadataAnonymousHint}"/>
+              <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding AnonymousTest.Result}"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         IsVisible="{Binding AnonymousTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+
+          <!--Source Card: Third-party Workshop API-->
+          <Border x:Name="ThirdPartySourceCard" Classes="SettingsCard">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <v:SettingsHelpLabel Caption="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
+                                     HelpTitle="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelpTitle}"
+                                     HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding ThirdPartyTest.Start}"
+                          IsVisible="{Binding !ThirdPartyTest.Running}" MinHeight="28" Padding="10,4"/>
+                  <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding ThirdPartyTest.Cancel}"
+                          IsVisible="{Binding ThirdPartyTest.Running}" MinHeight="28" Padding="10,4"/>
+                  <ToggleSwitch AutomationProperties.Name="{x:Static r:Texts.ThirdPartyWorkshopMetadata}"
+                                AutomationProperties.HelpText="{x:Static r:Texts.ThirdPartyWorkshopMetadataHelp}"
+                                OnContent="" OffContent="" VerticalAlignment="Center"
+                                IsChecked="{Binding IsThirdPartyWorkshopMetadataEnabled, Mode=TwoWay}"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="Caption" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         Text="{x:Static r:Texts.MetadataThirdPartyHint}"/>
+              <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding ThirdPartyTest.Result}"
+                         Foreground="{DynamicResource color_text_secondary}"
+                         IsVisible="{Binding ThirdPartyTest.Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+
+      <!--download-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.Download}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.AutoRedownload}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.AutoRedownload}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsAutoRedownload}"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.AutoDownloadOnCheck}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.AutoDownloadOnCheck}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsAutoDownloadOnCheck}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!--web proxy-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.WebProxy}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProxyModeLabel}"
+                                 HelpTitle="{x:Static r:Texts.ProxyHelpTitle}"
+                                 HelpText="{x:Static r:Texts.ProxyHelp}"/>
+            <ComboBox Grid.Column="1" SelectedIndex="{Binding Proxy.Mode, Mode=TwoWay}">
+              <ComboBoxItem Content="{x:Static r:Texts.ProxySystem}"/>
+              <ComboBoxItem Content="{x:Static r:Texts.ProxyDirect}"/>
+              <ComboBoxItem Content="{x:Static r:Texts.ProxyCustom}"/>
+            </ComboBox>
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding Proxy.Custom}">
+            <TextBlock Text="{x:Static r:Texts.WebProxyAddress}" Classes="Caption"
+                       Foreground="{DynamicResource color_text_secondary}"/>
+            <TextBox Text="{Binding Proxy.Address}" PlaceholderText="http://127.0.0.1:7890" HorizontalAlignment="Stretch"/>
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding Proxy.Custom}">
+            <TextBlock Text="{x:Static r:Texts.WebProxyCredentialUserName}" Classes="Caption"
+                       Foreground="{DynamicResource color_text_secondary}"/>
+            <TextBox Text="{Binding Proxy.User}" HorizontalAlignment="Stretch"/>
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding Proxy.Custom}">
+            <TextBlock Text="{x:Static r:Texts.WebProxyCredentialPassword}" Classes="Caption"
+                       Foreground="{DynamicResource color_text_secondary}"/>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox PasswordChar="●" Text="{Binding Proxy.Password}" PlaceholderText="{Binding Proxy.Placeholder}"
-                       KeyDown="WebProxyPasswordTextBox_KeyDown"/>
+                       KeyDown="WebProxyPasswordTextBox_KeyDown" HorizontalAlignment="Stretch"/>
               <Button Grid.Column="1" Content="{x:Static r:Texts.ClearWebProxyCredentialPassword}" Command="{Binding Proxy.ClearCommand}"/>
             </Grid>
-          </u:FormItem>
-          <WrapPanel u:FormItem.NoLabel="True">
-            <Button Classes="Primary" Content="{x:Static r:Texts.ProxyApply}" Command="{Binding Proxy.ApplyCommand}" IsVisible="{Binding Proxy.HasChanges}" Margin="0,0,8,4"/>
-            <Button Content="{x:Static r:Texts.ProxyReset}" Command="{Binding Proxy.ResetCommand}" IsVisible="{Binding Proxy.HasChanges}" Margin="0,0,8,4"/>
-            <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding Proxy.TestCommand}" Margin="0,0,0,4"/>
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Button Classes="Primary" Content="{x:Static r:Texts.ProxyApply}" Command="{Binding Proxy.ApplyCommand}" IsVisible="{Binding Proxy.HasChanges}"/>
+            <Button Content="{x:Static r:Texts.ProxyReset}" Command="{Binding Proxy.ResetCommand}" IsVisible="{Binding Proxy.HasChanges}"/>
+            <Button Content="{x:Static r:Texts.ProxyTest}" Command="{Binding Proxy.TestCommand}"/>
           </WrapPanel>
-          <TextBlock u:FormItem.NoLabel="True" Text="{Binding Proxy.Message}" TextWrapping="Wrap"
+          <TextBlock Text="{Binding Proxy.Message}" TextWrapping="Wrap" Classes="Caption"
                      IsVisible="{Binding Proxy.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <ItemsControl u:FormItem.NoLabel="True" ItemsSource="{Binding Proxy.Rows}" IsVisible="{Binding Proxy.HasTestResults}">
+          <ItemsControl ItemsSource="{Binding Proxy.Rows}" IsVisible="{Binding Proxy.HasTestResults}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProxyTestRow">
                 <Grid ColumnDefinitions="155,*,Auto" ColumnSpacing="8" Margin="0,4">
@@ -509,101 +541,90 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </u:FormGroup>
+        </StackPanel>
+      </Border>
 
-        <!--file backup-->
-        <u:FormGroup Header="{x:Static r:Texts.FileBackup}">
-          <!--file backup enablement-->
-          <ToggleSwitch
-            AutomationProperties.Name="{x:Static r:Texts.FileBackup}"
-            AutomationProperties.HelpText="{x:Static r:Texts.FileBackupHelp}"
-            HorizontalAlignment="Left"
-            OnContent="" OffContent=""
-            IsChecked="{Binding Settings.IsFileBackupEnabled}">
-            <u:FormItem.Label>
-              <v:SettingsHelpLabel Caption="{x:Static r:Texts.FileBackup}"
-                                   HelpTitle="{x:Static r:Texts.FileBackupHelpTitle}"
-                                   HelpText="{x:Static r:Texts.FileBackupHelp}"/>
-            </u:FormItem.Label>
-          </ToggleSwitch>
-
-          <!--max retained backup file count-->
-          <u:FormItem
-            u:FormItem.Label="{x:Static r:Texts.MaxRetainedBackupFileCount}"
-            v:Motion.FadeOnShow="True"
-            IsVisible="{Binding Settings.IsFileBackupEnabled}">
-            <v:EditableTextBlock
-              Value="{Binding MaxRetainedBackupFileCount}"
-              HorizontalAlignment="Left"/>
-          </u:FormItem>
-
-          <!--file backup interval minutes-->
-          <u:FormItem
-            u:FormItem.Label="{x:Static r:Texts.FileBackupIntervalMinutes}"
-            v:Motion.FadeOnShow="True"
-            IsVisible="{Binding Settings.IsFileBackupEnabled}">
-            <v:EditableTextBlock
-              Value="{Binding FileBackupIntervalMinutes}"
-              HorizontalAlignment="Left"/>
-          </u:FormItem>
-
-          <!--file backup directory location note-->
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" u:FormItem.NoLabel="True">
-            <TextBlock
-              Classes="Caption"
-              Text="{x:Static r:Texts.AddonRootBackupDirectoryLocationNote}"
-              TextWrapping="Wrap"
-              VerticalAlignment="Center"/>
-            <Button Grid.Column="1"
-              Command="{Binding OpenBackupDirectoryCommand}"
-              Content="{x:Static r:Texts.Open}"/>
+      <!--file backup-->
+      <TextBlock Classes="SectionTitle" Text="{x:Static r:Texts.FileBackup}"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.FileBackup}"
+                                 HelpTitle="{x:Static r:Texts.FileBackupHelpTitle}"
+                                 HelpText="{x:Static r:Texts.FileBackupHelp}"/>
+            <ToggleSwitch
+              Grid.Column="1"
+              AutomationProperties.Name="{x:Static r:Texts.FileBackup}"
+              AutomationProperties.HelpText="{x:Static r:Texts.FileBackupHelp}"
+              VerticalAlignment="Center" OnContent="" OffContent=""
+              IsChecked="{Binding Settings.IsFileBackupEnabled}"/>
           </Grid>
-        </u:FormGroup>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" v:Motion.FadeOnShow="True"
+                IsVisible="{Binding Settings.IsFileBackupEnabled}">
+            <TextBlock Text="{x:Static r:Texts.MaxRetainedBackupFileCount}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock Grid.Column="1" Value="{Binding MaxRetainedBackupFileCount}" HorizontalAlignment="Right"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" v:Motion.FadeOnShow="True"
+                IsVisible="{Binding Settings.IsFileBackupEnabled}">
+            <TextBlock Text="{x:Static r:Texts.FileBackupIntervalMinutes}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock Grid.Column="1" Value="{Binding FileBackupIntervalMinutes}" HorizontalAlignment="Right"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="Caption" Text="{x:Static r:Texts.AddonRootBackupDirectoryLocationNote}"
+                       TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource color_text_secondary}"/>
+            <Button Grid.Column="1" Command="{Binding OpenBackupDirectoryCommand}" Content="{x:Static r:Texts.Open}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-        <!--process file customization-->
-        <u:FormGroup>
-          <u:FormGroup.Header>
-            <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProcessFileCustomization}"
-                                 HelpTitle="{x:Static r:Texts.ProcessFileCustomizationHelpTitle}"
-                                 HelpText="{x:Static r:Texts.ProcessFileCustomizationHelp}"/>
-          </u:FormGroup.Header>
-          <!--open directory-->
-          <TextBlock
-            Text="{x:Static r:Texts.OpenDirectory}"
-            FontWeight="SemiBold"
-            Margin="0, 6, 0, 2"
-            u:FormItem.NoLabel="True"/>
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"
-            Value="{Binding Settings.OpenDirectoryCustomProcessFileName}"
-            Display="{Binding Settings.OpenDirectoryCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            HorizontalAlignment="Left"/>
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.ProcessArguments}"
-            Value="{Binding Settings.OpenDirectoryCustomProcessArguments}"
-            Display="{Binding Settings.OpenDirectoryCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            Watermark="{x:Static r:Texts.OpenDirectoryCustomProcessArgumentsWatermark}"
-            HorizontalAlignment="Left"/>
-
-          <!--show file-->
-          <TextBlock
-            Text="{x:Static r:Texts.ShowFile}"
-            FontWeight="SemiBold"
-            Margin="0, 6, 0, 2"
-            u:FormItem.NoLabel="True"/>
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.ProcessFileName}"
-            Value="{Binding Settings.ShowFileCustomProcessFileName}"
-            Display="{Binding Settings.ShowFileCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            HorizontalAlignment="Left"/>
-          <v:EditableTextBlock
-            u:FormItem.Label="{x:Static r:Texts.ProcessArguments}"
-            Value="{Binding Settings.ShowFileCustomProcessArguments}"
-            Display="{Binding Settings.ShowFileCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
-            Watermark="{x:Static r:Texts.ShowFileCustomProcessArgumentsWatermark}"
-            HorizontalAlignment="Left"/>
-        </u:FormGroup>
-      </u:Form>
+      <!--process file customization-->
+      <v:SettingsHelpLabel Caption="{x:Static r:Texts.ProcessFileCustomization}"
+                           HelpTitle="{x:Static r:Texts.ProcessFileCustomizationHelpTitle}"
+                           HelpText="{x:Static r:Texts.ProcessFileCustomizationHelp}"
+                           Margin="2,6,0,2"/>
+      <Border Classes="SettingsCard">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{x:Static r:Texts.OpenDirectory}" FontWeight="SemiBold"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ProcessFileName}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock
+              Grid.Column="1"
+              Value="{Binding Settings.OpenDirectoryCustomProcessFileName}"
+              Display="{Binding Settings.OpenDirectoryCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+              HorizontalAlignment="Right"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ProcessArguments}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock
+              Grid.Column="1"
+              Value="{Binding Settings.OpenDirectoryCustomProcessArguments}"
+              Display="{Binding Settings.OpenDirectoryCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+              Watermark="{x:Static r:Texts.OpenDirectoryCustomProcessArgumentsWatermark}"
+              HorizontalAlignment="Right"/>
+          </Grid>
+          <Border Classes="SettingsDivider"/>
+          <TextBlock Text="{x:Static r:Texts.ShowFile}" FontWeight="SemiBold"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ProcessFileName}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock
+              Grid.Column="1"
+              Value="{Binding Settings.ShowFileCustomProcessFileName}"
+              Display="{Binding Settings.ShowFileCustomProcessFileName, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+              HorizontalAlignment="Right"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Text="{x:Static r:Texts.ProcessArguments}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <v:EditableTextBlock
+              Grid.Column="1"
+              Value="{Binding Settings.ShowFileCustomProcessArguments}"
+              Display="{Binding Settings.ShowFileCustomProcessArguments, Converter={x:Static conv:StringConverters.ShowEmpty}}"
+              Watermark="{x:Static r:Texts.ShowFileCustomProcessArgumentsWatermark}"
+              HorizontalAlignment="Right"/>
+          </Grid>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </Window>

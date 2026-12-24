@@ -26,6 +26,7 @@ public sealed record SteamAnonymousTestResult(bool Succeeded, long ElapsedMillis
 public interface ISteamAnonymousWorkshopMetadataClient : IDisposable
 {
     Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
-        IEnumerable<ulong> publishedFileIds, IProxyLease lease, bool includeChildren, CancellationToken cancellationToken);
+        IEnumerable<ulong> publishedFileIds, IProxyLease lease, bool includeChildren, CancellationToken cancellationToken,
+        Action<string>? onDetail = null);
     Task<SteamAnonymousTestResult> TestConnectionAsync(IProxyGenerationProvider isolatedRoutes, CancellationToken cancellationToken);
 }

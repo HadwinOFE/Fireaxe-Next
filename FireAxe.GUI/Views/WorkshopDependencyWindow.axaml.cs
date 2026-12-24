@@ -24,6 +24,8 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     private readonly CancellationTokenSource _closed = new();
     private CancellationTokenSource? _imageCts;
     private CancellationTokenSource? _transitionCts;
+    private CancellationTokenSource? _countdownCts;
+    private TaskCompletionSource? _skipCountdown;
     private WorkshopReview? _review;
     private bool _isRetrying;
 
@@ -43,7 +45,12 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         Closed += (_, _) =>
         {
             Checking.IsVisible = false;
+            IndeterminateBar.IsIndeterminate = false;
             ActiveBar.Classes.Remove("motion-on");
+            _countdownCts?.Cancel();
+            _countdownCts?.Dispose();
+            _countdownCts = null;
+            _skipCountdown?.TrySetResult();
             _transitionCts?.Cancel();
             _transitionCts?.Dispose();
             _transitionCts = null;
@@ -75,6 +82,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     {
         bool active = Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
         Checking.IsVisible = active;
+        IndeterminateBar.IsIndeterminate = active && Motion.IsEnabled;
         bool pulse = active && Motion.IsEnabled && (_review?.Progress.HasActiveItems == true);
         if (pulse) ActiveBar.Classes.Add("motion-on");
         else ActiveBar.Classes.Remove("motion-on");
@@ -325,6 +333,40 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         return await window.ShowDialog<WorkshopChoice>(owner);
     }
 
+    private void ProceedNext(object? sender, RoutedEventArgs e) => _skipCountdown?.TrySetResult();
+
+    private async Task RunCountdownIfNeededAsync(int dependencyCount)
+    {
+        if (!Loading.IsVisible || dependencyCount < 2 || !IsVisible) return;
+        _countdownCts?.Cancel();
+        _countdownCts?.Dispose();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _countdownCts = cts;
+        var skip = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _skipCountdown = skip;
+        ProceedNextButton.IsVisible = true;
+        try
+        {
+            for (int remaining = 3; remaining >= 1; remaining--)
+            {
+                ProceedNextButton.Content = Texts.DiscoveryNextCountdown.FormatNoThrow(remaining);
+                var finished = await Task.WhenAny(Task.Delay(1000, cts.Token), skip.Task);
+                if (finished == skip.Task || cts.IsCancellationRequested || !IsVisible) break;
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            ProceedNextButton.IsVisible = false;
+            if (ReferenceEquals(_skipCountdown, skip)) _skipCountdown = null;
+            if (ReferenceEquals(_countdownCts, cts))
+            {
+                _countdownCts.Dispose();
+                _countdownCts = null;
+            }
+        }
+    }
+
     private async Task ShowModelAsync(WorkshopDependencyViewModel model)
     {
         if (DataContext is WorkshopDependencyViewModel previous && !ReferenceEquals(previous, model))
@@ -332,6 +374,14 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         _imageCts?.Cancel();
         _imageCts?.Dispose();
         _imageCts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _review?.Progress.Flush();
+        UpdateProgressBars();
+        int dependencyCount = Math.Max(0, model.Rows.Length - 1);
+        if (Loading.IsVisible && dependencyCount >= 2)
+        {
+            await RunCountdownIfNeededAsync(dependencyCount);
+            if (!IsVisible || _closed.IsCancellationRequested) return;
+        }
         DataContext = model;
         await TransitionViewAsync(Loading, ContentGrid);
         await model.LoadImagesAsync(_imageCts.Token);
@@ -343,6 +393,8 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         _isRetrying = true;
         try
         {
+            _countdownCts?.Cancel();
+            _skipCountdown?.TrySetResult();
             _imageCts?.Cancel();
             await TransitionViewAsync(ContentGrid, Loading);
             UpdateProgressBars();

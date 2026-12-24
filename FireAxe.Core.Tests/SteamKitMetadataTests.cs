@@ -92,7 +92,7 @@ public sealed class SteamKitMetadataTests
     private sealed class Anonymous(List<string> calls, GetPublishedFileDetailsResult result) : ISteamAnonymousWorkshopMetadataClient
     {
         public Task<Results> GetPublishedFileDetailsAsync(IEnumerable<ulong> publishedFileIds, IProxyLease lease,
-            bool includeChildren, CancellationToken cancellationToken)
+            bool includeChildren, CancellationToken cancellationToken, Action<string>? onDetail = null)
         {
             calls.Add("anonymous");
             return Task.FromResult<Results>(publishedFileIds.ToDictionary(id => id, _ => result));
@@ -428,5 +428,10 @@ public sealed class SteamKitMetadataTests
         Assert.Contains("MetadataSourcesHeader", settingsXaml);
         Assert.Contains("MetadataAnonymousHelp", settingsXaml);
         Assert.Contains("x:Name=\"steamApiKeyTextBox\"", settingsXaml);
+        Assert.Contains("x:Name=\"SourceCardsHost\"", settingsXaml);
+        Assert.DoesNotContain("<u:Form", settingsXaml);
+        Assert.DoesNotContain("MetadataApplyKey", settingsXaml);
+        Assert.True(settingsXaml.IndexOf("MetadataPriority", StringComparison.Ordinal)
+            < settingsXaml.IndexOf("SourceCardsHost", StringComparison.Ordinal));
     }
 }

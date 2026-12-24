@@ -11,7 +11,8 @@ public enum WorkshopDependencyNodeState
 
 public enum WorkshopDependencyStage
 {
-    Starting, QueryingSteamApi, QueryingSteamAnonymous, QueryingThirdParty, ReadingWorkshopPage,
+    Starting, QueryingSteamApi, QueryingSteamApiKey, QueryingSteamApiPublic,
+    QueryingSteamAnonymous, QueryingThirdParty, ReadingWorkshopPage,
     WaitingRetry, Finalizing, Completed, Cancelled
 }
 
@@ -45,24 +46,38 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
     };
     private long _sequence;
     private Stage _stage;
+    private string? _stageDetail;
     private bool _truncated;
 
     private void Publish()
     {
-        sink.Report(new(session, attempt, ++_sequence, root, _stage, null,
+        sink.Report(new(session, attempt, ++_sequence, root, _stage, _stageDetail,
             _stage is not (Stage.Finalizing or Stage.Completed or Stage.Cancelled),
             _stage == Stage.Completed, _stage == Stage.Cancelled, _truncated, _nodes.Values.ToArray()));
     }
 
-    public void Switch(Stage stage)
+    public void Switch(Stage stage) => Switch(stage, null);
+
+    public void Switch(Stage stage, string? detail)
     {
         lock (_nodes)
         {
+            if (_stage != stage) _stageDetail = detail;
+            else if (detail is not null) _stageDetail = detail;
             _stage = stage;
             if (stage == Stage.Cancelled)
                 foreach (var n in _nodes.Values.ToArray())
                     if (n.State is State.Discovered or State.Queued or State.Querying or State.ResolvingDependencies)
                         _nodes[n.Id] = n with { State = State.Cancelled };
+            Publish();
+        }
+    }
+
+    public void Detail(string? detail)
+    {
+        lock (_nodes)
+        {
+            _stageDetail = detail;
             Publish();
         }
     }

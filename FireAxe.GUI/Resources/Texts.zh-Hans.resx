@@ -1168,7 +1168,7 @@
     <value>为什么要配置 Steam API 密钥？</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>可选。密钥可帮助查询未列出物品。先验证密钥，再点击“应用密钥”使其生效。验证使用当前代理表单，不会保存更改。请勿与他人分享密钥。</value>
+    <value>可选。密钥可帮助查询未列出物品。填写时正常显示密钥，点击“验证密钥”并通过后直接保存并生效（输入框随后显示[已隐藏]，重新填写会从零开始）。验证使用当前代理表单，不会保存代理更改。请勿与他人分享密钥。</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
     <value>免费申请 Steam Web API Key</value>
@@ -2834,13 +2834,13 @@
     <value>数据源优先级</value>
   </data>
   <data name="MetadataOfficialFirst" xml:space="preserve">
-    <value>官方接口 → 匿名 → 第三方</value>
+    <value>有 Key Steam API → Steam API → Steam 匿名查询 → 第三方接口 → 公开页面</value>
   </data>
   <data name="MetadataThirdFirst" xml:space="preserve">
-    <value>第三方接口优先</value>
+    <value>第三方接口 → 有 Key Steam API → Steam API → Steam 匿名查询 → 公开页面</value>
   </data>
   <data name="MetadataAnonymousFirst" xml:space="preserve">
-    <value>密钥 → 匿名 → 公开 → 第三方</value>
+    <value>有 Key Steam API → Steam 匿名查询 → Steam API → 第三方接口 → 公开页面</value>
   </data>
   <data name="MetadataApplyKey" xml:space="preserve">
     <value>应用密钥</value>
@@ -2955,7 +2955,14 @@
   <data name="DiscoveryStatePending" xml:space="preserve"><value>等待中</value></data>
   <data name="DiscoveryStateActive" xml:space="preserve"><value>进行中</value></data>
   <data name="DiscoveryStateDone" xml:space="preserve"><value>已完成</value></data>
-  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>未触发</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>已跳过</value></data>
+  <data name="DiscoveryStateNotConfigured" xml:space="preserve"><value>未配置</value></data>
+  <data name="DiscoveryStateDisabled" xml:space="preserve"><value>未启用</value></data>
+  <data name="DiscoveryStageSteamApiKey" xml:space="preserve"><value>有 Key Steam API</value></data>
+  <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
+  <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>正在通过 Steam API 密钥查询工坊资料</value></data>
+  <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>正在通过 Steam 公开接口查询工坊资料</value></data>
+  <data name="DiscoveryNextCountdown" xml:space="preserve"><value>下一步 ({0})</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam 匿名</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>正在通过 Steam 匿名查询获取资料</value></data>

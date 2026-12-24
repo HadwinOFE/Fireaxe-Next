@@ -5080,6 +5080,13 @@ namespace FireAxe.Resources {
         public static string DiscoveryStateActive => ResourceManager.GetString("DiscoveryStateActive", resourceCulture);
         public static string DiscoveryStateDone => ResourceManager.GetString("DiscoveryStateDone", resourceCulture);
         public static string DiscoveryStateSkipped => ResourceManager.GetString("DiscoveryStateSkipped", resourceCulture);
+        public static string DiscoveryStateNotConfigured => ResourceManager.GetString("DiscoveryStateNotConfigured", resourceCulture);
+        public static string DiscoveryStateDisabled => ResourceManager.GetString("DiscoveryStateDisabled", resourceCulture);
+        public static string DiscoveryStageSteamApiKey => ResourceManager.GetString("DiscoveryStageSteamApiKey", resourceCulture);
+        public static string DiscoveryStageSteamApiPublic => ResourceManager.GetString("DiscoveryStageSteamApiPublic", resourceCulture);
+        public static string DiscoveryQueryingSteamApiKey => ResourceManager.GetString("DiscoveryQueryingSteamApiKey", resourceCulture);
+        public static string DiscoveryQueryingSteamApiPublic => ResourceManager.GetString("DiscoveryQueryingSteamApiPublic", resourceCulture);
+        public static string DiscoveryNextCountdown => ResourceManager.GetString("DiscoveryNextCountdown", resourceCulture);
         public static string DiscoveryChildrenCount => ResourceManager.GetString("DiscoveryChildrenCount", resourceCulture);
         public static string DiscoveryStageAnonymous => ResourceManager.GetString("DiscoveryStageAnonymous", resourceCulture);
         public static string DiscoveryQueryingSteamAnonymous => ResourceManager.GetString("DiscoveryQueryingSteamAnonymous", resourceCulture);

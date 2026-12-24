@@ -26,20 +26,44 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
     private readonly HashSet<ulong> _collapsed = [];
     private readonly HashSet<Stage> _visitedStages = [];
     private readonly Dictionary<(ulong?, ulong, bool), WorkshopDependencyProgressRow> _entries = [];
-    private static readonly Stage[] StagePipeline =
-    [
-        Stage.Starting,
-        Stage.QueryingSteamApi,
-        Stage.QueryingSteamAnonymous,
-        Stage.QueryingThirdParty,
-        Stage.ReadingWorkshopPage,
-        Stage.Finalizing
-    ];
+    private Stage[] _stagePipeline = BuildPipeline(WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty);
+    private Stage _lastApiStage = Stage.QueryingSteamApiPublic;
     private CancellationTokenSource _images = new();
     private WorkshopDependencyProgressSnapshot? _pending;
     private int _attempt;
     private long _sequence;
     private bool _scheduled, _terminal, _disposed, _reportedFailure;
+
+    private static Stage[] BuildPipeline(WorkshopMetadataSourcePriority priority) => priority switch
+    {
+        WorkshopMetadataSourcePriority.ThirdPartyFirst =>
+        [
+            Stage.Starting,
+            Stage.QueryingThirdParty,
+            Stage.QueryingSteamApiKey,
+            Stage.QueryingSteamApiPublic,
+            Stage.QueryingSteamAnonymous,
+            Stage.ReadingWorkshopPage
+        ],
+        WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp =>
+        [
+            Stage.Starting,
+            Stage.QueryingSteamApiKey,
+            Stage.QueryingSteamAnonymous,
+            Stage.QueryingSteamApiPublic,
+            Stage.QueryingThirdParty,
+            Stage.ReadingWorkshopPage
+        ],
+        _ =>
+        [
+            Stage.Starting,
+            Stage.QueryingSteamApiKey,
+            Stage.QueryingSteamApiPublic,
+            Stage.QueryingSteamAnonymous,
+            Stage.QueryingThirdParty,
+            Stage.ReadingWorkshopPage
+        ]
+    };
 
     public WorkshopDependencyProgressViewModel(Guid session, AddonRoot? root = null, Action<Action>? post = null)
     {
@@ -47,8 +71,15 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
         _root = root;
         _post = post ?? (action => Dispatcher.UIThread.Post(action));
         _timer = new Timer(_ => _post(Flush));
-        for (int i = 0; i < StagePipeline.Length; i++)
-            Stages.Add(new WorkshopDependencyStageStep(StagePipeline[i], i < StagePipeline.Length - 1));
+        RebuildStages();
+    }
+
+    private void RebuildStages()
+    {
+        _stagePipeline = BuildPipeline(_root?.WorkshopMetadataSourcePriority ?? WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty);
+        Stages.Clear();
+        for (int i = 0; i < _stagePipeline.Length; i++)
+            Stages.Add(new WorkshopDependencyStageStep(_stagePipeline[i], i > 0, i < _stagePipeline.Length - 1));
         UpdateStages();
     }
 
@@ -60,6 +91,11 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
     public string Busy => Texts.DiscoveryBusy.FormatNoThrow(Snapshot?.ActiveCount ?? 0);
     public bool IsDiscoveringMore => Snapshot?.IsDiscoveringMore == true;
     public bool HasActiveItems => (Snapshot?.ActiveCount ?? 0) > 0;
+    public bool ShowIndeterminateProgress => Snapshot is not { IsCompleted: true } and not { IsCancelled: true }
+        && (Snapshot?.ProcessedCount ?? 0) == 0;
+    public bool ShowDeterminateProgress => !ShowIndeterminateProgress;
+    public string? StageDetail => Snapshot?.StageDetail;
+    public bool HasStageDetail => !string.IsNullOrWhiteSpace(StageDetail);
     public double ProcessedRatio => Snapshot is { DiscoveredCount: > 0 } s
         ? Math.Clamp((double)s.ProcessedCount / s.DiscoveredCount, 0d, 1d) : 0d;
     public double ActiveEndRatio => Snapshot is { DiscoveredCount: > 0 } s
@@ -72,6 +108,8 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
     {
         Stage.QueryingThirdParty => Texts.DiscoveryQueryingThirdParty,
         Stage.QueryingSteamAnonymous => Texts.DiscoveryQueryingSteamAnonymous,
+        Stage.QueryingSteamApiKey => Texts.DiscoveryQueryingSteamApiKey,
+        Stage.QueryingSteamApiPublic => Texts.DiscoveryQueryingSteamApiPublic,
         Stage.QueryingSteamApi => Texts.DiscoveryQueryingSteamApi,
         Stage.ReadingWorkshopPage => Texts.DiscoveryReadingWorkshopPage,
         Stage.WaitingRetry => Texts.DiscoveryWaitingRetry,
@@ -91,16 +129,22 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
             _terminal = _reportedFailure = false;
             _pending = null;
             _visitedStages.Clear();
+            _lastApiStage = Stage.QueryingSteamApiPublic;
         }
         ClearRows();
         _images = new();
         Snapshot = null;
-        UpdateStages();
+        RebuildStages();
         this.RaisePropertyChanged(string.Empty);
     }
 
-    private static Stage NormalizeStage(Stage stage) =>
-        stage == Stage.WaitingRetry ? Stage.QueryingSteamApi : stage;
+    private Stage NormalizeStage(Stage stage) => stage switch
+    {
+        Stage.WaitingRetry => _lastApiStage,
+        Stage.QueryingSteamApi => Stage.QueryingSteamApiPublic,
+        Stage.Finalizing or Stage.Completed => stage,
+        _ => stage
+    };
 
     public void Report(WorkshopDependencyProgressSnapshot value)
     {
@@ -110,12 +154,19 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
                 value.AttemptId != _attempt || value.Sequence <= _sequence) return;
             _sequence = value.Sequence;
             _pending = value;
-            _visitedStages.Add(NormalizeStage(value.Stage));
+            if (value.Stage is Stage.QueryingSteamApiKey or Stage.QueryingSteamApiPublic)
+                _lastApiStage = value.Stage;
+            else if (value.Stage == Stage.QueryingSteamApi)
+                _lastApiStage = Stage.QueryingSteamApiPublic;
+            var normalized = NormalizeStage(value.Stage);
+            if (normalized is not (Stage.Finalizing or Stage.Completed or Stage.Cancelled))
+                _visitedStages.Add(normalized);
             _terminal = value.IsCompleted || value.IsCancelled;
             bool failure = !_reportedFailure && value.Nodes.Any(n =>
                 n.Id == value.RootId && (n.FailureReason != null || n.State == State.Unavailable));
             _reportedFailure |= failure;
-            if (!_terminal && !failure)
+            bool detailUpdate = !string.IsNullOrEmpty(value.StageDetail);
+            if (!_terminal && !failure && !detailUpdate)
             {
                 if (!_scheduled) _timer.Change(70, Timeout.Infinite);
                 _scheduled = true;
@@ -141,6 +192,17 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
         this.RaisePropertyChanged(string.Empty);
     }
 
+    private WorkshopDependencyStageStepState InactiveState(Stage stage, bool passedOrFinished)
+    {
+        if (stage == Stage.QueryingSteamApiKey && string.IsNullOrWhiteSpace(_root?.SteamApiKey))
+            return WorkshopDependencyStageStepState.NotConfigured;
+        if (stage == Stage.QueryingSteamAnonymous && _root?.UseSteamAnonymousWorkshopApi != true)
+            return WorkshopDependencyStageStepState.Disabled;
+        if (stage == Stage.QueryingThirdParty && _root?.UseThirdPartyWorkshopApi != true)
+            return WorkshopDependencyStageStepState.Disabled;
+        return passedOrFinished ? WorkshopDependencyStageStepState.Skipped : WorkshopDependencyStageStepState.Pending;
+    }
+
     private void UpdateStages()
     {
         Stage[] visited;
@@ -148,9 +210,9 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
         var visitedSet = visited.ToHashSet();
         var rawStage = Snapshot?.Stage;
         var current = rawStage is { } rs ? NormalizeStage(rs) : (Stage?)null;
-        bool finished = Snapshot?.IsCompleted == true;
+        bool finished = Snapshot?.IsCompleted == true || current == Stage.Finalizing;
         bool cancelled = Snapshot?.IsCancelled == true;
-        int currentIndex = current is { } c ? Array.IndexOf(StagePipeline, c) : -1;
+        int currentIndex = current is { } c ? Array.IndexOf(_stagePipeline, c) : -1;
 
         for (int i = 0; i < Stages.Count; i++)
         {
@@ -158,19 +220,19 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
             WorkshopDependencyStageStepState state;
             if (current is null)
             {
-                state = WorkshopDependencyStageStepState.Pending;
+                state = InactiveState(step.Stage, passedOrFinished: false);
             }
             else if (finished)
             {
                 state = visitedSet.Contains(step.Stage)
                     ? WorkshopDependencyStageStepState.Completed
-                    : WorkshopDependencyStageStepState.Skipped;
+                    : InactiveState(step.Stage, passedOrFinished: true);
             }
             else if (cancelled)
             {
                 state = visitedSet.Contains(step.Stage)
                     ? (step.Stage == current ? WorkshopDependencyStageStepState.Pending : WorkshopDependencyStageStepState.Completed)
-                    : WorkshopDependencyStageStepState.Skipped;
+                    : InactiveState(step.Stage, passedOrFinished: true);
             }
             else if (step.Stage == current)
             {
@@ -182,13 +244,20 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
             }
             else if (currentIndex > i)
             {
-                state = WorkshopDependencyStageStepState.Skipped;
+                state = InactiveState(step.Stage, passedOrFinished: true);
             }
             else
             {
-                state = WorkshopDependencyStageStepState.Pending;
+                state = InactiveState(step.Stage, passedOrFinished: false);
             }
             step.SetState(state);
+        }
+
+        for (int i = 0; i < Stages.Count; i++)
+        {
+            bool leftFilled = i > 0 && (Stages[i - 1].IsCompleted || Stages[i].IsActive || Stages[i].IsCompleted);
+            bool rightFilled = i < Stages.Count - 1 && Stages[i].IsCompleted;
+            Stages[i].SetConnectors(leftFilled, rightFilled);
         }
     }
 
@@ -384,16 +453,23 @@ public enum WorkshopDependencyStageStepState
     Pending,
     Active,
     Completed,
+    NotConfigured,
+    Disabled,
     Skipped
 }
 
-public sealed class WorkshopDependencyStageStep(Stage stage, bool showConnector) : ViewModelBase
+public sealed class WorkshopDependencyStageStep(Stage stage, bool showLeftConnector, bool showRightConnector) : ViewModelBase
 {
     public Stage Stage => stage;
-    public bool ShowConnector => showConnector;
+    public bool ShowLeftConnector => showLeftConnector;
+    public bool ShowRightConnector => showRightConnector;
+    public bool IsLeftConnectorFilled { get; private set; }
+    public bool IsRightConnectorFilled { get; private set; }
     public string Title => stage switch
     {
         Stage.Starting => Texts.DiscoveryStageInit,
+        Stage.QueryingSteamApiKey => Texts.DiscoveryStageSteamApiKey,
+        Stage.QueryingSteamApiPublic => Texts.DiscoveryStageSteamApiPublic,
         Stage.QueryingSteamApi => Texts.DiscoveryStageSteamApi,
         Stage.QueryingSteamAnonymous => Texts.DiscoveryStageAnonymous,
         Stage.QueryingThirdParty => Texts.DiscoveryStageThirdParty,
@@ -406,12 +482,16 @@ public sealed class WorkshopDependencyStageStep(Stage stage, bool showConnector)
     public bool IsPending => State == WorkshopDependencyStageStepState.Pending;
     public bool IsActive => State == WorkshopDependencyStageStepState.Active;
     public bool IsCompleted => State == WorkshopDependencyStageStepState.Completed;
+    public bool IsNotConfigured => State == WorkshopDependencyStageStepState.NotConfigured;
+    public bool IsDisabled => State == WorkshopDependencyStageStepState.Disabled;
     public bool IsSkipped => State == WorkshopDependencyStageStepState.Skipped;
-    public bool IsConnectorFilled => IsCompleted;
+    public bool IsInactiveDim => IsNotConfigured || IsDisabled || IsSkipped;
     public string StateLabel => State switch
     {
         WorkshopDependencyStageStepState.Active => Texts.DiscoveryStateActive,
         WorkshopDependencyStageStepState.Completed => Texts.DiscoveryStateDone,
+        WorkshopDependencyStageStepState.NotConfigured => Texts.DiscoveryStateNotConfigured,
+        WorkshopDependencyStageStepState.Disabled => Texts.DiscoveryStateDisabled,
         WorkshopDependencyStageStepState.Skipped => Texts.DiscoveryStateSkipped,
         _ => Texts.DiscoveryStatePending
     };
@@ -424,8 +504,24 @@ public sealed class WorkshopDependencyStageStep(Stage stage, bool showConnector)
         this.RaisePropertyChanged(nameof(IsPending));
         this.RaisePropertyChanged(nameof(IsActive));
         this.RaisePropertyChanged(nameof(IsCompleted));
+        this.RaisePropertyChanged(nameof(IsNotConfigured));
+        this.RaisePropertyChanged(nameof(IsDisabled));
         this.RaisePropertyChanged(nameof(IsSkipped));
-        this.RaisePropertyChanged(nameof(IsConnectorFilled));
+        this.RaisePropertyChanged(nameof(IsInactiveDim));
         this.RaisePropertyChanged(nameof(StateLabel));
+    }
+
+    internal void SetConnectors(bool leftFilled, bool rightFilled)
+    {
+        if (IsLeftConnectorFilled != leftFilled)
+        {
+            IsLeftConnectorFilled = leftFilled;
+            this.RaisePropertyChanged(nameof(IsLeftConnectorFilled));
+        }
+        if (IsRightConnectorFilled != rightFilled)
+        {
+            IsRightConnectorFilled = rightFilled;
+            this.RaisePropertyChanged(nameof(IsRightConnectorFilled));
+        }
     }
 }

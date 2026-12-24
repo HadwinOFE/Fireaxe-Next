@@ -1168,7 +1168,7 @@ Host: {2}</value>
     <value>Why use a Steam API key?</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>Optional. A key can help Steam return details for unlisted items. Verify the key, then select Apply key to use it. Verification uses the current proxy form without saving changes. Keep your key private.</value>
+    <value>Optional. A key can help Steam return details for unlisted items. Your key is shown while typing; select Verify Key and it will be saved and applied automatically once verified (the input displays [Hidden] afterward). Verification uses the current proxy form without saving proxy changes. Keep your key private.</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
     <value>Get a free Steam Web API Key</value>
@@ -2834,13 +2834,13 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>Source priority</value>
   </data>
   <data name="MetadataOfficialFirst" xml:space="preserve">
-    <value>Steam APIs → anonymous → third-party</value>
+    <value>Keyed Steam API → Public Steam API → Steam Anonymous → Third-party → Public Page</value>
   </data>
   <data name="MetadataThirdFirst" xml:space="preserve">
-    <value>Third-party first</value>
+    <value>Third-party → Keyed Steam API → Public Steam API → Steam Anonymous → Public Page</value>
   </data>
   <data name="MetadataAnonymousFirst" xml:space="preserve">
-    <value>Key → anonymous → public → third-party</value>
+    <value>Keyed Steam API → Steam Anonymous → Public Steam API → Third-party → Public Page</value>
   </data>
   <data name="MetadataApplyKey" xml:space="preserve">
     <value>Apply key</value>
@@ -2955,7 +2955,14 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryStatePending" xml:space="preserve"><value>Waiting</value></data>
   <data name="DiscoveryStateActive" xml:space="preserve"><value>In progress</value></data>
   <data name="DiscoveryStateDone" xml:space="preserve"><value>Done</value></data>
-  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>Not used</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>Skipped</value></data>
+  <data name="DiscoveryStateNotConfigured" xml:space="preserve"><value>Not configured</value></data>
+  <data name="DiscoveryStateDisabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="DiscoveryStageSteamApiKey" xml:space="preserve"><value>Keyed API</value></data>
+  <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
+  <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>Querying Workshop via Steam API key</value></data>
+  <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>Querying Workshop via public Steam API</value></data>
+  <data name="DiscoveryNextCountdown" xml:space="preserve"><value>Next ({0})</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam Anonymous</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>Querying via Steam anonymous session</value></data>

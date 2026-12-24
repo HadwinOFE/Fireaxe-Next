@@ -40,8 +40,21 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         AnonymousTest = new(Proxy, (routes, token) =>
             WorkshopSourceTest.AnonymousAsync(settings.SteamAnonymousMetadataClient, routes, token));
         ThirdPartyTest = new(Proxy, WorkshopSourceTest.ThirdPartyAsync);
-        KeyTest = new(Proxy, (routes, token) => WorkshopSourceTest.KeyAsync(
-            string.IsNullOrWhiteSpace(SteamApiKeyInput) ? settings.SteamApiKey : SteamApiKeyInput.Trim(), routes, token));
+        KeyTest = new(Proxy, async (routes, token) =>
+        {
+            string candidate = string.IsNullOrWhiteSpace(SteamApiKeyInput) ? settings.SteamApiKey : SteamApiKeyInput.Trim();
+            if (candidate.Length == 0) return Texts.SteamApiKeyStatusInvalidFormat;
+            string result = await WorkshopSourceTest.KeyAsync(candidate, routes, token);
+            if (result == Texts.Success && !token.IsCancellationRequested)
+            {
+                settings.SteamApiKey = candidate;
+                settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(candidate);
+                _steamApiKeyInput = "";
+                this.RaisePropertyChanged(nameof(SteamApiKeyInput));
+                RefreshSteamApiKeyPresentation();
+            }
+            return result;
+        });
 
         _languageItemsSource = [null, .. CultureManager.SupportedCultureStrings];
 
@@ -266,18 +279,13 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         }
     }
 
-    // Masked placeholder for the stored key: first/last two characters
-    // with one asterisk per hidden character, preserving total length.
-    // This is
-    // placeholder/background text only, never the text box's actual text.
-    public string SteamApiKeyPlaceholder => MaskSteamApiKey(_settings.SteamApiKey);
+    // Shows [Hidden] as placeholder when a key is stored; typing starts from empty.
+    public string SteamApiKeyPlaceholder => HasStoredSteamApiKey ? Texts.Hidden : "";
 
     public bool HasStoredSteamApiKey
         => _settings.SteamApiKey.Length > 0 || _settings.HasUndecryptableSteamApiKey;
 
-    // Commits a freshly typed key. An empty draft preserves the stored key
-    // (and any preserved undecryptable ciphertext); clearing is explicit via
-    // ClearSteamApiKeyCommand.
+    // Commits a freshly typed key when needed (key testing already auto-saves on success).
     public void CommitSteamApiKeyInput()
     {
         bool verified = KeyTest.Verified;
@@ -287,7 +295,8 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         {
             _settings.SteamApiKey = input;
         }
-        if (verified) _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(_settings.SteamApiKey);
+        if (verified && _settings.SteamApiKey.Length > 0)
+            _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(_settings.SteamApiKey);
         RefreshSteamApiKeyPresentation();
     }
 
@@ -295,16 +304,6 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     {
         SteamApiKeyInput = "";
     }
-
-    private static string MaskSteamApiKey(string key)
-        => key.Length switch
-        {
-            0 => "",
-            // Too short to reveal first/last two without exposing most of
-            // it; mask fully, still preserving length.
-            <= 4 => new string('*', key.Length),
-            _ => $"{key[..2]}{new string('*', key.Length - 4)}{key[^2..]}",
-        };
 
     private void RefreshSteamApiKeyPresentation()
     {
