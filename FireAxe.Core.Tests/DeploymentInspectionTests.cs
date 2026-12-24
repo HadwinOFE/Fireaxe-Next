@@ -173,6 +173,26 @@ public class DeploymentInspectionTests
     }
 
     [Fact]
+    public async Task OnlyDiagnosticGroupsExplainRebuildingManagedEntries()
+    {
+        using var lib = new Library();
+        var target = lib.Add("Example", 1).FullFilePath;
+        lib.Link(1, target);
+        lib.Link(2, target);
+        lib.Link(3, target + ".missing");
+        lib.Entries((1, "1"), (2, "invalid"), (4, "1"));
+        File.WriteAllText(Path.Join(lib.Dir, "manual.vpk"), "manual");
+        using var model = new DeploymentModel(lib.Root, false);
+        await model.RefreshAsync();
+        var titles = model.VisibleRows.OfType<Header>().Select(h => h.Title).ToArray();
+        Assert.Contains($"{Texts.DeploymentManual} (1)", titles);
+        Assert.Equal(5, titles.Count(t => t.Contains(Texts.DeploymentDiagnosticNote)));
+        foreach (var label in new[] { Texts.DeploymentBroken, Texts.DeploymentDuplicate,
+            Texts.DeploymentMissingEntry, Texts.DeploymentMissingLink, Texts.DeploymentInvalid })
+            Assert.Contains($"{label} · {Texts.DeploymentDiagnosticNote} (1)", titles);
+    }
+
+    [Fact]
     public async Task DisabledIsValidAndMismatchKindsAreSeparate()
     {
         using var lib = new Library();

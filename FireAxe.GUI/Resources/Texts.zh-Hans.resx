@@ -2665,6 +2665,7 @@
   <data name="DeploymentOrderChanged" xml:space="preserve"><value>顺序变化</value></data>
   <data name="DeploymentAnomalies" xml:space="preserve"><value>异常</value></data>
   <data name="DeploymentManual" xml:space="preserve"><value>手动文件 · 不会被修改</value></data>
+  <data name="DeploymentDiagnosticNote" xml:space="preserve"><value>预览不修改，推送时重建托管项</value></data>
   <data name="DeploymentBroken" xml:space="preserve"><value>失效符号链接</value></data>
   <data name="DeploymentDuplicate" xml:space="preserve"><value>重复链接</value></data>
   <data name="DeploymentMissingEntry" xml:space="preserve"><value>链接未列入 addonlist.txt</value></data>

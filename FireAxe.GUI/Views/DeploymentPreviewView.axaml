@@ -115,7 +115,7 @@
             <Expander Classes="ListRow DeploymentGroup" HorizontalAlignment="Stretch" Padding="0"
                       IsExpanded="{Binding Expanded, Mode=TwoWay}">
               <Expander.Header>
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="4,6"/>
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="4,6" TextWrapping="Wrap"/>
               </Expander.Header>
             </Expander>
           </DataTemplate>

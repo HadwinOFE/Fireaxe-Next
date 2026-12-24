@@ -243,7 +243,8 @@ public sealed class DeploymentViewModel(AddonRoot root, bool confirm) : ViewMode
                 _ => null
             };
             if (title != null)
-                yield return new(this, title, group.Select(d => links.TryGetValue(d.Name, out var item)
+                yield return new(this, $"{title} · {Texts.DeploymentDiagnosticNote}",
+                    group.Select(d => links.TryGetValue(d.Name, out var item)
                     ? Entry(item) : new DeploymentEntryRow(this, d.Name, null)).ToArray(), true);
         }
         if (!report.ManualFiles.IsEmpty)

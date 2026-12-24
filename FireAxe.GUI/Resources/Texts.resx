@@ -2664,7 +2664,8 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="DeploymentUnchanged" xml:space="preserve"><value>Unchanged</value></data>
   <data name="DeploymentOrderChanged" xml:space="preserve"><value>Reordered</value></data>
   <data name="DeploymentAnomalies" xml:space="preserve"><value>Anomalies</value></data>
-  <data name="DeploymentManual" xml:space="preserve"><value>Manual files · Will not be modified</value></data>
+  <data name="DeploymentManual" xml:space="preserve"><value>Manual files · Not modified</value></data>
+  <data name="DeploymentDiagnosticNote" xml:space="preserve"><value>Not modified in preview; rebuilt on push</value></data>
   <data name="DeploymentBroken" xml:space="preserve"><value>Broken symlinks</value></data>
   <data name="DeploymentDuplicate" xml:space="preserve"><value>Duplicate links</value></data>
   <data name="DeploymentMissingEntry" xml:space="preserve"><value>Link missing from addonlist.txt</value></data>

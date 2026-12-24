@@ -4941,6 +4941,7 @@ namespace FireAxe.Resources {
         public static string DeploymentOrderChanged => ResourceManager.GetString("DeploymentOrderChanged", resourceCulture);
         public static string DeploymentAnomalies => ResourceManager.GetString("DeploymentAnomalies", resourceCulture);
         public static string DeploymentManual => ResourceManager.GetString("DeploymentManual", resourceCulture);
+        public static string DeploymentDiagnosticNote => ResourceManager.GetString("DeploymentDiagnosticNote", resourceCulture);
         public static string DeploymentBroken => ResourceManager.GetString("DeploymentBroken", resourceCulture);
         public static string DeploymentDuplicate => ResourceManager.GetString("DeploymentDuplicate", resourceCulture);
         public static string DeploymentMissingEntry => ResourceManager.GetString("DeploymentMissingEntry", resourceCulture);

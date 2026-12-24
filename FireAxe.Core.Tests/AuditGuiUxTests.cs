@@ -97,12 +97,27 @@ public sealed class AuditGuiUxTests
     }
 
     [Fact]
+    public void DeploymentPreviewHasItsOwnMenuAndToolbarIcon()
+    {
+        var window = XDocument.Load(GuiFile("Views", "MainWindow.axaml"));
+        var preview = window.Descendants().Where(e =>
+            (string?)e.Attribute("Command") == "{Binding OpenDeploymentWindowCommand}").ToArray();
+        Assert.Equal(new[] { "Button", "MenuItem" }, preview.Select(e => e.Name.LocalName).Order());
+        static string? Icon(XElement control) => (string?)control.Descendants()
+            .Single(e => e.Name.LocalName == "PathIcon").Attribute("Data");
+        Assert.All(preview, control => Assert.Equal("{StaticResource icon_deployment_preview}", Icon(control)));
+        var usage = window.Descendants().Single(e =>
+            (string?)e.Attribute("Command") == "{Binding OpenVpkResourceUsageWindowCommand}");
+        Assert.Equal("{StaticResource icon_chart}", Icon(usage));
+    }
+
+    [Fact]
     public void ResourceNamesAndDesignerLookupsAreUniqueAndInSync()
     {
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(881, english.Length);
+        Assert.Equal(882, english.Length);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
