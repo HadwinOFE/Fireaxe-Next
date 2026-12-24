@@ -4957,6 +4957,18 @@ namespace FireAxe.Resources {
         public static string DeploymentCorrupt => ResourceManager.GetString("DeploymentCorrupt", resourceCulture);
         public static string DeploymentOrder => ResourceManager.GetString("DeploymentOrder", resourceCulture);
         public static string DeploymentEmpty => ResourceManager.GetString("DeploymentEmpty", resourceCulture);
+        public static string PushRollbackTip => ResourceManager.GetString("PushRollbackTip", resourceCulture);
+        public static string PushRollbackAction => ResourceManager.GetString("PushRollbackAction", resourceCulture);
+        public static string PushRollbackConfirm => ResourceManager.GetString("PushRollbackConfirm", resourceCulture);
+        public static string PushRollbackSuccess => ResourceManager.GetString("PushRollbackSuccess", resourceCulture);
+        public static string PushRollbackMissingSnapshot => ResourceManager.GetString("PushRollbackMissingSnapshot", resourceCulture);
+        public static string PushRollbackInvalidSnapshot => ResourceManager.GetString("PushRollbackInvalidSnapshot", resourceCulture);
+        public static string PushRollbackSnapshotChanged => ResourceManager.GetString("PushRollbackSnapshotChanged", resourceCulture);
+        public static string PushRollbackMissingSources => ResourceManager.GetString("PushRollbackMissingSources", resourceCulture);
+        public static string PushRollbackListChanged => ResourceManager.GetString("PushRollbackListChanged", resourceCulture);
+        public static string PushRollbackLinksChanged => ResourceManager.GetString("PushRollbackLinksChanged", resourceCulture);
+        public static string PushRollbackNameCollision => ResourceManager.GetString("PushRollbackNameCollision", resourceCulture);
+        public static string PushRollbackUncertainList => ResourceManager.GetString("PushRollbackUncertainList", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
     }
 }

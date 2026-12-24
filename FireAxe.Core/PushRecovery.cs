@@ -20,7 +20,8 @@ internal sealed class PushRecovery
 
     private sealed record Manifest(int Version, Guid Id, string Game, Phase Phase,
         Dictionary<string, string> Old, Dictionary<string, string> Next,
-        string Before, long BeforeTime, string? After = null, long? PublishedTime = null);
+        string Before, long BeforeTime, string? After = null, long? PublishedTime = null,
+        string? RollbackDigest = null, PushSnapshot? Snapshot = null);
 
     private readonly string _addons;
     private readonly string _list;
@@ -63,10 +64,11 @@ internal sealed class PushRecovery
     }
 
     internal static PushRecovery Start(string game, byte[]? previousList,
-        Dictionary<string, string> old, Dictionary<string, string> next)
+        Dictionary<string, string> old, Dictionary<string, string> next, string? rollbackDigest = null)
     {
-        var state = new Manifest(1, Guid.NewGuid(), Path.GetFullPath(game), Phase.Staging,
-            old, next, Hash(previousList), File.GetLastWriteTimeUtc(GamePathUtils.GetAddonListPath(game)).Ticks);
+        var state = new Manifest(rollbackDigest == null ? 1 : 2, Guid.NewGuid(), Path.GetFullPath(game), Phase.Staging,
+            old, next, Hash(previousList), File.GetLastWriteTimeUtc(GamePathUtils.GetAddonListPath(game)).Ticks,
+            RollbackDigest: rollbackDigest);
         var transaction = new PushRecovery(game, state, null);
         transaction.Validate();
         transaction.Save(state);
@@ -87,11 +89,47 @@ internal sealed class PushRecovery
         Save(_state with { Phase = Phase.Linking });
     }
 
-    internal void Prepare(Dictionary<string, string> created, string text, Action<string, string> write)
+    internal void Prepare(Dictionary<string, string> created, string text, Action<string, string> write,
+        DateTime? savedAtUtc = null, byte[]? previous = null) =>
+        PrepareBytes(created, Encoding.UTF8.GetBytes(text), () => write(_candidate, text), savedAtUtc, previous);
+
+    internal void PrepareRollback(byte[]? bytes)
     {
-        Save(_state with { Phase = Phase.Writing, Next = created, After = Hash(Encoding.UTF8.GetBytes(text)) });
+        Require(_state.RollbackDigest != null, _journal);
+        if (bytes == null)
+        {
+            // With no original list, unlinking the current list is the atomic commit point.
+            Save(_state with { Phase = Phase.Ready, After = Missing });
+            return;
+        }
+        PrepareBytes(_state.Next, bytes, () =>
+        {
+            // A short write must never look like a foreign replacement during recovery.
+            var temp = _candidate + "." + Guid.NewGuid().ToString("N");
+            var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            try
+            {
+                using (output)
+                {
+                    output.Write(bytes);
+                    output.Flush(true);
+                }
+                File.Move(temp, _candidate);
+            }
+            catch
+            {
+                File.Delete(temp);
+                throw;
+            }
+        }, null, null);
+    }
+
+    private void PrepareBytes(Dictionary<string, string> created, byte[] bytes, Action write,
+        DateTime? savedAtUtc, byte[]? previous)
+    {
+        Save(_state with { Phase = Phase.Writing, Next = created, After = Hash(bytes) });
         Require(ReadRegular(_candidate) == null, _candidate);
-        write(_candidate, text);
+        write();
         Require(Hash(ReadRegular(_candidate)) == _state.After, _candidate);
 
         // Two pushes may serialize identical lists while pointing to different VPKs.
@@ -100,7 +138,10 @@ internal sealed class PushRecovery
             File.SetLastWriteTimeUtc(_candidate, File.GetLastWriteTimeUtc(_candidate).AddSeconds(2));
         var time = File.GetLastWriteTimeUtc(_candidate);
         Require(_state.Before != _state.After || time.Ticks != _state.BeforeTime, _candidate);
-        Save(_state with { Phase = Phase.Ready, PublishedTime = time.Ticks });
+        var snapshot = savedAtUtc is DateTime saved
+            ? PushSnapshot.Create(_state.Game, saved, previous, _state.After!, time.Ticks, _state.Old, created)
+            : null;
+        Save(_state with { Phase = Phase.Ready, PublishedTime = time.Ticks, Snapshot = snapshot });
     }
 
     internal void Commit()
@@ -109,7 +150,8 @@ internal sealed class PushRecovery
         // Recheck the destination after validating potentially thousands of links.
         Require(Hash(ReadRegular(_list)) == _state.Before &&
             File.GetLastWriteTimeUtc(_list).Ticks == _state.BeforeTime, _list);
-        File.Move(_candidate, _list, overwrite: _state.Before != Missing);
+        if (_state.After == Missing) File.Delete(_list);
+        else File.Move(_candidate, _list, overwrite: _state.Before != Missing);
     }
 
     // Returns true only if the replacement was published. A second interruption during
@@ -123,7 +165,7 @@ internal sealed class PushRecovery
             string json = Encoding.UTF8.GetString(bytes);
             var state = JsonConvert.DeserializeObject<Manifest>(json)
                 ?? throw new InvalidDataException(path);
-            Require(state.Version == 1 && state.Id != Guid.Empty && state.Game == Path.GetFullPath(game)
+            Require(state.Version == (state.RollbackDigest == null ? 1 : 2) && state.Id != Guid.Empty && state.Game == Path.GetFullPath(game)
                 && Enum.IsDefined(state.Phase) && state.Old != null && state.Next != null, path);
             var transaction = new PushRecovery(game, state, json);
             return transaction.Finish();
@@ -139,8 +181,11 @@ internal sealed class PushRecovery
         bool committed = Validate();
         if (committed)
         {
+            // Keep the journal until the snapshot operation has also completed. Both are replayable.
+            if (_state.Snapshot is { } snapshot) snapshot.Publish();
             foreach (var (name, target) in _state.Old)
                 DeleteLink(Backup(name), target);
+            if (_state.RollbackDigest != null) PushSnapshot.Consume(_state.Game, _state.RollbackDigest);
         }
         else
         {
@@ -172,7 +217,8 @@ internal sealed class PushRecovery
     {
         CheckJournal();
         var s = _state;
-        Require(s.Old.Keys.All(IsManaged) && s.Next.Keys.All(n => IsManaged(n) && n.StartsWith("fireaxe_link_", StringComparison.Ordinal))
+        bool rollback = s.RollbackDigest != null;
+        Require(s.Old.Keys.All(IsManaged) && s.Next.Keys.All(n => IsManaged(n) && (rollback || n.StartsWith("fireaxe_link_", StringComparison.Ordinal)))
             && s.Old.Values.Concat(s.Next.Values).All(t => !string.IsNullOrEmpty(t)), _journal);
         var names = s.Old.Keys.Union(s.Next.Keys).ToHashSet();
         Require(names.Count == names.Distinct(StringComparer.OrdinalIgnoreCase).Count(), _journal);
@@ -185,8 +231,25 @@ internal sealed class PushRecovery
 
         var candidate = ReadRegular(_candidate);
         var current = Hash(ReadRegular(_list));
-        bool committed = s.Phase == Phase.Ready && candidate == null;
-        if (s.Phase == Phase.Ready)
+        bool deleting = s.After == Missing;
+        if (deleting) Require(rollback && s.Before != Missing && candidate == null, _journal);
+        bool committed = s.Phase == Phase.Ready && (deleting ? current == Missing : candidate == null);
+        if (s.Snapshot is { } snapshot)
+            Require(!rollback && snapshot.Valid(s.Game) && snapshot.BeforeListHash == s.Before &&
+                snapshot.AfterListHash == s.After && snapshot.AfterListWriteTimeUtcTicks == s.PublishedTime &&
+                snapshot.BeforeLinks.SequenceEqual(s.Old) && snapshot.AfterLinks.SequenceEqual(s.Next), _journal);
+        if (rollback)
+        {
+            var raw = ReadRegular(PushSnapshot.FilePath(s.Game));
+            if (!committed || raw != null)
+            {
+                Require(Hash(raw) == s.RollbackDigest, _journal);
+                var source = PushSnapshot.Parse(raw!, s.Game);
+                Require(source.AfterLinks.SequenceEqual(s.Old) && source.BeforeLinks.SequenceEqual(s.Next)
+                    && source.AfterListHash == s.Before && (s.After == null || source.BeforeListHash == s.After), _journal);
+            }
+        }
+        if (s.Phase == Phase.Ready && !deleting)
         {
             Require(s.PublishedTime != null && s.After != null &&
                 File.GetLastWriteTimeUtc(committed ? _list : _candidate).Ticks == s.PublishedTime, _list);
@@ -262,7 +325,7 @@ internal sealed class PushRecovery
     }
 
     private const string Missing = "missing";
-    private static string Hash(byte[]? bytes) => bytes == null ? Missing : Convert.ToHexString(SHA256.HashData(bytes));
+    internal static string Hash(byte[]? bytes) => bytes == null ? Missing : Convert.ToHexString(SHA256.HashData(bytes));
 
     private static void Require(bool valid, string path)
     {

@@ -72,6 +72,10 @@
     <Style Selector="Button.Primary.push-pushing:disabled">
       <Setter Property="Opacity" Value="1"/>
     </Style>
+    <Style Selector="Button.Primary.Rollback:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+    </Style>
     <Style Selector="Arc#pushSpinner.motion-on">
       <Style.Animations>
         <Animation Duration="0:0:0.9" IterationCount="INFINITE">
@@ -367,37 +371,48 @@
         </StackPanel>
 
         <!-- Primary action (right) -->
-        <Button
-          DockPanel.Dock="Right"
-          Classes="Primary"
-          Classes.push-dirty="{Binding IsPushDirty}"
-          Classes.push-error="{Binding IsPushError}"
-          Classes.push-pushing="{Binding IsPushing}"
-          IsEnabled="{Binding !IsPushing}"
-          Command="{Binding PushCommand}"
-          ToolTip.Tip="{x:Static r:Texts.PushTip}"
-          VerticalAlignment="Center"
-          Padding="16,6">
-          <Panel>
-            <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
-              <Panel Width="20" Height="20" VerticalAlignment="Center">
-                <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
-                          Foreground="{DynamicResource color_text_on_accent}"
-                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
-                     Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
-                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                     RenderTransformOrigin="50%,50%" IsVisible="False"/>
-              </Panel>
-              <Control Width="6"/>
-              <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
-            </StackPanel>
-            <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+        <Grid DockPanel.Dock="Right" ColumnDefinitions="Auto,1,Auto" VerticalAlignment="Center">
+          <Button Classes="Primary Rollback" CornerRadius="8,0,0,8" Padding="10,6"
+                  Classes.push-dirty="{Binding IsPushDirty}" Classes.push-error="{Binding IsPushError}"
+                  Classes.push-pushing="{Binding IsPushing}" VerticalAlignment="Stretch"
+                  Command="{Binding RollbackPushCommand}" IsEnabled="{Binding CanRollbackPush}"
+                  ToolTip.Tip="{x:Static r:Texts.PushRollbackTip}" ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static r:Texts.PushRollbackTip}">
+            <PathIcon Width="18" Height="18" Data="{StaticResource icon_undo}"/>
+          </Button>
+          <Border Grid.Column="1" Background="{DynamicResource color_border}"/>
+          <Button
+            Grid.Column="2" CornerRadius="0,8,8,0"
+            Classes="Primary"
+            Classes.push-dirty="{Binding IsPushDirty}"
+            Classes.push-error="{Binding IsPushError}"
+            Classes.push-pushing="{Binding IsPushing}"
+            IsEnabled="{Binding !IsPushing}"
+            Command="{Binding PushCommand}"
+            ToolTip.Tip="{x:Static r:Texts.PushTip}"
+            VerticalAlignment="Center"
+            Padding="16,6">
+            <Panel>
+              <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
+                <Panel Width="20" Height="20" VerticalAlignment="Center">
+                  <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
+                            Foreground="{DynamicResource color_text_on_accent}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
+                       Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="{DynamicResource color_text_on_accent}"
-                       IsVisible="False" IsHitTestVisible="False"/>
-          </Panel>
-        </Button>
+                       RenderTransformOrigin="50%,50%" IsVisible="False"/>
+                </Panel>
+                <Control Width="6"/>
+                <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+              </StackPanel>
+              <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Foreground="{DynamicResource color_text_on_accent}"
+                         IsVisible="False" IsHitTestVisible="False"/>
+            </Panel>
+          </Button>
+        </Grid>
         <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"
                 Command="{Binding OpenDeploymentWindowCommand}"
                 ToolTip.Tip="{x:Static r:Texts.DeploymentTitle}"

@@ -2685,4 +2685,16 @@ Only public Workshop item IDs are sent. Your API key and mod library stay privat
   <data name="DeploymentRevealLink" xml:space="preserve"><value>Show link file in Explorer</value></data>
   <data name="DeploymentRevealTarget" xml:space="preserve"><value>Show target file in Explorer</value></data>
   <data name="DeploymentCopyTarget" xml:space="preserve"><value>Copy target path</value></data>
+  <data name="PushRollbackTip" xml:space="preserve"><value>Roll back to before the last push</value></data>
+  <data name="PushRollbackAction" xml:space="preserve"><value>Roll back</value></data>
+  <data name="PushRollbackConfirm" xml:space="preserve"><value>Restore the deployment from {0:g}?&#10;&#10;Links to add: {1}   Remove: {2}   Keep: {3}&#10;&#10;Only one snapshot is stored. Rolling back consumes it and leaves library settings unchanged.</value></data>
+  <data name="PushRollbackSuccess" xml:space="preserve"><value>Restored the deployment from before the last push.</value></data>
+  <data name="PushRollbackMissingSnapshot" xml:space="preserve"><value>The last push snapshot is missing.</value></data>
+  <data name="PushRollbackInvalidSnapshot" xml:space="preserve"><value>The snapshot is unreadable, damaged or belongs to another game directory.</value></data>
+  <data name="PushRollbackSnapshotChanged" xml:space="preserve"><value>The snapshot has changed or is unavailable. Check the deployment again.</value></data>
+  <data name="PushRollbackMissingSources" xml:space="preserve"><value>Cannot roll back because these source files are missing.</value></data>
+  <data name="PushRollbackListChanged" xml:space="preserve"><value>addonlist.txt has changed or cannot be read. Rollback stopped to protect external changes.</value></data>
+  <data name="PushRollbackLinksChanged" xml:space="preserve"><value>Managed links have changed since the last push. Rollback stopped.</value></data>
+  <data name="PushRollbackNameCollision" xml:space="preserve"><value>A file or directory occupies a link name needed for rollback.</value></data>
+  <data name="PushRollbackUncertainList" xml:space="preserve"><value>The original addonlist.txt was absent. The current list may contain third-party entries and will not be deleted.</value></data>
 </root>

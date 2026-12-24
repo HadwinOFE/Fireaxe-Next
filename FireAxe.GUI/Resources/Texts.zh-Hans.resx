@@ -2685,4 +2685,16 @@
   <data name="DeploymentRevealLink" xml:space="preserve"><value>在文件管理器中显示链接文件</value></data>
   <data name="DeploymentRevealTarget" xml:space="preserve"><value>在文件管理器中显示目标文件</value></data>
   <data name="DeploymentCopyTarget" xml:space="preserve"><value>复制目标路径</value></data>
+  <data name="PushRollbackTip" xml:space="preserve"><value>回退到上一次推送前</value></data>
+  <data name="PushRollbackAction" xml:space="preserve"><value>回退</value></data>
+  <data name="PushRollbackConfirm" xml:space="preserve"><value>要恢复到 {0:g} 的推送前状态吗？&#10;&#10;链接：添加 {1}，移除 {2}，保留 {3}。&#10;&#10;仅保留一级快照，回退后该快照将被删除。模组库设置保持不变。</value></data>
+  <data name="PushRollbackSuccess" xml:space="preserve"><value>已恢复到上一次推送前的部署状态。</value></data>
+  <data name="PushRollbackMissingSnapshot" xml:space="preserve"><value>找不到上一次推送的快照。</value></data>
+  <data name="PushRollbackInvalidSnapshot" xml:space="preserve"><value>快照无法读取、已损坏或属于其他游戏目录。</value></data>
+  <data name="PushRollbackSnapshotChanged" xml:space="preserve"><value>快照已变化或不可用，请重新检查部署。</value></data>
+  <data name="PushRollbackMissingSources" xml:space="preserve"><value>以下源文件缺失，无法回退。</value></data>
+  <data name="PushRollbackListChanged" xml:space="preserve"><value>addonlist.txt 已被修改或无法读取，为保护外部更改，已停止回退。</value></data>
+  <data name="PushRollbackLinksChanged" xml:space="preserve"><value>上次推送后托管链接发生变化，已停止回退。</value></data>
+  <data name="PushRollbackNameCollision" xml:space="preserve"><value>回退所需的链接名称已被文件或目录占用。</value></data>
+  <data name="PushRollbackUncertainList" xml:space="preserve"><value>推送前没有 addonlist.txt，当前清单可能含第三方条目，已停止回退并保留清单。</value></data>
 </root>
