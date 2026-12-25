@@ -21,7 +21,11 @@ internal sealed class ResultNoticeQueue
 
     internal sealed class Entry(string text, int duration, Action? undo = null)
     {
-        public string Text { get; } = text;
+        public string Text { get; internal set; } = text;
+        public bool IsPersistent { get; init; }
+        public bool CanDismiss { get; init; } = true;
+        public double? Progress { get; internal set; }
+        public Func<Task>? Install { get; internal set; }
         public int Duration { get; } = duration;
         public double Remaining { get; internal set; } = duration;
         public bool Paused { get; set; }
@@ -29,7 +33,7 @@ internal sealed class ResultNoticeQueue
         public Action? Undo { get; private set; } = undo;
         public Action? Retry { get; internal set; }
         public NoticeOperation? Operation { get; init; }
-        public NoticeKind Kind { get; init; }
+        public NoticeKind Kind { get; internal set; }
         public string? Details { get; init; }
         public Func<Task>? OpenDetails { get; internal set; }
         public string? ActionLabel { get; init; }
@@ -61,7 +65,7 @@ internal sealed class ResultNoticeQueue
         {
             if (_reflowRemaining > 0) return true;
             for (int i = 0; i < Shown; i++)
-                if (!_items[i].Paused || _items[i].Closing) return true;
+                if ((!_items[i].IsPersistent && !_items[i].Paused) || _items[i].Closing) return true;
             return false;
         }
     }
@@ -83,7 +87,7 @@ internal sealed class ResultNoticeQueue
     }
 
     public void SetOperation(NoticeOperation operation, string text, string? details = null,
-        Action? retry = null, Func<Task>? openDetails = null)
+        Action? retry = null, Func<Task>? openDetails = null, string? actionLabel = null)
     {
         ClearOperation(operation);
         _items.Add(new Entry(text, Lifetime)
@@ -92,6 +96,7 @@ internal sealed class ResultNoticeQueue
             Kind = details is null ? NoticeKind.Success : NoticeKind.Warning,
             Details = details,
             OpenDetails = openDetails,
+            ActionLabel = actionLabel,
             Retry = retry
         });
     }
@@ -125,11 +130,20 @@ internal sealed class ResultNoticeQueue
 
     // Keep independent deletion batches ahead of passive results, without
     // replacing an existing undo or charging time to a queued batch.
+    public Entry AddUpdate(string label, Action open)
+    {
+        var entry = new Entry("", Lifetime) { IsPersistent = true, CanDismiss = false, ActionLabel = label, Open = open };
+        _items.Insert(0, entry);
+        _reflowRemaining = 0;
+        Shown++;
+        return entry;
+    }
+
     public Entry AddDeletion(string text, Action undo, Action commit, NoticeKind kind = NoticeKind.Success)
     {
         var entry = new Entry(text, UndoLifetime, undo) { Commit = commit, Kind = kind };
         int index = 0;
-        while (index < Count && _items[index].Undo != null) index++;
+        while (index < Count && (_items[index].Undo != null || _items[index].IsPersistent)) index++;
         _items.Insert(index, entry);
         if (index < Shown) Shown++;
         _reflowRemaining = 0;
@@ -153,7 +167,7 @@ internal sealed class ResultNoticeQueue
         if (unchanged && _recursive?.Undo != null) return;
         ClearRecursive();
         _recursive = new Entry(text, undo == null ? FeedbackLifetime : UndoLifetime, undo);
-        _items.Insert(0, _recursive);
+        _items.Insert(Count > 0 && _items[0].IsPersistent ? 1 : 0, _recursive);
         _reflowRemaining = 0;
         Shown++;
     }
@@ -184,7 +198,7 @@ internal sealed class ResultNoticeQueue
             var item = _items[i];
             if (item.Closing)
                 item.ExitElapsed += elapsed;
-            else if (active && !item.Paused)
+            else if (active && !item.Paused && !item.IsPersistent)
             {
                 item.Remaining = Math.Max(0, item.Remaining - elapsed);
                 if (item.Remaining == 0)

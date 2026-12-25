@@ -126,10 +126,22 @@ public class WorkshopCheckDecisionTests
 
 public class WorkshopCheckScannerTests
 {
+    internal static readonly long DownloadSize = MeasureDownload();
+
+    private static long MeasureDownload()
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Join(temp.Path, "fixture.vpk");
+        using var item = new StubDownloadItem("https://example.invalid/a.vpk", path, DownloadStatus.Succeeded);
+        return new FileInfo(path).Length;
+    }
+
     private sealed class StubDownloadItem : IDownloadItem
     {
-        public StubDownloadItem(string url, string filePath, DownloadStatus status)
+        private readonly Task _completion;
+        public StubDownloadItem(string url, string filePath, DownloadStatus status, Task? completion = null)
         {
+            _completion = completion ?? Task.CompletedTask;
             Url = url;
             FilePath = filePath;
             Status = status;
@@ -152,18 +164,21 @@ public class WorkshopCheckScannerTests
         public void Resume() { }
         public void Cancel() { }
         public void Wait() { }
-        public Task WaitAsync() => Task.CompletedTask;
+        public Task WaitAsync() => _completion;
         public void Dispose() { }
     }
 
-    internal sealed class StubDownloadService(DownloadStatus status) : IDownloadService
+    internal sealed class StubDownloadService(DownloadStatus status, Task? completion = null) : IDownloadService
     {
+        public TaskCompletionSource<string> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int DownloadCount { get; private set; }
 
         public IDownloadItem Download(string url, string filePath)
         {
             DownloadCount++;
-            return new StubDownloadItem(url, filePath, status);
+            var item = new StubDownloadItem(url, filePath, status, completion);
+            Started.TrySetResult(filePath);
+            return item;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -175,6 +190,7 @@ public class WorkshopCheckScannerTests
         FileUrl = "https://example.invalid/mod.vpk",
         PreviewUrl = "https://example.invalid/preview.jpg",
         TimeUpdated = timeUpdated,
+        FileSize = (ulong)DownloadSize,
     };
 
     private static WorkshopCheckSnapshot Snapshot(
@@ -196,6 +212,27 @@ public class WorkshopCheckScannerTests
     {
         FetchDetailsAsync = () => Task.FromResult(result),
     };
+
+    [Fact]
+    public async Task RestrictedDetailsBlockForcedDownloadAndPreserveLocalFile()
+    {
+        using var temp = new TempDirectory();
+        using var http = NoHttp();
+        var path = Path.Join(temp.Path, "mod.vpk");
+        File.WriteAllText(path, "existing");
+        var service = new StubDownloadService(DownloadStatus.Failed);
+        var outcome = await WorkshopCheckScanner.ScanAsync(
+            Snapshot(temp.Path, forceDownload: true) with { CachedDetails = Details() }, http, service,
+            Hooks(new(null, GetPublishedFileDetailsResultStatus.Failed,
+                failureKind: WorkshopMetadataFailureKind.AccessRestricted)), default);
+        Assert.NotNull(outcome);
+        Assert.Null(outcome.EffectiveDetails);
+        Assert.Null(outcome.Decision);
+        Assert.False(outcome.InvalidPublishedFileId);
+        Assert.Equal(WorkshopMetadataFailureKind.AccessRestricted, outcome.DetailsFailureKind);
+        Assert.Equal(0, service.DownloadCount);
+        Assert.Equal("existing", File.ReadAllText(path));
+    }
 
     private static HttpClient NoHttp() => new(new StubHttpMessageHandler());
 

@@ -20,10 +20,11 @@ public partial class NewWorkshopCollectionWindow : ReactiveWindow<NewWorkshopCol
 
         Closed += NewWorkshopCollectionWindow_Closed;
 
-        this.WhenActivated((MultipleDisposable disposables) =>
+        Opened += (_, _) =>
         {
-
-        });
+            idInput.Focus();
+            idInput.SelectAll();
+        };
 
         this.RegisterViewModelConnection((viewModel, disposables) =>
         {
@@ -37,18 +38,10 @@ public partial class NewWorkshopCollectionWindow : ReactiveWindow<NewWorkshopCol
             viewModel.CloseRequested += Close;
             Disposable.Create(() => viewModel.CloseRequested -= Close).DisposeWith(disposables);
 
-            viewModel.ShowInvalidCollectionIdInteraction.RegisterHandler(async (context) =>
-            {
-                await CommonMessageBoxes.ShowInfo(this, Texts.InvalidCollectionIdMessage, Texts.Error);
-                context.SetOutput(Unit.Default);
-            }).DisposeWith(disposables);
-            viewModel.ShowCreateFailedInteraction.RegisterHandler(async (context) =>
-            {
-                await CommonMessageBoxes.ShowInfo(this, Texts.CreateCollectionFailedMessage, Texts.Error);
-                context.SetOutput(Unit.Default);
-            }).DisposeWith(disposables);
         });
     }
+
+    private void Cancel(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
 
     private void NewWorkshopCollectionWindow_Closed(object? sender, EventArgs e)
     {

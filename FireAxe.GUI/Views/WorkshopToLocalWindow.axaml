@@ -1,0 +1,163 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:r="using:FireAxe.Resources"
+        xmlns:vm="using:FireAxe.ViewModels"
+        xmlns:v="using:FireAxe.Views"
+        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="700"
+        x:Class="FireAxe.Views.WorkshopToLocalWindow"
+        x:DataType="vm:WorkshopToLocalViewModel"
+        Title="{x:Static r:Texts.WorkshopToLocal}"
+        Width="780" Height="640"
+        MinWidth="680" MinHeight="580"
+        WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="StackPanel.SidePanel > Button">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="ListBox.ListRows">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem:selected /template/ ContentPresenter, ListBox.ListRows > ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    </Style>
+    <Style Selector="ListBox.ListRows > ListBoxItem">
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="4,4,10,4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge">
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge > TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource font_caption}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.unavailable">
+      <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.unavailable > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.blocked">
+      <Setter Property="Background" Value="{DynamicResource color_danger_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.blocked > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.ready">
+      <Setter Property="Background" Value="{DynamicResource color_success_subtle}"/>
+    </Style>
+    <Style Selector="Border.StatusBadge.ready > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+    <v:ToolWindowHeader IconData="{StaticResource icon_drive}" Title="{x:Static r:Texts.WorkshopToLocal}"
+                        HelpText="{x:Static r:Texts.ToolHelpWorkshopToLocal}">
+      <v:ToolWindowHeader.RightContent>
+        <Button Classes="PropertyAction" Tag="{StaticResource icon_sync}" Content="{x:Static r:Texts.Refresh}"
+                Command="{Binding Refresh}" IsEnabled="{Binding !IsBusy}"/>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6"
+          IsEnabled="{Binding !IsBusy}">
+      <StackPanel Orientation="Horizontal" Spacing="8" Grid.ColumnSpan="2">
+        <Button Content="{x:Static r:Texts.LocalAdd}" Click="AddMods"/>
+        <Button Content="{x:Static r:Texts.LocalAddFailed}" Command="{Binding AddFailed}"/>
+      </StackPanel>
+      <TextBox Grid.Row="1" PlaceholderText="{x:Static r:Texts.LocalSearch}" Text="{Binding Search}"/>
+      <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedIndex="{Binding FilterIndex}" MinWidth="190"/>
+      <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Summary}" Classes="Caption"/>
+    </Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <Border CornerRadius="{StaticResource radius_lg}" Padding="8"
+              Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+        <Panel>
+          <ListBox IsEnabled="{Binding !IsBusy}" Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding SelectedRows}" SelectionMode="Multiple">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:WorkshopToLocalViewModel+WorkshopToLocalRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <Button Classes="PreviewLocateButton" Command="{Binding Locate}" Cursor="Hand"
+                          Width="44" Height="44" Padding="3" CornerRadius="10"
+                          ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.LocateAddon}">
+                    <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                  </Button>
+                  <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="{DynamicResource font_body}"
+                               FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="Caption" Text="{Binding MetadataText}" ToolTip.Tip="{Binding MetadataText}"
+                               MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <Border Grid.Column="2" Classes="StatusBadge" MaxWidth="154"
+                          Classes.unavailable="{Binding Warning}" Classes.ready="{Binding Success}" Classes.blocked="{Binding !Ready}">
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" TextAlignment="Center"/>
+                  </Border>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Text="{Binding EmptyMessage}" Classes="Caption" IsHitTestVisible="False"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                     IsVisible="{Binding IsEmpty}" v:Motion.FadeOnShow="True"/>
+        </Panel>
+      </Border>
+      <Border Grid.Column="1" CornerRadius="{StaticResource radius_lg}" Padding="10" VerticalAlignment="Top"
+              Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+        <StackPanel Width="186" Spacing="8">
+          <StackPanel Classes="SidePanel" Spacing="8" IsEnabled="{Binding !IsBusy}">
+            <Button Classes="Primary" Content="{x:Static r:Texts.LocalConvert}" IsEnabled="{Binding CanConvert}" Click="ConvertSelected"/>
+            <Button Content="{x:Static r:Texts.LocalSelect}" Command="{Binding SelectReady}"/>
+            <Button Content="{x:Static r:Texts.LocalRemove}" Command="{Binding RemoveSelected}" IsEnabled="{Binding HasSelection}"/>
+            <Button Content="{x:Static r:Texts.LocalClear}" Command="{Binding ClearList}"/>
+            <Border Classes="ActionDivider"/>
+            <Button Content="{x:Static r:Texts.LocateAddon}" Command="{Binding Locate}" IsEnabled="{Binding HasOne}"/>
+            <Button Content="{x:Static r:Texts.OpenWorkshopPage}" Command="{Binding OpenPage}" IsEnabled="{Binding CanOpen}"/>
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding IsBusy}" v:Motion.FadeOnShow="True">
+            <v:BusyIndicator Text="{Binding ProgressText}"/>
+            <ProgressBar Maximum="1" Value="{Binding Progress}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Border Grid.Row="3" IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            v:Motion.FadeOnShow="True" Padding="12,8" CornerRadius="{StaticResource radius_lg}" Background="{DynamicResource color_accent_subtle}">
+      <TextBlock Text="{Binding Result}" TextWrapping="Wrap"/>
+    </Border>
+  </Grid>
+</Window>

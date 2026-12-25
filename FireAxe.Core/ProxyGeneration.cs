@@ -39,6 +39,11 @@ public interface IProxyLease : IDisposable
     IProxyLease Retain();
 }
 
+internal interface ISteamKitHttpClientFactoryLease
+{
+    HttpClient CreateSteamKitHttpClient();
+}
+
 internal interface INoRedirectLease
 {
     HttpMessageInvoker NoRedirect { get; }
@@ -100,7 +105,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
     internal static HttpMessageInvoker Files(IProxyLease lease) => ((Lease)lease).Active.Files;
     internal static HttpMessageInvoker NoRedirect(IProxyLease lease) => ((INoRedirectLease)lease).NoRedirect;
 
-    private sealed class Lease(Generation generation) : IProxyLease, INoRedirectLease
+    private sealed class Lease(Generation generation) : IProxyLease, INoRedirectLease, ISteamKitHttpClientFactoryLease
     {
         private readonly object _gate = new();
         private Generation? _owner = generation.AddRef();
@@ -108,6 +113,7 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
         public ProxyGenerationId GenerationId => Active.Id;
         public ProxyRoute Route => Active.Route;
         public HttpClient Http => Active.Http;
+        public HttpClient CreateSteamKitHttpClient() => Active.CreateSteamKitHttpClient();
         public HttpMessageInvoker NoRedirect => Active.NoRedirect;
 
         public IProxyLease Retain()
@@ -136,11 +142,13 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
         internal HttpMessageInvoker Files { get; }
         internal HttpMessageInvoker NoRedirect { get; }
 
+        internal Func<HttpClient> CreateSteamKitHttpClient { get; }
+
         internal Generation(ProxyRoute route, string userAgent, string user, string password)
         {
             Route = route;
             // A null custom endpoint is the fail-closed state for invalid or undecryptable settings.
-            HttpMessageHandler Create(bool redirect, bool file = false)
+            HttpMessageHandler Create(bool redirect, bool file = false, bool steamKit = false)
             {
                 if (route.Mode == ProxyMode.Custom && route.Endpoint is null) return new InvalidProxyHandler();
                 IWebProxy? proxy = null;
@@ -162,7 +170,9 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
                     Proxy = proxy,
                     AllowAutoRedirect = redirect,
                     UseCookies = false,
-                    AutomaticDecompression = file ? DecompressionMethods.None : DecompressionMethods.All,
+                    ConnectTimeout = steamKit ? TimeSpan.FromSeconds(8) : Timeout.InfiniteTimeSpan,
+                    AutomaticDecompression = steamKit ? DecompressionMethods.GZip | DecompressionMethods.Deflate
+                        : file ? DecompressionMethods.None : DecompressionMethods.All,
                     MaxConnectionsPerServer = 16,
                     PooledConnectionLifetime = TimeSpan.FromMinutes(10),
                     MaxResponseDrainSize = file ? 0 : 1024 * 1024
@@ -170,6 +180,12 @@ public sealed class ProxyGenerationProvider : IProxyGenerationProvider, IDisposa
                 return proxy == null ? sockets : new CustomProxyHandler(sockets);
             }
 
+            CreateSteamKitHttpClient = () =>
+            {
+                var owned = new HttpClient(Create(true, steamKit: true)) { Timeout = TimeSpan.FromSeconds(20) };
+                owned.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+                return owned;
+            };
             Http = new HttpClient(new SteamRequestHandler(Create(true), Create(false)))
             {
                 Timeout = TimeSpan.FromSeconds(30)

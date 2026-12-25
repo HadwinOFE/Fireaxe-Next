@@ -145,7 +145,7 @@
     <value>所有</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>一个管理求生之路2模组的工具。</value>
+    <value>以组为单位，层级管理《求生之路 2》模组。</value>
   </data>
   <data name="ApplyTagsFromWorkshop" xml:space="preserve">
     <value>应用创意工坊标签</value>
@@ -157,7 +157,7 @@
     <value>作者：</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkDialogMessage" xml:space="preserve">
-    <value>检测到你复制了一个创意工坊物品链接（{0}）。你想要创建一个创意工坊模组吗？</value>
+    <value>是否使用剪贴板中的链接创建创意工坊模组？</value>
   </data>
   <data name="AutoDetectWorkshopItemLinkInClipboard" xml:space="preserve">
     <value>自动检测剪贴板中的工坊链接</value>
@@ -469,7 +469,7 @@
     <value>请输入标签名称：</value>
   </data>
   <data name="InvalidCollectionIdMessage" xml:space="preserve">
-    <value>无效的合集ID。</value>
+    <value>请输入有效的合集数字 ID 或 Steam 创意工坊合集链接。</value>
   </data>
   <data name="InvalidGamePathMessage" xml:space="preserve">
     <value>游戏路径“{0}”无效。</value>
@@ -583,7 +583,8 @@
     <value>推送失败。</value>
   </data>
   <data name="PushSuccessMessage" xml:space="preserve">
-    <value>已推送 {0} 个文件（{1}）。游戏运行中请在游戏菜单内刷新模组。</value>
+    <value>已推送 {0} 个文件（{1}）。
+若游戏运行中，请进入"附加内容"菜单以刷新模组</value>
   </data>
   <data name="PushTip" xml:space="preserve">
     <value>推送所有模组的启用状态给游戏。</value>
@@ -1167,15 +1168,13 @@
     <value>为什么要配置 Steam API 密钥？</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>密钥为可选项。通过 Steam Web API，FireAxe Next 可以直接查询工坊依赖项，减少物品被误报为“不存在”的情况，让更新检查和下载信息获取更可靠。
-
-填写后请点击“测试密钥”，验证通过后才会生效。请勿与他人分享密钥。</value>
+    <value>可选。用于通过 Steam 官方 Web API 获取更完整的工坊详情和依赖信息，也有助于查询未列出的模组。密钥使用 Windows DPAPI 加密后保存在本地，仅发送至 Steam 官方 API。</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
-    <value>申请 Steam API 密钥</value>
+    <value>免费申请 Steam Web API Key</value>
   </data>
   <data name="TestSteamApiKey" xml:space="preserve">
-    <value>测试密钥</value>
+    <value>验证密钥</value>
   </data>
   <data name="SteamApiKeyStatusNotTested" xml:space="preserve">
     <value>尚未测试。测试通过前，检查不会使用 Web API。</value>
@@ -1640,6 +1639,54 @@
   <data name="RequiredUnavailable" xml:space="preserve">
     <value>无法获取或不支持</value>
   </data>
+  <data name="RequiredDetailsUnverified" xml:space="preserve">
+    <value>详情未确认</value>
+  </data>
+  <data name="RequiredUnverifiedHint" xml:space="preserve">
+    <value>已识别依赖，但部分项目详情未确认。现在添加将先创建待补全条目，详情补全后方可下载游玩；开启第三方接口或配置 Steam API 密钥，任一即可补全。</value>
+  </data>
+  <data name="RequiredSummaryPending" xml:space="preserve">
+    <value>已选 {0} 项 · 预计下载 {1} 项 · {2} 项待补全 · {3}</value>
+  </data>
+  <data name="RequiredSummaryPendingOnly" xml:space="preserve">
+    <value>已选 {0} 项 · {1} 项待补全</value>
+  </data>
+  <data name="RequiredApplyPending" xml:space="preserve">
+    <value>确认添加</value>
+  </data>
+  <data name="RequiredUnverifiedBannerTitle" xml:space="preserve">
+    <value>部分项目详情未确认，暂时无法下载</value>
+  </data>
+  <data name="RequiredUnverifiedBannerBody" xml:space="preserve">
+    <value>已识别模组及依赖，但 Steam 未返回完整下载信息。现在添加会创建待补全条目。可尝试匿名查询、Steam API 密钥或第三方接口补全详情。</value>
+  </data>
+  <data name="RequiredEnableThirdPartyAndRetry" xml:space="preserve">
+    <value>启用第三方接口并重试</value>
+  </data>
+  <data name="RequiredOpenApiKeySettings" xml:space="preserve">
+    <value>设置或验证 Steam API 密钥</value>
+  </data>
+  <data name="RequiredConfirmEnableThirdParty" xml:space="preserve">
+    <value>是否开启可选的第三方接口（steamworkshopdownloader.io）并立即重试本次依赖检查？&#xA;&#xA;• 仅发送工坊物品 ID，绝不发送你的 Steam API 密钥或账号凭据。&#xA;• 模组下载地址仍严格校验为 Steam 官方域名。</value>
+  </data>
+  <data name="RequiredRetryFailedRateLimited" xml:space="preserve">
+    <value>重试失败：请求过于频繁（HTTP 429），请稍后再试，或开启第三方接口 / 配置 Steam API 密钥。</value>
+  </data>
+  <data name="RequiredRetryFailedTimeout" xml:space="preserve">
+    <value>重试失败：连接超时，请检查网络或代理设置后重试。</value>
+  </data>
+  <data name="RequiredRetryFailedProxy" xml:space="preserve">
+    <value>重试失败：代理连接或认证失败，请检查代理设置。</value>
+  </data>
+  <data name="RequiredRetryFailedHttp" xml:space="preserve">
+    <value>重试失败：服务器返回 HTTP {0}。</value>
+  </data>
+  <data name="RequiredRetryStillUnverified" xml:space="preserve">
+    <value>重试后仍无法确认详情，请确认已开启第三方接口或已配置有效的 Steam API 密钥。</value>
+  </data>
+  <data name="RequiredUnknownSizeTooltip" xml:space="preserve">
+    <value>未能获取文件大小（开启第三方接口或配置 Steam API 密钥后可获取完整详情）</value>
+  </data>
   <data name="RequiredNew" xml:space="preserve">
     <value>新增</value>
   </data>
@@ -1829,15 +1876,13 @@
     <value>封面图片下载失败（{0}）。请检查网络或代理设置后重新打开视图重试。</value>
   </data>
   <data name="ThirdPartyWorkshopMetadata" xml:space="preserve">
-    <value>使用第三方工坊数据源</value>
+    <value>第三方接口</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelpTitle" xml:space="preserve">
     <value>什么是第三方工坊数据源？</value>
   </data>
   <data name="ThirdPartyWorkshopMetadataHelp" xml:space="preserve">
-    <value>开启后，将优先通过第三方接口（steamworkshopdownloader.io）获取工坊模组详情与更新信息；失败或缺失时自动回退到 Steam 官方接口。无需配置 Steam API 密钥，部分国内网络环境下可能更稳定。
-
-仅发送公开工坊物品 ID，不会上传密钥或模组库信息；VPK 与封面仍直接从 Steam 服务器下载。</value>
+    <value>启用后按所选顺序查询 steamworkshopdownloader.io。测试时仅发送测试物品 ID。第三方接口仅接收工坊物品 ID，不会收到密钥或账号凭据。文件仍从 Steam 下载。</value>
   </data>
   <data name="ConflictIgnoreManager" xml:space="preserve">
     <value>管理 VPK 冲突忽略规则</value>
@@ -2367,4 +2412,611 @@
   <data name="FailedToGetAnnouncements" xml:space="preserve">
     <value>获取最新公告失败</value>
   </data>
+  <data name="UpdateCheckRateLimited" xml:space="preserve"><value>当前网络或共享代理触发了 GitHub 访问限流。请稍后或切换节点重试，也可直接前往发布页面查看。</value></data>
+  <data name="ProxyRateLimited" xml:space="preserve"><value>GitHub 访问限流，请稍后或切换节点重试</value></data>
+  <data name="UpdateNotesUnavailableRateLimited" xml:space="preserve">
+    <value>当前触发 GitHub 访问限流，暂未能加载更新说明，可点击下方“前往发布页”查看。</value>
+  </data>
+  <data name="RefreshAndImport" xml:space="preserve">
+    <value>刷新并导入模组</value>
+  </data>
+  <data name="RefreshAndImportTip" xml:space="preserve">
+    <value>扫描当前目录导入新增模组并刷新列表</value>
+  </data>
+  <data name="WorkshopAddonPlaceholder" xml:space="preserve">
+    <value>输入数字 ID 或 Steam 创意工坊链接</value>
+  </data>
+  <data name="WorkshopCollectionPlaceholder" xml:space="preserve">
+    <value>输入合集数字 ID 或 Steam 创意工坊合集链接</value>
+  </data>
+  <data name="WorkshopIdExample" xml:space="preserve">
+    <value>例如：123456789 或 https://steamcommunity.com/sharedfiles/filedetails/?id=123456789</value>
+  </data>
+  <data name="UpdateInBackground" xml:space="preserve">
+    <value>正在下载更新 {0} · {1}</value>
+  </data>
+  <data name="UpdateReadyNotice" xml:space="preserve">
+    <value>更新 {0} 已就绪，可重启完成更新</value>
+  </data>
+  <data name="ViewUpdate" xml:space="preserve">
+    <value>查看</value>
+  </data>
+  <data name="WorkshopToLocal" xml:space="preserve">
+    <value>工坊模组转本地</value>
+  </data>
+  <data name="ToolHelpWorkshopToLocal" xml:space="preserve">
+    <value>保留当前 VPK 并转为本地模组，原工坊目录移到回收站。转换后请重新推送。</value>
+  </data>
+  <data name="LocalAll" xml:space="preserve">
+    <value>全部工坊模组</value>
+  </data>
+  <data name="LocalReady" xml:space="preserve">
+    <value>可转换</value>
+  </data>
+  <data name="LocalUnavailable" xml:space="preserve">
+    <value>工坊失效 · 可转换</value>
+  </data>
+  <data name="LocalBlocked" xml:space="preserve">
+    <value>暂不可转换</value>
+  </data>
+  <data name="LocalBusy" xml:space="preserve">
+    <value>忙碌中</value>
+  </data>
+  <data name="LocalMissing" xml:space="preserve">
+    <value>缺少 VPK</value>
+  </data>
+  <data name="LocalAmbiguous" xml:space="preserve">
+    <value>多个 VPK</value>
+  </data>
+  <data name="LocalConflict" xml:space="preserve">
+    <value>目标文件已存在</value>
+  </data>
+  <data name="LocalSummary" xml:space="preserve">
+    <value>共 {0} 项 · 可转 {1} 项 · 已选 {2} 项</value>
+  </data>
+  <data name="LocalSelect" xml:space="preserve">
+    <value>全选可转换</value>
+  </data>
+  <data name="LocalClear" xml:space="preserve">
+    <value>清空列表</value>
+  </data>
+  <data name="LocalConvert" xml:space="preserve">
+    <value>转换所选</value>
+  </data>
+  <data name="LocalEmpty" xml:space="preserve">
+    <value>没有匹配的工坊模组</value>
+  </data>
+  <data name="LocalSearch" xml:space="preserve">
+    <value>名称、分组路径或工坊 ID</value>
+  </data>
+  <data name="LocalProgress" xml:space="preserve">
+    <value>正在转换 {0} / {1}</value>
+  </data>
+  <data name="LocalResult" xml:space="preserve">
+    <value>已转换 {0} 项 · 跳过 {1} 项 · 失败 {2} 项</value>
+  </data>
+  <data name="CollectionIsMod" xml:space="preserve">
+    <value>该编号对应单个模组，请改用“新建创意工坊模组”。</value>
+  </data>
+  <data name="CollectionPrivate" xml:space="preserve">
+    <value>未找到合集，或合集已设为私密或仅好友可见。请核对编号和可见性。</value>
+  </data>
+  <data name="CollectionEmpty" xml:space="preserve">
+    <value>该合集内没有可导入的模组条目。请检查是否需要包含关联合集。</value>
+  </data>
+  <data name="CollectionInvalidResponse" xml:space="preserve">
+    <value>Steam 返回的合集数据不完整。请核对合集页面，稍后再试。</value>
+  </data>
+  <data name="CollectionNoDetails" xml:space="preserve">
+    <value>Steam 未返回合集详情。请检查页面可见性或配置 Steam API 密钥。</value>
+  </data>
+  <data name="WorkshopNetworkHint" xml:space="preserve">
+    <value>{0}。请检查网络或代理设置。</value>
+  </data>
+  <data name="WorkshopLinkDetected" xml:space="preserve">
+    <value>检测到创意工坊链接</value>
+  </data>
+  <data name="LocalAdd" xml:space="preserve">
+    <value>添加模组</value>
+  </data>
+  <data name="LocalAddFailed" xml:space="preserve">
+    <value>添加工坊检查失败的模组</value>
+  </data>
+  <data name="LocalNoneFailed" xml:space="preserve">
+    <value>当前库中没有工坊检查失败的模组。</value>
+  </data>
+  <data name="LocalRemove" xml:space="preserve">
+    <value>移除所选</value>
+  </data>
+  <data name="LocalStart" xml:space="preserve">
+    <value>添加模组或分组，或一键添加工坊检查失败的模组。</value>
+  </data>
+  <data name="VpkResourceUsage" xml:space="preserve">
+    <value>VPK 资源占用分析</value>
+  </data>
+  <data name="ToolHelpVpkResourceUsage" xml:space="preserve">
+    <value>显存按贴图各级 Mip、帧数和立方体面数估算，实际占用取决于加载情况。LOD0 统计最高精度网格。常驻合计排除含 BSP 的包。综合指数（约 100 分达到高占用基线）综合显存、LOD0 面数、VPK 体积与骨骼数计算。偏高阈值为单模型 5 万面、总计 12 万面、64 MiB、未压缩贴图 ≥2048 px 或 128 根骨骼。高占用阈值为单模型 10 万面、总计 25 万面、128 MiB 或 4096 px。</value>
+  </data>
+  <data name="UsageScan" xml:space="preserve">
+    <value>扫描</value>
+  </data>
+  <data name="UsageScopes" xml:space="preserve">
+    <value>仅已启用模组;全部模组</value>
+  </data>
+  <data name="UsageFilters" xml:space="preserve">
+    <value>全部;常驻模组（排除地图）;仅战役地图;高占用告警</value>
+  </data>
+  <data name="UsageSorts" xml:space="preserve">
+    <value>综合占用（智能）;估算贴图显存;模型总面数 (LOD0);单模型最高面数;模型总顶点数;VPK 总大小;文件数</value>
+  </data>
+  <data name="UsageSearch" xml:space="preserve">
+    <value>名称或分组路径</value>
+  </data>
+  <data name="UsageSummary" xml:space="preserve">
+    <value>{0} 个模组  ·  磁盘 {1}  ·  显存 {2}  ·  常驻 {3}  ·  {4:N0} 面  ·  {5} 个告警</value>
+  </data>
+  <data name="UsageMetrics" xml:space="preserve">
+    <value>{0}  ·  显存 {1}  ·  {2:N0} 面 / {3:N0} 顶点  ·  {4} 骨骼</value>
+  </data>
+  <data name="UsageRisk" xml:space="preserve">
+    <value>正常;偏高;高占用</value>
+  </data>
+  <data name="UsageMap" xml:space="preserve">
+    <value>地图</value>
+  </data>
+  <data name="UsageCategories" xml:space="preserve">
+    <value>贴图;模型;音频;地图;脚本 / UI;其他</value>
+  </data>
+  <data name="UsageBreakdown" xml:space="preserve">
+    <value>资产体积 · {0:N0} 个文件</value>
+  </data>
+  <data name="UsageTextures" xml:space="preserve">
+    <value>显存最高的 5 张贴图</value>
+  </data>
+  <data name="UsageModels" xml:space="preserve">
+    <value>面数最高的 5 个模型</value>
+  </data>
+  <data name="UsageFrames" xml:space="preserve">
+    <value>{0} 帧</value>
+  </data>
+  <data name="UsageModel" xml:space="preserve">
+    <value>{0:N0} 面 · {1:N0} 顶点 · {2} 骨骼</value>
+  </data>
+  <data name="UsageCopy" xml:space="preserve">
+    <value>复制详情摘要</value>
+  </data>
+  <data name="UsageRefresh" xml:space="preserve">
+    <value>启用状态已改变，请重新扫描以更新汇总。</value>
+  </data>
+  <data name="UsageFailed" xml:space="preserve">
+    <value>无法读取 VPK</value>
+  </data>
+  <data name="UsageEmpty" xml:space="preserve">
+    <value>没有匹配的模组</value>
+  </data>
+  <data name="UsageStats" xml:space="preserve">
+    <value>{0} 张贴图 · {1} 张 ≥2K · {2} 张未压缩 · {3} 张动图 · {4} 个模型</value>
+  </data>
+  <data name="UsageScoreBadge" xml:space="preserve">
+    <value>综合 {0}</value>
+  </data>
+  <data name="UsagePrimaryFactors" xml:space="preserve">
+    <value>均衡;显存;面数;体积;骨骼</value>
+  </data>
+  <data name="UsageCompositeBreakdown" xml:space="preserve">
+    <value>综合指数 {0} · {1}主导（显存 {2} · 模型 {3} · 体积 {4} · 骨骼 {5}）</value>
+  </data>
+  <data name="UsageTagAll" xml:space="preserve">
+    <value>全部标签</value>
+  </data>
+  <data name="UsageTagNone" xml:space="preserve">
+    <value>无标签 ({0})</value>
+  </data>
+  <data name="UsageTagOption" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="UsageTexturesHeader" xml:space="preserve">
+    <value>贴图显存排行（显示 {0} / 共 {1} 张）</value>
+  </data>
+  <data name="UsageTexturesHeaderAll" xml:space="preserve">
+    <value>贴图显存排行（共 {0} 张）</value>
+  </data>
+  <data name="UsageModelsHeader" xml:space="preserve">
+    <value>模型面数排行（显示 {0} / 共 {1} 个）</value>
+  </data>
+  <data name="UsageModelsHeaderAll" xml:space="preserve">
+    <value>模型面数排行（共 {0} 个）</value>
+  </data>
+  <data name="UsageExpandAll" xml:space="preserve">
+    <value>展开全部 ({0})</value>
+  </data>
+  <data name="UsageCollapse" xml:space="preserve">
+    <value>收起</value>
+  </data>
+  <data name="UsageAssetLegend" xml:space="preserve">
+    <value>{0} ({1}) · {2} · {3:0.#}%</value>
+  </data>
+  <data name="UsageTagSelectedOne" xml:space="preserve">
+    <value>标签：{0}</value>
+  </data>
+  <data name="UsageTagSelectedCount" xml:space="preserve">
+    <value>标签 ({0})</value>
+  </data>
+  <data name="UsageTagMatchModes" xml:space="preserve">
+    <value>匹配任一;全部匹配</value>
+  </data>
+  <data name="UsageTagClear" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="UsageTagUntaggedName" xml:space="preserve">
+    <value>无标签</value>
+  </data>
+  <data name="ConflictCompareCompareContent" xml:space="preserve">
+    <value>比较内容</value>
+  </data>
+  <data name="ConflictCompareComparing" xml:space="preserve">
+    <value>比较中…</value>
+  </data>
+  <data name="ConflictCompareIdentical" xml:space="preserve">
+    <value>内容相同</value>
+  </data>
+  <data name="ConflictCompareDifferent" xml:space="preserve">
+    <value>内容不同</value>
+  </data>
+  <data name="ConflictCompareUnreadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
+  <data name="ConflictCompareGroup" xml:space="preserve">
+    <value>第 {0} 组</value>
+  </data>
+  <data name="ConflictCompareMetadata" xml:space="preserve">
+    <value>基于目录校验值，未做完整哈希</value>
+  </data>
+  <data name="ConflictCompareMissingFile" xml:space="preserve">
+    <value>VPK 文件缺失</value>
+  </data>
+  <data name="ConflictCompareMissingShard" xml:space="preserve">
+    <value>VPK 分卷缺失</value>
+  </data>
+  <data name="ConflictCompareMissingEntry" xml:space="preserve">
+    <value>找不到条目</value>
+  </data>
+  <data name="ConflictCompareTruncated" xml:space="preserve">
+    <value>文件被截断</value>
+  </data>
+  <data name="ConflictCompareCrc" xml:space="preserve">
+    <value>CRC32 校验失败</value>
+  </data>
+  <data name="ConflictCompareAmbiguous" xml:space="preserve">
+    <value>同一路径存在多个条目</value>
+  </data>
+  <data name="ConflictCompareDirectoryTooLarge" xml:space="preserve">
+    <value>目录超过 32 MiB</value>
+  </data>
+  <data name="ConflictCompareChanged" xml:space="preserve">
+    <value>比较期间文件发生变化</value>
+  </data>
+  <data name="ConflictCompareReadFailed" xml:space="preserve">
+    <value>打开或读取文件失败</value>
+  </data>
+  <data name="ConflictBatchCheck" xml:space="preserve">
+    <value>比较全部冲突文件</value>
+  </data>
+  <data name="ConflictBatchProgress" xml:space="preserve">
+    <value>已检查 {0} / 共 {1}</value>
+  </data>
+  <data name="ConflictBatchSummary" xml:space="preserve">
+    <value>相同 {0} · 不同 {1} · 无法读取 {2}</value>
+  </data>
+  <data name="ConflictDiffLeft" xml:space="preserve">
+    <value>左侧</value>
+  </data>
+  <data name="ConflictDiffRight" xml:space="preserve">
+    <value>右侧</value>
+  </data>
+  <data name="ConflictDiffTooLarge" xml:space="preserve">
+    <value>无法比较文本，文件大小超过 256 KiB。</value>
+  </data>
+  <data name="ConflictDiffTooManyLines" xml:space="preserve">
+    <value>无法比较文本，文件超过 5,000 行。</value>
+  </data>
+  <data name="ConflictDiffUnsupportedEncoding" xml:space="preserve">
+    <value>检测到二进制数据或不支持的编码。仅支持 UTF-8 或带 BOM 的 UTF-16。</value>
+  </data>
+  <data name="ConflictDiffReadFailed" xml:space="preserve">
+    <value>无法读取 VPK 条目，文件可能缺失或损坏。</value>
+  </data>
+  <data name="ConflictModEnabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="ConflictModDisabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="VpkDuplicateFinder" xml:space="preserve">
+    <value>查找重复 VPK</value>
+  </data>
+  <data name="ToolHelpVpkDuplicateFinder" xml:space="preserve">
+    <value>比较当前模组库中的完整 VPK 文件，包含已禁用模组。同一路径只计一次。</value>
+  </data>
+  <data name="VpkDuplicateStart" xml:space="preserve">
+    <value>开始查找</value>
+  </data>
+  <data name="VpkDuplicateRestart" xml:space="preserve">
+    <value>重新查找</value>
+  </data>
+  <data name="VpkDuplicateIdle" xml:space="preserve">
+    <value>点击“开始查找”后，将只读扫描 VPK 文件。先按大小分组，再对大小相同的文件流式计算 SHA-256。</value>
+  </data>
+  <data name="VpkDuplicateSafety" xml:space="preserve">
+    <value>结果仅供参考，未更改任何文件或模组设置。</value>
+  </data>
+  <data name="VpkDuplicateSizing" xml:space="preserve">
+    <value>检查文件大小 · {0} / {1}</value>
+  </data>
+  <data name="VpkDuplicateHashing" xml:space="preserve">
+    <value>计算 SHA-256 · {0} / {1} 个文件 · {2} / {3}</value>
+  </data>
+  <data name="VpkDuplicateSummary" xml:space="preserve">
+    <value>{0} 组 · {1} 个重复文件 · 冗余空间 {2}</value>
+  </data>
+  <data name="VpkDuplicateSkipped" xml:space="preserve">
+    <value>已跳过 {0} 项</value>
+  </data>
+  <data name="VpkDuplicateCancelled" xml:space="preserve">
+    <value>已取消，仅显示已完成的结果</value>
+  </data>
+  <data name="VpkDuplicateGroup" xml:space="preserve">
+    <value>{0} 个文件 · 单个 {1} · 冗余 {2}</value>
+  </data>
+  <data name="VpkDuplicateSearch" xml:space="preserve">
+    <value>搜索模组、路径或 SHA-256</value>
+  </data>
+  <data name="VpkDuplicateEmpty" xml:space="preserve">
+    <value>未找到重复 VPK</value>
+  </data>
+  <data name="VpkDuplicateNoMatch" xml:space="preserve">
+    <value>没有匹配的分组</value>
+  </data>
+  <data name="DeploymentTitle" xml:space="preserve"><value>推送预览</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
+  <data name="DeploymentDisable" xml:space="preserve"><value>不再推送时弹出</value></data>
+  <data name="DeploymentDisableTip" xml:space="preserve"><value>可在设置中重新打开</value></data>
+  <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>
+  <data name="DeploymentToAdd" xml:space="preserve"><value>待添加</value></data>
+  <data name="DeploymentToRemove" xml:space="preserve"><value>待移除</value></data>
+  <data name="DeploymentUnchanged" xml:space="preserve"><value>未变更</value></data>
+  <data name="DeploymentOrderChanged" xml:space="preserve"><value>顺序变化</value></data>
+  <data name="DeploymentAnomalies" xml:space="preserve"><value>异常</value></data>
+  <data name="DeploymentManual" xml:space="preserve"><value>手动文件 · 不会被修改</value></data>
+  <data name="DeploymentDiagnosticNote" xml:space="preserve"><value>预览不修改，推送时重建托管项</value></data>
+  <data name="DeploymentBroken" xml:space="preserve"><value>失效符号链接</value></data>
+  <data name="DeploymentDuplicate" xml:space="preserve"><value>重复链接</value></data>
+  <data name="DeploymentMissingEntry" xml:space="preserve"><value>链接未列入 addonlist.txt</value></data>
+  <data name="DeploymentMissingLink" xml:space="preserve"><value>addonlist.txt 条目缺少对应链接</value></data>
+  <data name="DeploymentInvalid" xml:space="preserve"><value>addonlist.txt 条目值无效</value></data>
+  <data name="DeploymentEnable" xml:space="preserve"><value>将启用</value></data>
+  <data name="DeploymentStale" xml:space="preserve"><value>部署状态可能已变化，请刷新预览。</value></data>
+  <data name="DeploymentUnavailable" xml:space="preserve"><value>无法检查部署，请检查游戏路径和读取权限。</value></data>
+  <data name="DeploymentPartial" xml:space="preserve"><value>预览不完整，无法核对 addonlist.txt 的顺序和条目。</value></data>
+  <data name="DeploymentMissing" xml:space="preserve"><value>文件不存在</value></data>
+  <data name="DeploymentBlank" xml:space="preserve"><value>文件为空</value></data>
+  <data name="DeploymentLocked" xml:space="preserve"><value>文件被占用</value></data>
+  <data name="DeploymentUnreadable" xml:space="preserve"><value>读取失败</value></data>
+  <data name="DeploymentCorrupt" xml:space="preserve"><value>文件格式损坏</value></data>
+  <data name="DeploymentOrder" xml:space="preserve"><value>原顺序 → 新顺序</value></data>
+  <data name="DeploymentEmpty" xml:space="preserve"><value>没有托管链接或计划推送的模组。</value></data>
+  <data name="DeploymentCannotLocate" xml:space="preserve"><value>该模组已不在当前库中，无法定位</value></data>
+  <data name="DeploymentRevealLink" xml:space="preserve"><value>在文件管理器中显示链接文件</value></data>
+  <data name="DeploymentRevealTarget" xml:space="preserve"><value>在文件管理器中显示目标文件</value></data>
+  <data name="DeploymentCopyTarget" xml:space="preserve"><value>复制目标路径</value></data>
+  <data name="PushRollbackTip" xml:space="preserve"><value>回退到上一次推送前</value></data>
+  <data name="PushRollbackAction" xml:space="preserve"><value>回退</value></data>
+  <data name="PushRollbackConfirm" xml:space="preserve"><value>要恢复到 {0:g} 的推送前状态吗？&#10;&#10;链接：添加 {1}，移除 {2}，保留 {3}。&#10;&#10;仅保留一级快照，回退后该快照将被删除。模组库设置保持不变。</value></data>
+  <data name="PushRollbackSuccess" xml:space="preserve"><value>已恢复到上一次推送前的部署状态。</value></data>
+  <data name="PushRollbackMissingSnapshot" xml:space="preserve"><value>找不到上一次推送的快照。</value></data>
+  <data name="PushRollbackInvalidSnapshot" xml:space="preserve"><value>快照无法读取、已损坏或属于其他游戏目录。</value></data>
+  <data name="PushRollbackSnapshotChanged" xml:space="preserve"><value>快照已变化或不可用，请重新检查部署。</value></data>
+  <data name="PushRollbackMissingSources" xml:space="preserve"><value>以下源文件缺失，无法回退。</value></data>
+  <data name="PushRollbackListChanged" xml:space="preserve"><value>addonlist.txt 已被修改或无法读取，为保护外部更改，已停止回退。</value></data>
+  <data name="PushRollbackLinksChanged" xml:space="preserve"><value>上次推送后托管链接发生变化，已停止回退。</value></data>
+  <data name="PushRollbackNameCollision" xml:space="preserve"><value>回退所需的链接名称已被文件或目录占用。</value></data>
+  <data name="PushRollbackUncertainList" xml:space="preserve"><value>推送前没有 addonlist.txt，当前清单可能含第三方条目，已停止回退并保留清单。</value></data>
+  <data name="MetadataOfficial" xml:space="preserve">
+    <value>Steam 官方公开接口 · 始终启用</value>
+  </data>
+  <data name="MetadataAnonymous" xml:space="preserve">
+    <value>Steam 匿名查询（SteamKit2）</value>
+  </data>
+  <data name="MetadataAnonymousHint" xml:space="preserve">
+    <value>无需个人 Steam 账号或 API Key</value>
+  </data>
+  <data name="MetadataPriority" xml:space="preserve">
+    <value>数据源优先级</value>
+  </data>
+  <data name="MetadataOfficialFirst" xml:space="preserve">
+    <value>有 Key Steam API → Steam API → Steam 匿名查询 → 第三方接口 → 公开页面</value>
+  </data>
+  <data name="MetadataThirdFirst" xml:space="preserve">
+    <value>第三方接口 → 有 Key Steam API → Steam API → Steam 匿名查询 → 公开页面</value>
+  </data>
+  <data name="MetadataAnonymousFirst" xml:space="preserve">
+    <value>有 Key Steam API → Steam 匿名查询 → Steam API → 第三方接口 → 公开页面</value>
+  </data>
+  <data name="MetadataApplyKey" xml:space="preserve">
+    <value>应用密钥</value>
+  </data>
+  <data name="MetadataSaveFailed" xml:space="preserve">
+    <value>无法保存工坊数据源设置，仍使用原设置。</value>
+  </data>
+  <data name="MetadataEnableRetry" xml:space="preserve">
+    <value>启用 Steam 匿名查询并重试</value>
+  </data>
+  <data name="MetadataRetry" xml:space="preserve">
+    <value>重新查询</value>
+  </data>
+  <data name="MetadataAlternatives" xml:space="preserve">
+    <value>其他解决方式 ▾</value>
+  </data>
+  <data name="MetadataErrors" xml:space="preserve">
+    <value>查看具体错误</value>
+  </data>
+  <data name="MetadataConfirm" xml:space="preserve">
+    <value>是否启用 Steam 匿名查询并重新查询？SteamKit2 将通过 Steam3 WebSocket 连接向 Steam 发送工坊物品 ID，无需个人 Steam 账号或 API Key。下载仍通过 Steam 官方 CDN 完成。</value>
+  </data>
+  <data name="MetadataLegacyMissing" xml:space="preserve">
+    <value>Steam 公开接口未找到此物品。未列出的物品仍可能存在。</value>
+  </data>
+  <data name="MetadataAnonymousFailed" xml:space="preserve">
+    <value>Steam3 匿名查询失败，请检查 WebSocket 连接后重试。</value>
+  </data>
+  <data name="MetadataThirdFailed" xml:space="preserve">
+    <value>第三方接口未返回可用的工坊详情。</value>
+  </data>
+  <data name="MetadataRestricted" xml:space="preserve">
+    <value>Steam 限制访问此物品，已停止尝试其他数据源。</value>
+  </data>
+  <data name="MetadataPending" xml:space="preserve">
+    <value>下载信息尚不完整，请稍后重新查询。</value>
+  </data>
+  <data name="OpenSourceLicenses" xml:space="preserve">
+    <value>开源许可证</value>
+  </data>
+  <data name="LicenseNotices" xml:space="preserve">
+    <value>第三方声明</value>
+  </data>
+  <data name="LicenseCopy" xml:space="preserve">
+    <value>复制文本</value>
+  </data>
+  <data name="LicenseComponents" xml:space="preserve">
+    <value>组件</value>
+  </data>
+  <data name="LicenseCopied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="LicenseCopyFailed" xml:space="preserve">
+    <value>复制失败</value>
+  </data>
+  <data name="MetadataSourcesHeader" xml:space="preserve">
+    <value>工坊数据源</value>
+  </data>
+  <data name="MetadataOfficialTitle" xml:space="preserve">
+    <value>Steam 官方公开接口</value>
+  </data>
+  <data name="MetadataOfficialSubtitle" xml:space="preserve">
+    <value>基础公开工坊查询入口，无需额外配置</value>
+  </data>
+  <data name="MetadataAlwaysEnabled" xml:space="preserve">
+    <value>默认启用</value>
+  </data>
+  <data name="MetadataAnonymousHelpTitle" xml:space="preserve">
+    <value>什么是 Steam 匿名查询（SteamKit2）？</value>
+  </data>
+  <data name="MetadataAnonymousHelp" xml:space="preserve">
+    <value>启用后，FireAxe Next 会通过 SteamKit2 建立匿名 Steam3 WebSocket 会话查询工坊元数据，无需个人 Steam 账号或 API Key，可补全旧公开接口漏报的未列出物品。测试与查询均遵守当前代理表单，仅发送工坊物品 ID，VPK 文件仍从 Steam 官方 CDN 下载。</value>
+  </data>
+  <data name="MetadataThirdPartyHint" xml:space="preserve">
+    <value>使用 steamworkshopdownloader.io 补充查询，文件仍从 Steam 下载</value>
+  </data>
+  <data name="MetadataPriorityHelpTitle" xml:space="preserve">
+    <value>数据源优先级如何生效？</value>
+  </data>
+  <data name="MetadataPriorityHelp" xml:space="preserve">
+    <value>按所选顺序查询，跳过禁用的数据源；信息完整后停止，否则继续补全。官方优先模式下，若匿名 Steam 已确认依赖关系，则优先复用该会话查询子依赖。第三方优先模式严格遵循所选顺序。</value>
+  </data>
+  <data name="DiscoverySubtitle" xml:space="preserve"><value>检查主项目及其依赖关系</value></data>
+  <data name="DiscoveryBusy" xml:space="preserve"><value>正在检查 {0} 项</value></data>
+  <data name="DiscoveryCounts" xml:space="preserve"><value>已发现 {0} 项  ·  已处理 {1} 项  ·  处理中 {2} 项  ·  等待中 {3} 项</value></data>
+  <data name="DiscoveryMore" xml:space="preserve"><value>仍在发现更多依赖 · 最终数量尚未确定</value></data>
+  <data name="DiscoveryShared" xml:space="preserve"><value>已在其他分支显示</value></data>
+  <data name="DiscoveryCycle" xml:space="preserve"><value>循环依赖</value></data>
+  <data name="DiscoveryLimit" xml:space="preserve"><value>已达检查上限，部分依赖未列出</value></data>
+  <data name="DiscoveryExpand" xml:space="preserve"><value>展开分支</value></data>
+  <data name="DiscoveryCollapse" xml:space="preserve"><value>收起分支</value></data>
+  <data name="DiscoveryStarting" xml:space="preserve"><value>正在准备检查依赖</value></data>
+  <data name="DiscoveryQueryingSteamApi" xml:space="preserve"><value>正在查询 Steam Web API</value></data>
+  <data name="DiscoveryQueryingThirdParty" xml:space="preserve"><value>正在查询第三方服务</value></data>
+  <data name="DiscoveryReadingWorkshopPage" xml:space="preserve"><value>正在读取工坊页面</value></data>
+  <data name="DiscoveryWaitingRetry" xml:space="preserve"><value>正在等待重试 Steam Web API</value></data>
+  <data name="DiscoveryFinalizing" xml:space="preserve"><value>正在整理结果</value></data>
+  <data name="DiscoveryCompleted" xml:space="preserve"><value>检查结束</value></data>
+  <data name="DiscoveryCancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="DiscoveryDiscovered" xml:space="preserve"><value>已发现</value></data>
+  <data name="DiscoveryQueued" xml:space="preserve"><value>排队中</value></data>
+  <data name="DiscoveryQuerying" xml:space="preserve"><value>查询中</value></data>
+  <data name="DiscoveryResolvingDependencies" xml:space="preserve"><value>读取依赖中</value></data>
+  <data name="DiscoveryResolved" xml:space="preserve"><value>已验证</value></data>
+  <data name="DiscoveryUnverified" xml:space="preserve"><value>未验证</value></data>
+  <data name="DiscoveryUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="DiscoveryStageInit" xml:space="preserve"><value>初始化</value></data>
+  <data name="DiscoveryStageSteamApi" xml:space="preserve"><value>Steam 接口</value></data>
+  <data name="DiscoveryStageThirdParty" xml:space="preserve"><value>第三方接口</value></data>
+  <data name="DiscoveryStagePage" xml:space="preserve"><value>工坊页面</value></data>
+  <data name="DiscoveryStageFinalize" xml:space="preserve"><value>整理结果</value></data>
+  <data name="DiscoveryStatePending" xml:space="preserve"><value>等待中</value></data>
+  <data name="DiscoveryStateActive" xml:space="preserve"><value>进行中</value></data>
+  <data name="DiscoveryStateDone" xml:space="preserve"><value>已完成</value></data>
+  <data name="DiscoveryStateSkipped" xml:space="preserve"><value>已跳过</value></data>
+  <data name="DiscoveryStateNotConfigured" xml:space="preserve"><value>未配置</value></data>
+  <data name="DiscoveryStateDisabled" xml:space="preserve"><value>未启用</value></data>
+  <data name="DiscoveryStageSteamApiKey" xml:space="preserve"><value>有 Key Steam API</value></data>
+  <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
+  <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>正在通过 Steam API 密钥查询工坊资料</value></data>
+  <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>正在通过 Steam 公开接口查询工坊资料</value></data>
+  <data name="RequiredSingleAddPending" xml:space="preserve"><value>添加待补全条目</value></data>
+  <data name="RequiredSingleLocateExisting" xml:space="preserve"><value>定位到已有模组</value></data>
+  <data name="RequiredSingleAddAndDownload" xml:space="preserve"><value>添加并下载主项目</value></data>
+  <data name="RequiredSingleAddAndDownloadNow" xml:space="preserve"><value>添加并立即下载</value></data>
+  <data name="RequiredSingleUnknown" xml:space="preserve"><value>当前数据源已成功获取模组信息，但无法确认此模组的依赖关系。你仍然可以添加主项目，并在之后重新检查依赖。</value></data>
+  <data name="RequiredSingleUnknownRecheck" xml:space="preserve"><value>当前数据源已成功获取模组信息，但无法确认此模组的依赖关系。已安装的文件不会被强制重新下载，你可以稍后重新检查依赖。</value></data>
+  <data name="RequiredSingleVerified" xml:space="preserve"><value>已确认该模组没有额外依赖。</value></data>
+  <data name="RequiredPageTimeout" xml:space="preserve"><value>原因：访问工坊页面超时</value></data>
+  <data name="RequiredNetworkUnreachable" xml:space="preserve"><value>原因：无法连接工坊页面</value></data>
+  <data name="RequiredNetworkDetail" xml:space="preserve"><value>原因：无法连接工坊页面（{0}）</value></data>
+  <data name="RequiredChildCountMismatch" xml:space="preserve"><value>原因：接口返回的依赖数量与工坊页面不一致</value></data>
+  <data name="RequiredPageUnparseable" xml:space="preserve"><value>原因：未能从工坊页面确认依赖区域</value></data>
+  <data name="RequiredFieldsMissing" xml:space="preserve"><value>原因：当前数据源未返回依赖字段</value></data>
+  <data name="RequiredTruncated" xml:space="preserve"><value>原因：依赖数量或层级达到上限</value></data>
+  <data name="DiscoveryViewDetails" xml:space="preserve"><value>查看查询详情</value></data>
+  <data name="DiscoveryStateFailed" xml:space="preserve"><value>失败</value></data>
+  <data name="DiscoveryLogConnectingSteam3" xml:space="preserve"><value>正在连接 Steam3 WebSocket…</value></data>
+  <data name="DiscoveryLogReusingSteam3Session" xml:space="preserve"><value>正在复用 Steam3 匿名会话…</value></data>
+  <data name="DiscoveryLogWaitingSharedSteam3Query" xml:space="preserve"><value>正在等待复用中的 Steam3 查询（{0} 项）…</value></data>
+  <data name="DiscoveryLogConnectedLoggingOn" xml:space="preserve"><value>已连接，正在匿名登录…</value></data>
+  <data name="DiscoveryLogAnonymousLogonSucceeded" xml:space="preserve"><value>Steam3 匿名登录成功</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailed" xml:space="preserve"><value>Steam3 匿名登录失败（{0}）</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailedGeneric" xml:space="preserve"><value>Steam3 匿名登录失败</value></data>
+  <data name="DiscoveryLogQueryingSteam3Items" xml:space="preserve"><value>正在查询 {0} 个工坊项目…</value></data>
+  <data name="DiscoveryLogSteam3ReturnedItems" xml:space="preserve"><value>Steam3 返回 {0} 个结果</value></data>
+  <data name="DiscoveryLogSteam3Disconnected" xml:space="preserve"><value>Steam3 连接已断开</value></data>
+  <data name="DiscoveryLogSteam3RetryingOnce" xml:space="preserve"><value>Steam3 连接中断，正在重试一次…</value></data>
+  <data name="DiscoveryLogSteam3Cooldown" xml:space="preserve"><value>Steam3 匿名连接连续失败，进入冷却</value></data>
+  <data name="DiscoveryLogSteam3CircuitBreakerActive" xml:space="preserve"><value>Steam3 处于熔断冷却期，跳过本次重连</value></data>
+  <data name="DiscoveryLogTruncated" xml:space="preserve"><value>更早消息已省略（共省略 {0} 条）</value></data>
+  <data name="DiscoveryStateRecovered" xml:space="preserve"><value>已恢复</value></data>
+  <data name="DiscoveryStatePartial" xml:space="preserve"><value>部分成功 {0}/{1}</value></data>
+  <data name="DiscoveryStateCooling" xml:space="preserve"><value>冷却中</value></data>
+  <data name="DiscoveryStateFailedDetails" xml:space="preserve"><value>失败 · 查看详情</value></data>
+  <data name="DiscoveryLayerBatch" xml:space="preserve"><value>第 {0} 层 · 本批 {1} 项</value></data>
+  <data name="DiscoveryCopyDiagnostics" xml:space="preserve"><value>复制诊断信息</value></data>
+  <data name="DiscoveryEventLine" xml:space="preserve"><value>第 {0} 层 · 批次 {1} · {2} · {3}</value></data>
+  <data name="DiscoveryEventCounts" xml:space="preserve"><value>请求 {0} · 完整 {1} · 部分 {2} · 失败 {3} · 未验证 {4} · 受限 {5} · {6} 毫秒</value></data>
+  <data name="DiscoveryEventRetry" xml:space="preserve"><value>重试</value></data>
+  <data name="DiscoveryEventDelay" xml:space="preserve"><value>等待 {0} 秒</value></data>
+  <data name="DiscoveryEventFallback" xml:space="preserve"><value>回退至 {0}</value></data>
+  <data name="DiscoveryEventAffinity" xml:space="preserve"><value>匿名会话已完成查询</value></data>
+  <data name="DiscoveryEventComplete" xml:space="preserve"><value>已由其他来源完成</value></data>
+  <data name="DiscoveryEventRestricted" xml:space="preserve"><value>访问受限</value></data>
+  <data name="RequiredStale" xml:space="preserve"><value>重试失败，之前的结果仅供参考。请重试或取消。</value></data>
+  <data name="RequiredUnverifiedVersion" xml:space="preserve"><value>此版本的依赖关系尚未确认，请稍后重新检查依赖。</value></data>
+  <data name="RequiredUnverifiedStale" xml:space="preserve"><value>物品版本已更新，之前的依赖检查状态已过期，请重新检查依赖。</value></data>
+  <data name="RequiredUnverifiedTruncated" xml:space="preserve"><value>已验证直接依赖，但完整依赖图触及扫描上限未能全部遍历。</value></data>
+  <data name="DiscoveryViewTree" xml:space="preserve"><value>查看依赖查询树</value></data>
+  <data name="DiscoveryBackToSelection" xml:space="preserve"><value>返回待添加列表</value></data>
+  <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
+  <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam 匿名</value></data>
+  <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>正在通过 Steam 匿名查询获取资料</value></data>
+  <data name="ToolsGroupCommon" xml:space="preserve"><value>常用工具</value></data>
+  <data name="ToolsGroupWorkshop" xml:space="preserve"><value>创意工坊</value></data>
+  <data name="ToolsGroupAnalysis" xml:space="preserve"><value>分析与诊断</value></data>
+  <data name="ToolsGroupMaintenance" xml:space="preserve"><value>文件维护</value></data>
 </root>

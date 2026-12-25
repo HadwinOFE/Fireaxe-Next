@@ -32,7 +32,12 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         Motion.TrackMotionAware(this);
         layer.SizeChanged += (_, _) => RefreshPlacement();
         owner.Activated += (_, _) => ScheduleFrame();
-        owner.Deactivated += (_, _) => _lastFrame = null;
+        owner.PropertyChanged += (_, change) =>
+        {
+            if (change.Property != Visual.IsVisibleProperty) return;
+            if (owner.IsVisible) ScheduleFrame();
+            else _lastFrame = null;
+        };
     }
 
     internal void Enqueue(string message, NoticeKind kind = NoticeKind.Success, string? details = null)
@@ -119,7 +124,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         }
         if (entry.Details is not { } details) return;
         if (entry.Kind == NoticeKind.Warning)
-            await CommonMessageBoxes.ShowError(_owner, details, entry.Text);
+            await CommonMessageBoxes.ShowWarning(_owner, details, entry.Text);
         else
             await CommonMessageBoxes.ShowInfo(_owner, details, entry.Text);
     }
@@ -193,8 +198,42 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         ? Texts.RemovedItem.FormatNoThrow(batch.FirstName)
         : Texts.PendingDeletion.FormatNoThrow(batch.Count, batch.FirstName);
 
+    private ResultNoticeQueue.Entry? _update;
+    internal bool HasDownload => _update != null;
+
+    internal void ShowDownload(AppUpdateViewModel model, Action view)
+    {
+        var entry = _update ??= _results.AddUpdate(Texts.ViewUpdate, view);
+        entry.Text = model.IsReady ? Texts.UpdateReadyNotice.FormatNoThrow(model.Tag)
+            : Texts.UpdateInBackground.FormatNoThrow(model.Tag, model.NoticeProgress);
+        entry.Progress = model.IsReady ? 1 : Math.Clamp(model.ProgressPercent / 100, 0, 1);
+        entry.Kind = model.IsReady ? NoticeKind.Success : NoticeKind.Info;
+        entry.Install = model.IsReady ? model.InstallAsync : null;
+        if (!_cards.ContainsKey(entry)) Present();
+        else _cards[entry].UpdateDownload(entry);
+    }
+
+    internal void ShowDownloadWarning(string text, Action view)
+    {
+        _results.SetOperation(NoticeOperation.Update, text, text, openDetails: () =>
+        {
+            view();
+            return Task.CompletedTask;
+        }, actionLabel: Texts.ViewUpdate);
+        Present();
+    }
+
+    internal void ClearDownload()
+    {
+        if (_update == null) return;
+        _results.Remove(_update);
+        _update = null;
+        Present(snap: true);
+    }
+
     internal void Dismiss(ResultNoticeQueue.Entry entry)
     {
+        if (!entry.CanDismiss) return;
         entry.Dismiss();
         Present();
     }
@@ -214,7 +253,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
     private void Present(bool snap = false, int? slots = null)
     {
         _slots = slots ?? ResultNoticeQueue.Slots(_layer.Bounds.Height);
-        _results.Advance(0, _slots, _owner.IsActive, Motion.IsEnabled,
+        _results.Advance(0, _slots, active: true, Motion.IsEnabled,
             _enter.TotalMilliseconds, _exit.TotalMilliseconds);
         SyncControls(snap);
         ScheduleFrame();
@@ -222,7 +261,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
 
     private void ScheduleFrame()
     {
-        if (_pendingFrame || _results.Count == 0 || !_owner.IsActive) return;
+        if (_pendingFrame || _results.Count == 0 || !_owner.IsVisible) return;
         _pendingFrame = true;
         _owner.RequestAnimationFrame(_frame);
     }
@@ -236,7 +275,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
     private void OnFrame(TimeSpan now)
     {
         _pendingFrame = false;
-        if (!_owner.IsActive || _results.Count == 0) return;
+        if (!_owner.IsVisible || _results.Count == 0) return;
         double elapsed = _lastFrame is { } last ? Math.Max(0, (now - last).TotalMilliseconds) : 0;
         _lastFrame = now;
         for (int i = 0; i < _results.Shown; i++)
@@ -245,7 +284,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
             Control surface = _cards[entry];
             entry.Paused = surface.IsPointerOver || surface.IsKeyboardFocusWithin;
         }
-        if (_results.Advance(elapsed, _slots, true, Motion.IsEnabled,
+        if (_results.Advance(elapsed, _slots, active: true, Motion.IsEnabled,
             _enter.TotalMilliseconds, _exit.TotalMilliseconds))
             SyncControls(false);
         else
@@ -281,6 +320,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
                 _cards.Add(entry, card);
                 _layer.Children.Add(card);
             }
+            if (entry.IsPersistent) card.UpdateDownload(entry);
             if (!entry.Closing) card.SetRetryVisible(entry.Retry != null);
             card.Place(i, entry.Closing, snap, _enter, _exit);
         }

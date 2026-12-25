@@ -2,13 +2,13 @@
   <img src="Images/AppLogo.png" width="72" height="72" alt="FireAxe Next">
 </p>
 <h1 align="center">FireAxe Next</h1>
-<p align="center"><strong>《求生之路 2》的 Windows 模组管理器。</strong><br>
+<p align="center"><strong>以组为单位，层级管理《求生之路 2》模组。</strong><br>
 拖入 VPK 和压缩包，按组切换模组，集中处理创意工坊更新。</p>
 <p align="center">
   <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="Images/button-download-zh.svg" width="168" height="45" alt="下载 Windows x64 版"></a>
 </p>
 <p align="center">
-  <a href="#快速开始">快速开始</a> · <a href="README.en.md">English</a>
+  <a href="#快速开始">快速开始</a> · <a href="https://github.com/ktxiaok/FireAxe">上游项目（ktxiaok/FireAxe）</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725" alt="Windows x64"> <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&amp;color=68E0CB&amp;labelColor=101725" alt="最新发行版"></a> <a href="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml"><img src="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10.0"> <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
@@ -29,9 +29,9 @@
 | 界面 | 经典布局 | 新瓷砖和属性面板，支持深浅色主题 |
 | 本地导入 | 拖放 VPK 是上游需求 | 直接拖入 VPK、ZIP、RAR、7z |
 | 工坊模组更新 | 有更新策略 | 集中处理：全部更新、稍后或忽略此版本 |
-| 推送反馈 | 成功后手动关弹窗 | 成功仅通知，失败有明细 |
+| 推送反馈 | 成功后手动关弹窗 | 默认开启只读预览，成功后显示通知，可回退到上一次推送前的部署状态 |
 | 筛选与批量 | 无快捷筛选条与批量操作面板 | 快捷筛选条、结果计数与多选批量操作面板（启停、优先级、标签、移动、冲突忽略等） |
-| 依赖与冲突 | 仅列出基础冲突 | 工坊依赖检查、双向模组依赖树、VPK 冲突忽略规则（整模组/全局通配符路径）与冲突窗直接设优先/禁用 |
+| 依赖与冲突 | 仅列出基础冲突 | 工坊依赖核验、双向依赖树、VPK 冲突忽略与内容对比、重复 VPK 查找和资源占用分析 |
 | 代理与更新 | 无热切换代理与应用内自更新 | 代理热切换与三路连接测试、应用内校验自更新（含可选镜像）与软件公告 |
 
 分组、引用、优先级和 VPK 冲突检测延续自原版；已有模组库的处理方式见[从原版 FireAxe 迁移](#从原版-fireaxe-迁移)。
@@ -49,14 +49,14 @@
 发布包未做代码签名，Windows 可能显示 SmartScreen 提醒。先确认下载来自本项目的 GitHub Releases，再在下载目录打开 PowerShell，将下面的文件名换成实际下载的 ZIP：
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.7-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.8-win-x64.zip -Algorithm SHA256
 ```
 
 将输出的 Hash 与同版本 `.zip.sha256` 文件开头的校验值对比，忽略大小写。对不上就不要运行。校验值只能确认下载包与发布方公布的哈希一致，不等同于代码签名。
 
 </details>
 
-自 v0.8.7 起，后续版本可在应用内直接下载、核对 SHA-256 并自动替换重启（可在设置中选择 GitHub 下载加速渠道，优先使用官方校验值）。正式压缩包同时附带 GitHub 构建来源证明（Attestation）。
+自 v0.8.7 起，应用支持下载更新、核对 SHA-256 并自动替换重启。v0.8.8 新增后台下载，可重开更新窗口查看进度，下载完成后再选择重启。正式版 ZIP 提供 GitHub 构建来源证明（Attestation）。
 
 **系统要求：** Windows x64，推荐 Windows 11。不支持 Windows 7 / 8.1。Windows 10 用户请先核对 [.NET 10 支持的版本](https://learn.microsoft.com/zh-cn/dotnet/core/install/windows)。推送时需要写入游戏的 `left4dead2/addons` 和 `left4dead2/addonlist.txt`，并创建符号链接，推荐使用 NTFS。只有建链接权限不足时，才需要按提示开启 [Windows 开发者模式](https://learn.microsoft.com/zh-cn/windows/advanced-settings/developer-mode)或以管理员身份重启后再推送。
 
@@ -65,7 +65,7 @@ Get-FileHash .\FireAxe-Next-0.8.7-win-x64.zip -Algorithm SHA256
 1. **建一个模组库。** 新建一个单独的文件夹，例如 `D:\L4D2-Mods`。不要把游戏的 `left4dead2/addons` 当作模组库。
 2. **打开库，设置游戏路径。** 在「文件 → 打开目录」选中模组库，再到「文件 → 设置」填写游戏路径。
 3. **加入模组。** 把本地 `.vpk` 或 `.zip`、`.rar`、`.7z` 压缩包拖进窗口；添加创意工坊模组时，右键选择「新建 → 创意工坊模组」，粘贴链接或填写 ID。
-4. **启用并推送。** 勾选要玩的模组及其所在分组，点击「推送」。若游戏已经运行，进入游戏的「附加组件」菜单刷新列表。
+4. **启用并推送。** 勾选要玩的模组及其所在分组，点击「推送」，在默认开启的预览中核对变更并确认。若游戏已经运行，进入游戏的「附加内容」菜单刷新模组。
 
 ## 三种常用玩法
 
@@ -79,7 +79,7 @@ FireAxe Next 会检查作者在工坊声明的依赖，列出缺失分包，确�
 
 ### 进游戏前先找冲突
 
-VPK 冲突列表会标出多个模组中的同名文件。按文件类别筛选后，可直接在列表中将模组设为优先或禁用。对于预期内的冲突，可在 VPK 冲突忽略规则中忽略整个模组，或用通配符设置全局忽略路径。
+VPK 冲突列表会标出多个模组中路径相同的文件。可批量核对内容是否一致，也可选取两项并排查看文本差异。按文件类别筛选后，可直接在列表中将模组设为优先或禁用。对于预期内的冲突，可忽略整个模组，或用通配符设置全局忽略路径。
 
 <details>
 <summary>查看下载列表与 VPK 冲突列表</summary>
@@ -108,7 +108,7 @@ FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找
 <details>
 <summary>推送后，为什么游戏里没有出现模组？</summary>
 
-先确认模组和它所在的每一级分组都已启用，并且推送没有报错。游戏已经打开时，到「附加组件」菜单刷新列表。若推送失败，检查游戏路径、目录写入权限和符号链接支持，再到「帮助 → 打开日志目录」查看具体原因。
+先确认模组和它所在的每一级分组都已启用，并且推送没有报错。游戏已经打开时，到「附加内容」菜单刷新模组。若推送失败，检查游戏路径、目录写入权限和符号链接支持，再到「帮助 → 打开日志目录」查看具体原因。
 
 </details>
 
@@ -131,7 +131,7 @@ FireAxe Next 不会替你退订。可以用「工具 → 创意工坊 VPK 查找
 
 在「设置」中可随时切换直连、系统代理或自定义 HTTP 代理（支持身份验证），无需重启。连接测试分三行显示 Steam API、预览图 CDN 和模组文件 CDN 的结果，也可运行 `FireAxeNext.exe --diagnose-routes` 排查连接问题。
 
-工坊默认连接 Steam。你也可以在「设置」中启用第三方公开工坊信息源（默认关闭）。程序不会向该信息源发送 Steam API 密钥，模组文件仍仅从 Steam 官方 CDN 下载。GitHub 下载可选官方直连、`gh-proxy.com`、`ghfast.top` 或自定义 HTTPS 镜像前缀。
+工坊默认连接 Steam。若公开接口漏掉未列出的物品，可在「设置」中启用 Steam 匿名查询（SteamKit2），无需个人账号或 API 密钥。也可启用第三方工坊信息源，它只接收物品 ID。两项均默认关闭，模组文件仍仅从 Steam 官方 CDN 下载。GitHub 下载可选官方直连、`gh-proxy.com`、`ghfast.top` 或自定义 HTTPS 镜像前缀。
 
 </details>
 

@@ -33,32 +33,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
     </Style>
 
-    <!-- Delete confirmations (ConfirmDanger): swap Yes/No button colors
-         from the Ursa theme default (Yes Primary/blue, No Danger/red). -->
-    <Style Selector="u|MessageBoxWindow.delete-confirm /template/ Button#PART_YesButton">
-      <Setter Property="(iri:ClassHelper.Classes)" Value="Danger"/>
-    </Style>
-    <Style Selector="u|MessageBoxWindow.delete-confirm /template/ Button#PART_NoButton">
-      <Setter Property="(iri:ClassHelper.Classes)" Value="Primary"/>
-    </Style>
-    <!-- MessageBox footer buttons share the custom-dialog radius (8):
-         the Ursa theme leaves Yes/OK Primary at 8 (via Button.Primary
-         below) but No Danger square (0) and Cancel Tertiary at the Semi
-         default 3. CornerRadius must be set on the Button itself: the
-         template ContentPresenter binds to it, and a style setter on the
-         presenter cannot override that template binding. -->
-    <Style Selector="u|MessageBoxWindow /template/ Button#PART_YesButton">
-      <Setter Property="CornerRadius" Value="8"/>
-    </Style>
-    <Style Selector="u|MessageBoxWindow /template/ Button#PART_NoButton">
-      <Setter Property="CornerRadius" Value="8"/>
-    </Style>
-    <Style Selector="u|MessageBoxWindow /template/ Button#PART_OKButton">
-      <Setter Property="CornerRadius" Value="8"/>
-    </Style>
-    <Style Selector="u|MessageBoxWindow /template/ Button#PART_CancelButton">
-      <Setter Property="CornerRadius" Value="8"/>
-    </Style>
+    <!-- MessageBoxWindow overrides removed after unifying all dialogs onto FireAxeDialogContent. -->
 
     <!-- Shared by the tile card and the status bar. -->
     <Style Selector="Grid.ResultNotice">

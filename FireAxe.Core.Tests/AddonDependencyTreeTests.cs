@@ -11,7 +11,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using ReactiveUI;
 using JumpMessage = Gui::FireAxe.AddonNodeJumpMessage;
-using Row = Gui::FireAxe.ViewModels.AddonDependencyTreeViewModel.Row;
+using Row = Gui::FireAxe.ViewModels.AddonDependencyTreeViewModel.DependencyTreeRow;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;

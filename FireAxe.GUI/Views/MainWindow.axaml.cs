@@ -183,6 +183,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         });
         Closed += (_, _) =>
         {
+            ReleaseUpdate();
             subscription.Dispose();
             feed.Dispose();
             announcements.Reset();
@@ -193,6 +194,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         };
         UpdatePushMotion();
         explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
+        ConfigureHeaderMenus();
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
         debugCrashMenuItem.IsVisible = true;
@@ -232,6 +234,123 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     private WorkArea? _lastArea;
     private bool _boundsUpdatePending;
     private bool _refitPending;
+    private (Avalonia.Controls.Primitives.PopupFlyoutBase Flyout, Action<double, double> ApplyLayout)[] _openHeaderMenus = [];
+
+    private void ConfigureHeaderMenus()
+    {
+        var menus = new (
+            Button Button,
+            Avalonia.Controls.Primitives.PopupFlyoutBase? Flyout,
+            Action<Action> SetClose,
+            Action<double, double> PrepareOpen,
+            Action<double, double> ApplyLayout,
+            Func<bool> FocusFirst,
+            Func<bool> WasLaunched)[]
+        {
+            (
+                fileMenuButton,
+                fileMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => fileMenuPanel.RequestClose = close,
+                (w, h) => fileMenuPanel.PrepareOpen(w, h),
+                (w, h) => fileMenuPanel.ApplyResponsiveLayout(w, h),
+                () => fileMenuPanel.FocusFirstEnabled(),
+                () => fileMenuPanel.LaunchedAction
+            ),
+            (
+                toolsMenuButton,
+                toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => toolsPanel.RequestClose = close,
+                (w, h) => toolsPanel.PrepareOpen(w, h),
+                (w, h) => toolsPanel.ApplyResponsiveLayout(w, h),
+                () => toolsPanel.FocusFirstEnabled(),
+                () => toolsPanel.LaunchedTool
+            ),
+            (
+                operationsMenuButton,
+                operationsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => operationsMenuPanel.RequestClose = close,
+                (w, h) => operationsMenuPanel.PrepareOpen(w, h),
+                (w, h) => operationsMenuPanel.ApplyResponsiveLayout(w, h),
+                () => operationsMenuPanel.FocusFirstEnabled(),
+                () => operationsMenuPanel.LaunchedAction
+            ),
+            (
+                helpMenuButton,
+                helpMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => helpMenuPanel.RequestClose = close,
+                (w, h) => helpMenuPanel.PrepareOpen(w, h),
+                (w, h) => helpMenuPanel.ApplyResponsiveLayout(w, h),
+                () => helpMenuPanel.FocusFirstEnabled(),
+                () => helpMenuPanel.LaunchedAction
+            )
+        };
+
+        var allFlyouts = menus.Select(m => m.Flyout).Where(f => f is not null).Cast<Avalonia.Controls.Primitives.PopupFlyoutBase>().ToArray();
+        _openHeaderMenus = menus
+            .Where(m => m.Flyout is not null)
+            .Select(m => (m.Flyout!, m.ApplyLayout))
+            .ToArray();
+
+        foreach (var menu in menus)
+        {
+            if (menu.Flyout is not { } flyout) continue;
+            menu.SetClose(() => flyout.Hide());
+            flyout.Opening += (_, _) =>
+            {
+                var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+                menu.PrepareOpen(availWidth, availHeight);
+            };
+            flyout.Opened += (_, _) =>
+            {
+                foreach (var other in allFlyouts)
+                {
+                    if (!ReferenceEquals(other, flyout) && other.IsOpen)
+                    {
+                        other.Hide();
+                    }
+                }
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (flyout.IsOpen) menu.FocusFirst();
+                }, DispatcherPriority.Input);
+            };
+            flyout.Closed += (_, _) =>
+            {
+                if (!menu.WasLaunched() && IsVisible)
+                {
+                    menu.Button.Focus();
+                }
+            };
+        }
+
+        operationsMenuPanel.ResetTransientState = () => debugCrashActionButton.IsVisible = false;
+        debugCrashMenuItem.Click += (_, _) =>
+        {
+            debugCrashActionButton.IsVisible = !debugCrashActionButton.IsVisible;
+            var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+            operationsMenuPanel.ApplyResponsiveLayout(availWidth, availHeight);
+            if (debugCrashActionButton.IsVisible) debugCrashActionButton.Focus();
+        };
+    }
+
+    private void CloseOpenHeaderMenus()
+    {
+        foreach (var (flyout, _) in _openHeaderMenus)
+        {
+            if (flyout.IsOpen) flyout.Hide();
+        }
+    }
+
+    private (double WidthDip, double HeightDip) GetAvailableToolsPanelSpace()
+    {
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            double scale = double.IsFinite(screen.Scaling) && screen.Scaling > 0 ? screen.Scaling : 1;
+            var area = screen.WorkingArea;
+            return (area.Width / scale, area.Height / scale);
+        }
+        return (ClientSize.Width > 0 ? ClientSize.Width : 800, ClientSize.Height > 0 ? ClientSize.Height : 600);
+    }
 
     private static WindowBounds SavedBounds(AppSettings settings) =>
         new(settings.MainWindowX, settings.MainWindowY, settings.MainWindowWidth, settings.MainWindowHeight);
@@ -266,6 +385,14 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             settings.MainWindowY = bounds.Y;
             settings.MainWindowWidth = bounds.Width;
             settings.MainWindowHeight = bounds.Height;
+            foreach (var (flyout, applyLayout) in _openHeaderMenus)
+            {
+                if (flyout.IsOpen)
+                {
+                    var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+                    applyLayout(availWidth, availHeight);
+                }
+            }
         });
     }
 
@@ -384,8 +511,40 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
                     Utils.GetReadableBytes(result.TotalFileSize),
                     result.FailedItems.Count,
                     string.Join('\n', lines));
-                await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
+                await CommonMessageBoxes.ShowWarning(this, message, Texts.Warning);
             }
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.ConfirmRollbackInteraction.RegisterHandler(async context =>
+        {
+            var summary = context.Input;
+            var message = Texts.PushRollbackConfirm.FormatNoThrow(summary.SavedAtUtc.ToLocalTime(),
+                summary.WillAddCount, summary.WillRemoveCount, summary.WillKeepCount);
+            context.SetOutput(await CommonMessageBoxes.ConfirmAction(this, message,
+                Texts.PushRollbackAction, Texts.Cancel, Texts.PushRollbackTip));
+        }).DisposeWith(disposables);
+        viewModel.RollbackRefusedInteraction.RegisterHandler(async context =>
+        {
+            var error = context.Input;
+            var message = error.Reason switch
+            {
+                PushRollbackRefusalReason.MissingSnapshot => Texts.PushRollbackMissingSnapshot,
+                PushRollbackRefusalReason.InvalidSnapshot => Texts.PushRollbackInvalidSnapshot,
+                PushRollbackRefusalReason.SnapshotChanged => Texts.PushRollbackSnapshotChanged,
+                PushRollbackRefusalReason.MissingSources => Texts.PushRollbackMissingSources,
+                PushRollbackRefusalReason.ListChanged => Texts.PushRollbackListChanged,
+                PushRollbackRefusalReason.LinksChanged => Texts.PushRollbackLinksChanged,
+                PushRollbackRefusalReason.NameCollision => Texts.PushRollbackNameCollision,
+                PushRollbackRefusalReason.UncertainList => Texts.PushRollbackUncertainList,
+                _ => Texts.PushRollbackInvalidSnapshot
+            };
+            if (error.Details.Count > 0) message += "\n\n" + string.Join("\n", error.Details);
+            await CommonMessageBoxes.ShowWarning(this, message, Texts.Warning);
+            context.SetOutput(Unit.Default);
+        }).DisposeWith(disposables);
+        viewModel.RollbackSucceededInteraction.RegisterHandler(context =>
+        {
+            _notices.Enqueue(Texts.PushRollbackSuccess);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.RequestPushElevationInteraction.RegisterHandler(async context =>
@@ -433,6 +592,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
 
+        viewModel.ResumeUpdate = ResumeUpdate;
+        Disposable.Create(() => viewModel.ResumeUpdate = null).DisposeWith(disposables);
         void ClearUpdate() => _notices.ClearOperation(NoticeOperation.Update);
         viewModel.ManualUpdateRequested += ClearUpdate;
         Disposable.Create(() => viewModel.ManualUpdateRequested -= ClearUpdate)
@@ -441,6 +602,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         static string CheckFailureDetails(AppUpdateFailure? failure, System.Net.HttpStatusCode? status)
             => failure switch
             {
+                AppUpdateFailure.RateLimited => Texts.UpdateCheckRateLimited,
                 AppUpdateFailure.Http when status is { } code => Texts.UpdateCheckHttpError.FormatNoThrow((int)code),
                 AppUpdateFailure.Network => Texts.NetworkRequestExceptionMessage,
                 AppUpdateFailure.Timeout => Texts.UpdateCheckTimeout,
@@ -475,9 +637,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ShowUpdateRequestInteraction.RegisterHandler(async (context) =>
         {
             var settings = viewModel.AppSettings;
-            using var model = new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
-                settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch));
-            context.SetOutput(await new AppUpdateWindow { DataContext = model }.ShowDialog<UpdateRequestReply>(this));
+            if (_activeAppUpdate == null)
+            {
+                TrackUpdate(new AppUpdateViewModel(context.Input, settings.Routes, settings.GitHubMirrorMode,
+                    settings.CustomGitHubMirrorPrefix, launch => settings.HostApp.ApplyUpdateAsync(launch)));
+            }
+            context.SetOutput(await ShowActiveUpdateAsync());
         })
         .DisposeWith(disposables);
         viewModel.ShowCurrentVersionLatestInteraction.RegisterHandler(context =>
@@ -489,7 +654,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ShowDontOpenGameAddonsDirectoryInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.DontOpenGameAddonsDirectory, Texts.Error);
+            await CommonMessageBoxes.ShowWarning(this, Texts.DontOpenGameAddonsDirectory, Texts.Warning);
             context.SetOutput(Unit.Default);
         })
         .DisposeWith(disposables);
@@ -502,7 +667,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         viewModel.ShowAutoDetectWorkshopItemLinkDialogInteraction.RegisterHandler(async (context) =>
         {
             var link = context.Input;
-            bool confirm = await CommonMessageBoxes.Confirm(this, string.Format(Texts.AutoDetectWorkshopItemLinkDialogMessage, link), "");
+            bool confirm = await CommonMessageBoxes.ConfirmAutoDetectWorkshopLink(this, link);
             context.SetOutput(confirm);
         })
         .DisposeWith(disposables);
@@ -607,6 +772,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             if (!vm.IsOpeningDirectory && ((ICommand)vm.OpenDirectoryCommand).CanExecute(null))
             {
                 e.Handled = true;
+                CloseOpenHeaderMenus();
                 ((ICommand)vm.OpenDirectoryCommand).Execute(null);
             }
         }
@@ -615,6 +781,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             if (((ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
             {
                 e.Handled = true;
+                CloseOpenHeaderMenus();
                 ((ICommand)vm.OpenSettingsWindowCommand).Execute(null);
             }
         }

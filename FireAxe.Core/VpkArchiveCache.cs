@@ -15,8 +15,8 @@ namespace FireAxe;
 /// </summary>
 internal static class VpkArchiveCache
 {
-    internal const int MaxCachedArchives = 1500;
-    internal const int MaxCachedEntryPaths = 500_000;
+    internal const int MaxCachedArchives = 500;
+    internal const int MaxCachedEntryPaths = 150_000;
     internal const int MaxEntriesPerArchive = 200_000;
 
     internal static readonly SemaphoreSlim IoGate = new(Math.Clamp(Environment.ProcessorCount, 4, 8));
@@ -236,6 +236,28 @@ internal static class VpkArchiveCache
             {
                 s_totalEntryPaths -= removed.Files.Length;
             }
+        }
+    }
+
+    internal static int RemoveByDirectoryPrefix(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath)) return 0;
+        string prefix;
+        try { prefix = Path.GetFullPath(directoryPath); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return 0; }
+        if (!Path.EndsInDirectorySeparator(prefix)) prefix += Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        lock (s_cacheLock)
+        {
+            int count = 0;
+            foreach (var key in s_entries.Keys)
+            {
+                if (!key.StartsWith(prefix, comparison) || !s_entries.Remove(key, out var removed)) continue;
+                s_totalEntryPaths = Math.Max(0, s_totalEntryPaths - removed.Files.Length);
+                count++;
+            }
+            if (count > 0) s_entries.TrimExcess();
+            return count;
         }
     }
 

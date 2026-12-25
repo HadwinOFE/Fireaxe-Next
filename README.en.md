@@ -2,13 +2,13 @@
   <img src="Images/AppLogo.png" width="72" height="72" alt="FireAxe Next">
 </p>
 <h1 align="center">FireAxe Next</h1>
-<p align="center"><strong>A Windows mod manager for Left 4 Dead 2.</strong><br>
+<p align="center"><strong>Manage Left 4 Dead 2 mods hierarchically by group.</strong><br>
 Drop in VPKs and archives, switch mod groups, and handle Workshop updates in one place.</p>
 <p align="center">
   <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="Images/button-download.svg" width="168" height="45" alt="Download for Windows x64"></a>
 </p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="README.md">简体中文</a>
+  <a href="#quick-start">Quick start</a> · <a href="https://github.com/ktxiaok/FireAxe">Upstream (ktxiaok/FireAxe)</a> · <a href="README.md">简体中文</a>
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-8CA7FF?labelColor=101725" alt="Windows x64"> <a href="https://github.com/HadwinOFE/Fireaxe-Next/releases/latest"><img src="https://img.shields.io/github/v/release/HadwinOFE/Fireaxe-Next?label=Release&amp;color=68E0CB&amp;labelColor=101725" alt="Latest release"></a> <a href="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml"><img src="https://github.com/HadwinOFE/Fireaxe-Next/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <img src="https://img.shields.io/badge/.NET-10.0-512BD4?labelColor=101725" alt=".NET 10.0"> <img src="https://img.shields.io/badge/Avalonia-12.1.6-8CA7FF?labelColor=101725" alt="Avalonia 12.1.6">
@@ -29,9 +29,9 @@ Drop a `.vpk`, `.zip`, `.rar`, or `.7z` file into the window. FireAxe Next extra
 | Interface | Classic layout | Redesigned tiles and details, light/dark themes |
 | Local import | VPK drag and drop was requested | Drop VPKs or ZIP, RAR and 7z archives |
 | Workshop updates | Update rules | Review updates together: update all, later, or skip this version |
-| Push feedback | Dismiss the success dialog | Brief success notification; details on failure |
+| Push feedback | Dismiss the success dialog | Read-only preview by default, a brief success notification, and rollback to the previous deployment |
 | Filtering & batch controls | No quick filter bar or batch panel | Quick filter bar, live match counts, and multi-select batch panel (state, priority, tags, move, conflict ignore, etc.) |
-| Dependencies & conflicts | Basic conflict listing | Workshop dependency checks, bidirectional dependency tree, VPK conflict ignore rules (whole mod or global wildcards), and prefer/disable actions |
+| Dependencies & conflicts | Basic conflict listing | Workshop dependency checks, bidirectional dependency tree, VPK conflict ignore rules and content comparison, duplicate detection, and resource usage analysis |
 | Proxy & app updates | No hot-swappable proxy or in-app updater | Hot-swappable proxies with 3-way tests, verified in-app updates (optional mirrors), and announcements |
 
 Groups, references, priorities, and VPK conflict detection carry over from the original. See [Migrating from FireAxe](#migrating-from-fireaxe) if you already have a library.
@@ -49,14 +49,14 @@ Upstream discussions: [VPK drag and drop #36](https://github.com/ktxiaok/FireAxe
 The release is not code-signed, so Windows may show a SmartScreen warning. Check that the download came from this project's GitHub Releases. In PowerShell, run the following in your download folder, replacing the filename with the one you downloaded:
 
 ```powershell
-Get-FileHash .\FireAxe-Next-0.8.7-win-x64.zip -Algorithm SHA256
+Get-FileHash .\FireAxe-Next-0.8.8-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the full hash with the first value in the matching `.zip.sha256` file, ignoring case. Do not run the app if the values differ. A matching checksum verifies the download against the published hash; it does not establish publisher identity.
 
 </details>
 
-From v0.8.7 onward, future updates can be downloaded, SHA-256 verified, and installed in-app (with optional GitHub download mirrors in Settings; official checksums are checked first). Release archives also include GitHub build provenance attestations.
+Since v0.8.7, the app can download updates, verify SHA-256 checksums, replace the executable, and restart. In v0.8.8, downloads can continue in the background. Reopen the update window to check progress or restart when ready. GitHub build provenance attestations are available for stable release ZIPs.
 
 **System requirements:** Windows x64. We recommend a supported Windows 11 release. If you use Windows 10, check [Microsoft's .NET 10 compatibility list](https://learn.microsoft.com/en-us/dotnet/core/install/windows). Windows 7 and 8.1 are not supported. Push needs write access to `left4dead2/addons` and `left4dead2/addonlist.txt`, plus permission to create symbolic links. NTFS is recommended. If link creation is blocked, follow the prompt to enable [Windows Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) or restart as administrator and try Push again.
 
@@ -65,7 +65,7 @@ From v0.8.7 onward, future updates can be downloaded, SHA-256 verified, and inst
 1. **Create a mod library.** Use a separate folder, such as `D:\L4D2-Mods`. Do not use the game's `left4dead2/addons` folder as your library.
 2. **Open the library and set the game path.** Pick the library under **File → Open Directory**, then set the L4D2 path in **File → Settings**.
 3. **Add mods.** Drag a `.vpk`, `.zip`, `.rar`, or `.7z` from File Explorer into the app. To add a Workshop item, right-click and choose **New → Workshop Addon**, then paste its link or ID.
-4. **Enable and push.** Enable the mods and their parent groups, then click **Push**. If the game is already running, open its **Add-ons** menu to refresh the list.
+4. **Enable and push.** Enable the mods and their parent groups, then click **Push**. Review and confirm the changes in the preview, which is on by default. If the game is already running, open its **Add-ons** menu to refresh the list.
 
 ## Three ways to use it
 
@@ -79,7 +79,7 @@ FireAxe Next checks dependencies declared by the Workshop author. It reuses part
 
 ### Check for conflicts before launching
 
-The VPK conflict list flags files that share the same name across mods. Filter by file category, then mark a mod as preferred or disable it directly in the list. For expected conflicts, use VPK conflict ignore rules to ignore an entire mod or define global path rules with wildcards.
+The VPK conflict list flags files that share the same path across mods. Check for identical content in bulk or select two entries to compare text side by side. Filter by file category, then mark a mod as preferred or disable it directly in the list. For expected conflicts, ignore an entire mod or define global path rules with wildcards.
 
 <details>
 <summary>See the download list and VPK conflict list</summary>
@@ -131,7 +131,7 @@ Regular deletion sends files to the Windows Recycle Bin. After confirming perman
 
 In Settings, switch between a direct connection, the system proxy, or a custom HTTP proxy with optional authentication without restarting. The connection test shows separate rows for the Steam API, preview CDN, and mod file CDN. You can also run `FireAxeNext.exe --diagnose-routes` to diagnose connection problems.
 
-Workshop features contact Steam by default. You can enable a third-party source for public Workshop metadata in Settings. It is off by default and never receives your Steam API key. Mod files still download only from official Steam CDNs. For GitHub downloads, choose a direct connection, `gh-proxy.com`, `ghfast.top`, or a custom HTTPS mirror prefix.
+Workshop features contact Steam by default. If the public API misses unlisted items, enable anonymous Steam queries (SteamKit2) in Settings. No personal Steam account or API key is required. You can also enable a third-party metadata source that receives only Workshop item IDs. Both options are off by default. Mod files still download only from official Steam CDNs. For GitHub downloads, choose a direct connection, `gh-proxy.com`, `ghfast.top`, or a custom HTTPS mirror prefix.
 
 </details>
 

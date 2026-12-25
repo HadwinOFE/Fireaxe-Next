@@ -23,7 +23,11 @@ public class FileNameFixerViewModel : ViewModelBase, IActivatableViewModel, IVal
             NewFilePath = newFilePath;
 
             this.WhenAnyValue(x => x.NewFilePath)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(RelativeNewFilePath)));
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(RelativeNewFilePath));
+                    this.RaisePropertyChanged(nameof(RenamePreview));
+                });
             this.WhenAnyValue(x => x.IsFixed)
                 .Subscribe(isFixed =>
                 {
@@ -37,6 +41,8 @@ public class FileNameFixerViewModel : ViewModelBase, IActivatableViewModel, IVal
         public string FilePath { get; }
 
         public string NewFilePath { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = "";
+
+        public string RenamePreview => $"{RelativeFilePath} -> {RelativeNewFilePath}";
 
         public string RelativeFilePath => Path.GetRelativePath(_host.AddonRoot.DirectoryPath, FilePath);
 

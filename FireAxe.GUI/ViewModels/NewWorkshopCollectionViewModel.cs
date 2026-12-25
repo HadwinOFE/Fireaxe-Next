@@ -23,7 +23,6 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
 
     private bool _created = false;
     private bool _creating = false;
-    private bool _active = false;
     private bool _valid = true;
     private bool _disposed = false;
 
@@ -43,17 +42,6 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
         {
             _addonRoot.RegisterInvalidHandler(() => IsValid = false)
                 .DisposeWith(disposables);
-            if (!IsValid)
-            {
-                return;
-            }
-
-            _active = true;
-
-            Disposable.Create(() =>
-            {
-                _active = false;
-            }).DisposeWith(disposables);
         });
     }
 
@@ -76,7 +64,11 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
     public string CollectionId
     {
         get => _collectionId;
-        set => this.RaiseAndSetIfChanged(ref _collectionId, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _collectionId, value ?? "");
+            Error = null;
+        }
     }
 
     public bool IncludeLinkedCollections
@@ -87,9 +79,23 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
 
     public ReactiveCommand<RxVoid, RxVoid> CreateCommand { get; }
 
-    public Interaction<Unit, Unit> ShowInvalidCollectionIdInteraction { get; } = new();
+    public string? Error { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
 
-    public Interaction<Unit, Unit> ShowCreateFailedInteraction { get; } = new();
+    private static string NetworkMessage(NetworkError reason, System.Net.HttpStatusCode? status)
+        => Texts.WorkshopNetworkHint.FormatNoThrow(ProxyDraft.Explain(reason, status));
+
+    private static string? Explain(WorkshopCollectionFetchResult result, GetPublishedFileDetailsResult details)
+    {
+        if (details.IsSucceeded && !details.Content.IsCollection) return Texts.CollectionIsMod;
+        if (result.Status == WorkshopCollectionFetchStatus.NetworkError)
+            return NetworkMessage(result.FailureReason ?? NetworkError.Network, result.FailureStatus);
+        if (result.Status == WorkshopCollectionFetchStatus.NotFoundOrPrivate ||
+            details.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId) return Texts.CollectionPrivate;
+        if (result.Status == WorkshopCollectionFetchStatus.InvalidResponse) return Texts.CollectionInvalidResponse;
+        if (result.Status == WorkshopCollectionFetchStatus.Empty) return Texts.CollectionEmpty;
+        if (details.FailureReason is { } reason) return NetworkMessage(reason, details.FailureStatus);
+        return details.IsSucceeded ? null : Texts.CollectionNoDetails;
+    }
 
     public void Dispose()
     {
@@ -113,7 +119,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
         }
     }
 
-    private async Task CreateAsync()
+    public async Task CreateAsync()
     {
         this.ThrowIfInvalid();
 
@@ -126,52 +132,46 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
             return;
         }
 
+        Error = null;
         IsCreating = true;
         try
         {
             ulong collectionId;
             if (!PublishedFileUtils.TryParsePublishedFileId(CollectionId, out collectionId))
             {
-                await ShowInvalidCollectionIdInteraction.Handle(Unit.Default);
+                Error = Texts.InvalidCollectionIdMessage;
                 return;
             }
 
             _createCts ??= new();
 
-            ulong[]? itemIds = null;
-            PublishedFileDetails? collectionDetails = null;
+            var token = _createCts.Token;
+            WorkshopCollectionFetchResult content;
+            GetPublishedFileDetailsResult details;
             try
             {
                 using var lease = _addonRoot.ProxyGenerations!.Acquire();
-                var httpClient = lease.Http;
-                var itemIdsTask = WorkshopCollectionUtils.GetWorkshopCollectionContentAsync(collectionId, _includeLinkedCollections, httpClient, _createCts.Token);
-                var collectionDetailsTask = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, httpClient, _addonRoot.SteamApiKey, _createCts.Token, _addonRoot.UseThirdPartyWorkshopApi);
-                await System.Threading.Tasks.Task.WhenAll(itemIdsTask, collectionDetailsTask);
-                itemIds = await itemIdsTask;
-                var getCollectionDetailsResult = await collectionDetailsTask;
-                if (getCollectionDetailsResult.IsSucceeded)
-                {
-                    collectionDetails = getCollectionDetailsResult.Content;
-                }
+                var items = WorkshopCollectionUtils.GetWorkshopCollectionContentDetailedAsync(collectionId,
+                    IncludeLinkedCollections, lease.Http, token);
+                var metadata = PublishedFileUtils.GetPublishedFileDetailsAsync(collectionId, lease.Http,
+                    _addonRoot.SteamApiKey, token, metadataOptions: _addonRoot.MetadataOptions(lease));
+                await Task.WhenAll(items, metadata);
+                content = await items;
+                details = await metadata;
             }
-            catch (OperationCanceledException) { }
-
-            if (itemIds == null || collectionDetails == null)
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (Exception ex)
             {
-                if (_active)
-                {
-                    await ShowCreateFailedInteraction.Handle(Unit.Default);
-                }
+                var failure = NetworkFailure.Classify(ex);
+                Error = NetworkMessage(failure.Reason, failure.Status);
                 return;
             }
 
-            CloseRequested?.Invoke();
-
-            if (!_addonRoot.IsValid)
-            {
-                return;
-            }
-
+            if (token.IsCancellationRequested || !IsValid || !_addonRoot.IsValid) return;
+            Error = Explain(content, details);
+            if (Error != null) return;
+            var itemIds = content.ItemIds;
+            var collectionDetails = details.Content;
             var collectionGroup = AddonNode.Create<AddonGroup>(_addonRoot, _addonGroupRef?.TryGet());
             var collectionName = collectionGroup.Parent.GetUniqueChildName(collectionDetails.Title);
             collectionGroup.Name = collectionName;
@@ -184,6 +184,7 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
             }
 
             _created = true;
+            CloseRequested?.Invoke();
         }
         finally
         {

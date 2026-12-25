@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:FireAxe.Resources"
+             xmlns:vm="using:FireAxe.ViewModels"
+             x:Class="FireAxe.Views.ToolsPanel"
+             x:DataType="vm:MainWindowViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Assets/HeaderMenuStyles.axaml"/>
+    <Style Selector="Border.ToolsSectionDivider">
+      <Setter Property="Margin" Value="8,8"/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer x:Name="PanelScrollViewer"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Disabled">
+    <Grid x:Name="ColumnsGrid" HorizontalAlignment="Stretch" ColumnDefinitions="*,*" ColumnSpacing="16">
+      <StackPanel x:Name="LeftColumn" Grid.Column="0" Spacing="0">
+        <StackPanel x:Name="CommonSection" Spacing="2">
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupCommon}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenProblemListWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.ProblemList}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_warning}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ProblemList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDownloadListWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.DownloadList}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DownloadList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDeploymentWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.DeploymentTitle}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_deployment_preview}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DeploymentTitle}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenTagManagerWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.TagManager}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_tag}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.TagManager}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+        </StackPanel>
+
+        <Border x:Name="LeftDivider" Classes="HeaderMenuDivider ToolsSectionDivider"/>
+
+        <StackPanel x:Name="WorkshopSection" Spacing="2">
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupWorkshop}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton"
+                  Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}"
+                  IsEnabled="{Binding AddonNodeExplorerViewModel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  AutomationProperties.Name="{x:Static r:Texts.WorkshopToLocal}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopToLocal}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.IgnoredWorkshopUpdates}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.IgnoredWorkshopUpdates}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.WorkshopVpkFinder}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopVpkFinder}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+        </StackPanel>
+
+        <Border x:Name="SingleDividerAnalysis" Classes="HeaderMenuDivider ToolsSectionDivider" IsVisible="False"/>
+        <Border x:Name="SingleDividerMaintenance" Classes="HeaderMenuDivider ToolsSectionDivider" IsVisible="False"/>
+      </StackPanel>
+
+      <StackPanel x:Name="RightColumn" Grid.Column="1" Spacing="0">
+        <StackPanel x:Name="AnalysisSection" Spacing="2">
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupAnalysis}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkConflictListWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.VpkConflictList}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkConflictList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenIgnoreManagerCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.ConflictIgnoreManager}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <Grid Width="16" Height="16" VerticalAlignment="Center">
+                <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"
+                          Clip="M0 0 H16 V6 H11 A5 5 0 0 0 6 11 V16 H0 Z"/>
+                <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
+                          HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+              </Grid>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ConflictIgnoreManager}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkResourceUsageWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.VpkResourceUsage}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_chart}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkResourceUsage}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkDuplicateFinderWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.VpkDuplicateFinder}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_duplicate}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkDuplicateFinder}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDependencyTreeWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.DependencyTree}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DependencyTree}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+        </StackPanel>
+
+        <Border x:Name="RightDivider" Classes="HeaderMenuDivider ToolsSectionDivider"/>
+
+        <StackPanel x:Name="MaintenanceSection" Spacing="2">
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupMaintenance}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenFileCleanerWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.FileCleaner}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileCleaner}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenAddonNameAutoSetterWindowCommand}"
+                  AutomationProperties.Name="{x:Static r:Texts.AddonNameAutoSetter}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_wand}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.AddonNameAutoSetter}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenFileNameFixerWindowCommand}"
+                  ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}"
+                  AutomationProperties.Name="{x:Static r:Texts.FileNameFixer}">
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+              <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_edit}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileNameFixer}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
+            </Grid>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

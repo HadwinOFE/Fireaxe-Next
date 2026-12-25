@@ -101,6 +101,10 @@ jobs:
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path $PWD "$zipName.sha256"), "$hash  $zipName`n", $utf8NoBom)
 
+      - name: Package LGPL relinking materials
+        shell: pwsh
+        run: ./scripts/package-lgpl-materials.ps1 -Version "${{ steps.ver.outputs.version }}" -ReleaseNotesPath release-notes.md
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
@@ -116,3 +120,5 @@ jobs:
           files: |
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip.sha256
+            FireAxe-Next-${{ steps.ver.outputs.version }}-lgpl-relink-materials.zip
+            FireAxe-Next-${{ steps.ver.outputs.version }}-lgpl-relink-materials.zip.sha256

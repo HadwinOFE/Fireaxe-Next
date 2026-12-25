@@ -1,0 +1,110 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources" xmlns:v="using:FireAxe.Views" xmlns:vm="using:FireAxe.ViewModels"
+        x:Class="FireAxe.Views.VpkDuplicateFinderWindow" x:DataType="vm:VpkDuplicateFinderViewModel"
+        Title="{x:Static r:Texts.VpkDuplicateFinder}" Width="920" Height="640" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="Button.PreviewLocateButton">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+    </Style>
+    <Style Selector="Button.PreviewLocateButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+    </Style>
+    <Style Selector="TextBlock.enabledMod">
+      <Setter Property="Foreground" Value="{DynamicResource color_success}"/>
+    </Style>
+    <Style Selector="TextBlock.disabledMod">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
+    <Style Selector="Expander.ListRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+  </Window.Styles>
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <v:ToolWindowHeader IconData="{StaticResource icon_duplicate}" Title="{x:Static r:Texts.VpkDuplicateFinder}"
+                        HelpText="{x:Static r:Texts.ToolHelpVpkDuplicateFinder}">
+      <v:ToolWindowHeader.RightContent>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <v:BusyIndicator IsVisible="{Binding Busy}" Text="{x:Static r:Texts.SearchingMessage}" VerticalAlignment="Center"/>
+          <Button Classes="Primary" Tag="{StaticResource icon_search}" Command="{Binding StartAsync}" Content="{Binding StartText}" IsEnabled="{Binding !Busy}"/>
+          <Button Tag="{StaticResource icon_dismiss}" Command="{Binding Cancel}" Content="{x:Static r:Texts.Cancel}" IsVisible="{Binding Busy}"/>
+        </StackPanel>
+      </v:ToolWindowHeader.RightContent>
+    </v:ToolWindowHeader>
+    <Border Grid.Row="1" CornerRadius="{StaticResource radius_lg}" Padding="14,10"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <StackPanel Spacing="8">
+        <StackPanel IsVisible="{Binding Busy}" Spacing="6">
+          <TextBlock Text="{Binding Stage}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Stage}"/>
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"/>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding HasReport}" Spacing="5">
+          <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{x:Static r:Texts.VpkDuplicateSafety}" Classes="Caption" Foreground="{DynamicResource color_text_secondary}"/>
+        </StackPanel>
+        <TextBox Text="{Binding Search}" PlaceholderText="{x:Static r:Texts.VpkDuplicateSearch}" IsEnabled="{Binding HasReport}">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{StaticResource icon_search}" Width="16" Height="16" Margin="8,0,0,0" Foreground="{DynamicResource color_text_secondary}"/>
+          </TextBox.InnerLeftContent>
+        </TextBox>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="2" CornerRadius="{StaticResource radius_lg}" Padding="8"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <Panel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:VpkDuplicateFinderViewModel+DuplicateGroupModel">
+                <Expander Classes="ListRow" IsExpanded="True">
+                  <Expander.Header>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <TextBlock Text="{Binding Header}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Prefix}" ToolTip.Tip="{Binding Hash}"
+                                 Foreground="{DynamicResource color_text_secondary}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Expander.Header>
+                  <ItemsControl ItemsSource="{Binding Mods}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:VpkDuplicateFinderViewModel+DuplicateModModel">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,6">
+                          <Button Classes="PreviewLocateButton" Command="{Binding Jump}" Cursor="Hand"
+                                  ToolTip.Tip="{x:Static r:Texts.ToolLocateThumbnailHint}" AutomationProperties.Name="{x:Static r:Texts.DependencyLocate}"
+                                  Padding="3" CornerRadius="{DynamicResource radius_md}" Width="44" Height="44">
+                            <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                          </Button>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Item.FilePath}">
+                            <TextBlock Text="{Binding Item.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                              <TextBlock Text="{Binding Status}" Classes="Caption" Classes.enabledMod="{Binding Item.IsEnabledInHierarchy}"
+                                         Classes.disabledMod="{Binding !Item.IsEnabledInHierarchy}"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Item.NodePath}" Classes="Caption" TextTrimming="CharacterEllipsis"
+                                         Foreground="{DynamicResource color_text_secondary}"/>
+                            </Grid>
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Content="{x:Static r:Texts.ShowInFileExplorer}" Command="{Binding RevealInExplorer}" IsEnabled="{Binding CanReveal}"/>
+                            <Button Content="{x:Static r:Texts.DependencyLocate}" Command="{Binding Jump}"/>
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <StackPanel IsVisible="{Binding Prompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+          <PathIcon Data="{StaticResource icon_duplicate}" Width="40" Height="40" Opacity="0.45"/>
+          <TextBlock Text="{Binding Prompt}" Foreground="{DynamicResource color_text_secondary}"
+                     TextWrapping="Wrap" TextAlignment="Center"/>
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Grid>
+</Window>

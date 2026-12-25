@@ -85,6 +85,33 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
     private static ProtectedSecretStore NewProxySecret() => new("web proxy password", DpapiProtect, DpapiUnprotect);
     public ProxySettings Proxy { get; private set; } = ProxySettings.Extract(new JObject(), NewProxySecret);
     public ProxyGenerationProvider Routes { get; }
+    public SteamKitAnonymousMetadataSource SteamAnonymousMetadataClient { get; } = new();
+
+    internal WorkshopMetadataQueryOptions MetadataOptions(IProxyLease lease) =>
+        new(IsSteamAnonymousWorkshopMetadataEnabled, IsThirdPartyWorkshopMetadataEnabled,
+            WorkshopMetadataSourcePriority, SteamAnonymousMetadataClient, lease);
+
+    private bool _anonymousEnabled;
+    private WorkshopMetadataSourcePriority _metadataPriority;
+
+    [JsonProperty]
+    public bool IsSteamAnonymousWorkshopMetadataEnabled
+    {
+        get => _anonymousEnabled;
+        set
+        {
+            if (!NotifyAndSetIfChanged(ref _anonymousEnabled, value)) return;
+            if (!value) SteamAnonymousMetadataClient.RetireSessions();
+            RequestSave = true;
+        }
+    }
+
+    [JsonProperty]
+    public WorkshopMetadataSourcePriority WorkshopMetadataSourcePriority
+    {
+        get => _metadataPriority;
+        set { if (NotifyAndSetIfChanged(ref _metadataPriority, value)) RequestSave = true; }
+    }
 
     private bool _isFileBackupEnabled = true;
     private int _maxRetainedBackupFileCount = 25;
@@ -590,6 +617,18 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    private bool _showPushPreview = true;
+
+    [JsonProperty]
+    public bool ShowPushPreview
+    {
+        get => _showPushPreview;
+        set
+        {
+            if (NotifyAndSetIfChanged(ref _showPushPreview, value)) RequestSave = true;
+        }
+    }
+
     [JsonProperty]
     public bool IsPushSuccessMessageVisible
     {
@@ -1019,6 +1058,8 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
                 }
             };
             JsonConvert.PopulateObject(jobj.ToString(Formatting.None), this, populateSettings);
+            if (IsThirdPartyWorkshopMetadataEnabled && !jobj.ContainsKey(nameof(WorkshopMetadataSourcePriority)))
+                _metadataPriority = WorkshopMetadataSourcePriority.ThirdPartyFirst;
         }
         catch (Exception ex)
         {
@@ -1065,6 +1106,22 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
     // Like Save and CaptureAsyncSaveAction, capture on the UI thread. A stale
     // background snapshot cannot overwrite this commit, even if dispatched later.
+    public void SaveWorkshopMetadata(bool anonymous, bool thirdParty, WorkshopMetadataSourcePriority priority)
+    {
+        EnsureCanSave();
+        var revision = _writes.Capture();
+        var snapshot = JObject.Parse(Snapshot(Proxy));
+        snapshot[nameof(IsSteamAnonymousWorkshopMetadataEnabled)] = anonymous;
+        snapshot[nameof(IsThirdPartyWorkshopMetadataEnabled)] = thirdParty;
+        snapshot[nameof(WorkshopMetadataSourcePriority)] = JToken.FromObject(priority, JsonSerializer.Create(s_jsonSettings));
+        var json = snapshot.ToString(Formatting.Indented);
+        if (!_writes.Write(revision, () => WriteSettingsJsonCore(json, false)))
+            throw new InvalidOperationException("A newer settings snapshot was already saved.");
+        WorkshopMetadataSourcePriority = priority;
+        IsThirdPartyWorkshopMetadataEnabled = thirdParty;
+        IsSteamAnonymousWorkshopMetadataEnabled = anonymous;
+    }
+
     public void SaveProxy(ProxySettings next)
     {
         EnsureCanSave();
@@ -1141,6 +1198,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
         _disposed = true;
 
+        SteamAnonymousMetadataClient.Dispose();
         Routes.Dispose();
         _disposables.Dispose();
     }

@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:FireAxe.Views"
+             xmlns:r="using:FireAxe.Resources" xmlns:vm="using:FireAxe.ViewModels"
+             x:Class="FireAxe.Views.DeploymentPreviewView" x:DataType="vm:DeploymentViewModel">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Text="{x:Static r:Texts.DeploymentNotice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="{x:Static r:Texts.Refresh}" Click="Refresh" IsEnabled="{Binding !Busy}"/>
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="4">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Height="3"/>
+      <TextBlock Text="{x:Static r:Texts.DeploymentStale}" Foreground="{DynamicResource color_warning}"
+                 IsVisible="{Binding Stale}" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+      <Border Grid.Column="0" Background="{DynamicResource color_success_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.ToAdd}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_success}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentToAdd}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Background="{DynamicResource color_danger_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.ToRemove}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_danger}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentToRemove}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Background="{DynamicResource color_surface_2}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.Unchanged}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentUnchanged}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="3" Background="{DynamicResource color_warning_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.OrderChanged}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_warning}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentOrderChanged}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="4" Background="{DynamicResource color_warning_subtle}" CornerRadius="{DynamicResource radius_md}" Padding="8">
+        <StackPanel HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Report.Diagnostics.Length}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource color_warning}"/>
+          <TextBlock Text="{x:Static r:Texts.DeploymentAnomalies}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <TextBlock Grid.Row="3" Text="{x:Static r:Texts.DeploymentOrder}" HorizontalAlignment="Right" Margin="0,0,24,0"
+               Foreground="{DynamicResource color_text_secondary}"/>
+    <Border Grid.Row="4" CornerRadius="{StaticResource radius_lg}" Padding="8"
+            Background="{DynamicResource color_surface_2}" BorderBrush="{DynamicResource color_border}" BorderThickness="1">
+      <ListBox ItemsSource="{Binding VisibleRows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               Background="{DynamicResource color_item_transparent}" BorderThickness="0" Padding="0">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+          </Style>
+          <Style Selector="ListBoxItem:pointerover, ListBoxItem:selected, ListBoxItem:selected:pointerover, ListBoxItem:pressed">
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+          </Style>
+          <Style Selector="ListBoxItem /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+          </Style>
+          <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter,
+                           ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter,
+                           ListBoxItem:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+          </Style>
+          <!-- Group entries are virtualized siblings. Hide Semi's empty content host and its margin. -->
+          <Style Selector="Expander.DeploymentGroup /template/ LayoutTransformControl#ExpanderContentLayoutContainer">
+            <Setter Property="IsVisible" Value="False"/>
+            <Setter Property="MaxHeight" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+          </Style>
+          <Style Selector="Button.PreviewLocateButton">
+            <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+          </Style>
+          <Style Selector="Button.PreviewLocateButton:disabled">
+            <Setter Property="Cursor" Value="Arrow"/>
+          </Style>
+          <Style Selector="Button.PreviewLocateButton:enabled:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
+          </Style>
+          <Style Selector="Button.PreviewLocateButton:enabled:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource color_accent_subtle_hover}"/>
+          </Style>
+          <Style Selector="StackPanel.DeploymentActions > Button">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="10,4"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.DataTemplates>
+          <DataTemplate DataType="vm:DeploymentGroupHeaderRow" x:DataType="vm:DeploymentGroupHeaderRow">
+            <Expander Classes="ListRow DeploymentGroup" HorizontalAlignment="Stretch" Padding="0"
+                      IsExpanded="{Binding Expanded, Mode=TwoWay}">
+              <Expander.Header>
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="4,6" TextWrapping="Wrap"/>
+              </Expander.Header>
+            </Expander>
+          </DataTemplate>
+          <DataTemplate DataType="vm:DeploymentEntryRow" x:DataType="vm:DeploymentEntryRow">
+            <Expander Classes="ListRow" HorizontalAlignment="Stretch" IsExpanded="{Binding Expanded, Mode=TwoWay}">
+              <Expander.Header>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,6">
+                  <Button Classes="PreviewLocateButton" Command="{Binding Jump}" IsEnabled="{Binding CanLocate}"
+                          ToolTip.Tip="{Binding LocateHint}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding LocateHint}"
+                          Padding="3" Width="44" Height="44" CornerRadius="{DynamicResource radius_md}">
+                    <Panel Width="38" Height="38">
+                      <v:AddonIconView DataContext="{Binding Preview}" ImageSize="38" SpecialIconSize="28"/>
+                      <Border Background="{DynamicResource color_surface_3}" CornerRadius="{DynamicResource radius_md}"
+                              IsVisible="{Binding !CanLocate}">
+                        <PathIcon Width="28" Height="28" Data="{StaticResource icon_question}"
+                                  Foreground="{DynamicResource color_text_secondary}"/>
+                      </Border>
+                    </Panel>
+                  </Button>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <Border Grid.Column="1" Background="{DynamicResource color_warning_subtle}" Padding="6,1"
+                              CornerRadius="{DynamicResource radius_sm}" MaxWidth="162"
+                              IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding Badge}" ToolTip.Tip="{Binding Badge}" TextTrimming="CharacterEllipsis"
+                                   FontSize="12" Foreground="{DynamicResource color_warning}"/>
+                      </Border>
+                    </Grid>
+                    <v:DeploymentPathText Classes="Caption" ToolTip.Tip="{Binding Target}" Foreground="{DynamicResource color_text_secondary}"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding Order}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                </Grid>
+              </Expander.Header>
+              <StackPanel Classes="DeploymentActions" Orientation="Horizontal" Spacing="8">
+                <Button Content="{x:Static r:Texts.DeploymentRevealLink}" Command="{Binding RevealLink}" IsEnabled="{Binding CanRevealLink}"/>
+                <Button Content="{x:Static r:Texts.DeploymentRevealTarget}" Command="{Binding RevealTarget}" IsEnabled="{Binding CanRevealTarget}"/>
+                <Button Classes="Primary" Content="{x:Static r:Texts.DeploymentCopyTarget}" Click="Copy" IsEnabled="{Binding CanCopy}"/>
+              </StackPanel>
+            </Expander>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+    </Border>
+  </Grid>
+</UserControl>

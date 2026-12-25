@@ -20,6 +20,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
     private ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel> _conflictingAddonWithFilesViewModels = ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel>.Empty;
     private ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> _conflictingFileWithAddonsViewModels = ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel>.Empty;
 
+    public ConflictingVpkFileWithAddonsViewModel.ConflictAddonEntryRow Card => field ??= new(new AddonNodeSimpleViewModel(Addon), Actions);
     public ConflictActions? Actions { get; }
     private readonly IReadOnlySet<string>? _visibleFiles;
 
@@ -34,7 +35,7 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
         this.WhenActivated((MultipleDisposable disposables) =>
         {
             var addon = Addon;
-            addon.RegisterInvalidHandler(() => IsValid = false)
+            addon.RegisterInvalidHandler(() => { CancelComparisons(); IsValid = false; })
                 .DisposeWith(disposables);
             if (!IsValid)
             {
@@ -56,14 +57,16 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             addon.ConflictingFilesWithAddonIds
                 .ToObservableChangeSet()
                 .Filter(item => visibleFiles == null || visibleFiles.Contains(item.File))
-                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result))
+                .Transform(item => new ConflictingVpkFileWithAddonsViewModel(item.File, addonRoot, item.AddonIds, result, addon))
+                .DisposeMany()
                 .Bind(out ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel> conflictingFileWithAddonsViewModels)
-                .Subscribe()
+                .Subscribe(changes => { _ = Batch.ResetAsync(conflictingFileWithAddonsViewModels); })
                 .DisposeWith(disposables);
             ConflictingFileWithAddonsViewModels = conflictingFileWithAddonsViewModels;
 
             Disposable.Create(() =>
             {
+                _ = Batch.ResetAsync([]);
                 ConflictingAddonWithFilesViewModels = ReadOnlyObservableCollection<ConflictingVpkAddonWithFilesViewModel>.Empty;
                 ConflictingFileWithAddonsViewModels = ReadOnlyObservableCollection<ConflictingVpkFileWithAddonsViewModel>.Empty;
             }).DisposeWith(disposables);
@@ -96,6 +99,14 @@ public class VpkAddonConflictingDetailsViewModel : ViewModelBase, IActivatableVi
             addon.ClearConflictIgnoringFiles();
             NotifyConflictChange();
         });
+    }
+
+    public ConflictBatchViewModel Batch { get; } = new();
+
+    internal void CancelComparisons()
+    {
+        Batch.Cancel();
+        foreach (var file in ConflictingFileWithAddonsViewModels) file.Dispose();
     }
 
     public ViewModelActivator Activator { get; } = new();

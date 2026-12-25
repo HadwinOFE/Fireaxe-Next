@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -17,7 +17,7 @@ using ValveKeyValue;
 
 namespace FireAxe;
 
-public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
+public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeContainer, IAddonNodeContainerInternal, ISaveable, IValidity
 {
     public const string SaveFileName = ".addonroot";
     public const string VersionFileName = ".addonrootversion";
@@ -126,7 +126,10 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private readonly AddonNodeContainerService _containerService;
     private readonly WorkshopDetailsBatcher _workshopDetailsBatcher;
     private readonly object _saveIoLock = new();
-    private string? _lastSavedContent = null;
+    private (int Length, string Sha256Hex)? _lastSavedContent;
+
+    private static (int Length, string Sha256Hex) Fingerprint(string content)
+        => (content.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(content))));
 
     private int _blockAutoCheck = 0;
     
@@ -290,7 +293,50 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
 
     public bool IsAutoDownloadOnCheck => ParentSettings?.IsAutoDownloadOnCheck ?? false;
 
-    public bool UseThirdPartyWorkshopApi { get; set; } = false;
+    private readonly object _sourceLock = new();
+    private WorkshopSourceGeneration _source = new(0, default, false, false, PublishedFileUtils.ComputeSteamApiKeyHash(""));
+
+    public WorkshopSourceGeneration WorkshopSourceGeneration => UpdateWorkshopSourceGeneration();
+
+    public WorkshopSourceGeneration UpdateWorkshopSourceGeneration(WorkshopMetadataSourcePriority? priority = null,
+        bool? useAnonymous = null, bool? useThirdParty = null)
+    {
+        lock (_sourceLock)
+        {
+            var next = _source with
+            {
+                Priority = priority ?? _source.Priority,
+                UseAnonymous = useAnonymous ?? _source.UseAnonymous,
+                UseThirdParty = useThirdParty ?? _source.UseThirdParty,
+                KeyIdentityHash = PublishedFileUtils.ComputeSteamApiKeyHash(SteamApiKey)
+            };
+            if (next != _source) _source = next with { GenerationId = _source.GenerationId + 1 };
+            return _source;
+        }
+    }
+
+    public bool UseSteamAnonymousWorkshopApi
+    {
+        get => WorkshopSourceGeneration.UseAnonymous;
+        set => UpdateWorkshopSourceGeneration(useAnonymous: value);
+    }
+    public WorkshopMetadataSourcePriority WorkshopMetadataSourcePriority
+    {
+        get => WorkshopSourceGeneration.Priority;
+        set => UpdateWorkshopSourceGeneration(priority: value);
+    }
+    public bool UseThirdPartyWorkshopApi
+    {
+        get => WorkshopSourceGeneration.UseThirdParty;
+        set => UpdateWorkshopSourceGeneration(useThirdParty: value);
+    }
+    public ISteamAnonymousWorkshopMetadataClient? SteamAnonymousMetadataClient { get; set; }
+
+    public WorkshopMetadataQueryOptions MetadataOptions(IProxyLease? lease)
+    {
+        var source = WorkshopSourceGeneration;
+        return new(source.UseAnonymous, source.UseThirdParty, source.Priority, SteamAnonymousMetadataClient, lease, source);
+    }
 
     public string SteamApiKey => ParentSettings?.SteamApiKey ?? "";
 
@@ -1026,14 +1072,14 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
     private static string PlanSignature(string gamePath, IEnumerable<(string Name, string Target, int Priority)> plan)
         => TargetSignature(gamePath, plan.Select(item => item.Target));
 
+    private static string Normalize(string path)
+    {
+        var full = FileSystemUtils.GetFullAndNormalizedPath(path);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+    }
+
     private static string TargetSignature(string gamePath, IEnumerable<string> targets)
     {
-        static string Normalize(string path)
-        {
-            var full = FileSystemUtils.GetFullAndNormalizedPath(path);
-            return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
-        }
-
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
         writer.Write(GamePathUtils.CheckValidity(gamePath) ? Normalize(gamePath) : gamePath);
@@ -1063,6 +1109,30 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         return PublishPlan(EnsureValidGamePath(), EffectivePushPlan().ToList(), createLink, writeList, probeLink);
     }
 
+    private static void ProbePushLink(string addonsPath, string? target, Action<string, string>? probeLink)
+    {
+        // Test the actual directory. A token or Developer Mode alone cannot prove
+        // that the volume supports links or that this directory is writable.
+        if (target != null)
+        {
+            string probe = Path.Join(addonsPath, $".fireaxe-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                if (probeLink is null) File.CreateSymbolicLink(probe, target);
+                else probeLink(probe, target);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException ||
+                ex is IOException && (ex.HResult & 0xffff) is 1314 or 5)
+            {
+                throw new PushPermissionException(ex);
+            }
+            // Never delete a pre-existing file on failure, or a replacement.
+            if (new FileInfo(probe).LinkTarget != target)
+                throw new IOException($"Unexpected link target at {probe}.");
+            File.Delete(probe);
+        }
+    }
+
     private PushResult PublishPlan(string gamePath, List<(string Name, string Target, int Priority)> plan,
         Action<string, string> createLink, Action<string, string> writeList, Action<string, string>? probeLink)
     {
@@ -1070,6 +1140,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
         var failedItems = new List<PushFailedItem>();
         using var pushLock = PushRecovery.Acquire(gamePath);
         PushRecovery.Recover(gamePath);
+        // Reject an inaccessible or redirected snapshot destination before staging links.
+        PushRecovery.ReadRegular(PushSnapshot.FilePath(gamePath));
 
         // Read addonlist.txt before touching any existing symbolic links: if the user's
         // addonlist is corrupted, back it up and abort without losing custom entries.
@@ -1127,27 +1199,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             links.Add(name, item);
         }
 
-        // Test the actual directory. A token or Developer Mode alone cannot prove
-        // that the volume supports links or that this directory is writable.
-        if (plan.Count > 0)
-        {
-            string probe = Path.Join(addonsPath, $".fireaxe-{Guid.NewGuid():N}.tmp");
-            try
-            {
-                if (probeLink is null) File.CreateSymbolicLink(probe, plan[0].Target);
-                else probeLink(probe, plan[0].Target);
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException ||
-                ex is IOException && (ex.HResult & 0xffff) is 1314 or 5)
-            {
-                throw new PushPermissionException(ex);
-            }
-            // Never delete a pre-existing file on failure, or a replacement.
-            if (new FileInfo(probe).LinkTarget != plan[0].Target)
-                throw new IOException($"Unexpected link target at {probe}.");
-            File.Delete(probe);
-        }
-
+        ProbePushLink(addonsPath, plan.FirstOrDefault().Target, probeLink);
+        var savedAtUtc = DateTime.UtcNow;
         var transaction = PushRecovery.Start(gamePath, previous, oldLinks,
             links.ToDictionary(pair => pair.Key, pair => pair.Value.Target));
         var created = new Dictionary<string, string>();
@@ -1186,7 +1239,8 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             kv.Serialize(ms, output, "AddonList");
             ms.Position = 0;
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            transaction.Prepare(created, reader.ReadToEnd(), writeList);
+            transaction.Prepare(created, reader.ReadToEnd(), writeList,
+                failedItems.Count == 0 ? savedAtUtc : null, previous);
             transaction.Commit();
         }
         catch (Exception ex)
@@ -1200,14 +1254,20 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             throw new PushRollbackException(restored, ex);
         }
 
+        CompletePushTransaction(transaction, gamePath);
+        return new PushResult(created.Count, totalFileSize, failedItems);
+    }
+
+    private void CompletePushTransaction(PushRecovery transaction, string gamePath)
+    {
         // The atomic list replacement is the commit point. Never roll it back on cleanup failure.
         try { transaction.Finish(); }
         catch (Exception ex)
         {
             throw new PushRecoveryException(PushRecovery.JournalPath(gamePath), ex);
         }
+        Interlocked.Increment(ref _pushGeneration);
         Pushed?.Invoke();
-        return new PushResult(created.Count, totalFileSize, failedItems);
     }
 
     public bool BackUpIfNeed(int maxRetainedFileCount, int backupIntervalMinutes, DateTime? overrideCurrentDateTime = null)
@@ -1554,7 +1614,7 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
         }
 
-        _lastSavedContent = rawContent;
+        _lastSavedContent = rawContent == null ? null : Fingerprint(rawContent);
         RequestSave = rawContent is null;
         _saveAllowed = true;
     }
@@ -1612,13 +1672,13 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             }
             string content = Serialize(save);
             string savePath = Path.Join(dirPath, SaveFileName);
+            var fingerprint = Fingerprint(content);
             if (!(skipIfUnchanged
-                && _lastSavedContent is not null
-                && string.Equals(content, _lastSavedContent, StringComparison.Ordinal)
+                && _lastSavedContent == fingerprint
                 && File.Exists(savePath)))
             {
                 WriteSaveContentToDirectory(dirPath, content);
-                _lastSavedContent = content;
+                _lastSavedContent = fingerprint;
                 WrittenSaveCount++;
             }
             else
@@ -1787,8 +1847,31 @@ public sealed class AddonRoot : ObservableObject, IAsyncDisposable, IAddonNodeCo
             _disposed = true;
             NotifyChanged(nameof(IsValid));
 
-            await TaskUtils.WhenAllIgnoreCanceled(tasks).ConfigureAwait(false);
+            try { await TaskUtils.WhenAllIgnoreCanceled(tasks).ConfigureAwait(false); }
+            finally
+            {
+                if (IsDirectoryPathSet) VpkArchiveCache.RemoveByDirectoryPrefix(DirectoryPath);
+            }
         }
+    }
+
+    private int _batchDepth;
+    public bool IsInBatchMutation => _batchDepth > 0;
+    public event Action? BatchMutationStarted;
+    public event Action? BatchMutationEnded;
+
+    public IDisposable BeginBatchMutation()
+    {
+        var hold = BlockAutoCheck();
+        if (++_batchDepth == 1) BatchMutationStarted?.Invoke();
+        bool disposed = false;
+        return DisposableUtils.Create(() =>
+        {
+            if (disposed) return;
+            disposed = true;
+            hold.Dispose();
+            if (--_batchDepth == 0) BatchMutationEnded?.Invoke();
+        });
     }
 
     public IDisposable BlockAutoCheck()

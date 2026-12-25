@@ -79,8 +79,8 @@ public class WorkshopUpdateRequestTests
         public Library()
         {
             var http = new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK,
-                Fixtures.DetailsJson("""
-                    "result":1,"consumer_app_id":550,"title":"Component","file_url":"https://example.invalid/a.vpk","time_updated":20
+                Fixtures.DetailsJson($$"""
+                    "result":1,"consumer_app_id":550,"title":"Component","file_url":"https://example.invalid/a.vpk","time_updated":20,"file_size":{{WorkshopCheckScannerTests.DownloadSize}}
                     """));
             Root = new AddonRoot
             {
@@ -308,8 +308,8 @@ public class WorkshopUpdateRequestTests
             await Finish.Task.WaitAsync(Timeout, token);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(Fixtures.DetailsJson("""
-                    "result":1,"consumer_app_id":550,"title":"Component","file_url":"https://example.invalid/a.vpk","time_updated":20
+                Content = new StringContent(Fixtures.DetailsJson($$"""
+                    "result":1,"consumer_app_id":550,"title":"Component","file_url":"https://example.invalid/a.vpk","time_updated":20,"file_size":{{WorkshopCheckScannerTests.DownloadSize}}
                     """))
             };
         }

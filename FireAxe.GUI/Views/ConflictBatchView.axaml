@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FireAxe.ViewModels"
+             xmlns:v="using:FireAxe.Views"
+             xmlns:r="using:FireAxe.Resources"
+             xmlns:core="clr-namespace:FireAxe;assembly=FireAxe.Core"
+             x:Class="FireAxe.Views.ConflictBatchView"
+             x:DataType="vm:ConflictBatchViewModel">
+  <StackPanel Spacing="6" Margin="4,6">
+    <WrapPanel>
+      <Button Classes="Primary" Content="{x:Static r:Texts.ConflictBatchCheck}" Command="{Binding CheckAllAsync}"
+              IsEnabled="{Binding !Running}" Transitions="{DynamicResource motion_button_100}" Margin="0,0,8,0"/>
+      <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" MinWidth="140"/>
+      <TextBlock Text="{Binding Progress}" IsVisible="{Binding Running}" Margin="10,0" VerticalAlignment="Center"/>
+      <Button Content="{x:Static r:Texts.Cancel}" Command="{Binding Cancel}" IsVisible="{Binding Running}"
+              Transitions="{DynamicResource motion_button_100}"/>
+    </WrapPanel>
+    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+  </StackPanel>
+</UserControl>

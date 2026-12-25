@@ -68,7 +68,7 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
                     lease.Http,
                     _finder._mainWindowViewModel.AppSettings.EffectiveSteamApiKey,
                     _cancellationTokenSource.Token,
-                    _finder._mainWindowViewModel.AppSettings.IsThirdPartyWorkshopMetadataEnabled);
+                    metadataOptions: _finder._mainWindowViewModel.AppSettings.MetadataOptions(lease));
                 if (result.IsSucceeded)
                 {
                     Title = result.Content.Title;

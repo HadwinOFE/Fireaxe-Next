@@ -9,6 +9,14 @@ public sealed class AnimatedImageDecoderTests : IDisposable
     private readonly string _path = Path.Combine(AppContext.BaseDirectory, $"{Guid.NewGuid()}.gif");
     public void Dispose() => File.Delete(_path);
 
+    [Theory]
+    [InlineData(3840, 2160, true)]
+    [InlineData(3400, 2500, true)]
+    [InlineData(3400, 2501, false)]
+    [InlineData(4097, 10, false)]
+    public void AnimationPixelBudget(int width, int height, bool expected)
+        => Assert.Equal(expected, AnimatedImageDecoder.FitsPixelBudget(width, height));
+
     private static byte[] Gif(int width = 3, int height = 1, int count = 4)
     {
         using var stream = new MemoryStream();

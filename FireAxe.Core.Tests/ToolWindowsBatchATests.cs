@@ -90,13 +90,31 @@ public sealed class ToolWindowsBatchATests
                     addon.Name = name;
                     addon.IsEnabled = true;
                     using var package = new SteamDatabase.ValvePak.Package();
-                    package.AddFile("scripts/shared.txt", new byte[16]);
+                    package.AddFile("scripts/shared.txt", "hello"u8.ToArray());
                     package.Write(addon.VpkFilePath!);
                 }
                 CheckWindow(new GuiViews.AddonProblemListWindow(), new Models.AddonProblemListViewModel(root),
                     Texts.ToolHelpProblemList, w => CheckTabs(w, Texts.ToolEmptyProblemList));
                 CheckWindow(new GuiViews.VpkAddonConflictListWindow(), new Models.VpkAddonConflictListViewModel(root, manager),
                     Texts.ToolHelpVpkConflictList, w => CheckTabs(w, Texts.ToolEmptyVpkConflictList));
+                using var finder = new Models.VpkDuplicateFinderViewModel(root);
+                CheckWindow(new GuiViews.VpkDuplicateFinderWindow(), finder, Texts.ToolHelpVpkDuplicateFinder, window =>
+                {
+                    if (finder.Report == null)
+                    {
+                        Assert.False(finder.Busy);
+                        Assert.Equal(Texts.VpkDuplicateIdle, finder.Prompt);
+                        var start = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == Texts.VpkDuplicateStart);
+                        start.Command!.Execute(null);
+                        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                        using var watch = finder.Changed.Subscribe(_ => { if (!finder.Busy) deadline.Cancel(); });
+                        if (finder.Busy) Dispatcher.UIThread.MainLoop(deadline.Token);
+                        Layout(window);
+                    }
+                    Assert.Equal(2, Assert.Single(finder.Groups).Mods.Length);
+                    Assert.Contains(window.GetVisualDescendants().OfType<Expander>(), e => e.IsEffectivelyVisible && e.IsExpanded);
+                    CheckBounds(window);
+                });
                 CheckWindow(new GuiViews.DownloadItemListWindow(), downloads, Texts.ToolHelpDownloadList, CheckDownloads);
 
                 for (int i = 0; i < 100; i++)
@@ -186,6 +204,7 @@ public sealed class ToolWindowsBatchATests
     {
         var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabStrip>());
         Assert.Equal(2, tabs.ItemCount);
+        VpkAddonConflictProblem? addedProblem = null;
         var conflicts = window.DataContext as Models.VpkAddonConflictListViewModel;
         if (conflicts != null)
         {
@@ -214,7 +233,8 @@ public sealed class ToolWindowsBatchATests
         {
             var model = Assert.IsType<Models.AddonProblemListViewModel>(window.DataContext);
             var addon = model.AddonRoot.Nodes.OfType<LocalVpkAddon>().First();
-            addon.AddProblem(new VpkAddonConflictProblem(addon));
+            addedProblem = new VpkAddonConflictProblem(addon);
+            addon.AddProblem(addedProblem);
         }
         foreach (var index in new[] { 0, 1 })
         {
@@ -227,12 +247,48 @@ public sealed class ToolWindowsBatchATests
                 expander.IsExpanded = true;
                 Layout(window);
             }
-            Assert.Contains(window.GetVisualDescendants().OfType<GuiViews.AddonRefView>(), v => v.IsEffectivelyVisible);
+            if (conflicts == null)
+                Assert.Contains(window.GetVisualDescendants().OfType<GuiViews.AddonRefView>(), v => v.IsEffectivelyVisible);
+            else
+            {
+                var card = window.GetVisualDescendants().OfType<GuiViews.ConflictModCard>().First(v => v.IsEffectivelyVisible);
+                Assert.Contains(card.GetVisualDescendants().OfType<GuiViews.AddonIconView>(), v => v.IsEffectivelyVisible);
+                var toolbar = window.GetVisualDescendants().OfType<GuiViews.ConflictBatchView>().First(v => v.IsEffectivelyVisible);
+                var button = Assert.Single(toolbar.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("Primary"));
+                Assert.NotNull(button.Command);
+                button.Command.Execute(null);
+                var batch = Assert.IsType<Models.ConflictBatchViewModel>(toolbar.DataContext);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var watch = batch.Changed.Subscribe(_ =>
+                {
+                    if (!batch.Running) timeout.Cancel();
+                });
+                if (batch.Running) Dispatcher.UIThread.MainLoop(timeout.Token);
+                Assert.Equal(string.Format(Texts.ConflictBatchSummary, 1, 0, 0), batch.Summary);
+                Layout(window);
+                Assert.Contains(window.GetVisualDescendants().OfType<Border>(), b => b.IsEffectivelyVisible && b.Classes.Contains("identical"));
+                if (index == 1)
+                {
+                    var diff = window.GetVisualDescendants().OfType<GuiViews.ConflictTextDiffView>().First(v => v.IsEffectivelyVisible);
+                    var file = Assert.IsType<Models.ConflictingVpkFileWithAddonsViewModel>(diff.DataContext);
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    using var ready = file.Changed.Subscribe(_ =>
+                    {
+                        if (file.Diff != null) deadline.Cancel();
+                    });
+                    if (file.Diff == null) Dispatcher.UIThread.MainLoop(deadline.Token);
+                    Layout(window);
+                    Assert.Equal("hello", Assert.Single(file.Diff!.Lines).Left.Text);
+                    Assert.Contains(diff.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.IsEffectivelyVisible && t.Text == "hello");
+                }
+            }
             if (conflicts != null && index == 0)
                 Assert.Contains(window.GetVisualDescendants().OfType<GuiViews.VpkAddonConflictingDetailsView>(),
                     v => v.IsEffectivelyVisible && v.DataContext is Models.VpkAddonConflictingDetailsViewModel);
             CheckBounds(window);
         }
+        // The same model is exercised again at the minimum width.
+        addedProblem?.Invalidate();
     }
 
     private static void CheckDownloads(Window window)
@@ -335,7 +391,7 @@ public sealed class ToolWindowsBatchATests
             var addon = row.DataContext switch
             {
                 Models.IgnoredWorkshopUpdatesViewModel.RowViewModel workshop => workshop.Addon,
-                Models.VpkConflictIgnoreManagerViewModel.Row excluded => excluded.Addon,
+                Models.VpkConflictIgnoreManagerViewModel.ConflictIgnoreAddonRow excluded => excluded.Addon,
                 _ => throw new InvalidOperationException()
             };
             var button = Assert.Single(row.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("PreviewLocateButton"));

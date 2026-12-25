@@ -17,7 +17,8 @@ Package versions and SPDX license expressions are from the published
 NuGet manifests for the versions in Directory.Packages.props.
 
 FireAxe.Core
-  Downloader                                        4.0.3         MIT
+  SteamKit2                                         3.5.0         LGPL-2.1-only
+  Downloader                                        7.1.0         MIT
   Newtonsoft.Json                                   13.0.4        MIT
   Serilog                                           4.3.0         Apache-2.0
   SharpCompress                                     1.0.0         MIT
@@ -43,3 +44,88 @@ FireAxe.Core.Tests (test dependencies)
   Microsoft.NET.Test.Sdk                            18.12.0       MIT
   xunit                                             2.9.3         Apache-2.0
   xunit.runner.visualstudio                         4.0.2         Apache-2.0
+
+SteamKit2 runtime dependencies
+  protobuf-net                                      3.4.30        Apache-2.0
+  protobuf-net.Core                                 3.4.30        Apache-2.0
+  System.IO.Hashing                                 10.0.12       MIT
+  ZstdSharp.Port                                    0.8.8         MIT
+
+SteamKit2 3.5.0 (SteamRE/SteamKit)
+---------------------------------
+Source: https://github.com/SteamRE/SteamKit/archive/refs/tags/3.5.0.tar.gz
+NuGet repository commit: 49387aec55c24104946af7a7b160148358e538b4
+The NuGet package declares LGPL-2.1-only. This distribution uses version 2.1.
+Original license notice from the SteamKit2 package follows.
+Copyright (C) 2018 Ryan Stecker & SteamRE Team
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with this library; if not, write to the Free Software
+Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+Relinking (GNU LGPL 2.1 section 6)
+-----------------------------------
+Modification for personal use and reverse engineering for debugging those
+modifications are permitted. See docs/LGPL-RELINKING.md and the matching
+lgpl-relink-materials.zip on the release page for source and build steps.
+https://github.com/HadwinOFE/Fireaxe-Next/releases
+The offline viewer includes the full LGPL 2.1 and Apache 2.0 texts.
+
+Package credits (from the corresponding NuGet manifests)
+--------------------------------------------------------
+protobuf-net — Marc Gravell
+protobuf-net.Core — Marc Gravell
+System.IO.Hashing — © Microsoft Corporation. All rights reserved.
+ZstdSharp.Port — Copyright Oleg Stepanischev 2026
+Downloader — Copyright (C) 2019-2026 Behzad Khosravifar
+Newtonsoft.Json — Copyright © James Newton-King 2008
+Serilog — Copyright © Serilog Contributors
+SharpCompress — Copyright (c) 2025  Adam Hathcock
+ValveKeyValue — Copyright © ValveKeyValue Contributors
+ValvePak — Copyright © ValvePak Contributors
+SkiaSharp — © Microsoft Corporation. All rights reserved.
+Avalonia — Copyright 2013-2026 © The AvaloniaUI Project
+Avalonia.Desktop — Copyright 2013-2026 © The AvaloniaUI Project
+Avalonia.Fonts.Inter — Copyright 2013-2026 © The AvaloniaUI Project
+DynamicData — Copyright (c) Roland Pheasant 2011-2026
+Irihi.Ursa — IRIHI Technology Co., Ltd.
+Irihi.Ursa.Themes.Semi — IRIHI Technology Co., Ltd.
+Microsoft.Extensions.DependencyInjection — © Microsoft Corporation. All rights reserved.
+ReactiveUI.Avalonia — Copyright (c) 2019-2026 ReactiveUI and Avalonia Teams, and Contributors
+Semi.Avalonia — IRIHI Technology Co., Ltd.
+Serilog.Sinks.Console — Serilog Contributors
+Serilog.Sinks.File — Serilog Contributors
+System.Reactive — Copyright (c) .NET Foundation and Contributors.
+System.Security.Cryptography.ProtectedData — © Microsoft Corporation. All rights reserved.
+Microsoft.NET.Test.Sdk — © Microsoft Corporation. All rights reserved.
+xunit — Copyright (C) .NET Foundation
+xunit.runner.visualstudio — Copyright (C) .NET Foundation
+
+MIT License (for the MIT components listed above)
+-------------------------------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

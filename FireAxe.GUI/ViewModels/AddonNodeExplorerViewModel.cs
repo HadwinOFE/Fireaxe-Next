@@ -129,6 +129,13 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         _addonRoot = addonRoot;
         Imports = new AddonImportQueue(addonRoot);
+        addonRoot.BatchMutationStarted += PauseNodeUpdates;
+        addonRoot.BatchMutationEnded += ResumeNodeUpdates;
+        Disposable.Create(() =>
+        {
+            addonRoot.BatchMutationStarted -= PauseNodeUpdates;
+            addonRoot.BatchMutationEnded -= ResumeNodeUpdates;
+        }).DisposeWith(_disposables);
         ((INotifyCollectionChanged)_currentNodes).CollectionChanged += OnCurrentNodesCollectionChanged;
 
         _navBarItemViewModels = this.WhenAnyValue(x => x.CurrentGroup)
@@ -260,7 +267,10 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         NewGroupCommand = ReactiveCommand.Create(() => { NewGroup(); });
         NewRefAddonCommand = ReactiveCommand.Create(() => { NewRefAddon(); });
-        NewWorkshopAddonCommand = ReactiveCommand.Create(() => { NewWorkshopAddon(); });
+        NewWorkshopAddonCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await ShowNewWorkshopAddonWindowInteraction.Handle(Unit.Default);
+        });
         NewWorkshopCollectionCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             await OpenNewWorkshopCollectionAsync();
@@ -275,16 +285,16 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
         var hasSelectedWorkshopVpkAddon = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
             .Select(_ => SelectedNodes.SelectMany(addon => addon.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>().Any());
-        var canConvert = DynamicData.Binding.ObservableCollectionEx.ObserveCollectionChanges(_selectedNodes)
-            .Select(_ => SelectedNodes.SelectMany(node => node.GetSelfAndDescendants()).OfType<WorkshopVpkAddon>()
-                .Any(node => node.IsValid && !node.IsPendingDeletion && node.DownloadItem is null
-                    && node.DownloadCheckTask is not { IsCompleted: false }));
         var hasSelectedUpdateableAddon = hasSelectedWorkshopVpkAddon;
         SetAutoUpdateStrategyToDefaultRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(null), hasSelectedUpdateableAddon);
         SetAutoUpdateStrategyToEnabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(true), hasSelectedUpdateableAddon);
         SetAutoUpdateStrategyToDisabledRecursivelyCommand = ReactiveCommand.Create(() => SetSelectionAutoUpdateStrategyRecursively(false), hasSelectedUpdateableAddon);
         OpenWorkshopPageCommand = ReactiveCommand.Create(OpenSelectionWorkshopPage, hasSelectedWorkshopVpkAddon);
-        ConvertSelectionToLocalAddonsCommand = ReactiveCommand.CreateFromTask(ConvertSelectionToLocalAddonsAsync, canConvert);
+        ConvertSelectionToLocalAddonsCommand = ReactiveCommand.CreateFromTask(ConvertSelectionToLocalAddonsAsync, hasSelectedWorkshopVpkAddon);
+        OpenWorkshopToLocalCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await ShowWorkshopToLocalInteraction.Handle([]);
+        });
 
         // Ensure the validity of the current group.
         this.WhenAnyValue(x => x.CurrentGroup!.IsValid)
@@ -895,6 +905,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<(Exception, string), OperationInterruptReply> ShowBatchMoveExceptionInteraction { get; } = new();
 
+    public Interaction<Unit, Unit> ShowNewWorkshopAddonWindowInteraction { get; } = new();
     public Interaction<(AddonRoot, AddonGroup?, string?), Unit> ShowNewWorkshopCollectionWindowInteraction { get; } = new();
 
     // Opens the collection window, optionally prefilled with a
@@ -912,9 +923,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     public Interaction<string, Unit> ShowDropImportSummaryInteraction { get; } = new();
 
-    public Interaction<string, bool> ConfirmConvertToLocalBatchInteraction { get; } = new();
-
-    public Interaction<string, Unit> ShowConvertToLocalSummaryInteraction { get; } = new();
+    public ReactiveCommand<RxVoid, RxVoid> OpenWorkshopToLocalCommand { get; }
+    public Interaction<WorkshopVpkAddon[], Unit> ShowWorkshopToLocalInteraction { get; } = new();
 
 
     public event Action<AddonNode>? ScrollToNodeRequested = null;
@@ -1178,6 +1188,7 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
         if (result == null || !IsValid) return;
+        RefreshCurrentNodes();
         _addonRoot.Check();
         await ShowImportResultInteraction.Handle(result);
     }
@@ -1204,13 +1215,30 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         }
     }
 
+    private int _refreshGeneration;
+
+    private void PauseNodeUpdates()
+    {
+        ++_refreshGeneration;
+        CancelSearch();
+        // Leave the current tiles on screen without consuming each remove/add pair.
+        _currentNodesSubscription?.Dispose();
+        _currentNodesSubscription = null;
+    }
+
+    private void ResumeNodeUpdates()
+    {
+        if (IsValid && AddonRoot.IsValid) RefreshCurrentNodes();
+    }
+
     private void RefreshCurrentNodes()
     {
+        if (AddonRoot.IsInBatchMutation) return;
         this.ThrowIfInvalid();
 
         var selectedNodes = SelectedNodes.ToArray();
 
-        DisposeCurrentNodesSubscription();
+        _currentNodesSubscription?.Dispose();
         var disposables = new CompositeDisposable();
         _currentNodesSubscription = disposables;
 
@@ -1241,17 +1269,18 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async void RefreshCurrentNodesDeferred()
     {
-        if (!IsValid || _isRefreshCurrentNodesDeferredRequested)
+        if (!IsValid || AddonRoot.IsInBatchMutation || _isRefreshCurrentNodesDeferredRequested)
         {
             return;
         }
 
+        int generation = _refreshGeneration;
         _isRefreshCurrentNodesDeferredRequested = true;
         try
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (IsValid)
+                if (IsValid && generation == _refreshGeneration)
                 {
                     RefreshCurrentNodes();
                 }
@@ -1517,48 +1546,6 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
 
-        bool confirm = await ConfirmConvertToLocalBatchInteraction.Handle(Texts.ConvertToLocalBatchConfirmMessage.FormatNoThrow(addons.Length));
-        if (!confirm)
-        {
-            return;
-        }
-
-        int succeeded = 0;
-        var failedNames = new List<string>();
-        foreach (var addon in addons)
-        {
-            if (!addon.IsValid)
-            {
-                continue;
-            }
-
-            string name = addon.Name;
-            WorkshopVpkAddon.ConvertToLocalResult result;
-            try
-            {
-                result = await addon.ConvertToLocalAsync();
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Exception occurred during converting the workshop addon to a local addon: {AddonName}", name);
-                failedNames.Add(name);
-                continue;
-            }
-
-            if (result.IsSucceeded)
-            {
-                succeeded++;
-                result.Addon?.Check();
-            }
-            else
-            {
-                failedNames.Add(name);
-            }
-        }
-
-        string summary = failedNames.Count == 0
-            ? Texts.ConvertToLocalBatchSuccessMessage.FormatNoThrow(succeeded)
-            : Texts.ConvertToLocalBatchResultMessage.FormatNoThrow(succeeded, failedNames.Count, string.Join(", ", failedNames));
-        await ShowConvertToLocalSummaryInteraction.Handle(summary);
+        await ShowWorkshopToLocalInteraction.Handle(addons);
     }
 }

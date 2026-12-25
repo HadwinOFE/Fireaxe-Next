@@ -17,6 +17,79 @@ internal sealed class UpdateRoutes(HttpClient http) : IProxyGenerationProvider, 
 
 public class AppUpdateCheckerTests
 {
+    private sealed class ReplyHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+            => Task.FromResult(reply(request));
+    }
+
+    [Theory]
+    [InlineData(403, null, AppUpdateFailure.Http)]
+    [InlineData(403, "1", AppUpdateFailure.Http)]
+    [InlineData(403, " 0 ", AppUpdateFailure.RateLimited)]
+    [InlineData(429, null, AppUpdateFailure.RateLimited)]
+    public async Task PrereleaseClassifiesWithoutRedirect(int status, string? remaining, AppUpdateFailure failure)
+    {
+        int count = 0;
+        using var client = new HttpClient(new ReplyHandler(_ =>
+        {
+            count++;
+            var response = new HttpResponseMessage((HttpStatusCode)status);
+            if (remaining != null) response.Headers.Add("X-RateLimit-Remaining", remaining);
+            return response;
+        }));
+        var result = await AppUpdateChecker.CheckAsync(client, "https://api.github.com/repos/org/app", default, true, default);
+        Assert.Equal(failure, result.Failure);
+        Assert.Equal(1, count);
+    }
+
+    [Theory]
+    [InlineData("/org/app/releases/tag/v2.0", AppUpdateCheckStatus.UpdateAvailable)]
+    [InlineData("/org/app/releases/tag/v1.0", AppUpdateCheckStatus.UpToDate)]
+    [InlineData("/org/other/releases/tag/v2.0", AppUpdateCheckStatus.Failed)]
+    [InlineData("https://evil.invalid/org/app/releases/tag/v2.0", AppUpdateCheckStatus.Failed)]
+    [InlineData("/org/app/releases/tag/v2.0?x", AppUpdateCheckStatus.Failed)]
+    [InlineData("/org/app/releases/tag/bad", AppUpdateCheckStatus.Failed)]
+    [InlineData(null, AppUpdateCheckStatus.Failed)]
+    public async Task StableRedirectPreservesLimitOnFailure(string? location, AppUpdateCheckStatus status)
+    {
+        var urls = new List<string>();
+        using var client = new HttpClient(new ReplyHandler(request =>
+        {
+            urls.Add(request.RequestUri!.AbsoluteUri);
+            if (urls.Count == 1) return new(HttpStatusCode.Forbidden) { Headers = { { "X-RateLimit-Remaining", "0" } } };
+            if (location == null) throw new HttpRequestException();
+            return new(HttpStatusCode.Found) { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
+        }));
+        var result = await AppUpdateChecker.CheckAsync(client, "https://api.github.com/repos/org/app", V("1.0"), false, default);
+        Assert.Equal(2, urls.Count);
+        Assert.Equal("https://github.com/org/app/releases/latest", urls[1]);
+        Assert.Equal(status, result.Status);
+        if (status == AppUpdateCheckStatus.Failed) Assert.Equal(AppUpdateFailure.RateLimited, result.Failure);
+    }
+
+    [Fact]
+    public async Task OfficialNotModifiedReevaluatesCachedJsonForCurrentVersion()
+    {
+        string api = $"https://api.github.com/repos/org/{Guid.NewGuid():N}";
+        var conditions = new List<string>();
+        using var client = new HttpClient(new ReplyHandler(request =>
+        {
+            conditions.Add(request.Headers.IfNoneMatch.ToString());
+            return conditions.Count == 1 ? new(HttpStatusCode.OK)
+            {
+                Headers = { ETag = new("\"release\"") },
+                Content = new StringContent("""{"tag_name":"v2.0"}""")
+            } : new(HttpStatusCode.NotModified);
+        }));
+        Assert.Equal(AppUpdateCheckStatus.UpdateAvailable, (await AppUpdateChecker.CheckAsync(client, api, default, false, default)).Status);
+        var result = await AppUpdateChecker.CheckAsync(client, api, V("2.0"), false, default);
+        Assert.Equal(AppUpdateCheckStatus.UpToDate, result.Status);
+        Assert.True(result.IsMetadataFromOfficialSource);
+        Assert.Equal(["", "\"release\""], conditions);
+        Assert.Empty(client.DefaultRequestHeaders.IfNoneMatch);
+    }
+
     private static AppVersion V(string s)
     {
         Assert.True(AppVersion.TryParse(s, out var v), s);

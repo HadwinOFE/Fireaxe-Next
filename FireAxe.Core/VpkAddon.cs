@@ -207,7 +207,12 @@ public abstract class VpkAddon : AddonNode
                 {
                     VpkArchiveCache.IoGate.Release();
                 }
-                await addonTaskCreator.StartNew(self => self.SetProblem(problem)).ConfigureAwait(false);
+                await addonTaskCreator.StartNew(self =>
+                {
+                    if (!self.IsValid) return;
+                    try { self.SetProblem(problem); }
+                    catch (InvalidOperationException) when (!self.IsValid) { }
+                }).ConfigureAwait(false);
             });
         }
 

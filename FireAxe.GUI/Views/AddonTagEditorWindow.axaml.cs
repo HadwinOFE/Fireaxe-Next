@@ -47,12 +47,12 @@ public partial class AddonTagEditorWindow : ReactiveWindow<AddonTagEditorViewMod
         }).DisposeWith(disposables);
         viewModel.ShowInputCannotBeEmptyInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.InputCannotBeEmptyMessage, Texts.Error);
+            await CommonMessageBoxes.ShowWarning(this, Texts.InputCannotBeEmptyMessage, Texts.Warning);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.ShowTagExistInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.TagNameExistMessage, Texts.Error);
+            await CommonMessageBoxes.ShowWarning(this, Texts.TagNameExistMessage, Texts.Warning);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
     }

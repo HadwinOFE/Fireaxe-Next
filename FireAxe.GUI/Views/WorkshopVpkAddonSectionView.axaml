@@ -43,6 +43,8 @@
             Tag="{StaticResource icon_dependency_search}"
             Content="{x:Static r:Texts.CheckRequiredItems}"
             Command="{Binding CheckDependenciesCommand}"/>
+          <TextBlock IsVisible="{Binding HasUnverifiedDependencies}" Text="{Binding UnverifiedDependenciesText}"
+                     TextWrapping="Wrap" Margin="12,2,12,8" Classes="Caption" Foreground="{DynamicResource color_warning}"/>
           <Border
             Classes="ActionDivider"
             IsVisible="{Binding HasPendingDownload}"/>

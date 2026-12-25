@@ -51,7 +51,7 @@ internal static class Fixtures
         "{\"response\":{\"publishedfiledetails\":[{" + elementFields + "}]}}";
 
     public const string LegacyOk = """
-        {"response":{"publishedfiledetails":[{"result":1,"consumer_app_id":550,"file_url":"https://example.com/a.vpk","preview_url":"https://example.com/a.jpg","title":"Legacy Title","time_updated":12345}]}}
+        {"response":{"publishedfiledetails":[{"result":1,"consumer_app_id":550,"file_url":"https://example.com/a.vpk","preview_url":"https://example.com/a.jpg","title":"Legacy Title","time_updated":12345,"file_size":77996}]}}
         """;
 
     // The exact pre.12 regression shape: consumer_appid (no second

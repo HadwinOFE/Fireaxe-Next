@@ -22,6 +22,9 @@ internal sealed class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], "--test-steam-anonymous", StringComparison.OrdinalIgnoreCase))
+            return RouteDiagnosticsCli.TestAnonymousAsync(args[1..]).GetAwaiter().GetResult();
+
         if (args.Length > 0 && string.Equals(args[0], "--diagnose-routes", StringComparison.OrdinalIgnoreCase))
         {
             return RouteDiagnosticsCli.Run(args[1..]);

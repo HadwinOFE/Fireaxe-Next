@@ -9,6 +9,64 @@ namespace FireAxe;
 
 internal static class RouteDiagnosticsCli
 {
+    internal static bool ParseAnonymous(string[] args, out ulong id, out ProxyMode mode)
+    {
+        id = 2419345608;
+        mode = ProxyMode.System;
+        var seen = new HashSet<string>();
+        for (int i = 0; i < args.Length; i += 2)
+        {
+            if (i + 1 == args.Length || !seen.Add(args[i])) return false;
+            string value = args[i + 1];
+            switch (args[i])
+            {
+                case "--id" when ulong.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out id) && id != 0:
+                    break;
+                case "--proxy-mode" when value is "system" or "direct":
+                    mode = value == "direct" ? ProxyMode.Direct : ProxyMode.System;
+                    break;
+                default: return false;
+            }
+        }
+        return true;
+    }
+
+    internal static async Task<int> TestAnonymousAsync(string[] args)
+    {
+        if (!ParseAnonymous(args, out ulong id, out var mode))
+        {
+            Console.Error.WriteLine("Usage: --test-steam-anonymous [--id <workshopId>] [--proxy-mode system|direct]");
+            return 2;
+        }
+        try
+        {
+            Console.OutputEncoding = new UTF8Encoding(false);
+            Console.WriteLine($"SteamKit2 {SteamKitAnonymousMetadataSource.AssemblyVersion}");
+            using var routes = new ProxyGenerationProvider(new ProxyRoute(mode, null), AppSettingsExtensions.UserAgent);
+            using var lease = routes.Acquire();
+            using var source = new SteamKitAnonymousMetadataSource();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var result = (await source.GetPublishedFileDetailsAsync([id], lease, false, timeout.Token))[id];
+            // SteamKitAnonymousMetadataSource validates the Steam CDN allowlist before returning a file.
+            if (!result.IsSucceeded || result.Content.IsCollection || !Uri.TryCreate(result.Content.FileUrl, UriKind.Absolute, out var file))
+            {
+                Console.Error.WriteLine($"Steam3 {id}: {result.FailureKind?.ToString() ?? result.Status.ToString()} {result.FailureReason} (no valid file URL)");
+                return 1;
+            }
+            Console.WriteLine($"Workshop {id}: {result.Content.Title}");
+            Console.WriteLine($"file_url host: {file.Host}");
+            Console.WriteLine($"Elapsed: {timer.ElapsedMilliseconds} ms");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Steam3 query failed ({ex.GetType().Name}).");
+            return 1;
+        }
+    }
+
     public static int Run(string[] args)
     {
         try

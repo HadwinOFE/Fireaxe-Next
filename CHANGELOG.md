@@ -1,3 +1,35 @@
+# v0.8.8
+
+2026-12-25
+
+## 中文
+
+- **工坊依赖发现与核验（#20）。** 依赖检查按数据源优先级显示六阶段进度，实时显示依赖树并记录脱敏诊断信息。单个模组也会区分「已确认无依赖」和「依赖尚未确认」。下载信息不全时可先添加待补全条目，重试补齐后再下载。物品版本变化时会提示重新检查，深层扫描达到上限时会保留已核验的直接依赖并提示查看依赖树。
+- **可选的 Steam 匿名查询。** 通过 SteamKit2 建立匿名 Steam3 会话，可补全旧版公开接口遗漏的未列出物品，无需个人 Steam 账号或 API 密钥。查询和连接测试沿用代理设置，VPK 仍只从 Steam 官方 CDN 下载。
+  在设置中可调整数据源优先级、逐项测试连接并查看精简后的帮助。Steam API 密钥输入时以明文显示，通过测试后自动应用，已保存的密钥显示为 `[已隐藏]`。改进了查询失败时的回退和匿名会话复用。工坊元数据依次写入，切换来源后会丢弃过期结果，并重新核对进行中的下载。
+- **VPK 资源占用分析。** 堆叠条显示各类资源的体积占比，结合纹理显存估算、LOD0 模型复杂度和综合评分，帮你找出占用较高的模组。支持多标签筛选、展开排行榜、定位或启停模组及复制摘要。
+- **VPK 冲突内容对比与重复文件查找（#22）。** 可批量检查同一路径下的文件内容是否一致，复用已缓存的对比结果，也可选取两个冲突项，并排查看 `.txt`、`.cfg`、`.vmt` 等文本文件的逐行差异。重复 VPK 查找器按需扫描全库（含已禁用模组），以流式 SHA-256 校验整包内容，列出重复文件和冗余空间，方便定位原文件。两项检查均为只读。
+- **推送预览与回退（#23）。** 推送前默认显示只读预览，对照磁盘现状列出计划变更和分组诊断信息。可点击缩略图定位模组、在文件管理器中查看链接或目标文件，也可关闭后续预览。
+  点击「推送」左侧的回退按钮，可恢复上一次推送前的部署状态。仅保留一份快照，回退后即删除，模组库设置保持不变。
+- **工坊添加与批量转换。** 添加前可核对条目 ID，检测到剪贴板中的工坊链接时会先请你确认。合集读取失败时，表单会说明原因。工坊转本地窗口支持手动选取模组、筛选和批量转换，资源管理器导航栏可直接刷新并导入新增模组。
+- **后台更新与界面改进。** 应用更新可在后台下载，重开更新窗口即可查看进度或在下载完成后重启。改进了 GitHub 限流时的更新检查和提示，工坊更新对话框默认选择「稍后」。推送成功后会提示如何在游戏中刷新模组，窗口失焦时通知也会按时消失。
+  统一顶部菜单样式，修复悬停高亮外侧圆角被裁切的问题，工具菜单可随宽度切换为双列。统一 Ursa 对话框控件并改进窗口尺寸限制，Markdown 许可证阅读器支持深色主题。
+- **性能与发布。** 缩短 VPK 缓存的保留时间，优化动图预览、长列表渲染和垃圾回收，减少内存占用。更新圆角应用图标和中英文 GitHub 问题表单。正式版和预发布版均提供独立的 SteamKit2 LGPL 重新链接材料包及校验值。
+
+## English
+
+- **Workshop dependency discovery and verification (#20).** Track checks with a six-stage progress indicator, a live dependency tree, and sanitized diagnostic logs. The stages follow your source priorities. When you add a single mod, the review tells you whether it has no dependencies or the check was inconclusive. You can add pending entries and retry to fill in missing details before downloading. A version change prompts a fresh check. If a deeper scan hits its limit, the app keeps verified direct dependencies and points you to the tree.
+- **Optional anonymous Steam queries.** SteamKit2 can retrieve unlisted items missing from the legacy public API through an anonymous Steam3 session. No personal Steam account or API key is required. Queries and connection tests use your proxy settings. VPK downloads still come exclusively from Steam’s official CDN.
+  Settings now offers source priorities, individual connection tests, and shorter help text. The Steam API key is visible as you type and applies automatically after a successful test. Saved keys appear as `[Hidden]`. Improved fallback and anonymous session reuse make lookups more reliable. Workshop metadata writes now run in sequence. Switching sources discards stale results and rechecks downloads in progress.
+- **VPK resource usage.** A stacked bar breaks down asset sizes by category. Estimated texture VRAM, LOD0 model complexity, and a composite score help identify demanding mods. Filter by multiple tags, expand the rankings, or copy a summary. You can also locate mods and toggle them on or off.
+- **VPK conflict comparison and duplicate detection (#22).** Compare files at matching paths in bulk, reuse cached results, or select two conflicting entries for a side-by-side line diff of text files such as `.txt`, `.cfg`, and `.vmt`. The duplicate finder scans the library on demand, including disabled mods. It streams whole VPKs through SHA-256, reports redundant space, and lets you locate matching files. Both checks are read-only.
+- **Push preview and rollback (#23).** A read-only preview is enabled by default. It compares planned changes with files on disk and groups diagnostics by issue. Click a thumbnail to locate a mod, reveal a link or its target in File Explorer, or turn off future previews.
+  The rollback button to the left of Push restores the deployment from before the last push. Only one snapshot is kept. Rolling back consumes it and leaves your library settings unchanged.
+- **Adding and converting Workshop mods.** Review item IDs before adding mods and confirm Workshop links detected on the clipboard. Collection errors now appear in the form with an explanation. Select, filter, and convert Workshop mods to local mods in one window. Refresh the current directory and import new mods from the explorer navigation bar.
+- **Background updates and interface improvements.** App updates can download in the background. Reopen the update window to check progress or restart once the download finishes. Update checks handle GitHub rate limits more gracefully. The Workshop update dialog defaults to Later. Push notifications explain how to refresh mods in-game, and notices expire even when the window loses focus.
+  Header menus now share a consistent design. Hover highlights keep their rounded corners, and the Tools menu switches to two columns when space allows. Ursa dialogs use consistent controls and improved size limits. The Markdown license viewer supports dark mode.
+- **Performance and packaging.** Shorter VPK cache lifetimes, optimized animation previews, virtualized lists, and garbage collection tuning reduce memory use. The app has a new rounded icon, and the Chinese and English GitHub issue forms have been updated. Stable and pre-release builds both offer a separate archive of SteamKit2 LGPL relinking materials and its checksum.
+
 # v0.8.7
 
 2026-12-20

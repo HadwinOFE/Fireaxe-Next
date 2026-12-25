@@ -37,6 +37,24 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         _mirrorPrefixInput = settings.CustomGitHubMirrorPrefix;
         OpenIgnoreManagerCommand = mainWindowViewModel.OpenIgnoreManagerCommand;
         Proxy = new(settings);
+        AnonymousTest = new(Proxy, (routes, token) =>
+            WorkshopSourceTest.AnonymousAsync(settings.SteamAnonymousMetadataClient, routes, token));
+        ThirdPartyTest = new(Proxy, WorkshopSourceTest.ThirdPartyAsync);
+        KeyTest = new(Proxy, async (routes, token) =>
+        {
+            string candidate = string.IsNullOrWhiteSpace(SteamApiKeyInput) ? settings.SteamApiKey : SteamApiKeyInput.Trim();
+            if (candidate.Length == 0) return Texts.SteamApiKeyStatusInvalidFormat;
+            string result = await WorkshopSourceTest.KeyAsync(candidate, routes, token);
+            if (result == Texts.Success && !token.IsCancellationRequested)
+            {
+                settings.SteamApiKey = candidate;
+                settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(candidate);
+                _steamApiKeyInput = "";
+                this.RaisePropertyChanged(nameof(SteamApiKeyInput));
+                RefreshSteamApiKeyPresentation();
+            }
+            return result;
+        });
 
         _languageItemsSource = [null, .. CultureManager.SupportedCultureStrings];
 
@@ -126,34 +144,9 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         ClearSteamApiKeyCommand = ReactiveCommand.Create(() =>
         {
             SteamApiKeyInput = "";
+            InvalidateWorkshopTests();
             _settings.SteamApiKey = "";
             RefreshSteamApiKeyPresentation();
-        });
-        TestSteamApiKeyCommand = ReactiveCommand.CreateFromTask(async (CancellationToken cancellationToken) =>
-        {
-            // A typed-but-not-yet-committed key is what the user means to test.
-            CommitSteamApiKeyInput();
-            string keyToTest = _settings.SteamApiKey;
-            if (keyToTest.Length == 0)
-            {
-                RefreshSteamApiKeyPresentation();
-                return;
-            }
-            SteamApiKeyStatusText = Texts.SteamApiKeyStatusTesting;
-            using var lease = _settings.Routes.Acquire();
-            var result = await PublishedFileUtils.TestSteamApiKeyAsync(keyToTest, lease.Http, cancellationToken);
-            if (result == SteamApiKeyTestResult.Valid)
-            {
-                _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(keyToTest);
-            }
-            SteamApiKeyStatusText = result switch
-            {
-                SteamApiKeyTestResult.Valid => Texts.SteamApiKeyStatusVerified,
-                SteamApiKeyTestResult.InvalidFormat => Texts.SteamApiKeyStatusInvalidFormat,
-                SteamApiKeyTestResult.Rejected => Texts.SteamApiKeyTestRejected,
-                SteamApiKeyTestResult.NetworkError => Texts.SteamApiKeyTestNetworkError,
-                _ => Texts.SteamApiKeyTestInconclusive,
-            };
         });
         RefreshSteamApiKeyPresentation();
     }
@@ -225,36 +218,85 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
 
     public ReactiveCommand<RxVoid, RxVoid> OpenBackupDirectoryCommand { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> TestSteamApiKeyCommand { get; }
+    public WorkshopSourceTest AnonymousTest { get; }
+    public WorkshopSourceTest ThirdPartyTest { get; }
+    public WorkshopSourceTest KeyTest { get; }
+    public string MetadataSaveError { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = "";
+
+    private void InvalidateWorkshopTests()
+    {
+        AnonymousTest.Invalidate();
+        ThirdPartyTest.Invalidate();
+        KeyTest.Invalidate();
+    }
+
+    public bool IsSteamAnonymousWorkshopMetadataEnabled
+    {
+        get => _settings.IsSteamAnonymousWorkshopMetadataEnabled;
+        set => SaveSources(value, IsThirdPartyWorkshopMetadataEnabled, PriorityIndex);
+    }
+
+    public bool IsThirdPartyWorkshopMetadataEnabled
+    {
+        get => _settings.IsThirdPartyWorkshopMetadataEnabled;
+        set => SaveSources(IsSteamAnonymousWorkshopMetadataEnabled, value, PriorityIndex);
+    }
+
+    public int PriorityIndex
+    {
+        get => (int)_settings.WorkshopMetadataSourcePriority;
+        set => SaveSources(IsSteamAnonymousWorkshopMetadataEnabled, IsThirdPartyWorkshopMetadataEnabled, value);
+    }
+
+    private void SaveSources(bool anonymous, bool thirdParty, int index)
+    {
+        if (index is < 0 or > 2 || (anonymous == IsSteamAnonymousWorkshopMetadataEnabled
+            && thirdParty == IsThirdPartyWorkshopMetadataEnabled && index == PriorityIndex)) return;
+        InvalidateWorkshopTests();
+        try
+        {
+            _settings.SaveWorkshopMetadata(anonymous, thirdParty, (WorkshopMetadataSourcePriority)index);
+            MetadataSaveError = "";
+        }
+        catch (Exception) { MetadataSaveError = Texts.MetadataSaveFailed; }
+        this.RaisePropertyChanged(nameof(IsSteamAnonymousWorkshopMetadataEnabled));
+        this.RaisePropertyChanged(nameof(IsThirdPartyWorkshopMetadataEnabled));
+        this.RaisePropertyChanged(nameof(PriorityIndex));
+    }
 
     public ReactiveCommand<RxVoid, RxVoid> ClearSteamApiKeyCommand { get; }
 
     public string SteamApiKeyInput
     {
         get => _steamApiKeyInput;
-        set => this.RaiseAndSetIfChanged(ref _steamApiKeyInput, value ?? "");
+        set
+        {
+            if (_steamApiKeyInput == (value ?? "")) return;
+            InvalidateWorkshopTests();
+            this.RaiseAndSetIfChanged(ref _steamApiKeyInput, value ?? "");
+            if (_steamApiKeyInput.Length == 0) RefreshSteamApiKeyStatusText();
+            else SteamApiKeyStatusText = "";
+        }
     }
 
-    // Masked placeholder for the stored key: first/last two characters
-    // with one asterisk per hidden character, preserving total length.
-    // This is
-    // placeholder/background text only, never the text box's actual text.
-    public string SteamApiKeyPlaceholder => MaskSteamApiKey(_settings.SteamApiKey);
+    // Shows [Hidden] as placeholder when a key is stored; typing starts from empty.
+    public string SteamApiKeyPlaceholder => HasStoredSteamApiKey ? Texts.Hidden : "";
 
     public bool HasStoredSteamApiKey
         => _settings.SteamApiKey.Length > 0 || _settings.HasUndecryptableSteamApiKey;
 
-    // Commits a freshly typed key. An empty draft preserves the stored key
-    // (and any preserved undecryptable ciphertext); clearing is explicit via
-    // ClearSteamApiKeyCommand.
+    // Commits a freshly typed key when needed (key testing already auto-saves on success).
     public void CommitSteamApiKeyInput()
     {
+        bool verified = KeyTest.Verified;
         string input = _steamApiKeyInput.Trim();
         SteamApiKeyInput = "";
         if (input.Length > 0)
         {
             _settings.SteamApiKey = input;
         }
+        if (verified && _settings.SteamApiKey.Length > 0)
+            _settings.SteamApiKeyVerifiedKeyHash = AppSettings.ComputeSteamApiKeyHash(_settings.SteamApiKey);
         RefreshSteamApiKeyPresentation();
     }
 
@@ -262,16 +304,6 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     {
         SteamApiKeyInput = "";
     }
-
-    private static string MaskSteamApiKey(string key)
-        => key.Length switch
-        {
-            0 => "",
-            // Too short to reveal first/last two without exposing most of
-            // it; mask fully, still preserving length.
-            <= 4 => new string('*', key.Length),
-            _ => $"{key[..2]}{new string('*', key.Length - 4)}{key[^2..]}",
-        };
 
     private void RefreshSteamApiKeyPresentation()
     {

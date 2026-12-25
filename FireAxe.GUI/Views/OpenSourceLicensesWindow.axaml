@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:FireAxe.Resources"
+        x:Class="FireAxe.Views.OpenSourceLicensesWindow"
+        Title="{x:Static r:Texts.OpenSourceLicenses}" WindowStartupLocation="CenterOwner"
+        Width="880" Height="600" MinWidth="540" MinHeight="360">
+  <Grid Margin="20" ColumnDefinitions="190,*" RowDefinitions="*,Auto" ColumnSpacing="16" RowSpacing="12">
+    <ListBox x:Name="Components" Grid.RowSpan="2" AutomationProperties.Name="{x:Static r:Texts.LicenseComponents}">
+      <ListBoxItem Content="FireAxe Next · Apache 2.0"/>
+      <ListBoxItem Content="SteamKit2 3.5.0"/>
+      <ListBoxItem Content="LGPL 2.1"/>
+      <ListBoxItem Content="{x:Static r:Texts.LicenseNotices}"/>
+    </ListBox>
+    <Border Grid.Column="1" CornerRadius="10" Background="#FF0D0F12"
+            BorderBrush="{DynamicResource color_border}" BorderThickness="1" ClipToBounds="True">
+      <ScrollViewer x:Name="DocumentScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="DocumentHost" Margin="20,16" Spacing="8"/>
+      </ScrollViewer>
+    </Border>
+    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+      <TextBlock x:Name="CopyStatus" Classes="Caption" VerticalAlignment="Center"/>
+      <Button Classes="Primary" Content="{x:Static r:Texts.LicenseCopy}" Click="Copy"/>
+    </StackPanel>
+  </Grid>
+</Window>

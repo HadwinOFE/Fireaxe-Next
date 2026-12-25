@@ -9,6 +9,11 @@ public class WorkshopVpkMetaInfo
 
     public required ulong TimeUpdated { get; init; }
 
+    public bool? DependenciesUnverified { get; set; }
+    public ulong? DependenciesUnverifiedVersion { get; set; }
+    public ulong? DependenciesVerifiedVersion { get; set; }
+    public WorkshopDependencyVerificationReason? DependenciesVerificationReason { get; set; }
+
     public required string CurrentFile 
     { 
         get; 

@@ -4,6 +4,26 @@ namespace FireAxe.Core.Tests;
 
 public class WindowLayoutTests
 {
+    [Fact]
+    public void DialogsAreFixedOrHaveUsableMinimumDimensions()
+    {
+        var views = Path.GetFullPath("../../../../FireAxe.GUI/Views", AppContext.BaseDirectory);
+        var files = Directory.GetFiles(views, "*Window*.axaml");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            if (Path.GetFileName(file) is "ToolWindowHeader.axaml" or "MainWindow.axaml") continue;
+            var window = System.Xml.Linq.XDocument.Load(file).Root!;
+            if (window.Name.LocalName != "Window" || (string?)window.Attribute("CanResize") == "False") continue;
+            foreach (string dimension in new[] { "Width", "Height" })
+            {
+                double minimum = (double?)window.Attribute("Min" + dimension) ?? 0;
+                double initial = (double?)window.Attribute(dimension) ?? double.PositiveInfinity;
+                Assert.True(double.IsFinite(minimum) && minimum > 0 && minimum <= initial, $"{file} Min{dimension}");
+            }
+        }
+    }
+
     private static readonly WorkArea Primary = new(0, 40, 1920, 1040, 1);
 
     [Fact]

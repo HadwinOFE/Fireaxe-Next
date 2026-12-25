@@ -22,6 +22,8 @@
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' and '$(SelfContained)' == 'true'">
+    <!-- protobuf-net reads DefaultValueAttribute.Value during message serialization. -->
+    <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
@@ -34,6 +36,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="ExportedAssets\**" />
+    <EmbeddedResource Include="..\LICENSE" Link="ExportedAssets\Apache-2.0.txt" LogicalName="FireAxe.ExportedAssets.Apache-2.0.txt" />
+    <EmbeddedResource Include="..\NOTICE" Link="ExportedAssets\NOTICE.txt" LogicalName="FireAxe.ExportedAssets.NOTICE.txt" />
+    <EmbeddedResource Include="..\docs\LGPL-RELINKING.md" Link="ExportedAssets\LGPL-RELINKING.md" LogicalName="FireAxe.ExportedAssets.LGPL-RELINKING.md" />
   </ItemGroup>
 
   <ItemGroup>
@@ -62,6 +67,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FireAxe.Core.Tests" />
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
   </ItemGroup>
 

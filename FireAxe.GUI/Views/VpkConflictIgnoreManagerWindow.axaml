@@ -76,7 +76,7 @@
     </Style>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
-    <v:ToolWindowHeader IconData="{StaticResource icon_conflict}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
+    <v:ToolWindowHeader IconData="{StaticResource icon_sliders}" Title="{x:Static r:Texts.ConflictIgnoreManager}"
                         HelpText="{x:Static r:Texts.ToolHelpVpkConflictIgnoreManager}"/>
     <Border Grid.Row="1" Classes="Card" Padding="14,10">
       <TabStrip SelectedIndex="0" VerticalAlignment="Center">
@@ -91,7 +91,7 @@
             <Panel>
               <ListBox Classes="ListRows" ItemsSource="{Binding Rows}" SelectedItems="{Binding Selected}" SelectionMode="Multiple">
                 <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+ConflictIgnoreAddonRow">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                       <Button Classes="PreviewLocateButton" Command="{Binding Locate}" Cursor="Hand"
                               Width="42" Height="42" Padding="3" CornerRadius="10"
@@ -190,7 +190,7 @@
             <ScrollViewer MaxHeight="170">
               <ItemsControl ItemsSource="{Binding Legacy}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+Row">
+                  <DataTemplate x:DataType="vm:VpkConflictIgnoreManagerViewModel+ConflictIgnoreAddonRow">
                     <Expander HorizontalAlignment="Stretch">
                       <Expander.Header>
                         <WrapPanel ItemSpacing="8">

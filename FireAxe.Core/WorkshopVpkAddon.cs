@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Serilog;
 using System;
 using System.ComponentModel;
@@ -25,7 +25,14 @@ public class WorkshopVpkAddon : VpkAddon
     private ulong? _ignoredUpdateTimeUpdated = null;
 
     private readonly WeakReference<PublishedFileDetails?> _publishedFileDetailsCache = new(null);
-    private ProxyGenerationId? _detailsGeneration;
+    private readonly record struct DetailsGeneration(ProxyGenerationId? Proxy, long Source);
+    private DetailsGeneration _detailsGeneration;
+
+    private DetailsGeneration CurrentDetailsGeneration()
+    {
+        using var lease = Root.ProxyGenerations?.Acquire();
+        return new(lease?.GenerationId, Root.WorkshopSourceGeneration.GenerationId);
+    }
     private Task<GetPublishedFileDetailsResult>? _getPublishedFileDetailsTask = null;
 
     private string? _currentVpkFileName = null;
@@ -89,6 +96,7 @@ public class WorkshopVpkAddon : VpkAddon
             // to a dependency repair started for the new ID.
             _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
+            SetVerification(null, null, null);
             AvailableUpdateTimeUpdated = null;
             PreviewSource = null;
             NotifyImageChanged();
@@ -199,6 +207,15 @@ public class WorkshopVpkAddon : VpkAddon
         private set
         {
             _publishedFileDetailsCache.SetTarget(value);
+            if (value is { TimeUpdated: > 0 } && (DependenciesVerifiedVersion is { } verified && value.TimeUpdated != verified
+                || DependenciesUnverifiedVersion is { } unverified && value.TimeUpdated != unverified))
+            {
+                bool keepPending = !DependenciesVerifiedVersion.HasValue
+                    && DependenciesVerificationReason == WorkshopDependencyVerificationReason.PendingDetails;
+                SetVerification(value.TimeUpdated,
+                    keepPending ? WorkshopDependencyVerificationReason.PendingDetails : WorkshopDependencyVerificationReason.VersionChanged,
+                    DependenciesVerifiedVersion, persist: true);
+            }
             if (value?.PreviewUrl is { } url && url != PreviewSource)
             {
                 bool changed = PreviewSource != null || File.Exists(GetImageCacheFilePath());
@@ -208,6 +225,15 @@ public class WorkshopVpkAddon : VpkAddon
             NotifyChanged();
         }
     }
+
+    // Keep display data on an access denial, without retaining a reusable download URL.
+    private PublishedFileDetails? DisplayOnlyDetails() => PublishedFileDetailsCache is { } cached ? new()
+    {
+        Title = cached.Title, Description = cached.Description, PreviewUrl = cached.PreviewUrl, Tags = cached.Tags,
+        TimeCreated = cached.TimeCreated, Subscriptions = cached.Subscriptions, Favorited = cached.Favorited,
+        LifetimeSubscriptions = cached.LifetimeSubscriptions, LifetimeFavorited = cached.LifetimeFavorited,
+        Views = cached.Views
+    } : null;
 
     public Task? DownloadCheckTask { get; private set => NotifyAndSetIfChanged(ref field, value); } = null;
 
@@ -279,14 +305,15 @@ public class WorkshopVpkAddon : VpkAddon
         this.ThrowIfInvalid();
 
         var id = PublishedFileId;
-        var result = await GetOrCreateRawDetailsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        var result = await GetOrCreateRawDetailsTask(out var generation).WaitAsync(cancellationToken).ConfigureAwait(false);
         // The details-cache write is an apply-phase action: it always lands
         // on the root task scheduler, never on a scan/background thread.
         var addonTaskCreator = this.GetValidTaskCreator();
         await addonTaskCreator.StartNew(self =>
         {
-            if (self.PublishedFileId == id)
-                self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null;
+            if (self.PublishedFileId == id && generation == self.CurrentDetailsGeneration())
+                self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content
+                    : result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted ? self.DisplayOnlyDetails() : null;
         }).ConfigureAwait(false);
         return result;
     }
@@ -295,13 +322,13 @@ public class WorkshopVpkAddon : VpkAddon
     // details cache. The workshop check scanner uses this and carries the
     // fresh details in its outcome; the cache is written when the outcome
     // is applied.
-    private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask()
+    private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask(out DetailsGeneration generation)
     {
-        using var lease = Root.ProxyGenerations?.Acquire();
+        generation = CurrentDetailsGeneration();
         var task = _getPublishedFileDetailsTask;
-        if (task == null || _detailsGeneration != lease?.GenerationId)
+        if (task == null || task.IsCompleted || _detailsGeneration != generation)
         {
-            _detailsGeneration = lease?.GenerationId;
+            _detailsGeneration = generation;
             var addonTaskCreator = this.GetValidTaskCreator();
             task = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
             _getPublishedFileDetailsTask = task;
@@ -497,41 +524,19 @@ public class WorkshopVpkAddon : VpkAddon
         public Exception? Exception { get; }
     }
 
-    // Converts this workshop addon into a local addon in the same group:
-    // the current VPK file is moved next to the group as a plain .vpk file,
-    // a new LocalVpkAddon takes over this node's Id and all of its saved
-    // fields (so dependencies and references keep working), the cached
-    // workshop preview image becomes the local addon's linked image when
-    // possible, and the workshop folder (meta info and any redundant old
-    // VPK files) is moved to the recycle bin. The former published file ID
-    // is kept on the local addon. This node is destroyed by the conversion.
-    public async Task<ConvertToLocalResult> ConvertToLocalAsync()
+    public ConvertToLocalStatus InspectConvertToLocal() => InspectConvertToLocal(out _, out _);
+
+    private ConvertToLocalStatus InspectConvertToLocal(out string sourceFilePath, out string targetFilePath)
     {
-        this.ThrowIfInvalid();
-
-        if (DownloadItem is not null || DownloadCheckTask is { IsCompleted: false })
-        {
-            return new(ConvertToLocalStatus.Busy);
-        }
-
-        var root = Root;
-        var group = Group;
-        string dirPath = FullFilePath;
-        string name = Name;
-        var parentPath = Parent.FileSystemPath;
-        if (parentPath is null)
-        {
-            return new(ConvertToLocalStatus.Failed);
-        }
-
-        string? movedFromPath = null;
-        string? movedToPath = null;
-        string? copiedImagePath = null;
-        bool workshopNodeDestroyed = false;
-        WorkshopVpkAddonSave? snapshotWorkshopSave = null;
-
+        sourceFilePath = targetFilePath = "";
+        if (!IsValid || !Root.IsDirectoryPathSet) return ConvertToLocalStatus.Failed;
+        if (IsPendingDeletion || DownloadItem != null || DownloadCheckTask is { IsCompleted: false })
+            return ConvertToLocalStatus.Busy;
         try
         {
+            string dirPath = FullFilePath;
+            string name = Name;
+            if (Parent.FileSystemPath is not { } parentPath) return ConvertToLocalStatus.Failed;
             // Resolve the VPK file currently in use. The meta info file is
             // authoritative; when it is missing or unreadable, fall back
             // to the folder contents only when they are unambiguous.
@@ -544,13 +549,12 @@ public class WorkshopVpkAddon : VpkAddon
                     var metaInfo = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaInfoPath), s_metaInfoJsonSettings);
                     currentFileName = metaInfo?.CurrentFile;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
                 {
-                    Log.Error(ex, "Exception occurred during reading meta info file: {FilePath}", metaInfoPath);
+                    // Unreadable metadata falls back to a single unambiguous VPK.
                 }
             }
 
-            string sourceFilePath;
             if (currentFileName is not null)
             {
                 sourceFilePath = Path.Join(dirPath, currentFileName);
@@ -558,33 +562,69 @@ public class WorkshopVpkAddon : VpkAddon
                     || !FileSystemUtils.IsPathUnderDirectory(sourceFilePath, dirPath)
                     || !File.Exists(sourceFilePath))
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
             }
             else
             {
                 if (!Directory.Exists(dirPath))
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
                 var vpkFiles = Directory.EnumerateFiles(dirPath, "*.vpk").ToArray();
                 if (vpkFiles.Length == 0)
                 {
-                    return new(ConvertToLocalStatus.VpkFileMissing);
+                    return ConvertToLocalStatus.VpkFileMissing;
                 }
                 if (vpkFiles.Length > 1)
                 {
-                    return new(ConvertToLocalStatus.AmbiguousVpkFile);
+                    return ConvertToLocalStatus.AmbiguousVpkFile;
                 }
                 sourceFilePath = vpkFiles[0];
             }
 
-            string targetFilePath = Path.Join(parentPath, name + ".vpk");
+            targetFilePath = Path.Join(parentPath, name + ".vpk");
             if (File.Exists(targetFilePath))
             {
-                return new(ConvertToLocalStatus.TargetFileExists);
+                return ConvertToLocalStatus.TargetFileExists;
             }
 
+            return ConvertToLocalStatus.Succeeded;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return ConvertToLocalStatus.Failed;
+        }
+    }
+
+    // Converts this workshop addon into a local addon in the same group:
+    // the current VPK file is moved next to the group as a plain .vpk file,
+    // a new LocalVpkAddon takes over this node's Id and all of its saved
+    // fields (so dependencies and references keep working), the cached
+    // workshop preview image becomes the local addon's linked image when
+    // possible, and the workshop folder (meta info and any redundant old
+    // VPK files) is moved to the recycle bin. The former published file ID
+    // is kept on the local addon. This node is destroyed by the conversion.
+    public async Task<ConvertToLocalResult> ConvertToLocalAsync()
+    {
+        this.ThrowIfInvalid();
+
+        var status = InspectConvertToLocal(out var sourceFilePath, out var targetFilePath);
+        if (status != ConvertToLocalStatus.Succeeded) return new(status);
+
+        var root = Root;
+        var group = Group;
+        string dirPath = FullFilePath;
+        string name = Name;
+        var parentPath = Parent.FileSystemPath!;
+        string? movedFromPath = null;
+        string? movedToPath = null;
+        string? copiedImagePath = null;
+        bool workshopNodeDestroyed = false;
+        WorkshopVpkAddonSave? snapshotWorkshopSave = null;
+
+        try
+        {
             // Build the local addon's save from this addon's own save, so
             // every persisted field (name, enabled state, tags, priority,
             // creation time, dependencies, custom image, conflict ignores)
@@ -784,13 +824,15 @@ public class WorkshopVpkAddon : VpkAddon
         return await baseTask.ConfigureAwait(false);
     }
 
-    private enum DownloadMode { Check, MissingOnly, Update, Force }
+    private enum DownloadMode { Check, CheckOnly, MissingOnly, Update, Force }
 
     private ulong _checkingId;
     private DownloadMode _requestedMode;
 
     public Task CheckDownloadAsync(bool forceDownload = false)
         => StartDownloadCheck(forceDownload ? DownloadMode.Force : DownloadMode.Check);
+
+    internal Task CheckDownloadOnlyAsync() => StartDownloadCheck(DownloadMode.CheckOnly);
 
     public Task UpdateIfNeededAsync() => StartDownloadCheck(DownloadMode.Update);
 
@@ -816,9 +858,9 @@ public class WorkshopVpkAddon : VpkAddon
 
             // Only a check that didn't attempt a transfer may need a second
             // pass. Never queue a forced retry behind an existing download.
-            if (mode == DownloadMode.Update && _requestedMode is DownloadMode.Check or DownloadMode.MissingOnly)
+            if (mode == DownloadMode.Update && _requestedMode is DownloadMode.Check or DownloadMode.CheckOnly or DownloadMode.MissingOnly)
                 _requestedMode = mode;
-            else if (mode == DownloadMode.MissingOnly && _requestedMode == DownloadMode.Check)
+            else if (mode == DownloadMode.MissingOnly && _requestedMode is DownloadMode.Check or DownloadMode.CheckOnly)
                 _requestedMode = mode;
             return running;
         }
@@ -883,11 +925,12 @@ public class WorkshopVpkAddon : VpkAddon
                 FullFilePath,
                 Path.Join(FullFilePath, MetaInfoFileName),
                 GetImageCacheFilePath(),
-                PublishedFileDetailsCache,
+                PublishedFileDetailsCache is { } cached && (cached.IsCollection || WorkshopMetadataAccumulator.Downloadable(cached))
+                    ? cached : null,
                 // User updates opt into available versions, dependency
                 // repairs only opt into missing files. Neither forces a copy.
                 mode == DownloadMode.Update || (mode != DownloadMode.MissingOnly && IsAutoUpdateActually),
-                mode is DownloadMode.MissingOnly or DownloadMode.Update || Root.IsAutoDownloadOnCheck,
+                mode is DownloadMode.MissingOnly or DownloadMode.Update || mode != DownloadMode.CheckOnly && Root.IsAutoDownloadOnCheck,
                 mode == DownloadMode.Force,
                 RequestAutoSetName,
                 RequestApplyTagsFromWorkshop);
@@ -897,7 +940,7 @@ public class WorkshopVpkAddon : VpkAddon
             var cancellationToken = DestructionCancellationToken;
             // Start the details fetch on the calling thread, as before the
             // split, so in-flight deduplication stays single-threaded.
-            var detailsTask = GetOrCreateRawDetailsTask();
+            var detailsTask = GetOrCreateRawDetailsTask(out var generation);
 
             var hooks = new WorkshopCheckScanHooks
             {
@@ -926,7 +969,7 @@ public class WorkshopVpkAddon : VpkAddon
                 return null;
             }
 
-            invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove))
+            invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove, generation))
                 .ConfigureAwait(false);
             return invalid ? null : outcome.Decision;
         }
@@ -955,20 +998,39 @@ public class WorkshopVpkAddon : VpkAddon
     // scheduler and replays the scan outcome onto the live node in a fixed
     // order, with the auto-rename last, after the download decision has
     // landed (Hadwin's option (a): same check cycle, rename at the end).
-    private void ApplyWorkshopCheckOutcome(WorkshopCheckSnapshot snapshot, WorkshopCheckOutcome outcome, MoveBlockHolder blockMove)
+    private void ApplyWorkshopCheckOutcome(WorkshopCheckSnapshot snapshot, WorkshopCheckOutcome outcome, MoveBlockHolder blockMove, DetailsGeneration generation)
     {
         // Cheap stale-result recheck: discard when the node was retargeted
         // to another published file or moved after the scan's last path
         // refresh.
-        if (PublishedFileId != snapshot.PublishedFileId || FullFilePath != outcome.FinalDirPath)
+        if (PublishedFileId != snapshot.PublishedFileId || FullFilePath != outcome.FinalDirPath) return;
+        bool staleGeneration = generation != CurrentDetailsGeneration();
+        if (staleGeneration)
         {
+            if (outcome.LocalFileCommitted && outcome.MetaInfo is { } committedMeta
+                && ReadInstalledMeta(FullFilePath, snapshot.PublishedFileId) is { } diskMeta
+                && diskMeta.TimeUpdated >= committedMeta.TimeUpdated)
+            {
+                CurrentVpkFileName = diskMeta.CurrentFile;
+                InvalidateProblem<WorkshopVpkNotLoadedProblem>();
+                InvalidateProblem<AddonDownloadRequiredProblem>();
+                InvalidateProblem<AddonDownloadFailedProblem>();
+                if (AvailableUpdateTimeUpdated is { } avail && avail <= diskMeta.TimeUpdated)
+                    AvailableUpdateTimeUpdated = null;
+                if (diskMeta.DependenciesUnverified == true || diskMeta.DependenciesVerifiedVersion.HasValue)
+                    SetVerification(diskMeta.DependenciesUnverified == true ? diskMeta.DependenciesUnverifiedVersion : null,
+                        diskMeta.DependenciesUnverified == true ? diskMeta.DependenciesVerificationReason : null,
+                        diskMeta.DependenciesVerifiedVersion);
+                CheckFiles();
+            }
             return;
         }
 
         // The details-cache write lives here, in the apply phase. A failed
         // fetch clears the cache, as before the split; the scan already
         // fell back to the snapshot's cached copy for its own decisions.
-        PublishedFileDetailsCache = outcome.FreshDetails;
+        PublishedFileDetailsCache = outcome.DetailsFailureKind == WorkshopMetadataFailureKind.AccessRestricted
+            ? DisplayOnlyDetails() : outcome.FreshDetails;
 
         var pfd = outcome.EffectiveDetails;
         if (outcome.InvalidPublishedFileId)
@@ -993,6 +1055,12 @@ public class WorkshopVpkAddon : VpkAddon
         }
         else
         {
+            if (outcome.DetailsFailureKind == WorkshopMetadataFailureKind.AccessRestricted)
+            {
+                AvailableUpdateTimeUpdated = null;
+                InvalidateProblem<InvalidPublishedFileIdProblem>();
+                InvalidateProblem<AddonDownloadRequiredProblem>();
+            }
             // The details could not be obtained and no cached copy survived,
             // so nothing could be checked or downloaded for this item. Say
             // so instead of silently doing nothing: the Steam API reports
@@ -1001,6 +1069,7 @@ public class WorkshopVpkAddon : VpkAddon
             // available.
             SetProblem(new AddonDetailsUnavailableProblem(this)
             {
+                FailureKind = outcome.DetailsFailureKind,
                 FailureReason = outcome.DetailsFailureReason,
                 FailureStatus = outcome.DetailsFailureStatus,
                 FailureStage = outcome.DetailsFailureStage
@@ -1057,6 +1126,7 @@ public class WorkshopVpkAddon : VpkAddon
         if (outcome.MetaInfo is not null)
         {
             CurrentVpkFileName = outcome.MetaInfo.CurrentFile;
+            if (outcome.LocalFileCommitted && HasUnverifiedDependencies) PersistVerification();
             InvalidateProblem<WorkshopVpkNotLoadedProblem>();
         }
         else
@@ -1148,30 +1218,196 @@ public class WorkshopVpkAddon : VpkAddon
 
         var save = (WorkshopVpkAddonSave)save0;
         save.PublishedFileId = PublishedFileId;
+        save.DependenciesUnverifiedVersion = DependenciesUnverifiedVersion;
+        save.DependenciesVerifiedVersion = DependenciesVerifiedVersion;
+        save.DependenciesVerificationReason = DependenciesVerificationReason;
         save.IsAutoUpdate = IsAutoUpdate;
         save.IgnoredUpdateTimeUpdated = IgnoredUpdateTimeUpdated;
         save.RequestAutoSetName = RequestAutoSetName;
         save.RequestApplyTagsFromWorkshop = RequestApplyTagsFromWorkshop;
     }
 
-    private void TryLoadLocalCurrentVpkFileName()
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> s_metaCommitLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+    internal static Action<string>? BeforeMetaCommitHook { get; set; }
+
+    private static object GetMetaCommitLock(string metaPath)
+        => s_metaCommitLocks.GetOrAdd(Path.GetFullPath(metaPath), _ => new object());
+
+    internal static WorkshopVpkMetaInfo? CommitDownloadedMetaInfo(
+        string dirPath, ulong id, ulong downloadedTimeUpdated, string downloadedFileName)
     {
-        if (!Root.IsDirectoryPathSet) return;
-        var directory = FullFilePath;
+        if (!WorkshopVpkMetaInfo.IsValidCurrentFileName(downloadedFileName))
+            return null;
+        var metaPath = Path.Join(dirPath, MetaInfoFileName);
+        BeforeMetaCommitHook?.Invoke("download");
+        lock (GetMetaCommitLock(metaPath))
+        {
+            // A newer installation may have finished while this transfer was running.
+            var disk = ReadInstalledMeta(dirPath, id);
+            if (disk != null && disk.TimeUpdated > downloadedTimeUpdated)
+                return disk;
+
+            bool? unverified = null;
+            ulong? unverifiedVersion = null;
+            ulong? verifiedVersion = disk?.DependenciesVerifiedVersion;
+            WorkshopDependencyVerificationReason? reason = null;
+            if (disk != null)
+            {
+                if (disk.TimeUpdated == downloadedTimeUpdated)
+                {
+                    unverified = disk.DependenciesUnverified;
+                    unverifiedVersion = disk.DependenciesUnverifiedVersion;
+                    reason = disk.DependenciesVerificationReason;
+                }
+                else if (disk.DependenciesVerifiedVersion.HasValue
+                    || disk.DependenciesUnverified == true
+                    || disk.DependenciesUnverifiedVersion.HasValue)
+                {
+                    unverified = true;
+                    unverifiedVersion = downloadedTimeUpdated;
+                    reason = WorkshopDependencyVerificationReason.VersionChanged;
+                }
+            }
+
+            var metaInfo = new WorkshopVpkMetaInfo
+            {
+                PublishedFileId = id,
+                TimeUpdated = downloadedTimeUpdated,
+                CurrentFile = downloadedFileName,
+                DependenciesUnverified = unverified,
+                DependenciesUnverifiedVersion = unverifiedVersion,
+                DependenciesVerifiedVersion = verifiedVersion,
+                DependenciesVerificationReason = reason
+            };
+            FileSystemUtils.AtomicWriteAllText(metaPath, JsonConvert.SerializeObject(metaInfo, s_metaInfoJsonSettings));
+            return metaInfo;
+        }
+    }
+
+    public bool HasUnverifiedDependencies => DependenciesUnverifiedVersion.HasValue;
+    public ulong? DependenciesUnverifiedVersion { get; private set; }
+    public ulong? DependenciesVerifiedVersion { get; private set; }
+    public WorkshopDependencyVerificationReason? DependenciesVerificationReason { get; private set; }
+
+    public void RecordDependencyVerification(WorkshopDependency item, bool graphTruncated = false)
+    {
+        if (!IsValid || PublishedFileId != item.Id) return;
+        if (!item.Available)
+        {
+            if (item.LookupStatus == WorkshopDependencyLookupStatus.Unverified)
+            {
+                var pendingReason = item.VerificationReason == WorkshopDependencyVerificationReason.None
+                    ? WorkshopDependencyVerificationReason.PendingDetails
+                    : item.VerificationReason;
+                SetVerification(item.Details?.TimeUpdated ?? 0UL, pendingReason, DependenciesVerifiedVersion, persist: true);
+            }
+            return;
+        }
+        bool truncated = graphTruncated || item.VerificationReason == WorkshopDependencyVerificationReason.Truncated;
+        if (item.Verified && !truncated)
+            SetVerification(null, null, item.Details!.TimeUpdated, persist: true);
+        else if (truncated)
+            SetVerification(item.Details!.TimeUpdated, WorkshopDependencyVerificationReason.Truncated,
+                item.Verified ? item.Details.TimeUpdated : DependenciesVerifiedVersion, persist: true);
+        else
+            SetVerification(item.Details!.TimeUpdated, item.VerificationReason, DependenciesVerifiedVersion, persist: true);
+    }
+
+    private void SetVerification(ulong? unverifiedVersion, WorkshopDependencyVerificationReason? reason,
+        ulong? verifiedVersion, bool persist = false)
+    {
+        if (unverifiedVersion == DependenciesUnverifiedVersion
+            && reason == DependenciesVerificationReason
+            && verifiedVersion == DependenciesVerifiedVersion) return;
+        DependenciesUnverifiedVersion = unverifiedVersion;
+        DependenciesVerificationReason = reason;
+        DependenciesVerifiedVersion = verifiedVersion;
+        NotifyChanged(nameof(DependenciesUnverifiedVersion));
+        NotifyChanged(nameof(DependenciesVerificationReason));
+        NotifyChanged(nameof(DependenciesVerifiedVersion));
+        NotifyChanged(nameof(HasUnverifiedDependencies));
+        if (persist)
+        {
+            Root.RequestSave = true;
+            var staleUpdate = PersistVerification();
+            if (staleUpdate is { } corrected)
+            {
+                DependenciesUnverifiedVersion = corrected.UnverifiedVersion;
+                DependenciesVerificationReason = corrected.Reason;
+                DependenciesVerifiedVersion = corrected.VerifiedVersion;
+                NotifyChanged(nameof(DependenciesUnverifiedVersion));
+                NotifyChanged(nameof(DependenciesVerificationReason));
+                NotifyChanged(nameof(DependenciesVerifiedVersion));
+                NotifyChanged(nameof(HasUnverifiedDependencies));
+            }
+        }
+    }
+
+    private (ulong UnverifiedVersion, WorkshopDependencyVerificationReason Reason, ulong? VerifiedVersion)? PersistVerification()
+    {
+        if (!IsValid || !Root.IsDirectoryPathSet || PublishedFileId is not { } id) return null;
+        var dir = FullFilePath;
+        if (string.IsNullOrEmpty(dir)) return null;
+        var metaPath = Path.Join(dir, MetaInfoFileName);
+        bool unverified = HasUnverifiedDependencies;
+        ulong? unverifiedVersion = DependenciesUnverifiedVersion;
+        ulong? verifiedVersion = DependenciesVerifiedVersion;
+        var reason = DependenciesVerificationReason;
+        BeforeMetaCommitHook?.Invoke("verify");
+        lock (GetMetaCommitLock(metaPath))
+        {
+            if (!IsValid || PublishedFileId != id || FullFilePath != dir) return null;
+            var meta = ReadInstalledMeta(dir, id);
+            if (meta is null) return null;
+            (ulong UnverifiedVersion, WorkshopDependencyVerificationReason Reason, ulong? VerifiedVersion)? staleCorrection = null;
+            ulong recordedVersion = unverifiedVersion ?? verifiedVersion ?? 0;
+            if (recordedVersion > 0 && meta.TimeUpdated > recordedVersion)
+            {
+                meta.DependenciesUnverified = true;
+                meta.DependenciesUnverifiedVersion = meta.TimeUpdated;
+                meta.DependenciesVerificationReason = WorkshopDependencyVerificationReason.VersionChanged;
+                if (verifiedVersion.HasValue)
+                    meta.DependenciesVerifiedVersion ??= verifiedVersion;
+                staleCorrection = (meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, meta.DependenciesVerifiedVersion);
+            }
+            else
+            {
+                meta.DependenciesUnverified = unverified ? true : null;
+                meta.DependenciesUnverifiedVersion = unverifiedVersion;
+                meta.DependenciesVerifiedVersion = verifiedVersion;
+                meta.DependenciesVerificationReason = reason;
+            }
+            try
+            {
+                FileSystemUtils.AtomicWriteAllText(metaPath, JsonConvert.SerializeObject(meta, s_metaInfoJsonSettings));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "Could not persist workshop dependency verification for {Id}", id);
+                return null;
+            }
+            return staleCorrection;
+        }
+    }
+
+    internal static WorkshopVpkMetaInfo? ReadInstalledMeta(string directory, ulong id)
+    {
         var path = Path.Join(directory, MetaInfoFileName);
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path)) return null;
         try
         {
             var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(path), s_metaInfoJsonSettings);
-            if (meta?.CurrentFile is not { } name || !WorkshopVpkMetaInfo.IsValidCurrentFileName(name)) return;
-            var target = Path.Join(directory, name);
-            if (FileSystemUtils.IsPathUnderDirectory(target, directory) && File.Exists(target))
-                _currentVpkFileName = name;
+            if (meta?.PublishedFileId != id || !WorkshopVpkMetaInfo.IsValidCurrentFileName(meta.CurrentFile)) return null;
+            var target = Path.Join(directory, meta.CurrentFile);
+            if (FileSystemUtils.IsPathUnderDirectory(target, directory) && File.Exists(target)
+                && !File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint)) return meta;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             Log.Debug(ex, "Unable to preload workshop metadata at {Path}", path);
         }
+        return null;
     }
 
     protected override void OnLoadSave(AddonNodeSave save0)
@@ -1182,7 +1418,25 @@ public class WorkshopVpkAddon : VpkAddon
         if (save.PublishedFileId.HasValue)
         {
             PublishedFileId = save.PublishedFileId;
-            TryLoadLocalCurrentVpkFileName();
+            var meta = Root.IsDirectoryPathSet ? ReadInstalledMeta(FullFilePath, save.PublishedFileId.Value) : null;
+            _currentVpkFileName = meta?.CurrentFile;
+            ulong? verifiedVersion = save.DependenciesVerifiedVersion ?? meta?.DependenciesVerifiedVersion;
+            if (save.DependenciesUnverifiedVersion is { } version)
+            {
+                if (meta != null && meta.TimeUpdated > 0 && version > 0 && meta.TimeUpdated > version)
+                    SetVerification(meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, meta.DependenciesVerifiedVersion ?? verifiedVersion);
+                else
+                    SetVerification(version, save.DependenciesVerificationReason, verifiedVersion);
+            }
+            else if (meta?.DependenciesUnverified == true)
+                SetVerification(meta.DependenciesUnverifiedVersion, meta.DependenciesVerificationReason, verifiedVersion);
+            else if (verifiedVersion.HasValue)
+            {
+                if (meta != null && meta.TimeUpdated > 0 && meta.TimeUpdated != verifiedVersion.Value)
+                    SetVerification(meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, verifiedVersion);
+                else
+                    SetVerification(null, null, verifiedVersion);
+            }
         }
         IsAutoUpdate = save.IsAutoUpdate;
         // After PublishedFileId above: changing the id clears the ignored

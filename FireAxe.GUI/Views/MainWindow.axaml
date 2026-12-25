@@ -14,22 +14,8 @@
         WindowStartupLocation="CenterScreen"
         Width="1145" Height="700">
   <Window.Styles>
-    <Style Selector="Border.Announcement">
-      <Setter Property="Background" Value="{DynamicResource color_accent_subtle}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
-      <Style Selector="^ PathIcon">
-        <Setter Property="Data" Value="{StaticResource icon_info}"/>
-        <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
-      </Style>
-      <Style Selector="^.warning">
-        <Setter Property="Background" Value="{DynamicResource color_warning_subtle}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource color_warning}"/>
-        <Style Selector="^ PathIcon">
-          <Setter Property="Data" Value="{StaticResource icon_warning}"/>
-          <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
-        </Style>
-      </Style>
-    </Style>
+    <StyleInclude Source="/Assets/AnnouncementStyles.axaml"/>
+    <StyleInclude Source="/Assets/HeaderMenuStyles.axaml"/>
     <!-- Modern header toolbar buttons (ghost with subtle hover) -->
     <Style Selector="Button.HeaderButton">
       <Setter Property="Background" Value="{DynamicResource color_surface_3_transparent}"/>
@@ -87,6 +73,22 @@
     <Style Selector="Button.Primary.push-pushing:disabled">
       <Setter Property="Opacity" Value="1"/>
     </Style>
+    <Style Selector="Button.Primary.Rollback:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+    </Style>
+    <Style Selector="Button.Primary.Rollback /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="8,0,0,8"/>
+    </Style>
+    <Style Selector="Button.Primary.PushMain /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="0,8,8,0"/>
+    </Style>
+    <Style Selector="Button.Primary.Rollback > PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <Style Selector="Button.Primary.Rollback:disabled > PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+    </Style>
     <Style Selector="Arc#pushSpinner.motion-on">
       <Style.Animations>
         <Animation Duration="0:0:0.9" IterationCount="INFINITE">
@@ -138,282 +140,288 @@
           Orientation="Horizontal"
           VerticalAlignment="Center">
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="fileMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.File}" VerticalAlignment="Center"/>
               <Control Width="6"/>
               <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.OpenDirectory}" Command="{Binding OpenDirectoryCommand}" InputGesture="Ctrl+O" ToolTip.Tip="{x:Static r:Texts.OpenDirectoryTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.CloseDirectory}" Command="{Binding CloseDirectoryCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder_close}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <Separator/>
-                <MenuItem Header="{x:Static r:Texts.Import}" Command="{Binding ImportCommand}" ToolTip.Tip="{x:Static r:Texts.ImportTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_import}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ImportAddonRootFile}" Command="{Binding ImportAddonRootFileCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_import}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <Separator/>
-                <MenuItem Header="{x:Static r:Texts.Settings}" Command="{Binding OpenSettingsWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sliders}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="HeaderMenuPresenter">
+                <v:HeaderMenuPanel x:Name="fileMenuPanel">
+                  <Button Classes="HeaderMenuEntry" Command="{Binding OpenDirectoryCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.OpenDirectoryTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.OpenDirectory}">
+                    <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.OpenDirectory}"/>
+                      <TextBlock Grid.Column="2" Classes="HeaderMenuGesture" Text="Ctrl+O"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding CloseDirectoryCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.CloseDirectory}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_folder_close}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.CloseDirectory}"/>
+                    </Grid>
+                  </Button>
+                  <Border Classes="HeaderMenuDivider"/>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding ImportCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.ImportTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.Import}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_import}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Import}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding ImportAddonRootFileCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.ImportAddonRootFile}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_import}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.ImportAddonRootFile}"/>
+                    </Grid>
+                  </Button>
+                  <Border Classes="HeaderMenuDivider"/>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding OpenSettingsWindowCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.Settings}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sliders}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Settings}"/>
+                    </Grid>
+                  </Button>
+                </v:HeaderMenuPanel>
+              </Flyout>
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="toolsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Tools}" VerticalAlignment="Center"/>
               <Control Width="6"/>
               <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_warning}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_tag}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ConflictIgnoreManager}" Command="{Binding OpenIgnoreManagerCommand}">
-                  <MenuItem.Icon>
-                    <Grid Width="16" Height="16">
-                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"
-                                Clip="M0 0 H16 V6 H11 A5 5 0 0 0 6 11 V16 H0 Z"/>
-                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                    </Grid>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.AddonNameAutoSetter}" Command="{Binding OpenAddonNameAutoSetterWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_wand}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.FileNameFixer}" Command="{Binding OpenFileNameFixerWindowCommand}" ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_edit}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="HeaderMenuPresenter">
+                <v:ToolsPanel x:Name="toolsPanel"/>
+              </Flyout>
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="operationsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Operations}" VerticalAlignment="Center"/>
               <Control Width="6"/>
               <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.Push}" Command="{Binding PushCommand}" ToolTip.Tip="{x:Static r:Texts.PushTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_arrow_up_circle}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.Check}" Command="{Binding CheckCommand}" ToolTip.Tip="{x:Static r:Texts.CheckAllTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_check_circle}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ClearCaches}" Command="{Binding ClearCachesCommand}" ToolTip.Tip="{x:Static r:Texts.ClearAllCachesTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.RandomlySelect}" Command="{Binding RandomlySelectCommand}" ToolTip.Tip="{x:Static r:Texts.RandomlySelectTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_shuffle}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Command="{Binding RandomlySelectForSelectedItemsCommand}">
-                  <MenuItem.Icon>
-                    <Grid Width="16" Height="16">
-                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_shuffle}"/>
-                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+              <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="HeaderMenuPresenter">
+                <v:HeaderMenuPanel x:Name="operationsMenuPanel">
+                  <Button Classes="HeaderMenuEntry" Command="{Binding PushCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.PushTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.Push}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_arrow_up_circle}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Push}"/>
                     </Grid>
-                  </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.RandomlySelect}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DeleteRedundantVpkFiles}" Command="{Binding DeleteRedundantVpkFilesCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}">
-                  <MenuItem.Icon>
-                    <Grid Width="16" Height="16">
-                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_delete}"/>
-                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding CheckCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.CheckAllTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.Check}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_check_circle}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Check}"/>
                     </Grid>
-                  </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.DeleteRedundantVpkFiles}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}" Command="{Binding ExportSelectedItemsAsAddonRootFile}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_export}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DeleteAddonsWithMissingFiles}" Command="{Binding DeleteAddonsWithMissingFilesCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_missing}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}">
-                  <MenuItem.Icon>
-                    <Grid Width="16" Height="16">
-                      <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_file_missing}"/>
-                      <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding ClearCachesCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.ClearAllCachesTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.ClearCaches}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.ClearCaches}"/>
                     </Grid>
-                  </MenuItem.Icon>
-                  <MenuItem.Header>
-                    <MultiBinding StringFormat="{}{0} {1}">
-                      <Binding Source="{x:Static r:Texts.DeleteAddonsWithMissingFiles}"/>
-                      <Binding Source="{x:Static r:Texts.HintSelectedItems}"/>
-                    </MultiBinding>
-                  </MenuItem.Header>
-                </MenuItem>
-                <Separator Name="debugCrashSeparator" IsVisible="False"/>
-                <MenuItem Name="debugCrashMenuItem" Header="Crash?" IsVisible="False">
-                  <MenuItem Header="Crash!!!" Command="{Binding DummyCrash}"/>
-                </MenuItem>
-              </MenuFlyout>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding RandomlySelectCommand}"
+                          ToolTip.Tip="{x:Static r:Texts.RandomlySelectTip}"
+                          AutomationProperties.Name="{x:Static r:Texts.RandomlySelect}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_shuffle}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.RandomlySelect}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding RandomlySelectForSelectedItemsCommand}"
+                          AutomationProperties.Name="{Binding RandomlySelectSelectionHeader}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <Grid Width="16" Height="16" VerticalAlignment="Center">
+                        <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_shuffle}"/>
+                        <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                      </Grid>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{Binding RandomlySelectSelectionHeader}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding DeleteRedundantVpkFilesCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.DeleteRedundantVpkFiles}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_delete}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.DeleteRedundantVpkFiles}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding DeleteRedundantVpkFilesForSelectedItemsCommand}"
+                          AutomationProperties.Name="{Binding DeleteRedundantVpkFilesSelectionHeader}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <Grid Width="16" Height="16" VerticalAlignment="Center">
+                        <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_delete}"/>
+                        <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                      </Grid>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{Binding DeleteRedundantVpkFilesSelectionHeader}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding ExportSelectedItemsAsAddonRootFile}"
+                          AutomationProperties.Name="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_export}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.ExportSelectedItemsAsAddonRootFile}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding DeleteAddonsWithMissingFilesCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.DeleteAddonsWithMissingFiles}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_file_missing}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.DeleteAddonsWithMissingFiles}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding DeleteAddonsWithMissingFilesForSelectedItemsCommand}"
+                          AutomationProperties.Name="{Binding DeleteAddonsWithMissingFilesSelectionHeader}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <Grid Width="16" Height="16" VerticalAlignment="Center">
+                        <PathIcon Classes="MenuActionIcon SelectionBase" Data="{StaticResource icon_file_missing}"/>
+                        <PathIcon Classes="MenuActionIcon SelectionMark" Data="{StaticResource icon_selection_mark}"/>
+                      </Grid>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{Binding DeleteAddonsWithMissingFilesSelectionHeader}"/>
+                    </Grid>
+                  </Button>
+                  <Border x:Name="debugCrashSeparator" Classes="HeaderMenuDivider" IsVisible="False"/>
+                  <Button x:Name="debugCrashMenuItem" Classes="HeaderMenuEntry SubmenuTrigger" IsVisible="False"
+                          AutomationProperties.Name="Crash?">
+                    <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="10">
+                      <Control Width="16" Height="16"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="Crash?"/>
+                      <PathIcon Grid.Column="2" Width="12" Height="12" Data="{StaticResource icon_arrow_right}"
+                                Foreground="{DynamicResource color_text_secondary}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Button>
+                  <Button x:Name="debugCrashActionButton" Classes="HeaderMenuEntry" Command="{Binding DummyCrash}"
+                          IsVisible="False" Margin="16,0,0,0" AutomationProperties.Name="Crash!!!">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <Control Width="16" Height="16"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="Crash!!!"/>
+                    </Grid>
+                  </Button>
+                </v:HeaderMenuPanel>
+              </Flyout>
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="helpMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Help}" VerticalAlignment="Center"/>
               <Control Width="6"/>
               <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.CheckForUpdates}" Command="{Binding CheckUpdateCommand}"
-                          IsVisible="{Binding !IsAppUpdateProgressVisible}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sync}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.CancelUpdateCheck}" Command="{Binding CancelCheckUpdate}"
-                          IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.CheckForAnnouncements}" Command="{Binding CheckAnnouncementsCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_announcement}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.OpenLogDirectory}" Command="{Binding OpenLogDirectoryCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_log}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <Separator/>
-                <MenuItem Header="{x:Static r:Texts.AboutApp}" Command="{Binding OpenAboutWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_info}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="HeaderMenuPresenter">
+                <v:HeaderMenuPanel x:Name="helpMenuPanel">
+                  <Button Classes="HeaderMenuEntry" Command="{Binding CheckUpdateCommand}"
+                          IsVisible="{Binding !IsAppUpdateProgressVisible}"
+                          AutomationProperties.Name="{x:Static r:Texts.CheckForUpdates}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_sync}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.CheckForUpdates}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding CancelCheckUpdate}"
+                          IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}"
+                          AutomationProperties.Name="{x:Static r:Texts.CancelUpdateCheck}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dismiss}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.CancelUpdateCheck}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding CheckAnnouncementsCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.CheckForAnnouncements}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_announcement}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.CheckForAnnouncements}"/>
+                    </Grid>
+                  </Button>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding OpenLogDirectoryCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.OpenLogDirectory}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_log}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.OpenLogDirectory}"/>
+                    </Grid>
+                  </Button>
+                  <Border Classes="HeaderMenuDivider"/>
+                  <Button Classes="HeaderMenuEntry" Command="{Binding OpenAboutWindowCommand}"
+                          AutomationProperties.Name="{x:Static r:Texts.AboutApp}">
+                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_info}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.AboutApp}"/>
+                    </Grid>
+                  </Button>
+                </v:HeaderMenuPanel>
+              </Flyout>
             </Button.Flyout>
           </Button>
         </StackPanel>
 
         <!-- Primary action (right) -->
-        <Button
-          DockPanel.Dock="Right"
-          Classes="Primary"
-          Classes.push-dirty="{Binding IsPushDirty}"
-          Classes.push-error="{Binding IsPushError}"
-          Classes.push-pushing="{Binding IsPushing}"
-          IsEnabled="{Binding !IsPushing}"
-          Command="{Binding PushCommand}"
-          ToolTip.Tip="{x:Static r:Texts.PushTip}"
-          VerticalAlignment="Center"
-          Padding="16,6">
-          <Panel>
-            <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
-              <Panel Width="20" Height="20" VerticalAlignment="Center">
-                <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
-                          Foreground="{DynamicResource color_text_on_accent}"
-                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
-                     Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
-                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                     RenderTransformOrigin="50%,50%" IsVisible="False"/>
-              </Panel>
-              <Control Width="6"/>
-              <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
-            </StackPanel>
-            <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+        <Grid DockPanel.Dock="Right" ColumnDefinitions="Auto,1,Auto" VerticalAlignment="Center">
+          <Button Classes="Primary Rollback" CornerRadius="8,0,0,8" Padding="10,6"
+                  Classes.push-dirty="{Binding IsPushDirty}" Classes.push-error="{Binding IsPushError}"
+                  Classes.push-pushing="{Binding IsPushing}" VerticalAlignment="Stretch"
+                  Command="{Binding RollbackPushCommand}" IsEnabled="{Binding CanRollbackPush}"
+                  ToolTip.Tip="{x:Static r:Texts.PushRollbackTip}" ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static r:Texts.PushRollbackTip}">
+            <PathIcon Width="18" Height="18" Data="{StaticResource icon_undo}"/>
+          </Button>
+          <Border Grid.Column="1" Background="{DynamicResource color_border}"/>
+          <Button
+            Grid.Column="2" CornerRadius="0,8,8,0"
+            Classes="Primary PushMain"
+            Classes.push-dirty="{Binding IsPushDirty}"
+            Classes.push-error="{Binding IsPushError}"
+            Classes.push-pushing="{Binding IsPushing}"
+            IsEnabled="{Binding !IsPushing}"
+            Command="{Binding PushCommand}"
+            ToolTip.Tip="{x:Static r:Texts.PushTip}"
+            VerticalAlignment="Center"
+            Padding="16,6">
+            <Panel>
+              <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
+                <Panel Width="20" Height="20" VerticalAlignment="Center">
+                  <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
+                            Foreground="{DynamicResource color_text_on_accent}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
+                       Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="{DynamicResource color_text_on_accent}"
-                       IsVisible="False" IsHitTestVisible="False"/>
-          </Panel>
+                       RenderTransformOrigin="50%,50%" IsVisible="False"/>
+                </Panel>
+                <Control Width="6"/>
+                <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+              </StackPanel>
+              <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Foreground="{DynamicResource color_text_on_accent}"
+                         IsVisible="False" IsHitTestVisible="False"/>
+            </Panel>
+          </Button>
+        </Grid>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                Command="{Binding OpenDeploymentWindowCommand}"
+                ToolTip.Tip="{x:Static r:Texts.DeploymentTitle}"
+                AutomationProperties.Name="{x:Static r:Texts.DeploymentTitle}">
+          <PathIcon Width="16" Height="16" Data="{StaticResource icon_deployment_preview}"/>
         </Button>
         <v:AppUpdateProgress DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,12,0"
                              IsVisible="{Binding IsAppUpdateProgressVisible, FallbackValue=False}"/>

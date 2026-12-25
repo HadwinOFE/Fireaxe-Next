@@ -3,6 +3,7 @@ using FireAxe.ViewModels;
 using FireAxe.Views;
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 
 namespace FireAxe;
 
@@ -68,6 +69,32 @@ public class AppWindowManager : IAppWindowManager
         });
     }
 
+    public async Task OpenSettingsWindowForSteamApiKeyAsync(Window? owner = null)
+    {
+        var mainWindowViewModel = MainWindowViewModel;
+        if (mainWindowViewModel is null)
+        {
+            return;
+        }
+        if (owner is null)
+        {
+            OpenSettingsWindow();
+            _settingsWindowRef?.Get()?.FocusSteamApiKey();
+            return;
+        }
+
+        // If a modeless settings window is already open, close it so only one
+        // instance manages the Steam API key draft while this dialog is active.
+        _settingsWindowRef?.Get()?.Close();
+        var window = new AppSettingsWindow
+        {
+            DataContext = new AppSettingsViewModel(_settings, mainWindowViewModel)
+        };
+        window.Opened += (_, _) => window.FocusSteamApiKey();
+        _settingsWindowRef = new(window);
+        await window.ShowDialog(owner);
+    }
+
     public void OpenDownloadListWindow()
     {
         OpenWindow(ref _downloadItemListWindowRef, () => new DownloadItemListWindow()
@@ -107,6 +134,66 @@ public class AppWindowManager : IAppWindowManager
         OpenWindow(ref _ignoredWorkshopUpdatesWindowRef, () => new IgnoredWorkshopUpdatesWindow
         {
             DataContext = new IgnoredWorkshopUpdatesViewModel(addonRoot)
+        });
+    }
+
+    private WindowReference<DeploymentWindow>? _deployment;
+
+    public void OpenDeploymentWindow()
+    {
+        if (MainWindowViewModel?.AddonRoot is { } root)
+            OpenWindow(ref _deployment, () => CreateDeploymentWindow(root, false));
+    }
+
+    public Task<DeploymentDecision> ConfirmDeploymentAsync(AddonRoot root) =>
+        CreateDeploymentWindow(root, true).ShowDialog<DeploymentDecision>(MainWindow!);
+
+    private DeploymentWindow CreateDeploymentWindow(AddonRoot root, bool confirm)
+    {
+        var main = MainWindowViewModel!;
+        var window = new DeploymentWindow { DataContext = new DeploymentViewModel(root, confirm) };
+        void RootChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+        }
+        main.PropertyChanged += RootChanged;
+        window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+        return window;
+    }
+
+    private WindowReference<VpkResourceUsageWindow>? _usage;
+
+    public void OpenVpkResourceUsageWindow()
+    {
+        if (MainWindowViewModel is not { AddonRoot: { } root } main) return;
+        OpenWindow(ref _usage, () =>
+        {
+            var window = new VpkResourceUsageWindow { DataContext = new VpkResourceUsageViewModel(root) };
+            void RootChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+            }
+            main.PropertyChanged += RootChanged;
+            window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+            return window;
+        });
+    }
+
+    private WindowReference<VpkDuplicateFinderWindow>? _duplicateFinder;
+
+    public void OpenVpkDuplicateFinderWindow()
+    {
+        if (MainWindowViewModel is not { AddonRoot: { } root } main) return;
+        OpenWindow(ref _duplicateFinder, () =>
+        {
+            var window = new VpkDuplicateFinderWindow { DataContext = new VpkDuplicateFinderViewModel(root) };
+            void RootChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
+            }
+            main.PropertyChanged += RootChanged;
+            window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+            return window;
         });
     }
 

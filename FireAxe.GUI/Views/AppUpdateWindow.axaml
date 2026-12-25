@@ -8,7 +8,7 @@
         x:Class="FireAxe.Views.AppUpdateWindow" x:DataType="vm:AppUpdateViewModel"
         Title="{x:Static r:Texts.Update}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Width="600" Height="480" MinWidth="480" MinHeight="420">
-  <Grid Margin="20" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="14">
+  <Grid Margin="24" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="14">
     <v:ToolWindowHeader Title="{x:Static r:Texts.AppUpdateAvailable}" IconData="{StaticResource icon_download}">
       <v:ToolWindowHeader.RightContent>
         <Border Background="{DynamicResource color_accent_subtle}" CornerRadius="{StaticResource radius_lg}"
@@ -73,22 +73,14 @@
       <Button Classes="Primary" HorizontalAlignment="Stretch" IsVisible="{Binding IsReady}"
               Content="{x:Static r:Texts.RestartAndUpdate}" Click="Install"/>
       <Button x:Name="downloadUpdate" HorizontalAlignment="Stretch" Classes.Primary="{Binding CanDownload}"
-              IsEnabled="{Binding CanDownload}" Content="{x:Static r:Texts.DownloadAndUpdate}" Click="Download">
-        <Button.IsVisible>
-          <MultiBinding Converter="{x:Static BoolConverters.And}">
-            <Binding Path="!IsDownloading"/>
-            <Binding Path="!IsReady"/>
-            <Binding Path="!RequiresConfirmation"/>
-          </MultiBinding>
-        </Button.IsVisible>
-      </Button>
+              IsEnabled="{Binding CanDownload}" Content="{x:Static r:Texts.DownloadAndUpdate}" Click="Download" IsVisible="{Binding ShowDownload}"/>
     </StackPanel>
 
-    <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="6"
+    <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8"
                IsEnabled="{Binding !IsInstalling}">
-      <Button Classes.Primary="{Binding !CanDownload}" Content="{x:Static r:Texts.GoToReleasePage}" Click="OpenRelease"/>
-      <Button Classes="Ghost" Content="{x:Static r:Texts.IgnoreThisVersion}" Click="Ignore"/>
-      <Button x:Name="later" Content="{x:Static r:Texts.Later}" IsDefault="True" IsCancel="True" Click="Later"/>
+      <Button MinHeight="32" CornerRadius="8" Classes.Primary="{Binding !CanDownload}" Content="{x:Static r:Texts.GoToReleasePage}" Click="OpenRelease"/>
+      <Button MinHeight="32" CornerRadius="8" Classes="Ghost" Content="{x:Static r:Texts.IgnoreThisVersion}" IsEnabled="{Binding CanIgnore}" Click="Ignore"/>
+      <Button x:Name="later" MinHeight="32" CornerRadius="8" Content="{x:Static r:Texts.Later}" IsDefault="True" IsCancel="True" Click="Later"/>
     </WrapPanel>
   </Grid>
 </Window>

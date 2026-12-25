@@ -111,6 +111,134 @@ public class Batch2ReliabilityTests
         Assert.True(model.GroupNew && model.Link);
     }
 
+    [Fact]
+    public async Task WorkshopDependencyViewModelDistinguishesUnverifiedFromUnavailable()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        var bothUnverified = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)"),
+            new(2618683747, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone [Content Pack]")
+        ], false);
+        var unverifiedVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(bothUnverified, root, null, null, false);
+        Assert.True(unverifiedVm.CanApply);
+        Assert.True(unverifiedVm.CanSingle);
+        Assert.True(unverifiedVm.Rows[1].CanSelect);
+        Assert.Equal("The Undead Zone (Remastered)", unverifiedVm.Rows[0].Title);
+        Assert.Equal("The Undead Zone [Content Pack]", unverifiedVm.Rows[1].Title);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.RequiredUnverifiedHint, unverifiedVm.Message);
+        Assert.Contains(Gui::FireAxe.Resources.Texts.RequiredDetailsUnverified, unverifiedVm.Rows[0].Status);
+        Assert.DoesNotContain(Gui::FireAxe.Resources.Texts.RequiredUnavailable, unverifiedVm.Rows[0].Status);
+        Assert.Contains("2", unverifiedVm.Summary);
+
+        var soloUnverified = new WorkshopDependencies(
+            [new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "Solo Mod")], false);
+        var soloVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(soloUnverified, root, null, null, false);
+        Assert.False(soloVm.CanApply);
+        Assert.True(soloVm.CanSingle);
+
+        var unavailableResult = new WorkshopDependencies(
+        [
+            new(999, null, false, WorkshopDependencyLookupStatus.Unavailable),
+            new(2618683747, null, false, WorkshopDependencyLookupStatus.Unverified, "Pack")
+        ], false);
+        var unavailableVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(unavailableResult, root, null, null, false);
+        Assert.False(unavailableVm.CanApply);
+        Assert.False(unavailableVm.CanSingle);
+        Assert.False(unavailableVm.Rows[1].CanSelect);
+        Assert.Contains(Gui::FireAxe.Resources.Texts.RequiredUnavailable, unavailableVm.Rows[0].Status);
+    }
+
+    [Fact]
+    public async Task WorkshopDependencyBannerAndQuickActionsWork()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        root.UseThirdPartyWorkshopApi = false;
+
+        // 1. All pending (Unverified): banner visible, button says "Confirm and add", third-party CTA shown.
+        var pending = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)"),
+            new(2618683747, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone [Content Pack]")
+        ], false);
+        var pendingVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(pending, root, null, null, false);
+        Assert.True(pendingVm.ShowUnverifiedBanner);
+        Assert.True(pendingVm.CanEnableThirdParty);
+        Assert.False(pendingVm.HasDownloadableSelection);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.RequiredApplyPending, pendingVm.ApplyButtonText);
+        Assert.False(pendingVm.HasRetryError);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.RequiredUnknownSizeTooltip, pendingVm.Rows[0].SizeTooltip);
+        Assert.Equal(string.Format(Gui::FireAxe.Resources.Texts.RequiredSummaryPendingOnly, 2, 2), pendingVm.Summary);
+        Assert.DoesNotContain("?", pendingVm.Summary);
+        Assert.DoesNotContain("0", pendingVm.Summary);
+        Assert.DoesNotContain("第三方工坊信息源", Gui::FireAxe.Resources.Texts.RequiredUnverifiedBannerBody);
+        Assert.DoesNotContain("待补全节点", Gui::FireAxe.Resources.Texts.RequiredUnverifiedBannerBody);
+
+        // 2. Mixed with downloadable item: button says "Add and download missing files".
+        var availableDetails = new PublishedFileDetails
+        {
+            Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true, TimeUpdated = 20, FileSize = 1024
+        };
+        var mixed = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)"),
+            new(2618683747, availableDetails, true, WorkshopDependencyLookupStatus.Succeeded)
+        ], false);
+        var mixedVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(mixed, root, null, null, false);
+        Assert.True(mixedVm.ShowUnverifiedBanner);
+        Assert.True(mixedVm.HasDownloadableSelection);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.RequiredApply, mixedVm.ApplyButtonText);
+        Assert.DoesNotContain("?", mixedVm.Summary);
+
+        // 3. Fully verified: banner hidden.
+        var verified = new WorkshopDependencies(
+        [
+            new(1, availableDetails, true, WorkshopDependencyLookupStatus.Succeeded),
+            new(2, availableDetails, true, WorkshopDependencyLookupStatus.Succeeded)
+        ], false);
+        var verifiedVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(verified, root, null, null, false);
+        Assert.False(verifiedVm.ShowUnverifiedBanner);
+        Assert.Null(verifiedVm.Rows[0].SizeTooltip);
+        Assert.Equal(Gui::FireAxe.Resources.Texts.RequiredApply, verifiedVm.ApplyButtonText);
+
+        // 4. Declining third-party confirmation changes nothing and does not retry.
+        bool settingEnabled = false;
+        bool retried = false;
+        bool accepted = await pendingVm.TryEnableThirdPartyAndRetryAsync(
+            () => Task.FromResult(false),
+            () => settingEnabled = true,
+            () => { retried = true; return Task.CompletedTask; });
+        Assert.False(accepted);
+        Assert.False(settingEnabled);
+        Assert.False(root.UseThirdPartyWorkshopApi);
+        Assert.True(pendingVm.CanEnableThirdParty);
+        Assert.False(retried);
+
+        // 5. Agreeing enables setting & root flag, hides CTA, and triggers retry.
+        accepted = await pendingVm.TryEnableThirdPartyAndRetryAsync(
+            () => Task.FromResult(true),
+            () => settingEnabled = true,
+            () => { retried = true; return Task.CompletedTask; });
+        Assert.True(accepted);
+        Assert.True(settingEnabled);
+        Assert.True(root.UseThirdPartyWorkshopApi);
+        Assert.False(pendingVm.CanEnableThirdParty);
+        Assert.True(retried);
+
+        // 6. Retry failure (HTTP 429) keeps banner visible and surfaces explicit reason.
+        var rateLimited = new WorkshopDependencies(
+        [
+            new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified, "The Undead Zone (Remastered)",
+                NetworkError.Service, System.Net.HttpStatusCode.TooManyRequests)
+        ], false);
+        var retryVm = new Gui::FireAxe.ViewModels.WorkshopDependencyViewModel(rateLimited, root, null, null, false, isRetry: true);
+        Assert.True(retryVm.ShowUnverifiedBanner);
+        Assert.True(retryVm.HasRetryError);
+        Assert.Contains("429", retryVm.RetryErrorMessage);
+    }
+
     [Theory]
     [InlineData("FFD8FF", ".jpg")]
     [InlineData("89504E47", ".png")]
