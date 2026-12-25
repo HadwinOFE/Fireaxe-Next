@@ -1,4 +1,8 @@
+extern alias Gui;
+
 using System.Net;
+using Model = Gui::FireAxe.ViewModels.WorkshopDependencyViewModel;
+using Texts = Gui::FireAxe.Resources.Texts;
 using Newtonsoft.Json;
 using Xunit;
 
@@ -73,6 +77,44 @@ public class WorkshopDependencyPlanTests
         {
             Title = "Part " + id, FileUrl = "https://example.invalid/a.vpk", HasGameId = true, TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
         }, true)).ToArray(), false);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompactReviewDistinguishesUnknownDependenciesPendingAndRestricted(bool auto)
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path, new FakeDownloadService());
+        root.ParentSettings = new KeySettings("", auto);
+        var item = Items(1645404411).Items[0] with
+        {
+            Verified = false, FailureReason = NetworkError.Timeout,
+            VerificationReason = WorkshopDependencyVerificationReason.PageTimeout
+        };
+        Model Single(WorkshopDependency entry, bool recheck = false) => new(new([entry], false), root, null, null, recheck);
+        using var model = Single(item);
+        Assert.True(model.IsCompactSingleItem && model.IsSingleDependenciesUnknown && model.HasVerificationReason);
+        Assert.Equal(Texts.RequiredPageTimeout, model.VerificationReasonText);
+        Assert.Equal(Texts.DiscoveryViewDetails, model.ViewTreeButtonText);
+        Assert.True(model.ShowCompactSinglePrimaryAction);
+        Assert.Equal(!auto, model.ShowCompactSingleExplicitDownload);
+        Assert.Equal(auto ? Texts.RequiredSingleAddAndDownload : Texts.RequiredSingle, model.SinglePrimaryActionText);
+        using var recheck = Single(item, true);
+        Assert.False(recheck.CanSingle);
+        Assert.Equal(Texts.RequiredSingleUnknownRecheck, recheck.CompactSingleDescription);
+        using var pending = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unverified));
+        Assert.True(pending.IsMainPendingDetails && pending.ShowUnverifiedBanner);
+        Assert.Equal(Texts.RequiredSingleAddPending, pending.SinglePrimaryActionText);
+        Assert.False(pending.ShowCompactSingleExplicitDownload);
+        using var restricted = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unavailable)
+            { FailureKind = WorkshopMetadataFailureKind.AccessRestricted });
+        Assert.True(restricted.IsMainUnavailable);
+        Assert.False(restricted.CanSingle || restricted.ShowCompactSingleExplicitDownload);
+        using var multi = new Model(Items(1, 2), root, null, null, false);
+        Assert.True(multi.IsMultiItem);
+        Assert.False(multi.IsCompactSingleItem || multi.ShowCompactSinglePrimaryAction);
+        Assert.Equal(Texts.DiscoveryViewTree, multi.ViewTreeButtonText);
+    }
 
     private static WorkshopVpkAddon Add(AddonRoot root, ulong id, AddonGroup? parent = null)
     {

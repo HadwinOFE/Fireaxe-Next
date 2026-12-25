@@ -12,7 +12,9 @@ using FireAxe.Resources;
 using FireAxe.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,6 +25,9 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     private static readonly Easing SmoothEasing = new SplineEasing(0.16, 1, 0.3, 1);
     private readonly CancellationTokenSource _closed = new();
     private CancellationTokenSource? _transitionCts;
+    private int _transitionVersion;
+    private readonly Dictionary<Grid, CancellationTokenSource> _rowAnimations = [];
+    private bool _followLogs = true, _autoScrollingLogs;
     private bool _viewingCompletedTree;
     private WorkshopReview? _review;
     private bool _isRetrying;
@@ -42,12 +47,11 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         };
         Closed += (_, _) =>
         {
+            StopAnimations();
             Checking.IsVisible = false;
             IndeterminateBar.IsIndeterminate = false;
             ActiveBar.Classes.Remove("motion-on");
-            _transitionCts?.Cancel();
-            _transitionCts?.Dispose();
-            _transitionCts = null;
+            StagePipeline.Classes.Remove("motion-on");
             ProgressTrack.SizeChanged -= OnProgressTrackSizeChanged;
             if (_review is not null) _review.Progress.PropertyChanged -= OnProgressPropertyChanged;
             _review?.Progress.Dispose();
@@ -61,7 +65,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     {
         if (!enabled)
         {
-            _transitionCts?.Cancel();
+            StopAnimations();
             ProcessedBar.Transitions = null;
             ActiveBar.Transitions = null;
         }
@@ -75,7 +79,8 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         SelectionActions.IsVisible = selecting;
         ViewDiscoveryTreeButton.IsVisible = selecting && _review is not null;
         BackToSelectionButton.IsVisible = _viewingCompletedTree;
-        bool active = !_viewingCompletedTree && Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
+        bool active = !_viewingCompletedTree && Loading.IsHitTestVisible && Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
+        StagePipeline.Classes.Set("motion-on", Motion.IsEnabled && !_viewingCompletedTree);
         Checking.IsVisible = active;
         IndeterminateBar.IsIndeterminate = active && Motion.IsEnabled;
         bool pulse = active && Motion.IsEnabled && (_review?.Progress.HasActiveItems == true);
@@ -87,6 +92,8 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
 
     private void OnProgressPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_review?.Progress.HasLogs != true) _followLogs = true;
+        else if (_followLogs) FollowLogs();
         UpdateProgressBars();
         RefreshBusy();
     }
@@ -128,9 +135,29 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         ActiveBar.Width = Math.Clamp(trackWidth * _review.Progress.ActiveEndRatio, 0d, trackWidth);
     }
 
+    private void LogScrollViewer_ScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (!_autoScrollingLogs && Math.Abs(e.OffsetDelta.Y) > 0.5 && Math.Abs(e.ExtentDelta.Y) < 0.5)
+            _followLogs = LogScrollViewer.Offset.Y >= LogScrollViewer.ScrollBarMaximum.Y - 4;
+        if (_followLogs && (e.ExtentDelta.Y > 0 || e.ViewportDelta.Y != 0)) FollowLogs();
+    }
+
+    private void FollowLogs()
+    {
+        if (_autoScrollingLogs) return;
+        _autoScrollingLogs = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_followLogs && IsVisible) LogScrollViewer.ScrollToEnd();
+            _autoScrollingLogs = false;
+        }, DispatcherPriority.Loaded);
+    }
+
     private void RowChanged(object? sender, EventArgs e)
     {
-        if (sender is Grid { IsLoaded: true } grid) PresentRow(grid);
+        if (sender is not Grid grid) return;
+        StopRow(grid);
+        if (grid.IsLoaded) PresentRow(grid);
     }
 
     private void RowLoaded(object? sender, RoutedEventArgs e)
@@ -138,165 +165,121 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         if (sender is Grid grid) PresentRow(grid);
     }
 
-    private void PresentRow(Grid grid)
+    private void RowUnloaded(object? sender, RoutedEventArgs e)
     {
-        if (grid.DataContext is not WorkshopDependencyProgressRow row || _review is null) return;
-        if (row.Animate && Motion.IsEnabled && Checking.IsVisible)
+        if (sender is Grid grid) StopRow(grid);
+    }
+
+    private static void ResetVisual(Control control)
+    {
+        control.Opacity = 1;
+        control.RenderTransform = null;
+    }
+
+    private void StopRow(Grid grid)
+    {
+        if (_rowAnimations.Remove(grid, out var source)) source.Cancel();
+        ResetVisual(grid);
+    }
+
+    private async void PresentRow(Grid grid)
+    {
+        if (grid.DataContext is not WorkshopDependencyProgressRow { Animate: true } row ||
+            _review is null || !Motion.IsEnabled || !Checking.IsVisible) return;
+        row.Animate = false;
+        using var source = new CancellationTokenSource();
+        _rowAnimations.Add(grid, source);
+        grid.RenderTransform = new TranslateTransform(0, 8);
+        grid.Opacity = 0;
+        try
         {
-            row.Animate = false;
-            var translate = new TranslateTransform(0, 8);
-            grid.RenderTransform = translate;
-            grid.Opacity = 0;
-            var entrance = new Animation
+            await Fade(0, 1, 8, 0, 190).RunAsync(grid, source.Token);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (_rowAnimations.TryGetValue(grid, out var current) && current == source)
             {
-                Duration = TimeSpan.FromMilliseconds(190),
-                Easing = SmoothEasing,
-                FillMode = FillMode.None,
-                Children =
-                {
-                    new KeyFrame
-                    {
-                        Cue = new Cue(0d),
-                        Setters =
-                        {
-                            new Setter(OpacityProperty, 0d),
-                            new Setter(TranslateTransform.YProperty, 8d)
-                        }
-                    },
-                    new KeyFrame
-                    {
-                        Cue = new Cue(1d),
-                        Setters =
-                        {
-                            new Setter(OpacityProperty, 1d),
-                            new Setter(TranslateTransform.YProperty, 0d)
-                        }
-                    }
-                }
-            };
-            _ = RunRowEntranceAsync(grid, entrance);
+                _rowAnimations.Remove(grid);
+                ResetVisual(grid);
+            }
         }
     }
 
-    private async Task RunRowEntranceAsync(Grid grid, Animation animation)
+    private static Animation Fade(double start, double end, double fromY, double toY, int milliseconds) => new()
     {
-        try
+        Duration = TimeSpan.FromMilliseconds(milliseconds),
+        Easing = SmoothEasing,
+        FillMode = FillMode.Forward,
+        Children =
         {
-            await animation.RunAsync(grid, _closed.Token);
+            new KeyFrame
+            {
+                Cue = new Cue(0d),
+                Setters = { new Setter(OpacityProperty, start), new Setter(TranslateTransform.YProperty, fromY) }
+            },
+            new KeyFrame
+            {
+                Cue = new Cue(1d),
+                Setters = { new Setter(OpacityProperty, end), new Setter(TranslateTransform.YProperty, toY) }
+            }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception) { }
-        finally
-        {
-            grid.Opacity = 1;
-            grid.RenderTransform = null;
-        }
+    };
+
+    private void StopAnimations()
+    {
+        foreach (var grid in _rowAnimations.Keys.ToArray()) StopRow(grid);
+        if (_transitionCts is null) return;
+        _transitionVersion++;
+        _transitionCts.Cancel();
+        _transitionCts = null;
+        if (Loading.IsHitTestVisible) FinishTransition(ContentGrid, Loading);
+        else FinishTransition(Loading, ContentGrid);
+    }
+
+    private void FinishTransition(Control from, Control to)
+    {
+        from.IsVisible = false;
+        to.IsVisible = true;
+        ResetVisual(from);
+        ResetVisual(to);
+        RefreshBusy();
     }
 
     private async Task TransitionViewAsync(Control from, Control to)
     {
+        int version = ++_transitionVersion;
         _transitionCts?.Cancel();
-        _transitionCts?.Dispose();
         _transitionCts = null;
-
+        from.IsHitTestVisible = false;
+        to.IsHitTestVisible = true;
         if (!Motion.IsEnabled || !IsVisible)
         {
-            from.IsVisible = false;
-            from.Opacity = 1;
-            from.RenderTransform = null;
-            to.Opacity = 1;
-            to.RenderTransform = null;
-            to.IsVisible = true;
-            RefreshBusy();
+            FinishTransition(from, to);
             return;
         }
 
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        _transitionCts = cts;
-        from.RenderTransform = new TranslateTransform(0, 0);
-        to.RenderTransform = new TranslateTransform(0, 6);
+        using var source = new CancellationTokenSource();
+        _transitionCts = source;
+        from.RenderTransform = new TranslateTransform();
+        from.Opacity = 1;
+        to.RenderTransform = new TranslateTransform(0, 5);
         to.Opacity = 0;
-        to.IsVisible = false;
-
-        var exit = new Animation
-        {
-            Duration = TimeSpan.FromMilliseconds(240),
-            Easing = SmoothEasing,
-            FillMode = FillMode.None,
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0d),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 1d),
-                        new Setter(TranslateTransform.YProperty, 0d)
-                    }
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1d),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 0d),
-                        new Setter(TranslateTransform.YProperty, -4d)
-                    }
-                }
-            }
-        };
-        var enter = new Animation
-        {
-            Duration = TimeSpan.FromMilliseconds(320),
-            Easing = SmoothEasing,
-            FillMode = FillMode.None,
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0d),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 0d),
-                        new Setter(TranslateTransform.YProperty, 6d)
-                    }
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1d),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 1d),
-                        new Setter(TranslateTransform.YProperty, 0d)
-                    }
-                }
-            }
-        };
-
+        from.IsVisible = to.IsVisible = true;
+        RefreshBusy();
+        var exit = Fade(1, 0, 0, -5, 200);
+        var enter = Fade(0, 1, 5, 0, 200);
         try
         {
-            await exit.RunAsync(from, cts.Token);
-            cts.Token.ThrowIfCancellationRequested();
-            from.IsVisible = false;
-            to.IsVisible = true;
-            RefreshBusy();
-            await enter.RunAsync(to, cts.Token);
+            await Task.WhenAll(exit.RunAsync(from, source.Token), enter.RunAsync(to, source.Token));
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { }
         finally
         {
-            if (ReferenceEquals(_transitionCts, cts))
+            if (version == _transitionVersion)
             {
-                from.IsVisible = false;
-                from.Opacity = 1;
-                from.RenderTransform = null;
-                to.IsVisible = true;
-                to.Opacity = 1;
-                to.RenderTransform = null;
-                RefreshBusy();
-                _transitionCts.Dispose();
                 _transitionCts = null;
+                FinishTransition(from, to);
             }
         }
     }
@@ -368,6 +351,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     {
         if (_isRetrying || _review?.ReloadAsync is not { } reload) return;
         _isRetrying = true;
+        _followLogs = true;
         try
         {
             _viewingCompletedTree = false;
@@ -467,6 +451,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
             await windowManager.OpenSettingsWindowForSteamApiKeyAsync(this);
         (DataContext as WorkshopDependencyViewModel)?.RefreshSources();
     }
+    private void SingleDownload(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.SingleDownload);
     private void Single(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Single);
     private void Apply(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Apply);
 }

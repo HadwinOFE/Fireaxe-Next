@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Xunit;
+using Texts = Gui::FireAxe.Resources.Texts;
 using ProgressModel = Gui::FireAxe.ViewModels.WorkshopDependencyProgressViewModel;
 using Stage = FireAxe.WorkshopDependencyStage;
 using State = FireAxe.WorkshopDependencyNodeState;
@@ -98,6 +99,109 @@ public class WorkshopDependencyProgressTests
     }
 
     [Fact]
+    public void StreamingLogsSurviveCoalescingAndResetOnRetry()
+    {
+        var session = Guid.NewGuid();
+        var posts = new Queue<Action>();
+        using var model = new ProgressModel(session, post: posts.Enqueue);
+        model.BeginAttempt(1);
+        var reporter = new DependencyReporter(1, session, 1, model);
+        reporter.AppendLog(WorkshopProgressLogKind.ConnectingSteam3);
+        Assert.Single(posts);
+        reporter.AppendLog(WorkshopProgressLogKind.AnonymousLogonFailed);
+        reporter.AppendLog(WorkshopProgressLogKind.AnonymousLogonFailed, code: "Fail");
+        posts.Dequeue()();
+        Assert.Equal([Texts.DiscoveryLogConnectingSteam3, Texts.DiscoveryLogAnonymousLogonFailedGeneric,
+            string.Format(Texts.DiscoveryLogAnonymousLogonFailed, "Fail")], model.LogLines);
+        for (int i = 1; i <= 120; i++)
+        {
+            reporter.AppendLog(WorkshopProgressLogKind.QueryingSteam3Items, i);
+            if (i % 40 == 0) model.Flush();
+        }
+        Assert.Equal(Enumerable.Range(21, 100).Select(i => string.Format(Texts.DiscoveryLogQueryingSteam3Items, i)), model.LogLines);
+        Assert.True(model.HasDroppedLogs);
+        Assert.Equal(23, model.DroppedLogCount);
+        Assert.Contains("23", model.DroppedLogsText);
+        model.BeginAttempt(2);
+        reporter.AppendLog(WorkshopProgressLogKind.Steam3Disconnected);
+        while (posts.TryDequeue(out var flush)) flush();
+        Assert.False(model.HasLogs);
+        Assert.False(model.HasDroppedLogs);
+        new DependencyReporter(1, session, 2, model).AppendLog(WorkshopProgressLogKind.ReusingSteam3Session);
+        model.Flush();
+        Assert.Equal(Texts.DiscoveryLogReusingSteam3Session, Assert.Single(model.LogLines));
+    }
+
+    [Fact]
+    public void StageConnectorsSweepInactiveStepsWithoutMaskingFailuresOrReentry()
+    {
+        var session = Guid.NewGuid();
+        using var model = new ProgressModel(session, post: _ => { });
+        model.BeginAttempt(1);
+        var reporter = new DependencyReporter(1, session, 1, model);
+        reporter.Switch(Stage.Starting);
+        reporter.Switch(Stage.QueryingSteamApiPublic);
+        model.Flush();
+        Assert.True(model.Stages[3].IsWaitingInactive);
+        reporter.MarkStageFailed(Stage.QueryingSteamApiPublic);
+        reporter.Switch(Stage.ReadingWorkshopPage);
+        model.Flush();
+        Assert.True(model.Stages[2].IsFailed);
+        Assert.False(model.Stages[2].IsCompleted);
+        Assert.True(model.Stages[1].IsNotConfigured);
+        Assert.True(model.Stages[3].IsDisabled);
+        foreach (int i in new[] { 1, 3, 4 })
+        {
+            Assert.True(model.Stages[i].IsSweptInactive);
+            Assert.False(model.Stages[i].IsCompleted);
+        }
+        Assert.All(model.Stages.Skip(1), step => Assert.True(step.IsLeftConnectorFilled));
+        Assert.All(model.Stages.SkipLast(1), step => Assert.True(step.IsRightConnectorFilled));
+        reporter.Switch(Stage.QueryingSteamApiPublic);
+        model.Flush();
+        Assert.True(model.Stages[2].IsActive);
+        Assert.False(model.Stages[2].IsRightConnectorFilled);
+        reporter.Switch(Stage.Completed);
+        model.Flush();
+        Assert.True(model.Stages[2].IsFailed);
+        Assert.True(model.Stages[4].IsRightConnectorFilled);
+        model.BeginAttempt(2);
+        var next = new DependencyReporter(1, session, 2, model);
+        next.Switch(Stage.ReadingWorkshopPage);
+        model.Flush();
+        Assert.True(model.Stages[2].IsSkipped && model.Stages[2].IsSweptInactive);
+        Assert.False(model.Stages[2].IsCompleted);
+    }
+
+    [Fact]
+    public async Task ExpansionOverridesSurviveNewNodesUntilRetry()
+    {
+        var events = (await Run(new Graph(id => id < 5 ? [id + 1] : []))).Events;
+        var end = events[^1];
+        using var model = new ProgressModel(end.SessionId, post: _ => { });
+        model.BeginAttempt(1);
+        model.Report(events.First(s => s.DiscoveredCount == 3));
+        model.Flush();
+        Assert.Equal(2, model.Rows.Count);
+        model.Rows[1].IsExpanded = true;
+        model.Report(end);
+        model.Flush();
+        Assert.Equal(5, model.Snapshot!.DiscoveredCount);
+        Assert.Equal(3, model.Rows.Count);
+        Assert.False(model.Rows[2].IsExpanded);
+        model.Rows[0].IsExpanded = false;
+        Assert.Single(model.Rows);
+        model.Rows[0].IsExpanded = true;
+        Assert.True(model.Rows[1].IsExpanded);
+        model.BeginAttempt(2);
+        model.Report(end with { AttemptId = 2 });
+        model.Flush();
+        Assert.True(model.Rows[0].IsExpanded);
+        Assert.False(model.Rows[1].IsExpanded);
+        Assert.Equal(2, model.Rows.Count);
+    }
+
+    [Fact]
     public async Task OnlyAttemptedFailuresAreRecordedAcrossFallback()
     {
         using var client = new HttpClient(new StubHttpMessageHandler()
@@ -138,6 +242,13 @@ public class WorkshopDependencyProgressTests
         model.Report(recorder.Events[^2]);
         model.Flush();
         var branch = model.Rows[1];
+        Assert.True(model.Rows[0].IsExpanded);
+        Assert.False(branch.IsExpanded);
+        model.Rows[2].IsExpanded = true;
+        branch.IsExpanded = true;
+        var nested = model.Rows.Single(r => r.Id == 4 && !r.IsReference);
+        Assert.False(nested.IsExpanded);
+        nested.IsExpanded = true;
         Assert.Single(model.Rows, r => r.IsShared && r.Id == 4);
         Assert.Single(model.Rows, r => r.IsCycle && r.Id == 1);
         Assert.False(model.Rows[0].ShowGuide);
@@ -171,6 +282,8 @@ public class WorkshopDependencyProgressTests
         using var model = new ProgressModel(end.SessionId, post: action => action());
         model.BeginAttempt(1);
         model.Report(end);
+        if (deep)
+            while (model.Rows.Last().HasChildren) model.Rows.Last().IsExpanded = true;
         var notice = Assert.Single(model.Rows, r => r.IsNotice);
         Assert.True(notice.IsBlocked);
         Assert.True(notice.ShowWarning);
@@ -243,6 +356,8 @@ public class WorkshopDependencyProgressTests
         Assert.InRange(posts, 1, 2);
         model.Flush();
         Assert.Equal(92, model.Snapshot!.DiscoveredCount);
+        foreach (var row in model.Rows.Skip(1).ToArray()) row.IsExpanded = true;
+        model.Rows.Single(r => r.Id == 92 && !r.IsReference).IsExpanded = true;
         Assert.Equal(89, model.Rows.Count(r => r.IsShared));
         Assert.Single(model.Rows, r => r.IsCycle);
         model.BeginAttempt(2);

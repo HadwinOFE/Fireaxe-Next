@@ -1724,7 +1724,7 @@ In the arguments, FireAxe replaces {0} with the target path. Use "{0}" to handle
     <value>Add selected dependencies to the main item and keep existing links</value>
   </data>
   <data name="RequiredSingle" xml:space="preserve">
-    <value>Main item only</value>
+    <value>Add Main Item Only</value>
   </data>
   <data name="RequiredApply" xml:space="preserve">
     <value>Add and download missing files</value>
@@ -2962,6 +2962,36 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
   <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>Querying Workshop via Steam API key</value></data>
   <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>Querying Workshop via public Steam API</value></data>
+  <data name="RequiredSingleAddPending" xml:space="preserve"><value>Add Pending Entry</value></data>
+  <data name="RequiredSingleLocateExisting" xml:space="preserve"><value>Locate Existing Mod</value></data>
+  <data name="RequiredSingleAddAndDownload" xml:space="preserve"><value>Add and Download Main Item</value></data>
+  <data name="RequiredSingleAddAndDownloadNow" xml:space="preserve"><value>Add and Download Now</value></data>
+  <data name="RequiredSingleUnknown" xml:space="preserve"><value>The current data source retrieved this item's details, but its dependencies could not be verified. You can still add the main item and check dependencies again later.</value></data>
+  <data name="RequiredSingleUnknownRecheck" xml:space="preserve"><value>The current data source retrieved this item's details, but its dependencies could not be verified. Installed files will not be re-downloaded; you can check dependencies again later.</value></data>
+  <data name="RequiredSingleVerified" xml:space="preserve"><value>Confirmed this item has no additional required dependencies.</value></data>
+  <data name="RequiredPageTimeout" xml:space="preserve"><value>Reason: Workshop page request timed out</value></data>
+  <data name="RequiredNetworkUnreachable" xml:space="preserve"><value>Reason: Could not reach workshop page</value></data>
+  <data name="RequiredNetworkDetail" xml:space="preserve"><value>Reason: Could not reach workshop page ({0})</value></data>
+  <data name="RequiredChildCountMismatch" xml:space="preserve"><value>Reason: Dependency count did not match the workshop page</value></data>
+  <data name="RequiredPageUnparseable" xml:space="preserve"><value>Reason: Could not verify the dependencies section on the workshop page</value></data>
+  <data name="RequiredFieldsMissing" xml:space="preserve"><value>Reason: Current data source did not return dependency fields</value></data>
+  <data name="RequiredTruncated" xml:space="preserve"><value>Reason: Dependency count or depth limit reached</value></data>
+  <data name="DiscoveryViewDetails" xml:space="preserve"><value>View Check Details</value></data>
+  <data name="DiscoveryStateFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="DiscoveryLogConnectingSteam3" xml:space="preserve"><value>Connecting to Steam3 WebSocket...</value></data>
+  <data name="DiscoveryLogReusingSteam3Session" xml:space="preserve"><value>Reusing anonymous Steam3 session...</value></data>
+  <data name="DiscoveryLogWaitingSharedSteam3Query" xml:space="preserve"><value>Waiting for shared Steam3 query ({0} item(s))...</value></data>
+  <data name="DiscoveryLogConnectedLoggingOn" xml:space="preserve"><value>Connected, logging on anonymously...</value></data>
+  <data name="DiscoveryLogAnonymousLogonSucceeded" xml:space="preserve"><value>Steam3 anonymous logon succeeded</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailed" xml:space="preserve"><value>Steam3 anonymous logon failed ({0})</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailedGeneric" xml:space="preserve"><value>Steam3 anonymous logon failed</value></data>
+  <data name="DiscoveryLogQueryingSteam3Items" xml:space="preserve"><value>Querying {0} workshop item(s)...</value></data>
+  <data name="DiscoveryLogSteam3ReturnedItems" xml:space="preserve"><value>Steam3 returned {0} item(s)</value></data>
+  <data name="DiscoveryLogSteam3Disconnected" xml:space="preserve"><value>Steam3 connection disconnected</value></data>
+  <data name="DiscoveryLogSteam3RetryingOnce" xml:space="preserve"><value>Steam3 disconnected, retrying once...</value></data>
+  <data name="DiscoveryLogSteam3Cooldown" xml:space="preserve"><value>Steam3 anonymous connection failed repeatedly; cooling down</value></data>
+  <data name="DiscoveryLogSteam3CircuitBreakerActive" xml:space="preserve"><value>Steam3 circuit breaker active; skipping reconnect</value></data>
+  <data name="DiscoveryLogTruncated" xml:space="preserve"><value>Earlier messages omitted ({0})</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>View Discovery Tree</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>Back to Selection</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>

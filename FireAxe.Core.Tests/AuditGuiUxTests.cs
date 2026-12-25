@@ -117,7 +117,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1003, english.Length);
+        Assert.Equal(1033, english.Length);
         Assert.DoesNotContain("DiscoveryNextCountdown", english);
         Assert.Contains("DiscoveryViewTree", english);
         Assert.Contains("DiscoveryBackToSelection", english);
@@ -175,6 +175,27 @@ public sealed class AuditGuiUxTests
         var code = File.ReadAllText(file + ".cs");
         Assert.DoesNotContain("Countdown", code);
         Assert.DoesNotContain("Task.Delay", code);
+        Assert.Contains("FillMode = FillMode.Forward", code);
+        Assert.Contains("Task.WhenAll(exit.RunAsync", code);
+        Assert.Contains("Unloaded=\"RowUnloaded\"", File.ReadAllText(file));
+        var compact = doc.Descendants().Single(e => (string?)e.Attribute("IsVisible") == "{Binding IsCompactSingleItem}");
+        Assert.DoesNotContain(compact.Descendants(), e => e.Name.LocalName is "CheckBox" or "ListBox");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Click") == "SingleDownload");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding LogLines}");
+    }
+
+    [Theory]
+    [InlineData("WorkshopDependencyWindow.axaml")]
+    [InlineData("AddonDependencyTreeWindow.axaml")]
+    public void BranchIconsUseThemeForegroundWithoutLocalOverrides(string file)
+    {
+        var doc = XDocument.Load(GuiFile("Views", file));
+        string? Foreground(string selector) => doc.Descendants().Single(e => (string?)e.Attribute("Selector") == selector)
+            .Elements().Single(e => (string?)e.Attribute("Property") == "Foreground").Attribute("Value")?.Value;
+        Assert.Equal("{DynamicResource color_text_secondary}", Foreground("ToggleButton.Branch > PathIcon"));
+        Assert.Equal("{DynamicResource color_text_on_accent}", Foreground("ToggleButton.Branch:checked > PathIcon"));
+        var branch = doc.Descendants().Single(e => e.Name.LocalName == "ToggleButton" && (string?)e.Attribute("Classes") == "Branch");
+        Assert.Null(branch.Elements().Single(e => e.Name.LocalName == "PathIcon").Attribute("Foreground"));
     }
 
     [Fact]
@@ -215,6 +236,25 @@ public sealed class AuditGuiUxTests
             Assert.True(window.FindControl<Button>("BackToSelectionButton")!.IsVisible);
             Assert.Same(review.Progress, window.FindControl<Grid>("Loading")!.DataContext);
             Assert.False(window.FindControl<ProgressBar>("IndeterminateBar")!.IsIndeterminate);
+            AwaitOnDispatcher(window.SetTreeViewAsync(false));
+            var loading = window.FindControl<Grid>("Loading")!;
+            var content = window.FindControl<Grid>("ContentGrid")!;
+            Assert.False(loading.IsHitTestVisible);
+            GuiViews.Motion.Register(() => true, () => true);
+            window.Show();
+            var first = window.SetTreeViewAsync(true);
+            Assert.True(loading.IsVisible && content.IsVisible);
+            Assert.False(content.IsHitTestVisible);
+            var second = window.SetTreeViewAsync(false);
+            GuiViews.Motion.Register(() => false, () => false);
+            GuiViews.Motion.NotifySettingChanged(false);
+            Assert.False(loading.IsVisible || loading.IsHitTestVisible);
+            Assert.True(content.IsVisible && content.IsHitTestVisible);
+            Assert.Null(content.RenderTransform);
+            Assert.Equal(1, content.Opacity);
+            AwaitOnDispatcher(Task.WhenAll(first, second));
+            AwaitOnDispatcher(window.SetTreeViewAsync(true));
+            Assert.False(content.IsVisible || content.IsHitTestVisible);
             AwaitOnDispatcher(window.SetTreeViewAsync(false));
             Assert.Same(model, window.DataContext);
             Assert.True(model.GroupNew && model.Link);

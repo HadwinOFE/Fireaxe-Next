@@ -62,9 +62,17 @@
     </Style>
     <Style Selector="ToggleButton.Branch > PathIcon">
       <Setter Property="Data" Value="{StaticResource icon_arrow_right}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="ToggleButton.Branch:pointerover > PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
     <Style Selector="ToggleButton.Branch:checked > PathIcon">
       <Setter Property="Data" Value="{StaticResource icon_arrow_down}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <Style Selector="ToggleButton.Branch:checked:pointerover > PathIcon, ToggleButton.Branch:checked:pressed > PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
     </Style>
     <Style Selector="Button.RowAction">
       <Setter Property="MinHeight" Value="28"/>
@@ -188,7 +196,7 @@
                               IsChecked="{Binding IsExpanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
                               Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0" BorderThickness="0"
                               Background="{DynamicResource color_item_transparent}" VerticalAlignment="Center">
-                  <PathIcon Width="14" Height="14" Foreground="{DynamicResource color_text_secondary}"/>
+                  <PathIcon Width="14" Height="14"/>
                 </ToggleButton>
                 <Button Grid.Column="2" Classes="PreviewLocateButton" IsVisible="{Binding HasAddon}" Cursor="Hand"
                         Command="{Binding Jump}" Padding="3" CornerRadius="10" Width="44" Height="44"

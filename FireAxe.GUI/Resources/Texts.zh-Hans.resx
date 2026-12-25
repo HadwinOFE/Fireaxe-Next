@@ -2962,6 +2962,36 @@
   <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
   <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>正在通过 Steam API 密钥查询工坊资料</value></data>
   <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>正在通过 Steam 公开接口查询工坊资料</value></data>
+  <data name="RequiredSingleAddPending" xml:space="preserve"><value>添加待补全条目</value></data>
+  <data name="RequiredSingleLocateExisting" xml:space="preserve"><value>定位到已有模组</value></data>
+  <data name="RequiredSingleAddAndDownload" xml:space="preserve"><value>添加并下载主项目</value></data>
+  <data name="RequiredSingleAddAndDownloadNow" xml:space="preserve"><value>添加并立即下载</value></data>
+  <data name="RequiredSingleUnknown" xml:space="preserve"><value>当前数据源已成功获取模组信息，但无法确认此模组的依赖关系。你仍然可以添加主项目，并在之后重新检查依赖。</value></data>
+  <data name="RequiredSingleUnknownRecheck" xml:space="preserve"><value>当前数据源已成功获取模组信息，但无法确认此模组的依赖关系。已安装的文件不会被强制重新下载，你可以稍后重新检查依赖。</value></data>
+  <data name="RequiredSingleVerified" xml:space="preserve"><value>已确认该模组没有额外依赖。</value></data>
+  <data name="RequiredPageTimeout" xml:space="preserve"><value>原因：访问工坊页面超时</value></data>
+  <data name="RequiredNetworkUnreachable" xml:space="preserve"><value>原因：无法连接工坊页面</value></data>
+  <data name="RequiredNetworkDetail" xml:space="preserve"><value>原因：无法连接工坊页面（{0}）</value></data>
+  <data name="RequiredChildCountMismatch" xml:space="preserve"><value>原因：接口返回的依赖数量与工坊页面不一致</value></data>
+  <data name="RequiredPageUnparseable" xml:space="preserve"><value>原因：未能从工坊页面确认依赖区域</value></data>
+  <data name="RequiredFieldsMissing" xml:space="preserve"><value>原因：当前数据源未返回依赖字段</value></data>
+  <data name="RequiredTruncated" xml:space="preserve"><value>原因：依赖数量或层级达到上限</value></data>
+  <data name="DiscoveryViewDetails" xml:space="preserve"><value>查看查询详情</value></data>
+  <data name="DiscoveryStateFailed" xml:space="preserve"><value>失败</value></data>
+  <data name="DiscoveryLogConnectingSteam3" xml:space="preserve"><value>正在连接 Steam3 WebSocket…</value></data>
+  <data name="DiscoveryLogReusingSteam3Session" xml:space="preserve"><value>正在复用 Steam3 匿名会话…</value></data>
+  <data name="DiscoveryLogWaitingSharedSteam3Query" xml:space="preserve"><value>正在等待复用中的 Steam3 查询（{0} 项）…</value></data>
+  <data name="DiscoveryLogConnectedLoggingOn" xml:space="preserve"><value>已连接，正在匿名登录…</value></data>
+  <data name="DiscoveryLogAnonymousLogonSucceeded" xml:space="preserve"><value>Steam3 匿名登录成功</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailed" xml:space="preserve"><value>Steam3 匿名登录失败（{0}）</value></data>
+  <data name="DiscoveryLogAnonymousLogonFailedGeneric" xml:space="preserve"><value>Steam3 匿名登录失败</value></data>
+  <data name="DiscoveryLogQueryingSteam3Items" xml:space="preserve"><value>正在查询 {0} 个工坊项目…</value></data>
+  <data name="DiscoveryLogSteam3ReturnedItems" xml:space="preserve"><value>Steam3 返回 {0} 个结果</value></data>
+  <data name="DiscoveryLogSteam3Disconnected" xml:space="preserve"><value>Steam3 连接已断开</value></data>
+  <data name="DiscoveryLogSteam3RetryingOnce" xml:space="preserve"><value>Steam3 连接中断，正在重试一次…</value></data>
+  <data name="DiscoveryLogSteam3Cooldown" xml:space="preserve"><value>Steam3 匿名连接连续失败，进入冷却</value></data>
+  <data name="DiscoveryLogSteam3CircuitBreakerActive" xml:space="preserve"><value>Steam3 处于熔断冷却期，跳过本次重连</value></data>
+  <data name="DiscoveryLogTruncated" xml:space="preserve"><value>更早消息已省略（共省略 {0} 条）</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>查看依赖查询树</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>返回待添加列表</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>

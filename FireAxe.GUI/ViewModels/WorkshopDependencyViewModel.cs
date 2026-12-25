@@ -1,6 +1,7 @@
 using Avalonia.Media.Imaging;
 using FireAxe.Resources;
 using ReactiveUI;
+using Reason = FireAxe.WorkshopDependencyVerificationReason;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -148,7 +149,50 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
     public bool HasRetryError => !string.IsNullOrEmpty(RetryErrorMessage);
     public bool CanApply { get; }
     public bool CanSingle { get; }
-    public bool HasDependencies => Rows.Length > 1;
+    private readonly bool _recheck;
+    public WorkshopDependencyEntryRow MainRow => Rows[0];
+    public WorkshopDependencyEntryRow? CompactRow => IsCompactSingleItem ? MainRow : null;
+    public bool IsCompactSingleItem => Rows.Length == 1;
+    public bool IsMultiItem => Rows.Length > 1;
+    public bool HasDependencies => IsMultiItem;
+    public bool IsRecheck => _recheck;
+    public bool IsMainDownloadable => MainRow.Entry.Item.Available;
+    public bool IsMainPendingDetails => !IsMainDownloadable && MainRow.Entry.Item.CanAdd;
+    public bool IsMainUnavailable => !MainRow.Entry.Item.CanAdd;
+    public bool IsSingleDependenciesUnknown => IsCompactSingleItem && IsMainDownloadable && !MainRow.Entry.Item.Verified;
+    public bool ShowCompactSinglePrimaryAction => IsCompactSingleItem && CanSingle;
+    public bool ShowCompactSingleExplicitDownload => ShowCompactSinglePrimaryAction && IsMainDownloadable
+        && MainRow.Entry.NeedsCheck && !_root.IsAutoDownloadOnCheck;
+    public string SinglePrimaryActionText => IsMainPendingDetails ? Texts.RequiredSingleAddPending
+        : !MainRow.Entry.NeedsCheck ? Texts.RequiredSingleLocateExisting
+        : _root.IsAutoDownloadOnCheck ? Texts.RequiredSingleAddAndDownload : Texts.RequiredSingle;
+    public string SingleExplicitDownloadText => Texts.RequiredSingleAddAndDownloadNow;
+    public string CompactSingleDescription => IsSingleDependenciesUnknown
+        ? (_recheck ? Texts.RequiredSingleUnknownRecheck : Texts.RequiredSingleUnknown)
+        : IsCompactSingleItem && !Incomplete ? Texts.RequiredSingleVerified : Message;
+    public string ViewTreeButtonText => IsCompactSingleItem ? Texts.DiscoveryViewDetails : Texts.DiscoveryViewTree;
+    public bool HasVerificationReason => !string.IsNullOrEmpty(VerificationReasonText);
+    public string? VerificationReasonText
+    {
+        get
+        {
+            var item = MainRow.Entry.Item;
+            return item.VerificationReason switch
+            {
+                Reason.PageTimeout => Texts.RequiredPageTimeout,
+                Reason.NetworkUnreachable when item.FailureReason is { } error =>
+                    Texts.RequiredNetworkDetail.FormatNoThrow(ProxyDraft.Explain(error, item.FailureStatus)),
+                Reason.NetworkUnreachable when item.FailureStatus is { } status =>
+                    Texts.RequiredNetworkDetail.FormatNoThrow($"HTTP {(int)status}"),
+                Reason.NetworkUnreachable => Texts.RequiredNetworkUnreachable,
+                Reason.ChildCountMismatch => Texts.RequiredChildCountMismatch,
+                Reason.PageUnparseable => Texts.RequiredPageUnparseable,
+                Reason.FieldsMissing => Texts.RequiredFieldsMissing,
+                Reason.Truncated => Texts.RequiredTruncated,
+                _ => null
+            };
+        }
+    }
     public bool HasDownloadableSelection => Rows.Any(row => row.Selected && row.Entry.NeedsCheck && row.Entry.Item.Available);
     public string ApplyButtonText => HasDownloadableSelection ? Texts.RequiredApply : Texts.RequiredApplyPending;
     public bool CanGroup => Rows.Any(row => row.Selected && row.Existing is null);
@@ -184,6 +228,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
         WorkshopVpkAddon? target, bool recheck, Func<string, CancellationToken, Task<Bitmap>>? loader, bool isRetry = false)
     {
         _root = root;
+        _recheck = recheck;
         _loadImage = loader ?? ((url, token) => PreviewLoader.RemoteAsync(_root, url, null, 96, token));
         Plan = new(result, root, parent, target);
         Incomplete = result.Incomplete;
@@ -238,6 +283,8 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
         this.RaisePropertyChanged(nameof(CanGroup));
         this.RaisePropertyChanged(nameof(HasDownloadableSelection));
         this.RaisePropertyChanged(nameof(ApplyButtonText));
+        this.RaisePropertyChanged(nameof(SinglePrimaryActionText));
+        this.RaisePropertyChanged(nameof(ShowCompactSingleExplicitDownload));
     }
 
     public void Select(bool value)
