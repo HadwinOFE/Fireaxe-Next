@@ -102,15 +102,17 @@ public static class PublishedFileUtils
             var restricted = new HashSet<ulong>();
             var failures = new Dictionary<ulong, GetPublishedFileDetailsResult>();
             var missing = new HashSet<ulong>();
-            bool keyedTimeout = false;
-            ulong[] Pending() => batch.Where(id => !results.ContainsKey(id) && !restricted.Contains(id)).ToArray();
+            NetworkFailure? keyedFailure = null;
+            var purpose = includeChildren ? WorkshopQueryPurpose.Dependencies : options.Purpose;
+            var accumulated = batch.ToDictionary(id => id, _ => new WorkshopMetadataAccumulator(purpose));
+            ulong[] Pending() => batch.Where(id => !accumulated[id].Complete && !restricted.Contains(id)).ToArray();
 
             void Merge(Dictionary<ulong, (PublishedFileDetails? Content, bool ApiSaysInvalid)> parsed)
             {
                 foreach (var (id, value) in parsed)
                 {
                     if (restricted.Contains(id)) continue;
-                    if (value.Content != null) results[id] = new(value.Content, GetPublishedFileDetailsResultStatus.Succeeded);
+                    if (value.Content != null) accumulated[id].Merge(value.Content);
                     else if (value.ApiSaysInvalid) missing.Add(id);
                 }
             }
@@ -126,8 +128,8 @@ public static class PublishedFileUtils
                 foreach (var id in ids)
                 {
                     if (!replies.TryGetValue(id, out var reply)) continue;
-                    if (reply.IsSucceeded || reply.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
-                        results[id] = reply;
+                    if (reply.FailureKind == WorkshopMetadataFailureKind.AccessRestricted) restricted.Add(id);
+                    else if (reply.IsSucceeded) accumulated[id].Merge(reply.Content);
                     else
                     {
                         failures[id] = reply;
@@ -141,14 +143,16 @@ public static class PublishedFileUtils
             {
                 if (!options.UseThirdParty) return;
                 var ids = Pending();
-                if (ids.Length > 0) await FetchThirdPartyAsync(ids, httpClient, results, cancellationToken, onStage: onStage).ConfigureAwait(false);
+                if (ids.Length == 0) return;
+                var replies = new Dictionary<ulong, GetPublishedFileDetailsResult>();
+                await FetchThirdPartyAsync(ids, httpClient, replies, cancellationToken, onStage: onStage).ConfigureAwait(false);
+                foreach (var (id, reply) in replies) accumulated[id].Merge(reply.Content);
             }
 
             if (options.Priority == WorkshopMetadataSourcePriority.ThirdPartyFirst)
                 await ThirdPartyAsync().ConfigureAwait(false);
             var chunk = Pending();
-            if (chunk.Length == 0) continue;
-            if (!string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
+            if (chunk.Length > 0 && !string.IsNullOrWhiteSpace(steamApiKey) && !IsSteamApiKeyRejected(steamApiKey))
             {
                 try
                 {
@@ -157,14 +161,18 @@ public static class PublishedFileUtils
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
-                    keyedTimeout = true;
+                    keyedFailure = new NetworkFailure(NetworkError.Timeout);
                 }
                 catch (NetworkFailure nf)
                 {
-                    foreach (var id in options.UseThirdParty ? chunk : uniqueIds)
-                        results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed, nf.Reason, nf.Status, WorkshopFailureStage.DetailsApi));
-                    if (options.UseThirdParty) continue;
-                    return results;
+                    if (nf.Reason is NetworkError.Configuration or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
+                    {
+                        foreach (var id in uniqueIds)
+                            results.TryAdd(id, new(null, GetPublishedFileDetailsResultStatus.Failed, nf.Reason, nf.Status, WorkshopFailureStage.DetailsApi));
+                        return results;
+                    }
+                    keyedFailure = nf;
+                    Log.Warning("Steam keyed details failed ({Error}), continuing enabled sources.", nf.Reason);
                 }
             }
 
@@ -185,12 +193,22 @@ public static class PublishedFileUtils
             foreach (var id in restricted)
                 results[id] = new(null, GetPublishedFileDetailsResultStatus.Failed, failureKind: WorkshopMetadataFailureKind.AccessRestricted);
 
-            foreach (ulong id in Pending())
+            legacyFailure ??= keyedFailure;
+            foreach (ulong id in batch)
             {
+                if (restricted.Contains(id)) continue;
+                // Preserve partial metadata for display and dependency page recovery.
+                if (accumulated[id].Details is { } details)
+                {
+                    results[id] = new(details, GetPublishedFileDetailsResultStatus.Succeeded,
+                        failureKind: purpose == WorkshopQueryPurpose.Download && !accumulated[id].Complete
+                            ? WorkshopMetadataFailureKind.PendingDetails : null);
+                    continue;
+                }
                 var anonymous = failures.GetValueOrDefault(id);
                 bool apiSaysInvalid = missing.Contains(id) && anonymous?.FailureKind != WorkshopMetadataFailureKind.PendingDetails;
                 var kind = anonymous?.FailureKind ?? (apiSaysInvalid ? WorkshopMetadataFailureKind.LegacyResultNotFound
-                    : keyedTimeout || legacyFailure?.Reason == NetworkError.Timeout ? WorkshopMetadataFailureKind.SteamApiTimeout
+                    : keyedFailure?.Reason == NetworkError.Timeout || legacyFailure?.Reason == NetworkError.Timeout ? WorkshopMetadataFailureKind.SteamApiTimeout
                     : !string.IsNullOrWhiteSpace(steamApiKey) && IsSteamApiKeyRejected(steamApiKey) ? WorkshopMetadataFailureKind.ApiKeyRejected
                     : options.UseThirdParty ? WorkshopMetadataFailureKind.ThirdPartyFailed : WorkshopMetadataFailureKind.PendingDetails);
                 var status = GetPublishedFileDetailsResultStatus.Failed;
@@ -271,15 +289,14 @@ public static class PublishedFileUtils
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        onStage?.Invoke(WorkshopDependencyStage.QueryingThirdParty);
         JArray items;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, SteamWorkshopDownloaderMetadataSource.DefaultEndpoint)
-            {
-                Content = new StringContent(JsonConvert.SerializeObject(ids), Encoding.UTF8, "application/json")
-            };
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            using var response = await SendWithTransientRetryAsync(client,
+                () => new HttpRequestMessage(HttpMethod.Post, SteamWorkshopDownloaderMetadataSource.DefaultEndpoint)
+                {
+                    Content = new StringContent(JsonConvert.SerializeObject(ids), Encoding.UTF8, "application/json")
+                }, HttpCompletionOption.ResponseHeadersRead, timeout.Token, onStage, WorkshopDependencyStage.QueryingThirdParty)
                 .ConfigureAwait(false);
             if (diagnostic && response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
                 throw new NetworkFailure(NetworkError.ProxyAuthentication);
@@ -323,6 +340,13 @@ public static class PublishedFileUtils
         }
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<WorkshopDependencyStage, long> s_cooldowns = new();
+
+    internal static void ResetSourceCooldowns() => s_cooldowns.Clear();
+
+    private static bool CoolingDown(WorkshopDependencyStage source) =>
+        s_cooldowns.TryGetValue(source, out long until) && Environment.TickCount64 < until;
+
     private static async Task<HttpResponseMessage> SendWithTransientRetryAsync(
         HttpClient httpClient,
         Func<HttpRequestMessage> requestFactory,
@@ -339,6 +363,7 @@ public static class PublishedFileUtils
             await s_steamApiGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (CoolingDown(apiStage)) throw new NetworkFailure(NetworkError.RateLimited, HttpStatusCode.TooManyRequests);
                 using var request = requestFactory();
                 response = await httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
             }
@@ -348,18 +373,18 @@ public static class PublishedFileUtils
             }
 
             bool isTransient = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
-            if (!isTransient || attempt >= maxRetries)
+            if (!isTransient) return response;
+            var retry = response.Headers.RetryAfter;
+            var requested = retry?.Delta ?? retry?.Date - DateTimeOffset.UtcNow;
+            if (requested is { } wait && (wait > TimeSpan.FromSeconds(10) || attempt >= maxRetries && wait > TimeSpan.Zero))
             {
+                long until = Environment.TickCount64 + (long)Math.Min(120000, wait.TotalMilliseconds);
+                s_cooldowns.AddOrUpdate(apiStage, until, (_, old) => Math.Max(old, until));
                 return response;
             }
-
-            TimeSpan delay = TransientRetryBaseDelay * (1 << attempt);
-            if (response.Headers.RetryAfter?.Delta is { } retryAfter
-                && retryAfter > TimeSpan.Zero
-                && retryAfter <= TimeSpan.FromSeconds(3))
-            {
-                delay = retryAfter;
-            }
+            if (attempt >= maxRetries) return response;
+            TimeSpan delay = requested is { } valid && valid > TimeSpan.Zero
+                ? valid : TransientRetryBaseDelay * (1 << attempt);
             response.Dispose();
             if (delay > TimeSpan.Zero)
             {
@@ -476,7 +501,8 @@ public static class PublishedFileUtils
             if (!response.IsSuccessStatusCode)
             {
                 Log.Warning("Steam legacy details request returned HTTP status {StatusCode}.", (int)response.StatusCode);
-                return ([], new NetworkFailure(NetworkError.Service, response.StatusCode));
+                return ([], new NetworkFailure(response.StatusCode == HttpStatusCode.TooManyRequests
+                    ? NetworkError.RateLimited : NetworkError.Service, response.StatusCode));
             }
 
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -629,7 +655,8 @@ public static class PublishedFileUtils
                         content.HasGameId = consumerAppIdToken is not null;
                         if (int.TryParse(element["num_children"]?.ToString(), out int count))
                             content.ChildCount = count;
-                        if (!content.IsCollection && element["children"] is JArray children)
+                        if (content.ChildCount == 0 && element["children"] is null) content.ChildIds = [];
+                        if (element["children"] is JArray children)
                         {
                             content.ChildIds = children.OfType<JObject>()
                                 .Where(child => child["file_type"]?.ToString() is null or "0")
@@ -843,12 +870,19 @@ public static class PublishedFileUtils
 
     private static string? s_rejectedSteamApiKeyHash;
 
-    private static string ComputeSteamApiKeyHash(string key)
+    internal static string ComputeSteamApiKeyHash(string key)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     private static bool IsSteamApiKeyRejected(string key)
         => s_rejectedSteamApiKeyHash is { } rejectedHash
            && string.Equals(rejectedHash, ComputeSteamApiKeyHash(key), StringComparison.Ordinal);
+
+    internal static void ResetRejectedKey(string key)
+    {
+        var rejected = Volatile.Read(ref s_rejectedSteamApiKeyHash);
+        if (rejected == ComputeSteamApiKeyHash(key))
+            Interlocked.CompareExchange(ref s_rejectedSteamApiKeyHash, null, rejected);
+    }
 
     private static void MarkSteamApiKeyRejected(string key)
         => s_rejectedSteamApiKeyHash = ComputeSteamApiKeyHash(key);
@@ -879,7 +913,8 @@ public static class PublishedFileUtils
                 {
                     return SteamApiKeyTestResult.NetworkError;
                 }
-                return SteamApiKeyTestResult.Rejected;
+                return response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                    ? SteamApiKeyTestResult.Rejected : SteamApiKeyTestResult.Inconclusive;
             }
             var responseContentStr = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             PublishedFileDetails? content;
@@ -892,7 +927,9 @@ public static class PublishedFileUtils
                 Log.Warning("Steam key test response parsing failed ({ErrorType}).", ex.GetType().Name);
                 return SteamApiKeyTestResult.Inconclusive;
             }
-            return content is not null ? SteamApiKeyTestResult.Valid : SteamApiKeyTestResult.Inconclusive;
+            if (content is null) return SteamApiKeyTestResult.Inconclusive;
+            ResetRejectedKey(key);
+            return SteamApiKeyTestResult.Valid;
         }
         catch (OperationCanceledException)
         {

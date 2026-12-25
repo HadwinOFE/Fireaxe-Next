@@ -183,7 +183,7 @@ internal sealed class WorkshopDetailsBatcher : IDisposable
                 batch.Keys,
                 lease?.Http ?? _root.HttpClient,
                 _root.SteamApiKey,
-                _disposeCts.Token, metadataOptions: _root.MetadataOptions(lease)).ConfigureAwait(false);
+                _disposeCts.Token, metadataOptions: _root.MetadataOptions(lease) with { Purpose = WorkshopQueryPurpose.Download }).ConfigureAwait(false);
 
             foreach (var (id, tcs) in batch)
             {

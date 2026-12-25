@@ -1,4 +1,4 @@
-﻿using Avalonia.Threading;
+using Avalonia.Threading;
 using ReactiveUI;
 using Serilog;
 using System;
@@ -310,23 +310,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 this.RaisePropertyChanged(nameof(GamePathBannerMessage));
             })
             .DisposeWith(_disposables);
-        _appSettings.WhenAnyValue(x => x.IsSteamAnonymousWorkshopMetadataEnabled)
-            .Subscribe(enabled =>
-            {
-                if (_addonRoot is { } root) root.UseSteamAnonymousWorkshopApi = enabled;
-            })
-            .DisposeWith(_disposables);
-        _appSettings.WhenAnyValue(x => x.WorkshopMetadataSourcePriority)
-            .Subscribe(priority =>
-            {
-                if (_addonRoot is { } root) root.WorkshopMetadataSourcePriority = priority;
-            })
-            .DisposeWith(_disposables);
-        _appSettings.WhenAnyValue(x => x.IsThirdPartyWorkshopMetadataEnabled)
-            .Subscribe(enabled =>
-            {
-                if (_addonRoot is { } root) root.UseThirdPartyWorkshopApi = enabled;
-            })
+        _appSettings.WhenAnyValue(x => x.IsSteamAnonymousWorkshopMetadataEnabled,
+                x => x.IsThirdPartyWorkshopMetadataEnabled, x => x.WorkshopMetadataSourcePriority,
+                x => x.SteamApiKey, x => x.SteamApiKeyVerifiedKeyHash)
+            .Subscribe(_ => _addonRoot?.UpdateWorkshopSourceGeneration(_appSettings.WorkshopMetadataSourcePriority,
+                _appSettings.IsSteamAnonymousWorkshopMetadataEnabled, _appSettings.IsThirdPartyWorkshopMetadataEnabled))
             .DisposeWith(_disposables);
         MessageBus.Current.Listen<ConflictChange>()
             .Subscribe(change =>
@@ -553,9 +541,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             root.DirectoryPath = path;
             root.ParentSettings = _addonRootParentSettings;
             root.SteamAnonymousMetadataClient = _appSettings.SteamAnonymousMetadataClient;
-            root.UseSteamAnonymousWorkshopApi = _appSettings.IsSteamAnonymousWorkshopMetadataEnabled;
-            root.WorkshopMetadataSourcePriority = _appSettings.WorkshopMetadataSourcePriority;
-            root.UseThirdPartyWorkshopApi = _appSettings.IsThirdPartyWorkshopMetadataEnabled;
+            root.UpdateWorkshopSourceGeneration(_appSettings.WorkshopMetadataSourcePriority,
+                _appSettings.IsSteamAnonymousWorkshopMetadataEnabled, _appSettings.IsThirdPartyWorkshopMetadataEnabled);
             root.TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext();
             root.DownloadService = _downloadService;
             root.ProxyGenerations = _routes;

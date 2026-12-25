@@ -67,7 +67,8 @@ internal sealed record WorkshopCheckOutcome(
     Exception? FailedDownloadException,
     NetworkError? DetailsFailureReason = null,
     HttpStatusCode? DetailsFailureStatus = null,
-    WorkshopFailureStage? DetailsFailureStage = null);
+    WorkshopFailureStage? DetailsFailureStage = null,
+    WorkshopMetadataFailureKind? DetailsFailureKind = null);
 
 internal sealed class WorkshopCheckScanHooks
 {
@@ -224,10 +225,17 @@ internal static class WorkshopCheckScanner
             metaInfoPath = Path.Join(dirPath, WorkshopVpkAddon.MetaInfoFileName);
         }
 
-        if (result.IsSucceeded)
+        if (result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
+        {
+            pfd = null;
+            detailsFailureReason = result.FailureReason;
+            detailsFailureStatus = result.FailureStatus ?? HttpStatusCode.Forbidden;
+            detailsFailureStage = result.FailureStage ?? WorkshopFailureStage.DetailsApi;
+        }
+        else if (result.IsSucceeded)
         {
             freshDetails = result.Content;
-            pfd = result.Content;
+            pfd = result.FailureKind == WorkshopMetadataFailureKind.PendingDetails ? null : result.Content;
         }
         else if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId)
         {
@@ -383,7 +391,7 @@ internal static class WorkshopCheckScanner
             failedDownloadException,
             detailsFailureReason,
             detailsFailureStatus,
-            detailsFailureStage);
+            detailsFailureStage, result.FailureKind);
     }
 
     internal static Exception? ValidateDownloadedVpkFile(string filePath, ulong? expectedFileSize)

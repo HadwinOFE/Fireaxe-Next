@@ -84,43 +84,67 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
 
     public void Batch(IEnumerable<ulong> ids, State state)
     {
-        foreach (var id in ids) _nodes[id] = _nodes[id] with { State = state };
-        Publish();
+        lock (_nodes)
+        {
+            foreach (var id in ids) _nodes[id] = _nodes[id] with { State = state };
+            Publish();
+        }
     }
 
     public void Update(WorkshopDependency item, bool reading = false)
     {
         lock (_nodes)
         {
-            if (reading) _stage = Stage.ReadingWorkshopPage;
-            var n = _nodes[item.Id];
-            _nodes[item.Id] = n with
-            {
-                State = reading ? State.ResolvingDependencies
-                    : item.LookupStatus == WorkshopDependencyLookupStatus.Unavailable ? State.Unavailable
-                    : item.Verified && item.Available ? State.Resolved : State.Unverified,
-                Title = item.Details?.Title ?? item.FallbackTitle ?? n.Title,
-                PreviewUrl = item.Details?.PreviewUrl, Verified = item.Verified, Available = item.Available,
-                FailureReason = item.FailureReason, FailureStatus = item.FailureStatus
-            };
+            SetNode(item, reading);
             Publish();
         }
     }
 
-    public void Children(ulong parent, ulong[] ids, HashSet<ulong> seen, Dictionary<ulong, string> titles)
+    public void CompleteLevel(IEnumerable<(WorkshopDependency item, ulong[] children, IReadOnlyDictionary<ulong, string> titles)> resolved,
+        HashSet<ulong> seen, Dictionary<ulong, string> titles)
     {
-        if (ids.Length == 0) return;
-        var children = ids.Where(seen.Contains).Distinct().ToArray();
-        bool cut = ids.Any(id => !seen.Contains(id));
-        _truncated |= cut;
-        _nodes[parent] = _nodes[parent] with { ChildIds = children, HasTruncatedChildren = cut };
-        foreach (var id in children)
+        lock (_nodes)
         {
-            if (!_nodes.TryGetValue(id, out var node))
-                node = new(id, State.Discovered, titles.GetValueOrDefault(id), null, false, false,
-                    null, null, _nodes[parent].Depth + 1, [], [], false);
-            _nodes[id] = node with { ParentIds = [.. node.ParentIds, parent] };
+            foreach (var (item, children, _) in resolved)
+            {
+                SetNode(item, false);
+                Children(item.Id, children, seen, titles);
+            }
+            Publish();
         }
-        Publish();
+    }
+
+    private void SetNode(WorkshopDependency item, bool reading)
+    {
+        if (reading) _stage = Stage.ReadingWorkshopPage;
+        var n = _nodes[item.Id];
+        _nodes[item.Id] = n with
+        {
+            State = reading ? State.ResolvingDependencies
+                : item.LookupStatus == WorkshopDependencyLookupStatus.Unavailable ? State.Unavailable
+                : item.Verified && item.Available ? State.Resolved : State.Unverified,
+            Title = item.Details?.Title ?? item.FallbackTitle ?? n.Title,
+            PreviewUrl = item.Details?.PreviewUrl, Verified = item.Verified, Available = item.Available,
+            FailureReason = item.FailureReason, FailureStatus = item.FailureStatus
+        };
+    }
+
+    private void Children(ulong parent, ulong[] ids, HashSet<ulong> seen, Dictionary<ulong, string> titles)
+    {
+        lock (_nodes)
+        {
+            if (ids.Length == 0) return;
+            var children = ids.Where(seen.Contains).Distinct().ToArray();
+            bool cut = ids.Any(id => !seen.Contains(id));
+            _truncated |= cut;
+            _nodes[parent] = _nodes[parent] with { ChildIds = children, HasTruncatedChildren = cut };
+            foreach (var id in children)
+            {
+                if (!_nodes.TryGetValue(id, out var node))
+                    node = new(id, State.Discovered, titles.GetValueOrDefault(id), null, false, false,
+                        null, null, _nodes[parent].Depth + 1, [], [], false);
+                _nodes[id] = node with { ParentIds = [.. node.ParentIds, parent] };
+            }
+        }
     }
 }

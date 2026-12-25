@@ -59,11 +59,11 @@ public class WorkshopDependencyPlanTests
         DirectoryPath = path,
         DownloadService = service,
         TaskScheduler = TaskScheduler.Default,
-        HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, """
+        HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, $$$"""
             {"response":{"publishedfiledetails":[
-              {"publishedfileid":1,"result":1,"consumer_app_id":550,"title":"A","file_url":"https://example.invalid/a.vpk","time_updated":20},
-              {"publishedfileid":2,"result":1,"consumer_app_id":550,"title":"B","file_url":"https://example.invalid/b.vpk","time_updated":20},
-              {"publishedfileid":3,"result":1,"consumer_app_id":550,"title":"C","file_url":"https://example.invalid/c.vpk","time_updated":20}
+              {"publishedfileid":1,"result":1,"consumer_app_id":550,"title":"A","file_url":"https://example.invalid/a.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":20},
+              {"publishedfileid":2,"result":1,"consumer_app_id":550,"title":"B","file_url":"https://example.invalid/b.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":20},
+              {"publishedfileid":3,"result":1,"consumer_app_id":550,"title":"C","file_url":"https://example.invalid/c.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":20}
             ]}}
             """)),
     };
@@ -203,9 +203,9 @@ public class WorkshopDependencyPlanTests
         var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
         await using var root = CreateRoot(temp.Path, service);
         using var oldClient = root.HttpClient;
-        using var packClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, """
+        using var packClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, $$$"""
             {"response":{"publishedfiledetails":[
-              {"publishedfileid":2618683747,"result":1,"consumer_app_id":550,"title":"Content Pack","file_url":"https://example.invalid/pack.vpk","time_updated":20}
+              {"publishedfileid":2618683747,"result":1,"consumer_app_id":550,"title":"Content Pack","file_url":"https://example.invalid/pack.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":20}
             ]}}
             """));
         root.HttpClient = packClient;
@@ -275,10 +275,10 @@ public class WorkshopDependencyPlanTests
         Assert.Equal([pack.Id], main.DependentAddonIds);
 
         // Now simulate configuring a Steam API key and running check/download on both nodes.
-        using var keyedClient = new HttpClient(new StubHttpMessageHandler().Map("IPublishedFileService/GetDetails", HttpStatusCode.OK, """
+        using var keyedClient = new HttpClient(new StubHttpMessageHandler().Map("IPublishedFileService/GetDetails", HttpStatusCode.OK, $$$"""
             {"response":{"publishedfiledetails":[
-              {"publishedfileid":"2419345608","result":1,"consumer_appid":550,"title":"The Undead Zone (Remastered)","url":"https://example.invalid/main.vpk","time_updated":30},
-              {"publishedfileid":"2618683747","result":1,"consumer_appid":550,"title":"The Undead Zone [Content Pack]","url":"https://example.invalid/pack.vpk","time_updated":30}
+              {"publishedfileid":"2419345608","result":1,"consumer_appid":550,"title":"The Undead Zone (Remastered)","url":"https://example.invalid/main.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":30},
+              {"publishedfileid":"2618683747","result":1,"consumer_appid":550,"title":"The Undead Zone [Content Pack]","url":"https://example.invalid/pack.vpk","file_size":{{{WorkshopCheckScannerTests.DownloadSize}}},"time_updated":30}
             ]}}
             """));
         root.HttpClient = keyedClient;

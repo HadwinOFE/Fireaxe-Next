@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Serilog;
 using System;
 using System.ComponentModel;
@@ -25,7 +25,14 @@ public class WorkshopVpkAddon : VpkAddon
     private ulong? _ignoredUpdateTimeUpdated = null;
 
     private readonly WeakReference<PublishedFileDetails?> _publishedFileDetailsCache = new(null);
-    private ProxyGenerationId? _detailsGeneration;
+    private readonly record struct DetailsGeneration(ProxyGenerationId? Proxy, long Source);
+    private DetailsGeneration _detailsGeneration;
+
+    private DetailsGeneration CurrentDetailsGeneration()
+    {
+        using var lease = Root.ProxyGenerations?.Acquire();
+        return new(lease?.GenerationId, Root.WorkshopSourceGeneration.GenerationId);
+    }
     private Task<GetPublishedFileDetailsResult>? _getPublishedFileDetailsTask = null;
 
     private string? _currentVpkFileName = null;
@@ -209,6 +216,15 @@ public class WorkshopVpkAddon : VpkAddon
         }
     }
 
+    // Keep display data on an access denial, without retaining a reusable download URL.
+    private PublishedFileDetails? DisplayOnlyDetails() => PublishedFileDetailsCache is { } cached ? new()
+    {
+        Title = cached.Title, Description = cached.Description, PreviewUrl = cached.PreviewUrl, Tags = cached.Tags,
+        TimeCreated = cached.TimeCreated, Subscriptions = cached.Subscriptions, Favorited = cached.Favorited,
+        LifetimeSubscriptions = cached.LifetimeSubscriptions, LifetimeFavorited = cached.LifetimeFavorited,
+        Views = cached.Views
+    } : null;
+
     public Task? DownloadCheckTask { get; private set => NotifyAndSetIfChanged(ref field, value); } = null;
 
     public bool CanRequestUpdate() => IsValid && PublishedFileId.HasValue
@@ -279,14 +295,15 @@ public class WorkshopVpkAddon : VpkAddon
         this.ThrowIfInvalid();
 
         var id = PublishedFileId;
-        var result = await GetOrCreateRawDetailsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        var result = await GetOrCreateRawDetailsTask(out var generation).WaitAsync(cancellationToken).ConfigureAwait(false);
         // The details-cache write is an apply-phase action: it always lands
         // on the root task scheduler, never on a scan/background thread.
         var addonTaskCreator = this.GetValidTaskCreator();
         await addonTaskCreator.StartNew(self =>
         {
-            if (self.PublishedFileId == id)
-                self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content : null;
+            if (self.PublishedFileId == id && generation == self.CurrentDetailsGeneration())
+                self.PublishedFileDetailsCache = result.IsSucceeded ? result.Content
+                    : result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted ? self.DisplayOnlyDetails() : null;
         }).ConfigureAwait(false);
         return result;
     }
@@ -295,13 +312,13 @@ public class WorkshopVpkAddon : VpkAddon
     // details cache. The workshop check scanner uses this and carries the
     // fresh details in its outcome; the cache is written when the outcome
     // is applied.
-    private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask()
+    private Task<GetPublishedFileDetailsResult> GetOrCreateRawDetailsTask(out DetailsGeneration generation)
     {
-        using var lease = Root.ProxyGenerations?.Acquire();
+        generation = CurrentDetailsGeneration();
         var task = _getPublishedFileDetailsTask;
-        if (task == null || _detailsGeneration != lease?.GenerationId)
+        if (task == null || _detailsGeneration != generation)
         {
-            _detailsGeneration = lease?.GenerationId;
+            _detailsGeneration = generation;
             var addonTaskCreator = this.GetValidTaskCreator();
             task = DoGetPublishedFileDetailsAsync(DestructionCancellationToken);
             _getPublishedFileDetailsTask = task;
@@ -896,7 +913,8 @@ public class WorkshopVpkAddon : VpkAddon
                 FullFilePath,
                 Path.Join(FullFilePath, MetaInfoFileName),
                 GetImageCacheFilePath(),
-                PublishedFileDetailsCache,
+                PublishedFileDetailsCache is { } cached && (cached.IsCollection || WorkshopMetadataAccumulator.Downloadable(cached))
+                    ? cached : null,
                 // User updates opt into available versions, dependency
                 // repairs only opt into missing files. Neither forces a copy.
                 mode == DownloadMode.Update || (mode != DownloadMode.MissingOnly && IsAutoUpdateActually),
@@ -910,7 +928,7 @@ public class WorkshopVpkAddon : VpkAddon
             var cancellationToken = DestructionCancellationToken;
             // Start the details fetch on the calling thread, as before the
             // split, so in-flight deduplication stays single-threaded.
-            var detailsTask = GetOrCreateRawDetailsTask();
+            var detailsTask = GetOrCreateRawDetailsTask(out var generation);
 
             var hooks = new WorkshopCheckScanHooks
             {
@@ -939,7 +957,7 @@ public class WorkshopVpkAddon : VpkAddon
                 return null;
             }
 
-            invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove))
+            invalid = await addonTaskCreator.StartNew(self => self.ApplyWorkshopCheckOutcome(snapshot, outcome, blockMove, generation))
                 .ConfigureAwait(false);
             return invalid ? null : outcome.Decision;
         }
@@ -968,12 +986,13 @@ public class WorkshopVpkAddon : VpkAddon
     // scheduler and replays the scan outcome onto the live node in a fixed
     // order, with the auto-rename last, after the download decision has
     // landed (Hadwin's option (a): same check cycle, rename at the end).
-    private void ApplyWorkshopCheckOutcome(WorkshopCheckSnapshot snapshot, WorkshopCheckOutcome outcome, MoveBlockHolder blockMove)
+    private void ApplyWorkshopCheckOutcome(WorkshopCheckSnapshot snapshot, WorkshopCheckOutcome outcome, MoveBlockHolder blockMove, DetailsGeneration generation)
     {
         // Cheap stale-result recheck: discard when the node was retargeted
         // to another published file or moved after the scan's last path
         // refresh.
-        if (PublishedFileId != snapshot.PublishedFileId || FullFilePath != outcome.FinalDirPath)
+        if (PublishedFileId != snapshot.PublishedFileId || FullFilePath != outcome.FinalDirPath
+            || generation != CurrentDetailsGeneration())
         {
             return;
         }
@@ -981,7 +1000,8 @@ public class WorkshopVpkAddon : VpkAddon
         // The details-cache write lives here, in the apply phase. A failed
         // fetch clears the cache, as before the split; the scan already
         // fell back to the snapshot's cached copy for its own decisions.
-        PublishedFileDetailsCache = outcome.FreshDetails;
+        PublishedFileDetailsCache = outcome.DetailsFailureKind == WorkshopMetadataFailureKind.AccessRestricted
+            ? DisplayOnlyDetails() : outcome.FreshDetails;
 
         var pfd = outcome.EffectiveDetails;
         if (outcome.InvalidPublishedFileId)
@@ -1006,6 +1026,12 @@ public class WorkshopVpkAddon : VpkAddon
         }
         else
         {
+            if (outcome.DetailsFailureKind == WorkshopMetadataFailureKind.AccessRestricted)
+            {
+                AvailableUpdateTimeUpdated = null;
+                InvalidateProblem<InvalidPublishedFileIdProblem>();
+                InvalidateProblem<AddonDownloadRequiredProblem>();
+            }
             // The details could not be obtained and no cached copy survived,
             // so nothing could be checked or downloaded for this item. Say
             // so instead of silently doing nothing: the Steam API reports
@@ -1014,6 +1040,7 @@ public class WorkshopVpkAddon : VpkAddon
             // available.
             SetProblem(new AddonDetailsUnavailableProblem(this)
             {
+                FailureKind = outcome.DetailsFailureKind,
                 FailureReason = outcome.DetailsFailureReason,
                 FailureStatus = outcome.DetailsFailureStatus,
                 FailureStage = outcome.DetailsFailureStage

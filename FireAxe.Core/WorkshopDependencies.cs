@@ -104,7 +104,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                         return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
                     var ids = details!.ChildIds ?? [];
-                    if (details.ChildCount == ids.Count)
+                    if (details.ChildIds != null && details.ChildCount == ids.Count)
                         return (item with { Verified = true }, children: ids.ToArray(), childTitles: EmptyTitles);
 
                     reporter?.Update(item, reading: true);
@@ -115,6 +115,10 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     return (item with { Verified = verified, FailureReason = pageResult.FailureReason, FailureStatus = pageResult.FailureStatus }, children: ids.Union(page ?? []).ToArray(),
                         childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
                 }
+
+                if (result.FailureReason is NetworkError.Configuration or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
+                    return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unverified, FallbackTitle = fallbackTitle,
+                        FailureReason = result.FailureReason }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
                 if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId
                     || result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
@@ -164,12 +168,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     childTitles: fallbackPage.Parsed?.ChildTitles ?? EmptyTitles);
             }
 
-            var resolved = await Task.WhenAll(level.Select(async current =>
-            {
-                var resolvedItem = await ResolveItemAsync(current).ConfigureAwait(false);
-                reporter?.Update(resolvedItem.item);
-                return resolvedItem;
-            })).ConfigureAwait(false);
+            var resolved = await Task.WhenAll(level.Select(ResolveItemAsync)).ConfigureAwait(false);
 
             level = [];
             foreach (var (item, children, childTitles) in resolved)
@@ -188,8 +187,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     seen.Add(child);
                     level.Add(child);
                 }
-                reporter?.Children(item.Id, children, seen, discoveredTitles);
             }
+            reporter?.CompleteLevel(resolved, seen, discoveredTitles);
             if (level.Count > 0) reporter?.Batch(level, WorkshopDependencyNodeState.Queued);
         }
         token.ThrowIfCancellationRequested();

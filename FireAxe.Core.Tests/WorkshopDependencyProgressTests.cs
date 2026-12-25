@@ -66,6 +66,17 @@ public class WorkshopDependencyProgressTests
     }
 
     [Fact]
+    public async Task RootCompletionAlreadyIncludesNewChildren()
+    {
+        using var graph = new Graph(id => id == 1 ? [2, 3, 4, 5, 6, 7, 8] : []);
+        var recorder = await Run(graph);
+        var first = recorder.Events.First(s => s.ProcessedCount > 0);
+        Assert.Equal(8, first.DiscoveredCount);
+        Assert.Equal(7, first.Nodes.Single(n => n.Id == 1).ChildIds.Count);
+        Assert.All(first.Nodes.Where(n => n.Id != 1), n => Assert.Contains(1UL, n.ParentIds));
+    }
+
+    [Fact]
     public async Task SharedAndCyclicEdgesKeepOneQueryAndStableRows()
     {
         var recorder = await Run(new Graph(id => id switch { 1 => [2, 3], 2 or 3 => [4], 4 => [1], _ => [] }));

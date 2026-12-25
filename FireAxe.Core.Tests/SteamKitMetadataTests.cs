@@ -28,7 +28,10 @@ public sealed class SteamKitMetadataTests
         raw.visibility = 0;
         Assert.True(Validate(raw).IsSucceeded);
         Assert.Null(Validate(raw, false).Content.ChildCount);
+        Assert.Null(Validate(raw).Content.ChildCount);
+        raw.num_children = 0;
         Assert.Equal(0, Validate(raw).Content.ChildCount);
+        raw.num_children = 1;
         raw.children.Add(new() { publishedfileid = 5 });
         raw.children.Add(new() { publishedfileid = 5 });
         raw.children.Add(new());
@@ -38,7 +41,7 @@ public sealed class SteamKitMetadataTests
         Assert.Equal("Example", details.Title);
         Assert.Empty(details.PreviewUrl);
         Assert.Equal([5UL], details.ChildIds);
-        Assert.Equal(1, details.ChildCount);
+        Assert.Null(details.ChildCount);
     }
 
     [Theory]
@@ -87,6 +90,77 @@ public sealed class SteamKitMetadataTests
         Assert.Equal(Kind.PendingDetails, Validate(raw).FailureKind);
         raw.file_type = 2;
         Assert.True(Validate(raw).Content.IsCollection);
+    }
+
+    [Fact]
+    public async Task OmittedChildCountRequiresPage()
+    {
+        var raw = Item();
+        raw.visibility = 0;
+        var reply = Validate(raw);
+        Assert.Null(reply.Content.ChildCount);
+        List<string> calls = [];
+        using var routes = Routes();
+        using var lease = routes.Acquire();
+        using var http = new HttpClient(new Handler(calls, 2));
+        using var anonymous = new Anonymous(calls, reply);
+        var graph = await WorkshopDependencies.ResolveAsync(Id, http, null, default,
+            metadataOptions: new(true, AnonymousClient: anonymous, Lease: lease));
+        Assert.Equal(["legacy", "anonymous", "page"], calls);
+        Assert.False(Assert.Single(graph.Items).Verified);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PartialOfficialDetailsCompleteWithoutMixingVersions(bool dependencies)
+    {
+        var raw = Item();
+        raw.visibility = 0;
+        raw.num_children = 0;
+        raw.file_size = 900;
+        raw.filename = "new.vpk";
+        List<string> calls = [];
+        using var routes = Routes();
+        using var lease = routes.Acquire();
+        using var anonymous = new Anonymous(calls, Validate(raw));
+        var json = Fixtures.DetailsJson("""
+            "result":1,"consumer_app_id":550,"title":"Original","time_updated":10,"file_size":20,"filename":"old.vpk"
+            """ + (dependencies ? ""","file_url":"https://example.com/old.vpk" """ : ""));
+        using var http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, System.Net.HttpStatusCode.OK, json));
+        var replies = await PublishedFileUtils.GetPublishedFileDetailsAsync([Id], http, null, default,
+            includeChildren: dependencies, metadataOptions: new(true, AnonymousClient: anonymous, Lease: lease)
+            { Purpose = WorkshopQueryPurpose.Download });
+        var d = replies[Id].Content;
+        Assert.Equal(["anonymous"], calls);
+        Assert.Equal("Original", d.Title);
+        Assert.Equal(dependencies ? "https://example.com/old.vpk" : raw.file_url, d.FileUrl);
+        Assert.Equal(dependencies ? 10UL : 100UL, d.TimeUpdated);
+        Assert.Equal(dependencies ? 20UL : 900UL, d.FileSize);
+        Assert.Equal(dependencies ? "old.vpk" : "new.vpk", d.FileName);
+        Assert.Equal(0, d.ChildCount);
+    }
+
+    [Fact]
+    public void RpcFailuresBackOffAndBatchDetailsAreReleased()
+    {
+        var breaker = new SteamKitAnonymousMetadataSource.RpcBreaker();
+        Assert.Equal(250, breaker.Failure());
+        Assert.Equal(500, breaker.Failure());
+        Assert.False(breaker.Open);
+        Assert.Equal(1000, breaker.Failure());
+        Assert.True(breaker.Open);
+        breaker.Reset();
+        Assert.False(breaker.Open);
+        Assert.Equal(250, breaker.Failure());
+
+        var detail = new SteamKitAnonymousMetadataSource.BatchDetail();
+        List<string> calls = [];
+        using (detail.Bind(s => calls.Add("a" + s))) detail.Report("1");
+        detail.Report("idle");
+        using (detail.Bind(s => calls.Add("b" + s))) detail.Report("2");
+        detail.Report("idle");
+        Assert.Equal(["a1", "b2"], calls);
     }
 
     private sealed class Anonymous(List<string> calls, GetPublishedFileDetailsResult result) : ISteamAnonymousWorkshopMetadataClient

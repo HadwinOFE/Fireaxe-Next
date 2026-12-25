@@ -7,6 +7,10 @@ using Xunit;
 
 namespace FireAxe.Core.Tests;
 
+[CollectionDefinition("Workshop source state", DisableParallelization = true)]
+public sealed class WorkshopSourceStateCollection { }
+
+[Collection("Workshop source state")]
 public sealed class Batch3PerformanceTests
 {
     private sealed class DynamicHttpHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
@@ -322,6 +326,115 @@ public sealed class Batch3PerformanceTests
         using var client = new HttpClient(handler);
         var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(4001, client, CancellationToken.None);
         Assert.Equal(GetPublishedFileDetailsResultStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task OlderSourceCannotOverwriteCurrentCache()
+    {
+        using var temp = new TempDirectory();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int count = 0;
+        using var http = new HttpClient(new DynamicHttpHandler(async (_, token) =>
+        {
+            bool old = Interlocked.Increment(ref count) == 1;
+            if (old)
+            {
+                started.SetResult();
+                await release.Task.WaitAsync(token);
+            }
+            return new(HttpStatusCode.OK)
+            {
+                Content = new StringContent(old ? Fixtures.LegacyOk : Fixtures.GetDetailsOk)
+            };
+        }));
+        await using var root = new AddonRoot
+        {
+            TaskScheduler = TaskScheduler.Default, HttpClient = http,
+            DirectoryPath = temp.Path, DownloadService = new FakeDownloadService()
+        };
+        using var block = root.BlockAutoCheck();
+        var addon = AddonNode.Create<WorkshopVpkAddon>(root);
+        addon.Name = "generation";
+        addon.PublishedFileId = 123;
+        var first = addon.GetPublishedFileDetailsAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        root.UseSteamAnonymousWorkshopApi = true;
+        GetPublishedFileDetailsResult current;
+        try { current = await addon.GetPublishedFileDetailsAsync().WaitAsync(TimeSpan.FromSeconds(3)); }
+        finally { release.TrySetResult(); }
+        Assert.Equal("Legacy Title", (await first).Content.Title);
+        Assert.Equal("GetDetails Title", current.Content.Title);
+        Assert.Same(current.Content, addon.PublishedFileDetailsCache);
+    }
+
+    [Theory]
+    [InlineData(NetworkError.Tls, true)]
+    [InlineData(NetworkError.Timeout, true)]
+    [InlineData(NetworkError.Service, true)]
+    [InlineData(NetworkError.Network, true)]
+    [InlineData(NetworkError.RateLimited, true)]
+    [InlineData(NetworkError.InvalidContent, true)]
+    [InlineData(NetworkError.ProxyAuthentication, false)]
+    [InlineData(NetworkError.ProxyConnection, false)]
+    [InlineData(NetworkError.Configuration, false)]
+    public async Task OnlySharedRouteErrorsAbortKeyedFallback(NetworkError reason, bool fallback)
+    {
+        int requests = 0;
+        using var http = new HttpClient(new DynamicHttpHandler((req, _) =>
+        {
+            requests++;
+            if (req.Method == HttpMethod.Get) throw new NetworkFailure(reason);
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(Fixtures.LegacyOk) });
+        }));
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(42, http, "failure-key", default);
+        Assert.Equal(fallback, result.IsSucceeded);
+        Assert.Equal(fallback ? 2 : 1, requests);
+        if (!fallback) Assert.Equal(reason, result.FailureReason);
+    }
+
+    [Fact]
+    public async Task ReverifiedKeyResumesImmediately()
+    {
+        const string key = "AB1234567890AB1234567890AB123456";
+        int hits = 0;
+        using var http = new HttpClient(new DynamicHttpHandler((req, _) =>
+        {
+            if (req.Method == HttpMethod.Post) return Task.FromResult(new HttpResponseMessage { Content = new StringContent(Fixtures.LegacyOk) });
+            return Task.FromResult(new HttpResponseMessage(++hits switch
+            {
+                1 => HttpStatusCode.Forbidden, 2 => HttpStatusCode.BadRequest, _ => HttpStatusCode.OK
+            }) { Content = new StringContent(Fixtures.GetDetailsOk) });
+        }));
+        await PublishedFileUtils.GetPublishedFileDetailsAsync(42, http, key, default);
+        await PublishedFileUtils.GetPublishedFileDetailsAsync(42, http, key, default);
+        Assert.Equal(1, hits);
+        Assert.Equal(SteamApiKeyTestResult.Inconclusive, await PublishedFileUtils.TestSteamApiKeyAsync(key, http, default));
+        Assert.Equal(SteamApiKeyTestResult.Valid, await PublishedFileUtils.TestSteamApiKeyAsync(key, http, default));
+        Assert.Equal("GetDetails Title", (await PublishedFileUtils.GetPublishedFileDetailsAsync(42, http, key, default)).Content.Title);
+        Assert.Equal(4, hits);
+    }
+
+    [Fact]
+    public async Task LongRetryAfterSkipsFollowingBatchesUntilReset()
+    {
+        int requests = 0;
+        using var http = new HttpClient(new DynamicHttpHandler((_, _) =>
+        {
+            requests++;
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new(TimeSpan.FromMinutes(1));
+            return Task.FromResult(response);
+        }));
+        try
+        {
+            await PublishedFileUtils.GetPublishedFileDetailsAsync(Enumerable.Range(1, 101).Select(x => (ulong)x), http, default);
+            Assert.Equal(1, requests);
+            PublishedFileUtils.ResetSourceCooldowns();
+            await PublishedFileUtils.GetPublishedFileDetailsAsync(1, http, default);
+            Assert.Equal(2, requests);
+        }
+        finally { PublishedFileUtils.ResetSourceCooldowns(); }
     }
 
     [Fact]

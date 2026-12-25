@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -293,14 +293,50 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
 
     public bool IsAutoDownloadOnCheck => ParentSettings?.IsAutoDownloadOnCheck ?? false;
 
-    public bool UseSteamAnonymousWorkshopApi { get; set; }
-    public WorkshopMetadataSourcePriority WorkshopMetadataSourcePriority { get; set; }
+    private readonly object _sourceLock = new();
+    private WorkshopSourceGeneration _source = new(0, default, false, false, PublishedFileUtils.ComputeSteamApiKeyHash(""));
+
+    public WorkshopSourceGeneration WorkshopSourceGeneration => UpdateWorkshopSourceGeneration();
+
+    public WorkshopSourceGeneration UpdateWorkshopSourceGeneration(WorkshopMetadataSourcePriority? priority = null,
+        bool? useAnonymous = null, bool? useThirdParty = null)
+    {
+        lock (_sourceLock)
+        {
+            var next = _source with
+            {
+                Priority = priority ?? _source.Priority,
+                UseAnonymous = useAnonymous ?? _source.UseAnonymous,
+                UseThirdParty = useThirdParty ?? _source.UseThirdParty,
+                KeyIdentityHash = PublishedFileUtils.ComputeSteamApiKeyHash(SteamApiKey)
+            };
+            if (next != _source) _source = next with { GenerationId = _source.GenerationId + 1 };
+            return _source;
+        }
+    }
+
+    public bool UseSteamAnonymousWorkshopApi
+    {
+        get => WorkshopSourceGeneration.UseAnonymous;
+        set => UpdateWorkshopSourceGeneration(useAnonymous: value);
+    }
+    public WorkshopMetadataSourcePriority WorkshopMetadataSourcePriority
+    {
+        get => WorkshopSourceGeneration.Priority;
+        set => UpdateWorkshopSourceGeneration(priority: value);
+    }
+    public bool UseThirdPartyWorkshopApi
+    {
+        get => WorkshopSourceGeneration.UseThirdParty;
+        set => UpdateWorkshopSourceGeneration(useThirdParty: value);
+    }
     public ISteamAnonymousWorkshopMetadataClient? SteamAnonymousMetadataClient { get; set; }
 
-    public WorkshopMetadataQueryOptions MetadataOptions(IProxyLease? lease) =>
-        new(UseSteamAnonymousWorkshopApi, UseThirdPartyWorkshopApi, WorkshopMetadataSourcePriority, SteamAnonymousMetadataClient, lease);
-
-    public bool UseThirdPartyWorkshopApi { get; set; } = false;
+    public WorkshopMetadataQueryOptions MetadataOptions(IProxyLease? lease)
+    {
+        var source = WorkshopSourceGeneration;
+        return new(source.UseAnonymous, source.UseThirdParty, source.Priority, SteamAnonymousMetadataClient, lease);
+    }
 
     public string SteamApiKey => ParentSettings?.SteamApiKey ?? "";
 
