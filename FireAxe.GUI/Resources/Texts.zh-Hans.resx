@@ -2921,7 +2921,7 @@
     <value>数据源优先级如何生效？</value>
   </data>
   <data name="MetadataPriorityHelp" xml:space="preserve">
-    <value>按所选顺序依次尝试已启用的数据源；禁用的数据源不会发起网络请求。升级自旧版且原本开启第三方接口的用户会自动保留第三方优先。</value>
+    <value>按所选顺序依次尝试已启用的数据源；禁用的数据源不会发起网络请求。在两个官方优先模式下，若 Steam 匿名查询确认了某个父项的依赖列表，该分支的子项批次会优先复用匿名会话以减少回退等待；第三方优先模式始终严格按上方顺序执行。升级自旧版且原本开启第三方接口的用户会自动保留第三方优先。</value>
   </data>
   <data name="DiscoverySubtitle" xml:space="preserve"><value>检查主项目及其依赖关系</value></data>
   <data name="DiscoveryBusy" xml:space="preserve"><value>正在检查 {0} 项</value></data>
@@ -3008,6 +3008,8 @@
   <data name="DiscoveryEventRestricted" xml:space="preserve"><value>访问受限</value></data>
   <data name="RequiredStale" xml:space="preserve"><value>重试失败，之前的结果仅供参考。请重试或取消。</value></data>
   <data name="RequiredUnverifiedVersion" xml:space="preserve"><value>此版本的依赖关系尚未确认，请稍后重新检查依赖。</value></data>
+  <data name="RequiredUnverifiedStale" xml:space="preserve"><value>物品版本已更新，之前的依赖检查状态已过期，请重新检查依赖。</value></data>
+  <data name="RequiredUnverifiedTruncated" xml:space="preserve"><value>已验证直接依赖，但完整依赖图触及扫描上限未能全部遍历。</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>查看依赖查询树</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>返回待添加列表</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>

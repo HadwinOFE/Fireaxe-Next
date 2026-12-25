@@ -42,23 +42,44 @@ internal sealed class DependencyQueryContext(Guid sessionId, int attemptId, Work
     public WorkshopProgressSourceConfig Config => new(Priority, HasApiKey, UseAnonymous, UseThirdParty);
     public int Depth { get; private set; }
     public int BatchSequence { get; private set; }
+    public bool CanUseAnonymousAffinity => Depth > 0 && !_anonymousBroken && UseAnonymous
+        && options.AnonymousClient != null && options.Lease != null
+        && Priority is WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty
+            or WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp;
     public bool PreferAnonymousAffinity { get; private set; }
-    private bool _anonymousSucceeded;
+    private bool _anonymousBroken;
+    private readonly HashSet<ulong> _anonymousVerifiedParents = [];
+    private readonly HashSet<ulong> _anonymousPreferredIds = [];
     private readonly Dictionary<ulong, int> _batches = [];
 
     public void BeginLayer(int depth)
     {
         Depth = depth;
-        PreferAnonymousAffinity = depth > 0 && _anonymousSucceeded && UseAnonymous
-            && options.AnonymousClient != null && options.Lease != null
-            && Priority is WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty
-                or WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp;
+        PreferAnonymousAffinity = false;
     }
+
+    public void SetBatchAnonymousAffinity(bool prefer)
+        => PreferAnonymousAffinity = prefer && CanUseAnonymousAffinity;
+
+    public void MarkAnonymousVerifiedParent(ulong id) => _anonymousVerifiedParents.Add(id);
+
+    public bool IsAnonymousVerifiedParent(ulong id) => _anonymousVerifiedParents.Contains(id);
+
+    public void PreferAnonymousForChildren(IEnumerable<ulong> childIds)
+    {
+        foreach (var childId in childIds)
+            _anonymousPreferredIds.Add(childId);
+    }
+
+    public bool ShouldPreferAnonymous(ulong id) => CanUseAnonymousAffinity && _anonymousPreferredIds.Contains(id);
 
     public void AnonymousResult(bool success, bool failed)
     {
-        if (failed) PreferAnonymousAffinity = _anonymousSucceeded = false;
-        else if (success) _anonymousSucceeded = true;
+        if (failed)
+        {
+            _anonymousBroken = true;
+            PreferAnonymousAffinity = false;
+        }
     }
 
     public void BeginBatch(ulong[] ids)

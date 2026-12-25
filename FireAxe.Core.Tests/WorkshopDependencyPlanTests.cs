@@ -247,16 +247,25 @@ public class WorkshopDependencyPlanTests
         Assert.Equal(WorkshopDependencyVerificationReason.PageTimeout, copy.DependenciesVerificationReason);
         node.RecordDependencyVerification(item with { Verified = true });
         Assert.False(node.HasUnverifiedDependencies);
+        Assert.Equal(20UL, node.DependenciesVerifiedVersion);
         Assert.Null(Meta().DependenciesUnverified);
+        Assert.Equal(20UL, Meta().DependenciesVerifiedVersion);
         node.RecordDependencyVerification(item);
         using var old = root.HttpClient;
         root.HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk));
         await node.GetPublishedFileDetailsAsync();
-        Assert.False(node.HasUnverifiedDependencies);
-        Assert.Null(Meta().DependenciesUnverifiedVersion);
+        Assert.True(node.HasUnverifiedDependencies);
+        Assert.Equal(WorkshopDependencyVerificationReason.VersionChanged, node.DependenciesVerificationReason);
+        Assert.Equal(12345UL, node.DependenciesUnverifiedVersion);
+        Assert.Equal(20UL, node.DependenciesVerifiedVersion);
+        Assert.True(Meta().DependenciesUnverified);
+        Assert.Equal(12345UL, Meta().DependenciesUnverifiedVersion);
+        Assert.Equal(20UL, Meta().DependenciesVerifiedVersion);
         node.RecordDependencyVerification(item);
         node.PublishedFileId = 2;
         Assert.False(node.HasUnverifiedDependencies);
+        Assert.Null(node.DependenciesVerifiedVersion);
+        Assert.Null(node.DependenciesVerificationReason);
         Assert.Equal(1, service.DownloadCount);
     }
 
@@ -506,5 +515,135 @@ public class WorkshopDependencyPlanTests
         await WaitForChecks(root);
         Assert.Equal(9003UL, soloNode!.PublishedFileId);
         Assert.Equal("Solo Campaign", soloNode.Name);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InterleavedDownloadAndVerificationCommitsNeverLoseFields(bool downloadFirst)
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var block = root.BlockAutoCheck();
+        var node = Add(root, 1);
+        await node.DownloadMissingAsync(1);
+        var metaPath = Path.Join(node.FullFilePath, WorkshopVpkAddon.MetaInfoFileName);
+        string v2File = "updated-v2.vpk";
+        File.Copy(node.VpkFilePath!, Path.Join(node.FullFilePath, v2File));
+
+        var firstEntered = new ManualResetEventSlim();
+        var releaseFirst = new ManualResetEventSlim();
+        int hooked = 0;
+        WorkshopVpkAddon.BeforeMetaCommitHook = op =>
+        {
+            string expected = downloadFirst ? "download" : "verify";
+            if (op == expected && Interlocked.CompareExchange(ref hooked, 1, 0) == 0)
+            {
+                firstEntered.Set();
+                releaseFirst.Wait(TimeSpan.FromSeconds(5));
+            }
+        };
+        try
+        {
+            var verifiedItem = Items(1).Items[0] with
+            {
+                Verified = false,
+                VerificationReason = WorkshopDependencyVerificationReason.PageTimeout
+            };
+            var downloadTask = Task.Run(() => WorkshopVpkAddon.CommitDownloadedMetaInfo(node.FullFilePath, 1, 25UL, v2File));
+            Task verifyTask;
+            if (downloadFirst)
+            {
+                Assert.True(firstEntered.Wait(TimeSpan.FromSeconds(5)));
+                verifyTask = Task.Run(() => node.RecordDependencyVerification(verifiedItem));
+                await Task.Delay(30);
+                releaseFirst.Set();
+            }
+            else
+            {
+                verifyTask = Task.Run(() => node.RecordDependencyVerification(verifiedItem));
+                Assert.True(firstEntered.Wait(TimeSpan.FromSeconds(5)));
+                releaseFirst.Set();
+            }
+            await Task.WhenAll(downloadTask, verifyTask).WaitAsync(TimeSpan.FromSeconds(5));
+
+            // Older download commit must never roll back the newer disk record.
+            var rollbackAttempt = WorkshopVpkAddon.CommitDownloadedMetaInfo(node.FullFilePath, 1, 15UL, Path.GetFileName(node.VpkFilePath!));
+            Assert.NotNull(rollbackAttempt);
+            Assert.Equal(25UL, rollbackAttempt!.TimeUpdated);
+            Assert.Equal(v2File, rollbackAttempt.CurrentFile);
+
+            var disk = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaPath))!;
+            Assert.Equal(v2File, disk.CurrentFile);
+            Assert.Equal(25UL, disk.TimeUpdated);
+            Assert.True(disk.DependenciesUnverified);
+            Assert.Equal(25UL, disk.DependenciesUnverifiedVersion);
+            Assert.Equal(WorkshopDependencyVerificationReason.VersionChanged, disk.DependenciesVerificationReason);
+            Assert.Equal(root.ComputeEffectivePushPlanSignature(), root.ComputeEffectivePushPlanSignature());
+
+            await using var restored = CreateRoot(temp.Path, new FakeDownloadService());
+            using var hold = restored.BlockAutoCheck();
+            restored.LoadSave(root.CreateSave());
+            var copy = Assert.Single(restored.GetDescendants().OfType<WorkshopVpkAddon>());
+            Assert.True(copy.HasUnverifiedDependencies);
+            Assert.Equal(WorkshopDependencyVerificationReason.VersionChanged, copy.DependenciesVerificationReason);
+        }
+        finally
+        {
+            releaseFirst.Set();
+            WorkshopVpkAddon.BeforeMetaCommitHook = null;
+        }
+    }
+
+    [Fact]
+    public async Task TruncatedAndPendingVerificationStatesPersistDistinctly()
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var block = root.BlockAutoCheck();
+
+        // Pending add keeps PendingDetails even after normal details arrive.
+        var pending = new WorkshopDependencies([new(501, null, false, WorkshopDependencyLookupStatus.Unverified)], false);
+        var pendingNode = new WorkshopDependencyPlan(pending, root, null, null).ApplySingle(WorkshopSingleAddDownloadIntent.AddOnly)!;
+        await WaitForChecks(root);
+        Assert.True(pendingNode.HasUnverifiedDependencies);
+        Assert.Equal(WorkshopDependencyVerificationReason.PendingDetails, pendingNode.DependenciesVerificationReason);
+        using var originalHttp = root.HttpClient;
+        root.HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk));
+        await pendingNode.GetPublishedFileDetailsAsync();
+        Assert.True(pendingNode.HasUnverifiedDependencies);
+        Assert.Equal(WorkshopDependencyVerificationReason.PendingDetails, pendingNode.DependenciesVerificationReason);
+        Assert.Null(pendingNode.DependenciesVerifiedVersion);
+
+        // Truncated graph with direct deps verified stores both verified version and Truncated reason.
+        using var swappedHttp = root.HttpClient;
+        using var v20Http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK,
+            Fixtures.DetailsJson($$"""
+                "publishedfileid":"502","result":1,"consumer_app_id":550,"file_url":"https://example.com/502.vpk","title":"Part 502","time_updated":20,"file_size":{{WorkshopCheckScannerTests.DownloadSize}}
+                """)));
+        root.HttpClient = v20Http;
+        var truncatedItem = Items(502).Items[0] with { Verified = true, VerificationReason = WorkshopDependencyVerificationReason.Truncated };
+        var truncatedPlan = new WorkshopDependencyPlan(new([truncatedItem], true), root, null, null);
+        var truncatedNode = truncatedPlan.ApplySingle(WorkshopSingleAddDownloadIntent.DownloadNow)!;
+        await WaitForChecks(root);
+        Assert.True(truncatedNode.HasUnverifiedDependencies);
+        Assert.Equal(20UL, truncatedNode.DependenciesVerifiedVersion);
+        Assert.Equal(20UL, truncatedNode.DependenciesUnverifiedVersion);
+        Assert.Equal(WorkshopDependencyVerificationReason.Truncated, truncatedNode.DependenciesVerificationReason);
+        var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(
+            File.ReadAllText(Path.Join(truncatedNode.FullFilePath, WorkshopVpkAddon.MetaInfoFileName)))!;
+        Assert.True(meta.DependenciesUnverified);
+        Assert.Equal(20UL, meta.DependenciesVerifiedVersion);
+        Assert.Equal(WorkshopDependencyVerificationReason.Truncated, meta.DependenciesVerificationReason);
+
+        await using var restored = CreateRoot(temp.Path, new FakeDownloadService());
+        using var hold = restored.BlockAutoCheck();
+        restored.LoadSave(root.CreateSave());
+        var copy = restored.GetDescendants().OfType<WorkshopVpkAddon>().Single(n => n.PublishedFileId == 502);
+        Assert.True(copy.HasUnverifiedDependencies);
+        Assert.Equal(20UL, copy.DependenciesVerifiedVersion);
+        Assert.Equal(WorkshopDependencyVerificationReason.Truncated, copy.DependenciesVerificationReason);
     }
 }

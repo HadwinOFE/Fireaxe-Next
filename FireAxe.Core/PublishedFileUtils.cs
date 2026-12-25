@@ -179,7 +179,12 @@ public static class PublishedFileUtils
                         {
                             if (!replies.TryGetValue(id, out var reply)) continue;
                             if (reply.FailureKind == WorkshopMetadataFailureKind.AccessRestricted) restricted.Add(id);
-                            else if (reply.IsSucceeded) Merge(id, reply.Content);
+                            else if (reply.IsSucceeded)
+                            {
+                                Merge(id, reply.Content);
+                                if (reply.Content is { ChildCount: not null, ChildIds: not null } c && c.ChildCount == c.ChildIds.Count)
+                                    context.MarkAnonymousVerifiedParent(id);
+                            }
                             else
                             {
                                 failures[id] = reply;
@@ -306,8 +311,9 @@ public static class PublishedFileUtils
                         long probeStart = Environment.TickCount64;
                         (exists, pageFailure, workshopPageHtml) = await FetchWorkshopPageForProbeAndParseAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                         workshopPageChecked = true;
-                        context.Record(Stage.ReadingWorkshopPage, pageFailure != null ? Outcome.Failed : Outcome.Unverified,
-                            [id], probeStart, failed: pageFailure != null ? 1 : 0, error: pageFailure?.Reason, status: pageFailure?.Status);
+                        if (pageFailure != null || exists is false || workshopPageHtml is null)
+                            context.Record(Stage.ReadingWorkshopPage, pageFailure != null ? Outcome.Failed : Outcome.Unverified,
+                                [id], probeStart, failed: pageFailure != null ? 1 : 0, error: pageFailure?.Reason, status: pageFailure?.Status);
                         if (pageFailure != null) onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                     }
                     else
@@ -484,7 +490,7 @@ public static class PublishedFileUtils
             {
                 if (provider != null)
                 {
-                    int seconds = requested > TimeSpan.Zero ? (int)Math.Ceiling(Math.Min(120, requested.Value.TotalSeconds)) : 15;
+                    int seconds = requested > TimeSpan.Zero ? (int)Math.Ceiling(Math.Min(3600, requested.Value.TotalSeconds)) : 15;
                     provider.RetryAfter = seconds;
                     long until = Environment.TickCount64 + seconds * 1000L;
                     s_cooldowns.AddOrUpdate(provider.Key, until, (_, old) => Math.Max(old, until));

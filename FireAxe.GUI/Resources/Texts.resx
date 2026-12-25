@@ -2921,7 +2921,7 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>How does source priority work?</value>
   </data>
   <data name="MetadataPriorityHelp" xml:space="preserve">
-    <value>Enabled sources are tried in the selected order. Disabled sources never send network requests. Existing users who already enabled the third-party source keep third-party-first priority automatically.</value>
+    <value>Enabled sources are tried in the selected order. Disabled sources never send network requests. Under the two official-first modes, if Steam Anonymous confirms a parent item's dependencies, that branch's child batch tries Steam Anonymous first to avoid unnecessary fallback delays. Third-party-first always keeps the strict order shown above. Existing users who already enabled the third-party source keep third-party-first priority automatically.</value>
   </data>
   <data name="DiscoverySubtitle" xml:space="preserve"><value>Checking the main item and its dependencies</value></data>
   <data name="DiscoveryBusy" xml:space="preserve"><value>Checking {0}</value></data>
@@ -3008,6 +3008,8 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryEventRestricted" xml:space="preserve"><value>Access restricted</value></data>
   <data name="RequiredStale" xml:space="preserve"><value>Retry failed. These previous results are for reference only. Retry or cancel.</value></data>
   <data name="RequiredUnverifiedVersion" xml:space="preserve"><value>Dependencies for this version have not been verified. Check dependencies again later.</value></data>
+  <data name="RequiredUnverifiedStale" xml:space="preserve"><value>This item was updated since its dependencies were last checked. Check dependencies again to confirm.</value></data>
+  <data name="RequiredUnverifiedTruncated" xml:space="preserve"><value>Direct dependencies were verified, but deeper dependency levels hit the scan limit. Check the tree for omitted items.</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>View Discovery Tree</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>Back to Selection</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>

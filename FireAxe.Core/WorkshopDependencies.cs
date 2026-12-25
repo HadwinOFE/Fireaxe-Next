@@ -6,7 +6,7 @@ namespace FireAxe;
 
 public enum WorkshopDependencyVerificationReason
 {
-    None = 0, Verified, FieldsMissing, PageTimeout, NetworkUnreachable, ChildCountMismatch, PageUnparseable, Truncated
+    None = 0, Verified, FieldsMissing, PageTimeout, NetworkUnreachable, ChildCountMismatch, PageUnparseable, Truncated, PendingDetails, VersionChanged
 }
 
 public enum WorkshopDependencyLookupStatus { Succeeded, Unverified, Unavailable }
@@ -81,30 +81,46 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             token.ThrowIfCancellationRequested();
             context.BeginLayer(depth);
             reporter?.Batch(level, WorkshopDependencyNodeState.Querying);
-            IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
-            try
+            var results = new Dictionary<ulong, GetPublishedFileDetailsResult>(level.Count);
+            var batches = context.CanUseAnonymousAffinity
+                ? level.GroupBy(context.ShouldPreferAnonymous).Select(g => (Ids: g.ToArray(), PreferAnonymous: g.Key)).ToArray()
+                : [(Ids: level.ToArray(), PreferAnonymous: false)];
+            bool levelFailed = false;
+            for (int batchIndex = 0; batchIndex < batches.Length; batchIndex++)
             {
-                results = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(level, client, key, token, includeChildren: true, useThirdParty: useThirdParty,
-                    metadataOptions: metadataOptions,
-                    onStage: reporter is null ? null : reporter.Switch,
-                    onProbe: current => reporter?.Update(new(current, null, false), reading: true),
-                    onLog: reporter is null ? null : reporter.AppendLog, onStageFailed: onStageFailed, context: context)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
-            {
-                token.ThrowIfCancellationRequested();
-                var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);
-                foreach (ulong pending in level)
+                var (batchIds, preferAnon) = batches[batchIndex];
+                context.SetBatchAnonymousAffinity(preferAnon);
+                try
                 {
-                    items.Add(new(pending, null, false, WorkshopDependencyLookupStatus.Unverified,
-                        discoveredTitles.GetValueOrDefault(pending), nf.Reason, nf.Status));
-                    reporter?.Update(items[^1]);
+                    var batchResults = await PublishedFileUtils.GetPublishedFileDetailsForDependenciesAsync(batchIds, client, key, token, includeChildren: true, useThirdParty: useThirdParty,
+                        metadataOptions: metadataOptions,
+                        onStage: reporter is null ? null : reporter.Switch,
+                        onProbe: current => reporter?.Update(new(current, null, false), reading: true),
+                        onLog: reporter is null ? null : reporter.AppendLog, onStageFailed: onStageFailed, context: context)
+                        .ConfigureAwait(false);
+                    foreach (var pair in batchResults)
+                        results[pair.Key] = pair.Value;
                 }
-                break;
+                catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);
+                    foreach (var remaining in batches.Skip(batchIndex))
+                    {
+                        foreach (ulong pending in remaining.Ids)
+                        {
+                            items.Add(new(pending, null, false, WorkshopDependencyLookupStatus.Unverified,
+                                discoveredTitles.GetValueOrDefault(pending), nf.Reason, nf.Status));
+                            reporter?.Update(items[^1]);
+                        }
+                    }
+                    levelFailed = true;
+                    break;
+                }
             }
+            if (levelFailed) break;
 
-            async Task<(WorkshopDependency item, ulong[] children, IReadOnlyDictionary<ulong, string> childTitles)> ResolveItemAsync(ulong current)
+            async Task<(WorkshopDependency item, ulong[] children, IReadOnlyDictionary<ulong, string> childTitles, bool anonVerifiedChildren)> ResolveItemAsync(ulong current)
             {
                 var result = results[current];
                 long started = Environment.TickCount64;
@@ -122,7 +138,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 if (result.IsSucceeded)
                 {
                     if (details is not { HasGameId: true, IsCollection: false, FileType: null or 0 })
-                        return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+                        return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable }, children: Array.Empty<ulong>(), childTitles: EmptyTitles, anonVerifiedChildren: false);
 
                     if (!item.Available)
                         item = item with
@@ -133,7 +149,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
 
                     var ids = details.ChildIds ?? [];
                     if (details.ChildIds != null && details.ChildCount == ids.Count)
-                        return (item with { Verified = true, VerificationReason = WorkshopDependencyVerificationReason.Verified }, children: ids.ToArray(), childTitles: EmptyTitles);
+                        return (item with { Verified = true, VerificationReason = WorkshopDependencyVerificationReason.Verified }, children: ids.ToArray(), childTitles: EmptyTitles,
+                            anonVerifiedChildren: context.IsAnonymousVerifiedParent(current));
 
                     reporter?.Update(item, reading: true);
                     var pageResult = await ReadPageAsync(current, client, token).ConfigureAwait(false);
@@ -151,18 +168,18 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                             : PageFailure(pageResult),
                         FailureReason = pageResult.FailureReason, FailureStatus = pageResult.FailureStatus
                     }, children: ids.Union(page ?? []).ToArray(),
-                        childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
+                        childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles, anonVerifiedChildren: false);
                 }
 
                 if (result.FailureReason is NetworkError.Configuration or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
                     return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unverified, FallbackTitle = fallbackTitle,
-                        FailureReason = result.FailureReason }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+                        FailureReason = result.FailureReason }, children: Array.Empty<ulong>(), childTitles: EmptyTitles, anonVerifiedChildren: false);
 
                 if (result.Status == GetPublishedFileDetailsResultStatus.InvalidPublishedFileId
                     || result.FailureKind == WorkshopMetadataFailureKind.AccessRestricted)
                     return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle,
                         FailureStatus = result.FailureStatus },
-                        children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+                        children: Array.Empty<ulong>(), childTitles: EmptyTitles, anonVerifiedChildren: false);
 
                 // Reuse the workshop page HTML already fetched during the result-9
                 // probe so we never hit Steam Community twice for the same item.
@@ -176,9 +193,10 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                             FallbackTitle = fallbackTitle,
                             FailureReason = result.FailureReason,
                             FailureStatus = result.FailureStatus
-                        }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+                        }, children: Array.Empty<ulong>(), childTitles: EmptyTitles, anonVerifiedChildren: false);
 
                     var parsed = ParsePageDetails(html);
+                    PageEvent(parsed.Children != null, result.FailureReason, result.FailureStatus);
                     if (parsed.Children == null) onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                     return (item with
                     {
@@ -188,7 +206,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                         FallbackTitle = parsed.Title ?? fallbackTitle,
                         FailureReason = result.FailureReason,
                         FailureStatus = result.FailureStatus
-                    }, children: (parsed.Children ?? []).ToArray(), childTitles: parsed.ChildTitles);
+                    }, children: (parsed.Children ?? []).ToArray(), childTitles: parsed.ChildTitles, anonVerifiedChildren: false);
                 }
 
                 // Details lookup failed without running the page probe (e.g., HTTP 500):
@@ -201,7 +219,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 if (fallbackPage.ConfirmedMissing)
                     return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle,
                         FailureStatus = fallbackPage.FailureStatus },
-                        children: Array.Empty<ulong>(), childTitles: EmptyTitles);
+                        children: Array.Empty<ulong>(), childTitles: EmptyTitles, anonVerifiedChildren: false);
 
                 return (item with
                 {
@@ -212,17 +230,19 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     FailureReason = fallbackPage.FailureReason ?? result.FailureReason,
                     FailureStatus = fallbackPage.FailureStatus ?? result.FailureStatus
                 }, children: (fallbackPage.Parsed?.Children ?? []).ToArray(),
-                    childTitles: fallbackPage.Parsed?.ChildTitles ?? EmptyTitles);
+                    childTitles: fallbackPage.Parsed?.ChildTitles ?? EmptyTitles, anonVerifiedChildren: false);
             }
 
             var resolved = await Task.WhenAll(level.Select(ResolveItemAsync)).ConfigureAwait(false);
 
             level = [];
-            foreach (var (item, children, childTitles) in resolved)
+            foreach (var (item, children, childTitles, anonVerifiedChildren) in resolved)
             {
                 items.Add(item);
                 foreach (var (childId, childTitle) in childTitles)
                     discoveredTitles.TryAdd(childId, childTitle);
+                if (anonVerifiedChildren)
+                    context.PreferAnonymousForChildren(children);
                 foreach (ulong child in children)
                 {
                     if (seen.Contains(child)) continue;
@@ -236,7 +256,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     level.Add(child);
                 }
             }
-            reporter?.CompleteLevel(resolved, seen, discoveredTitles);
+            reporter?.CompleteLevel(resolved.Select(entry => (entry.item, entry.children, entry.childTitles)).ToArray(), seen, discoveredTitles);
             if (level.Count > 0) reporter?.Batch(level, WorkshopDependencyNodeState.Queued);
         }
         token.ThrowIfCancellationRequested();

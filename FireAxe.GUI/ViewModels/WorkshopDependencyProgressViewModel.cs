@@ -323,7 +323,7 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
     public string LayerBatch => Texts.DiscoveryLayerBatch.FormatNoThrow((Snapshot?.CurrentDepth ?? 0) + 1, Snapshot?.CurrentBatchSize ?? 0);
     public string Diagnostics => string.Join(Environment.NewLine, (Snapshot?.ProviderEvents ?? []).Select(EventDetails));
 
-    private static string EventLine(WorkshopProviderEvent e)
+    private static string EventHeader(WorkshopProviderEvent e)
     {
         string label = e.Outcome switch
         {
@@ -346,10 +346,29 @@ public sealed class WorkshopDependencyProgressViewModel : ViewModelBase,
         return Texts.DiscoveryEventLine.FormatNoThrow(e.Depth + 1, e.BatchId, WorkshopDependencyStageStep.TitleFor(e.Stage), label);
     }
 
+    private static string FormatAffectedIds(IReadOnlyList<ulong> ids)
+    {
+        const int maxShown = 6;
+        string list = string.Join(", ", ids.Take(maxShown));
+        return ids.Count > maxShown ? $"{list} (+{ids.Count - maxShown})" : list;
+    }
+
+    private static string EventLine(WorkshopProviderEvent e)
+    {
+        List<string> parts = [EventHeader(e)];
+        if (e.Error is { } error) parts.Add(ProxyDraft.Explain(error, e.HttpStatus));
+        if (e.IsRetry) parts.Add(Texts.DiscoveryEventRetry);
+        if (e.RetryAfterSeconds is { } seconds) parts.Add(Texts.DiscoveryEventDelay.FormatNoThrow(seconds));
+        if (e.FallbackStage is { } stage && e.Outcome != Outcome.Succeeded)
+            parts.Add(Texts.DiscoveryEventFallback.FormatNoThrow(WorkshopDependencyStageStep.TitleFor(stage)));
+        return string.Join(" · ", parts);
+    }
+
     internal static string EventDetails(WorkshopProviderEvent e)
     {
-        List<string> parts = [EventLine(e), Texts.DiscoveryEventCounts.FormatNoThrow(e.RequestedCount, e.CompletedCount,
+        List<string> parts = [EventHeader(e), Texts.DiscoveryEventCounts.FormatNoThrow(e.RequestedCount, e.CompletedCount,
             e.PartialCount, e.FailedCount, e.UnverifiedCount, e.RestrictedCount, e.ElapsedMs)];
+        if (e.AffectedIds is { Count: > 0 } ids) parts.Add($"IDs: {FormatAffectedIds(ids)}");
         if (e.Error is { } error) parts.Add(ProxyDraft.Explain(error, e.HttpStatus));
         if (e.HttpStatus is { } status) parts.Add($"HTTP {(int)status}");
         if (e.SteamResultCode is { } code) parts.Add(code);
@@ -588,6 +607,9 @@ public sealed class WorkshopDependencyStageStep(Stage stage, bool showLeftConnec
     public bool IsDisabled => State == WorkshopDependencyStageStepState.Disabled;
     public bool IsSkipped => State == WorkshopDependencyStageStepState.Skipped;
     public bool IsInactiveDim => IsNotConfigured || IsDisabled || IsSkipped;
+    public string HoverTip => _last is { } last && (last.Error != null || last.RetryAfterSeconds != null || last.FallbackStage != null)
+        ? WorkshopDependencyProgressViewModel.EventDetails(last)
+        : StateLabel;
     public string StateLabel => State switch
     {
         StepState.Failed => Texts.DiscoveryStateFailedDetails,

@@ -96,7 +96,7 @@ public class WorkshopVpkAddon : VpkAddon
             // to a dependency repair started for the new ID.
             _getPublishedFileDetailsTask = null;
             _publishedFileId = value;
-            SetVerification(null, null);
+            SetVerification(null, null, null);
             AvailableUpdateTimeUpdated = null;
             PreviewSource = null;
             NotifyImageChanged();
@@ -207,8 +207,15 @@ public class WorkshopVpkAddon : VpkAddon
         private set
         {
             _publishedFileDetailsCache.SetTarget(value);
-            if (value is { TimeUpdated: > 0 } && DependenciesUnverifiedVersion is { } version && value.TimeUpdated != version)
-                SetVerification(null, null, persist: true);
+            if (value is { TimeUpdated: > 0 } && (DependenciesVerifiedVersion is { } verified && value.TimeUpdated != verified
+                || DependenciesUnverifiedVersion is { } unverified && value.TimeUpdated != unverified))
+            {
+                bool keepPending = !DependenciesVerifiedVersion.HasValue
+                    && DependenciesVerificationReason == WorkshopDependencyVerificationReason.PendingDetails;
+                SetVerification(value.TimeUpdated,
+                    keepPending ? WorkshopDependencyVerificationReason.PendingDetails : WorkshopDependencyVerificationReason.VersionChanged,
+                    DependenciesVerifiedVersion, persist: true);
+            }
             if (value?.PreviewUrl is { } url && url != PreviewSource)
             {
                 bool changed = PreviewSource != null || File.Exists(GetImageCacheFilePath());
@@ -1010,6 +1017,10 @@ public class WorkshopVpkAddon : VpkAddon
                 InvalidateProblem<AddonDownloadFailedProblem>();
                 if (AvailableUpdateTimeUpdated is { } avail && avail <= diskMeta.TimeUpdated)
                     AvailableUpdateTimeUpdated = null;
+                if (diskMeta.DependenciesUnverified == true || diskMeta.DependenciesVerifiedVersion.HasValue)
+                    SetVerification(diskMeta.DependenciesUnverified == true ? diskMeta.DependenciesUnverifiedVersion : null,
+                        diskMeta.DependenciesUnverified == true ? diskMeta.DependenciesVerificationReason : null,
+                        diskMeta.DependenciesVerifiedVersion);
                 CheckFiles();
             }
             return;
@@ -1208,6 +1219,7 @@ public class WorkshopVpkAddon : VpkAddon
         var save = (WorkshopVpkAddonSave)save0;
         save.PublishedFileId = PublishedFileId;
         save.DependenciesUnverifiedVersion = DependenciesUnverifiedVersion;
+        save.DependenciesVerifiedVersion = DependenciesVerifiedVersion;
         save.DependenciesVerificationReason = DependenciesVerificationReason;
         save.IsAutoUpdate = IsAutoUpdate;
         save.IgnoredUpdateTimeUpdated = IgnoredUpdateTimeUpdated;
@@ -1215,45 +1227,167 @@ public class WorkshopVpkAddon : VpkAddon
         save.RequestApplyTagsFromWorkshop = RequestApplyTagsFromWorkshop;
     }
 
-    public bool HasUnverifiedDependencies => DependenciesUnverifiedVersion.HasValue;
-    public ulong? DependenciesUnverifiedVersion { get; private set; }
-    public WorkshopDependencyVerificationReason? DependenciesVerificationReason { get; private set; }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> s_metaCommitLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+    internal static Action<string>? BeforeMetaCommitHook { get; set; }
 
-    public void RecordDependencyVerification(WorkshopDependency item)
+    private static object GetMetaCommitLock(string metaPath)
+        => s_metaCommitLocks.GetOrAdd(Path.GetFullPath(metaPath), _ => new object());
+
+    internal static WorkshopVpkMetaInfo? CommitDownloadedMetaInfo(
+        string dirPath, ulong id, ulong downloadedTimeUpdated, string downloadedFileName)
     {
-        if (!IsValid || PublishedFileId != item.Id || !item.Available) return;
-        SetVerification(item.Verified ? null : item.Details!.TimeUpdated,
-            item.Verified ? null : item.VerificationReason, persist: true);
+        if (!WorkshopVpkMetaInfo.IsValidCurrentFileName(downloadedFileName))
+            return null;
+        var metaPath = Path.Join(dirPath, MetaInfoFileName);
+        BeforeMetaCommitHook?.Invoke("download");
+        lock (GetMetaCommitLock(metaPath))
+        {
+            // A newer installation may have finished while this transfer was running.
+            var disk = ReadInstalledMeta(dirPath, id);
+            if (disk != null && disk.TimeUpdated > downloadedTimeUpdated)
+                return disk;
+
+            bool? unverified = null;
+            ulong? unverifiedVersion = null;
+            ulong? verifiedVersion = disk?.DependenciesVerifiedVersion;
+            WorkshopDependencyVerificationReason? reason = null;
+            if (disk != null)
+            {
+                if (disk.TimeUpdated == downloadedTimeUpdated)
+                {
+                    unverified = disk.DependenciesUnverified;
+                    unverifiedVersion = disk.DependenciesUnverifiedVersion;
+                    reason = disk.DependenciesVerificationReason;
+                }
+                else if (disk.DependenciesVerifiedVersion.HasValue
+                    || disk.DependenciesUnverified == true
+                    || disk.DependenciesUnverifiedVersion.HasValue)
+                {
+                    unverified = true;
+                    unverifiedVersion = downloadedTimeUpdated;
+                    reason = WorkshopDependencyVerificationReason.VersionChanged;
+                }
+            }
+
+            var metaInfo = new WorkshopVpkMetaInfo
+            {
+                PublishedFileId = id,
+                TimeUpdated = downloadedTimeUpdated,
+                CurrentFile = downloadedFileName,
+                DependenciesUnverified = unverified,
+                DependenciesUnverifiedVersion = unverifiedVersion,
+                DependenciesVerifiedVersion = verifiedVersion,
+                DependenciesVerificationReason = reason
+            };
+            FileSystemUtils.AtomicWriteAllText(metaPath, JsonConvert.SerializeObject(metaInfo, s_metaInfoJsonSettings));
+            return metaInfo;
+        }
     }
 
-    private void SetVerification(ulong? version, WorkshopDependencyVerificationReason? reason, bool persist = false)
+    public bool HasUnverifiedDependencies => DependenciesUnverifiedVersion.HasValue;
+    public ulong? DependenciesUnverifiedVersion { get; private set; }
+    public ulong? DependenciesVerifiedVersion { get; private set; }
+    public WorkshopDependencyVerificationReason? DependenciesVerificationReason { get; private set; }
+
+    public void RecordDependencyVerification(WorkshopDependency item, bool graphTruncated = false)
     {
-        if (version == DependenciesUnverifiedVersion && reason == DependenciesVerificationReason) return;
-        DependenciesUnverifiedVersion = version;
+        if (!IsValid || PublishedFileId != item.Id) return;
+        if (!item.Available)
+        {
+            if (item.LookupStatus == WorkshopDependencyLookupStatus.Unverified)
+            {
+                var pendingReason = item.VerificationReason == WorkshopDependencyVerificationReason.None
+                    ? WorkshopDependencyVerificationReason.PendingDetails
+                    : item.VerificationReason;
+                SetVerification(item.Details?.TimeUpdated ?? 0UL, pendingReason, DependenciesVerifiedVersion, persist: true);
+            }
+            return;
+        }
+        bool truncated = graphTruncated || item.VerificationReason == WorkshopDependencyVerificationReason.Truncated;
+        if (item.Verified && !truncated)
+            SetVerification(null, null, item.Details!.TimeUpdated, persist: true);
+        else if (truncated)
+            SetVerification(item.Details!.TimeUpdated, WorkshopDependencyVerificationReason.Truncated,
+                item.Verified ? item.Details.TimeUpdated : DependenciesVerifiedVersion, persist: true);
+        else
+            SetVerification(item.Details!.TimeUpdated, item.VerificationReason, DependenciesVerifiedVersion, persist: true);
+    }
+
+    private void SetVerification(ulong? unverifiedVersion, WorkshopDependencyVerificationReason? reason,
+        ulong? verifiedVersion, bool persist = false)
+    {
+        if (unverifiedVersion == DependenciesUnverifiedVersion
+            && reason == DependenciesVerificationReason
+            && verifiedVersion == DependenciesVerifiedVersion) return;
+        DependenciesUnverifiedVersion = unverifiedVersion;
         DependenciesVerificationReason = reason;
+        DependenciesVerifiedVersion = verifiedVersion;
         NotifyChanged(nameof(DependenciesUnverifiedVersion));
         NotifyChanged(nameof(DependenciesVerificationReason));
+        NotifyChanged(nameof(DependenciesVerifiedVersion));
         NotifyChanged(nameof(HasUnverifiedDependencies));
         if (persist)
         {
             Root.RequestSave = true;
-            PersistVerification();
+            var staleUpdate = PersistVerification();
+            if (staleUpdate is { } corrected)
+            {
+                DependenciesUnverifiedVersion = corrected.UnverifiedVersion;
+                DependenciesVerificationReason = corrected.Reason;
+                DependenciesVerifiedVersion = corrected.VerifiedVersion;
+                NotifyChanged(nameof(DependenciesUnverifiedVersion));
+                NotifyChanged(nameof(DependenciesVerificationReason));
+                NotifyChanged(nameof(DependenciesVerifiedVersion));
+                NotifyChanged(nameof(HasUnverifiedDependencies));
+            }
         }
     }
 
-    private void PersistVerification()
+    private (ulong UnverifiedVersion, WorkshopDependencyVerificationReason Reason, ulong? VerifiedVersion)? PersistVerification()
     {
-        if (!Root.IsDirectoryPathSet || PublishedFileId is not { } id || ReadInstalledMeta(FullFilePath, id) is not { } meta) return;
-        meta.DependenciesUnverified = HasUnverifiedDependencies ? true : null;
-        meta.DependenciesUnverifiedVersion = DependenciesUnverifiedVersion;
-        meta.DependenciesVerificationReason = DependenciesVerificationReason;
-        try
+        if (!IsValid || !Root.IsDirectoryPathSet || PublishedFileId is not { } id) return null;
+        var dir = FullFilePath;
+        if (string.IsNullOrEmpty(dir)) return null;
+        var metaPath = Path.Join(dir, MetaInfoFileName);
+        bool unverified = HasUnverifiedDependencies;
+        ulong? unverifiedVersion = DependenciesUnverifiedVersion;
+        ulong? verifiedVersion = DependenciesVerifiedVersion;
+        var reason = DependenciesVerificationReason;
+        BeforeMetaCommitHook?.Invoke("verify");
+        lock (GetMetaCommitLock(metaPath))
         {
-            FileSystemUtils.AtomicWriteAllText(Path.Join(FullFilePath, MetaInfoFileName), JsonConvert.SerializeObject(meta, s_metaInfoJsonSettings));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warning(ex, "Could not persist workshop dependency verification for {Id}", id);
+            if (!IsValid || PublishedFileId != id || FullFilePath != dir) return null;
+            var meta = ReadInstalledMeta(dir, id);
+            if (meta is null) return null;
+            (ulong UnverifiedVersion, WorkshopDependencyVerificationReason Reason, ulong? VerifiedVersion)? staleCorrection = null;
+            ulong recordedVersion = unverifiedVersion ?? verifiedVersion ?? 0;
+            if (recordedVersion > 0 && meta.TimeUpdated > recordedVersion)
+            {
+                meta.DependenciesUnverified = true;
+                meta.DependenciesUnverifiedVersion = meta.TimeUpdated;
+                meta.DependenciesVerificationReason = WorkshopDependencyVerificationReason.VersionChanged;
+                if (verifiedVersion.HasValue)
+                    meta.DependenciesVerifiedVersion ??= verifiedVersion;
+                staleCorrection = (meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, meta.DependenciesVerifiedVersion);
+            }
+            else
+            {
+                meta.DependenciesUnverified = unverified ? true : null;
+                meta.DependenciesUnverifiedVersion = unverifiedVersion;
+                meta.DependenciesVerifiedVersion = verifiedVersion;
+                meta.DependenciesVerificationReason = reason;
+            }
+            try
+            {
+                FileSystemUtils.AtomicWriteAllText(metaPath, JsonConvert.SerializeObject(meta, s_metaInfoJsonSettings));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "Could not persist workshop dependency verification for {Id}", id);
+                return null;
+            }
+            return staleCorrection;
         }
     }
 
@@ -1286,10 +1420,23 @@ public class WorkshopVpkAddon : VpkAddon
             PublishedFileId = save.PublishedFileId;
             var meta = Root.IsDirectoryPathSet ? ReadInstalledMeta(FullFilePath, save.PublishedFileId.Value) : null;
             _currentVpkFileName = meta?.CurrentFile;
+            ulong? verifiedVersion = save.DependenciesVerifiedVersion ?? meta?.DependenciesVerifiedVersion;
             if (save.DependenciesUnverifiedVersion is { } version)
-                SetVerification(version, save.DependenciesVerificationReason);
+            {
+                if (meta != null && meta.TimeUpdated > 0 && version > 0 && meta.TimeUpdated > version)
+                    SetVerification(meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, meta.DependenciesVerifiedVersion ?? verifiedVersion);
+                else
+                    SetVerification(version, save.DependenciesVerificationReason, verifiedVersion);
+            }
             else if (meta?.DependenciesUnverified == true)
-                SetVerification(meta.DependenciesUnverifiedVersion, meta.DependenciesVerificationReason);
+                SetVerification(meta.DependenciesUnverifiedVersion, meta.DependenciesVerificationReason, verifiedVersion);
+            else if (verifiedVersion.HasValue)
+            {
+                if (meta != null && meta.TimeUpdated > 0 && meta.TimeUpdated != verifiedVersion.Value)
+                    SetVerification(meta.TimeUpdated, WorkshopDependencyVerificationReason.VersionChanged, verifiedVersion);
+                else
+                    SetVerification(null, null, verifiedVersion);
+            }
         }
         IsAutoUpdate = save.IsAutoUpdate;
         // After PublishedFileId above: changing the id clears the ignored

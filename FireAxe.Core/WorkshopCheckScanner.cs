@@ -337,17 +337,13 @@ internal static class WorkshopCheckScanner
                         var validationError = ValidateDownloadedVpkFile(downloadFilePath, pfd.FileSize);
                         if (validationError is null)
                         {
-                            // A newer installation may have finished while this transfer was running.
-                            var disk = WorkshopVpkAddon.ReadInstalledMeta(dirPath, snapshot.PublishedFileId);
-                            metaInfo = disk != null && disk.TimeUpdated > pfd.TimeUpdated ? disk : new WorkshopVpkMetaInfo
+                            var committed = WorkshopVpkAddon.CommitDownloadedMetaInfo(dirPath, snapshot.PublishedFileId, pfd.TimeUpdated, downloadFileName);
+                            if (committed is not null)
                             {
-                                PublishedFileId = snapshot.PublishedFileId,
-                                TimeUpdated = pfd.TimeUpdated,
-                                CurrentFile = downloadFileName
-                            };
-                            FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
-                            localFileCommitted = true;
-                            downloadProblemAction = WorkshopDownloadProblemAction.Clear;
+                                metaInfo = committed;
+                                localFileCommitted = true;
+                                downloadProblemAction = WorkshopDownloadProblemAction.Clear;
+                            }
                         }
                         else
                         {

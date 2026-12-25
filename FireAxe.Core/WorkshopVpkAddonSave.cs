@@ -9,6 +9,7 @@ public class WorkshopVpkAddonSave : VpkAddonSave
     public ulong? PublishedFileId { get; set; }
 
     public ulong? DependenciesUnverifiedVersion { get; set; }
+    public ulong? DependenciesVerifiedVersion { get; set; }
     public WorkshopDependencyVerificationReason? DependenciesVerificationReason { get; set; }
 
     public bool? IsAutoUpdate { get; set; } = null;

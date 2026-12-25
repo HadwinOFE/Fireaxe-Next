@@ -5132,6 +5132,8 @@ namespace FireAxe.Resources {
         public static string DiscoveryEventRestricted => ResourceManager.GetString("DiscoveryEventRestricted", resourceCulture);
         public static string RequiredStale => ResourceManager.GetString("RequiredStale", resourceCulture);
         public static string RequiredUnverifiedVersion => ResourceManager.GetString("RequiredUnverifiedVersion", resourceCulture);
+        public static string RequiredUnverifiedStale => ResourceManager.GetString("RequiredUnverifiedStale", resourceCulture);
+        public static string RequiredUnverifiedTruncated => ResourceManager.GetString("RequiredUnverifiedTruncated", resourceCulture);
         public static string DiscoveryViewTree => ResourceManager.GetString("DiscoveryViewTree", resourceCulture);
         public static string DiscoveryBackToSelection => ResourceManager.GetString("DiscoveryBackToSelection", resourceCulture);
         public static string DiscoveryChildrenCount => ResourceManager.GetString("DiscoveryChildrenCount", resourceCulture);

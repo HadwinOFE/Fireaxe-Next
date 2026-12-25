@@ -22,6 +22,7 @@ public sealed class WorkshopDependencyPlan
     private readonly AddonGroup? _parent;
     private readonly WorkshopVpkAddon? _target;
     private readonly ulong? _originalId;
+    private readonly bool _truncated;
     public IReadOnlyList<Entry> Entries { get; }
     public bool CanApplyMain => Entries.Count > 0 && Entries[0].Item.CanAdd
         && Entries.Skip(1).Any(e => e.Item.CanAdd);
@@ -33,6 +34,7 @@ public sealed class WorkshopDependencyPlan
         _parent = parent;
         _target = target;
         _originalId = target?.PublishedFileId;
+        _truncated = dependencies.Truncated;
         var nodes = root.GetDescendants().ToArray();
         var workshop = nodes.OfType<WorkshopVpkAddon>().Where(node => node != target).ToLookup(node => node.PublishedFileId);
         var local = nodes.OfType<LocalVpkAddon>().Select(node => node.FormerPublishedFileId).ToHashSet();
@@ -95,7 +97,7 @@ public sealed class WorkshopDependencyPlan
                     node.Name = node.Parent.GetUniqueChildName(item.DisplayTitle);
                 }
                 node.PublishedFileId = item.Id;
-                node.RecordDependencyVerification(item);
+                node.RecordDependencyVerification(item, graphTruncated: entry == Entries[0] && _truncated);
                 if (main is null) main = node;
                 else if (link) main.AddDependentAddon(node.Id);
                 if (check) missing.Add((node, item.Id));
@@ -137,7 +139,7 @@ public sealed class WorkshopDependencyPlan
             if (entry.Existing is null)
                 node.Name = node.Parent.GetUniqueChildName(entry.Item.DisplayTitle);
             node.PublishedFileId = entry.Item.Id;
-            node.RecordDependencyVerification(entry.Item);
+            node.RecordDependencyVerification(entry.Item, graphTruncated: _truncated);
         }
 
         bool downloadNow = intent == WorkshopSingleAddDownloadIntent.DownloadNow

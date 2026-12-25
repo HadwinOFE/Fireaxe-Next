@@ -478,6 +478,39 @@ public sealed class Batch3PerformanceTests
         finally { PublishedFileUtils.ResetSourceCooldowns(); }
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task RetryAfterGreaterThanTwoMinutesIsPreservedWithoutTruncatingTo120(HttpStatusCode statusCode)
+    {
+        int requests = 0;
+        using var http = new HttpClient(new DynamicHttpHandler((_, _) =>
+        {
+            requests++;
+            var response = new HttpResponseMessage(statusCode);
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(600));
+            return Task.FromResult(response);
+        }));
+        try
+        {
+            var session = Guid.NewGuid();
+            using var progress = new Gui::FireAxe.ViewModels.WorkshopDependencyProgressViewModel(session, post: _ => { });
+            progress.BeginAttempt(1);
+            await WorkshopDependencies.ResolveAsync(1, http, null, default, progress: progress, sessionId: session,
+                metadataOptions: new(SourceGeneration: new(900 + (int)statusCode, default, false, false, "hash")));
+            progress.Flush();
+            Assert.Contains(progress.Snapshot!.ProviderEvents!, e => e.RetryAfterSeconds is >= 595 and <= 600);
+            int afterFirst = requests;
+            progress.BeginAttempt(2);
+            await WorkshopDependencies.ResolveAsync(1, http, null, default, progress: progress, sessionId: session, attemptId: 2,
+                metadataOptions: new(SourceGeneration: new(900 + (int)statusCode, default, false, false, "hash")));
+            progress.Flush();
+            Assert.Contains(progress.Snapshot!.ProviderEvents!, e => e.Outcome == WorkshopProviderOutcomeKind.CoolingDown);
+            Assert.Equal(afterFirst + 1, requests); // Only the workshop page fallback runs.
+        }
+        finally { PublishedFileUtils.ResetSourceCooldowns(); }
+    }
+
     [Fact]
     public async Task AddonRootCheck_CoalescesMultipleWorkshopAddonsIntoSingleBatchPost()
     {

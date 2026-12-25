@@ -573,4 +573,108 @@ public class WorkshopDependencyProgressTests
             [new(1, State.Querying, null, null, false, false, null, null, 0, [], [], false)]);
         Assert.Equal("Connected to Steam3", detailSnapshot.StageDetail);
     }
+
+    private sealed class BranchAnonClient(List<string> calls) : ISteamAnonymousWorkshopMetadataClient
+    {
+        public Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
+            IEnumerable<ulong> publishedFileIds, IProxyLease lease, bool includeChildren, CancellationToken cancellationToken,
+            WorkshopProgressLogHandler? onLog = null)
+        {
+            var ids = publishedFileIds.ToArray();
+            calls.Add("anon:" + string.Join(",", ids));
+            return Task.FromResult<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>>(ids.ToDictionary(id => id, id =>
+            {
+                if (id == 2)
+                    return new GetPublishedFileDetailsResult(new()
+                    {
+                        HasGameId = true, FileUrl = "https://cdn.steamusercontent.com/2.vpk", TimeUpdated = 100,
+                        FileSize = 123, ChildCount = 1, ChildIds = [4UL]
+                    }, GetPublishedFileDetailsResultStatus.Succeeded);
+                if (id == 4)
+                    return new GetPublishedFileDetailsResult(new()
+                    {
+                        HasGameId = true, FileUrl = "https://cdn.steamusercontent.com/4.vpk", TimeUpdated = 100,
+                        FileSize = 123, ChildCount = 0, ChildIds = []
+                    }, GetPublishedFileDetailsResultStatus.Succeeded);
+                return new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed);
+            }));
+        }
+
+        public Task<SteamAnonymousTestResult> TestConnectionAsync(IProxyGenerationProvider routes, CancellationToken token)
+            => throw new NotSupportedException();
+        public void Dispose() { }
+    }
+
+    private sealed class BranchHttp(List<string> calls) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            if (request.RequestUri!.Host == "steamcommunity.com")
+            {
+                calls.Add("page:" + request.RequestUri.Query);
+                string html = request.RequestUri.Query.Contains("id=3", StringComparison.Ordinal)
+                    ? """<div class="requiredItemsContainer" id="RequiredItems"><a href="https://steamcommunity.com/workshop/filedetails/?id=5">Child 5</a></div>"""
+                    : "<html></html>";
+                return new(HttpStatusCode.OK) { Content = new StringContent(html) };
+            }
+            string body = await request.Content!.ReadAsStringAsync(token);
+            var ids = Regex.Matches(body, @"\]=(\d+)").Select(m => m.Groups[1].Value).ToArray();
+            calls.Add("public:" + string.Join(",", ids));
+            var list = ids.Select(id => id switch
+            {
+                "1" => """{"publishedfileid":"1","result":1,"consumer_app_id":550,"file_url":"https://cdn.steamusercontent.com/1.vpk","time_updated":100,"file_size":10,"num_children":2,"children":[{"publishedfileid":"2"},{"publishedfileid":"3"}]}""",
+                "3" => """{"publishedfileid":"3","result":1,"consumer_app_id":550,"file_url":"https://cdn.steamusercontent.com/3.vpk","time_updated":100,"file_size":10}""",
+                "5" => """{"publishedfileid":"5","result":1,"consumer_app_id":550,"file_url":"https://cdn.steamusercontent.com/5.vpk","time_updated":100,"file_size":10,"num_children":0}""",
+                _ => $$"""{"publishedfileid":"{{id}}","result":2}"""
+            });
+            return new(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"response\":{\"publishedfiledetails\":[" + string.Join(",", list) + "]}}")
+            };
+        }
+    }
+
+    [Fact]
+    public async Task BranchScopedAnonymousAffinityDoesNotLeakToPageDiscoveredBranches()
+    {
+        List<string> calls = [];
+        using var routes = new ProxyGenerationProvider(new(ProxyMode.Direct, null), "Tests/1");
+        using var lease = routes.Acquire();
+        using var anonymous = new BranchAnonClient(calls);
+        using var http = new HttpClient(new BranchHttp(calls));
+        var options = new WorkshopMetadataQueryOptions(true, false,
+            WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty, anonymous, lease);
+        var result = await WorkshopDependencies.ResolveAsync(1, http, null, default, metadataOptions: options);
+        Assert.Equal(5, result.Items.Count);
+        int idxAnon4 = calls.IndexOf("anon:4");
+        int idxPublic4 = calls.IndexOf("public:4");
+        int idxPublic5 = calls.IndexOf("public:5");
+        Assert.True(idxAnon4 >= 0 && (idxPublic4 < 0 || idxAnon4 < idxPublic4));
+        Assert.True(idxPublic5 >= 0);
+        Assert.DoesNotContain("anon:5", calls);
+    }
+
+    [Fact]
+    public async Task ProbeAndParseEmitSingleCorrelatedPageEventAndDetailsShowAffectedIds()
+    {
+        string html = """<div class="workshopItemTitle">Probe Title</div><div class="requiredItemsContainer" id="RequiredItems"><a href="https://steamcommunity.com/workshop/filedetails/?id=2">Child 2</a></div>""";
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.Result9)
+            .Map(Fixtures.PageFragment, HttpStatusCode.OK, html);
+        using var http = new HttpClient(handler);
+        var recorder = new Recorder();
+        await WorkshopDependencies.ResolveAsync(1, http, null, default, progress: recorder);
+        var pageEvents = recorder.Events[^1].ProviderEvents!.Where(e => e.Stage == Stage.ReadingWorkshopPage).ToArray();
+        var rootPageEvent = Assert.Single(pageEvents, e => e.AffectedIds.Contains(1UL));
+        Assert.Equal(WorkshopProviderOutcomeKind.Succeeded, rootPageEvent.Outcome);
+        Assert.Single(pageEvents, e => e.AffectedIds.Contains(2UL));
+
+        var detail = ProgressModel.EventDetails(new(1, Guid.NewGuid(), 1, Stage.QueryingSteamApiPublic, 1, 1,
+            WorkshopProviderOutcomeKind.Failed, WorkshopProviderSkipReason.None, 8, 0, 0, 8, 0, 0,
+            [10, 11, 12, 13, 14, 15, 16, 17], 42, NetworkError.RateLimited, HttpStatusCode.TooManyRequests,
+            "ignored-secret-token", 600, Stage.ReadingWorkshopPage, false));
+        Assert.Contains("IDs: 10, 11, 12, 13, 14, 15 (+2)", detail);
+        Assert.DoesNotContain("ignored-secret-token", detail);
+        Assert.Contains("600", detail);
+    }
 }
