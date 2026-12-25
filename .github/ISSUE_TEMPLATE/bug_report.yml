@@ -90,9 +90,9 @@ body:
     attributes:
       label: 截图 / 录像说明或局部日志（可选） / Screenshots, notes, or log excerpt (optional)
       description: |
-        通过「帮助 → 打开日志目录」或 `Documents/FireAxe/Logs` 找到日志。
+        通过「帮助 → 打开日志目录」或 `Documents/FireAxe Next/Logs` 找到日志。
         仅贴出错前后几行，隐去用户名、完整路径、密钥、令牌及代理凭据。
 
-        Use Help → Open Log Directory or `Documents/FireAxe/Logs`.
+        Use Help → Open Log Directory or `Documents/FireAxe Next/Logs`.
         Paste only the lines around the error and redact usernames, full paths, keys, tokens, and proxy credentials.
       render: text
