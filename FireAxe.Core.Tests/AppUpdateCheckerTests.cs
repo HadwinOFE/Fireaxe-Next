@@ -409,6 +409,64 @@ public class AppUpdateCheckerTests
     }
 
     [Fact]
+    public void DownloadTablePreservesLocalizedHighlights()
+    {
+        const string table = """
+            ## 📥 下载 / Download
+
+            | 文件 / Package | 下载 / Download | SHA-256 | 大小 / Size |
+            |---|---|---|---:|
+            | **Windows x64 便携版 / Portable（推荐 / Recommended）** | [立即下载 / Download](app.zip) | [校验文件 / Checksum](app.zip.sha256) | 89.3 MB |
+            | LGPL 重新链接材料 / Relinking materials | [下载 / Download](lgpl.zip) | [校验文件 / Checksum](lgpl.zip.sha256) | 4.2 MB |
+
+            > 解压并运行 `FireAxeNext.exe`。
+            >
+            > Extract and run `FireAxeNext.exe`.
+            """;
+        const string stable = """
+            FireAxe Next 用来管理《求生之路 2》的创意工坊模组和本地 VPK。
+
+            ## 本版亮点
+            - **更新。** 支持后台下载。
+            ## 下载与校验
+            Get-FileHash
+            ## 系统要求与已知限制
+            Windows
+            **English · What's new, installation and known limitations**
+            FireAxe Next manages Workshop mods and local VPKs.
+            ## Highlights
+            - **Updates.** Download in the background.
+            ## Download & Verify
+            Get-FileHash
+            ## System requirements & known limitations
+            Windows
+            ## Feedback & Security
+            **Full Changelog**: https://example.org/compare
+            """;
+        const string prerelease = """
+            ## 本版亮点
+            测试构建，基于提交 abc123。
+            ## Highlights
+            Test build from commit abc123.
+
+            ---
+
+            SteamKit2 3.5.0 (LGPL 2.1 §6)
+            """;
+
+        foreach (string notes in new[] { stable, prerelease })
+        foreach (bool chinese in new[] { true, false })
+        {
+            string combined = $"{table}\n\n{notes}";
+            var expected = AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(notes, chinese);
+            Assert.Single(expected);
+            Assert.Equal(expected, AppUpdateChecker.ExtractLocalizedReleaseNoteEntries(combined, chinese));
+            Assert.Equal(AppUpdateChecker.ExtractLocalizedReleaseNotes(notes, chinese),
+                AppUpdateChecker.ExtractLocalizedReleaseNotes(combined, chinese));
+        }
+    }
+
+    [Fact]
     public void OnlyLocalizedHighlightsBecomePlainEntries()
     {
         const string raw = """

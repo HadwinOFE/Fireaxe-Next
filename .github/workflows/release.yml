@@ -105,6 +105,10 @@ jobs:
         shell: pwsh
         run: ./scripts/package-lgpl-materials.ps1 -Version "${{ steps.ver.outputs.version }}" -ReleaseNotesPath release-notes.md
 
+      - name: Verify assets and prepare download table
+        shell: pwsh
+        run: ./scripts/new-release-notes.ps1 -Version "${{ steps.ver.outputs.version }}" -Tag "${{ steps.ver.outputs.tag }}"
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
@@ -116,7 +120,8 @@ jobs:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: FireAxe Next ${{ steps.ver.outputs.tag }}
           prerelease: false
-          body_path: release-notes.md
+          body_path: final-release-notes.md
+          fail_on_unmatched_files: true
           files: |
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip
             FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip.sha256
