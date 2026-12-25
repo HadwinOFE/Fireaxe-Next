@@ -194,6 +194,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         };
         UpdatePushMotion();
         explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
+        ConfigureHeaderMenus();
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
         debugCrashMenuItem.IsVisible = true;
@@ -233,6 +234,65 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     private WorkArea? _lastArea;
     private bool _boundsUpdatePending;
     private bool _refitPending;
+
+    private void ConfigureHeaderMenus()
+    {
+        var toolsFlyout = toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase;
+        var headerFlyouts = new Avalonia.Controls.Primitives.FlyoutBase?[]
+        {
+            fileMenuButton.Flyout,
+            toolsFlyout,
+            operationsMenuButton.Flyout,
+            helpMenuButton.Flyout
+        };
+        foreach (var flyout in headerFlyouts)
+        {
+            if (flyout is null) continue;
+            flyout.Opened += (_, _) =>
+            {
+                foreach (var other in headerFlyouts)
+                {
+                    if (other is not null && !ReferenceEquals(other, flyout) && other.IsOpen)
+                    {
+                        other.Hide();
+                    }
+                }
+            };
+        }
+
+        if (toolsFlyout is null) return;
+        toolsPanel.RequestClose = () => toolsFlyout.Hide();
+        toolsFlyout.Opening += (_, _) =>
+        {
+            var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+            toolsPanel.PrepareOpen(availWidth, availHeight);
+        };
+        toolsFlyout.Opened += (_, _) =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (toolsFlyout.IsOpen) toolsPanel.FocusFirstEnabled();
+            }, DispatcherPriority.Input);
+        };
+        toolsFlyout.Closed += (_, _) =>
+        {
+            if (!toolsPanel.LaunchedTool && IsVisible)
+            {
+                toolsMenuButton.Focus();
+            }
+        };
+    }
+
+    private (double WidthDip, double HeightDip) GetAvailableToolsPanelSpace()
+    {
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            double scale = double.IsFinite(screen.Scaling) && screen.Scaling > 0 ? screen.Scaling : 1;
+            var area = screen.WorkingArea;
+            return (area.Width / scale, area.Height / scale);
+        }
+        return (ClientSize.Width > 0 ? ClientSize.Width : 800, ClientSize.Height > 0 ? ClientSize.Height : 600);
+    }
 
     private static WindowBounds SavedBounds(AppSettings settings) =>
         new(settings.MainWindowX, settings.MainWindowY, settings.MainWindowWidth, settings.MainWindowHeight);
@@ -385,7 +445,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
                     Utils.GetReadableBytes(result.TotalFileSize),
                     result.FailedItems.Count,
                     string.Join('\n', lines));
-                await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
+                await CommonMessageBoxes.ShowWarning(this, message, Texts.Warning);
             }
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
@@ -413,7 +473,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
                 _ => Texts.PushRollbackInvalidSnapshot
             };
             if (error.Details.Count > 0) message += "\n\n" + string.Join("\n", error.Details);
-            await CommonMessageBoxes.ShowInfo(this, message, Texts.Warning);
+            await CommonMessageBoxes.ShowWarning(this, message, Texts.Warning);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
         viewModel.RollbackSucceededInteraction.RegisterHandler(context =>
@@ -528,7 +588,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         viewModel.ShowDontOpenGameAddonsDirectoryInteraction.RegisterHandler(async (context) =>
         {
-            await CommonMessageBoxes.ShowInfo(this, Texts.DontOpenGameAddonsDirectory, Texts.Error);
+            await CommonMessageBoxes.ShowWarning(this, Texts.DontOpenGameAddonsDirectory, Texts.Warning);
             context.SetOutput(Unit.Default);
         })
         .DisposeWith(disposables);

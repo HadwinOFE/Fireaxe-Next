@@ -43,6 +43,13 @@
     <Style Selector="Button.HeaderButton:pointerover > StackPanel > PathIcon, Button.HeaderButton:pressed > StackPanel > PathIcon, Button.HeaderButton:flyout-open > StackPanel > PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
+    <Style Selector="FlyoutPresenter.ToolsPanel">
+      <Setter Property="Padding" Value="12"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
     <Style Selector="Button.Primary.push-dirty /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_warning_button}"/>
     </Style>
@@ -139,7 +146,7 @@
           Orientation="Horizontal"
           VerticalAlignment="Center">
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="fileMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.File}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -178,100 +185,20 @@
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="toolsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Tools}" VerticalAlignment="Center"/>
               <Control Width="6"/>
               <PathIcon Data="{StaticResource icon_arrow_down}" VerticalAlignment="Center"/>
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{x:Static r:Texts.ProblemList}" Command="{Binding OpenProblemListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_warning}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.TagManager}" Command="{Binding OpenTagManagerWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_tag}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DownloadList}" Command="{Binding OpenDownloadListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.WorkshopToLocal}" Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}"
-                          IsEnabled="{Binding AddonNodeExplorerViewModel, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.IgnoredWorkshopUpdates}" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.ConflictIgnoreManager}" Command="{Binding OpenIgnoreManagerCommand}">
-                  <MenuItem.Icon>
-                    <Grid Width="16" Height="16">
-                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"
-                                Clip="M0 0 H16 V6 H11 A5 5 0 0 0 6 11 V16 H0 Z"/>
-                      <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                    </Grid>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.VpkConflictList}" Command="{Binding OpenVpkConflictListWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DeploymentTitle}" Command="{Binding OpenDeploymentWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_deployment_preview}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.VpkResourceUsage}" Command="{Binding OpenVpkResourceUsageWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_chart}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.VpkDuplicateFinder}" Command="{Binding OpenVpkDuplicateFinderWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_duplicate}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.DependencyTree}" Command="{Binding OpenDependencyTreeWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.WorkshopVpkFinder}" Command="{Binding OpenWorkshopVpkFinderWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.FileCleaner}" Command="{Binding OpenFileCleanerWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.AddonNameAutoSetter}" Command="{Binding OpenAddonNameAutoSetterWindowCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_wand}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{x:Static r:Texts.FileNameFixer}" Command="{Binding OpenFileNameFixerWindowCommand}" ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}">
-                  <MenuItem.Icon>
-                    <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_edit}"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="ToolsPanel">
+                <v:ToolsPanel x:Name="toolsPanel"/>
+              </Flyout>
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="operationsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Operations}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -346,7 +273,7 @@
             </Button.Flyout>
           </Button>
 
-          <Button Classes="HeaderButton">
+          <Button x:Name="helpMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Help}" VerticalAlignment="Center"/>
               <Control Width="6"/>

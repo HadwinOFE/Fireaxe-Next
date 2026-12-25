@@ -124,7 +124,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         }
         if (entry.Details is not { } details) return;
         if (entry.Kind == NoticeKind.Warning)
-            await CommonMessageBoxes.ShowError(_owner, details, entry.Text);
+            await CommonMessageBoxes.ShowWarning(_owner, details, entry.Text);
         else
             await CommonMessageBoxes.ShowInfo(_owner, details, entry.Text);
     }

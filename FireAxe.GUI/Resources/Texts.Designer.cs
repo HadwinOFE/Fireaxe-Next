@@ -5138,5 +5138,9 @@ namespace FireAxe.Resources {
         public static string DiscoveryStageAnonymous => ResourceManager.GetString("DiscoveryStageAnonymous", resourceCulture);
         public static string DiscoveryQueryingSteamAnonymous => ResourceManager.GetString("DiscoveryQueryingSteamAnonymous", resourceCulture);
         public static string FailedToGetAnnouncements => ResourceManager.GetString("FailedToGetAnnouncements", resourceCulture);
+        public static string ToolsGroupCommon => ResourceManager.GetString("ToolsGroupCommon", resourceCulture);
+        public static string ToolsGroupWorkshop => ResourceManager.GetString("ToolsGroupWorkshop", resourceCulture);
+        public static string ToolsGroupAnalysis => ResourceManager.GetString("ToolsGroupAnalysis", resourceCulture);
+        public static string ToolsGroupMaintenance => ResourceManager.GetString("ToolsGroupMaintenance", resourceCulture);
     }
 }

@@ -98,7 +98,7 @@ public static class DialogAnimation
 
     private static void OnWindowOpened(Window window, RoutedEventArgs args)
     {
-        if (!_isEnabled() || window is not (MessageBoxWindow or CustomDialogWindow))
+        if (!_isEnabled() || window is not CustomDialogWindow)
         {
             return;
         }

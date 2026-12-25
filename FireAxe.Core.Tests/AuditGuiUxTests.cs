@@ -100,13 +100,15 @@ public sealed class AuditGuiUxTests
     public void DeploymentPreviewHasItsOwnMenuAndToolbarIcon()
     {
         var window = XDocument.Load(GuiFile("Views", "MainWindow.axaml"));
-        var preview = window.Descendants().Where(e =>
+        var tools = XDocument.Load(GuiFile("Views", "ToolsPanel.axaml"));
+        var preview = window.Descendants().Concat(tools.Descendants()).Where(e =>
             (string?)e.Attribute("Command") == "{Binding OpenDeploymentWindowCommand}").ToArray();
-        Assert.Equal(new[] { "Button", "MenuItem" }, preview.Select(e => e.Name.LocalName).Order());
+        Assert.Equal(2, preview.Length);
+        Assert.All(preview, control => Assert.Equal("Button", control.Name.LocalName));
         static string? Icon(XElement control) => (string?)control.Descendants()
             .Single(e => e.Name.LocalName == "PathIcon").Attribute("Data");
         Assert.All(preview, control => Assert.Equal("{StaticResource icon_deployment_preview}", Icon(control)));
-        var usage = window.Descendants().Single(e =>
+        var usage = tools.Descendants().Single(e =>
             (string?)e.Attribute("Command") == "{Binding OpenVpkResourceUsageWindowCommand}");
         Assert.Equal("{StaticResource icon_chart}", Icon(usage));
     }
@@ -117,7 +119,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1049, english.Length);
+        Assert.Equal(1053, english.Length);
         Assert.DoesNotContain("DiscoveryNextCountdown", english);
         Assert.Contains("DiscoveryViewTree", english);
         Assert.Contains("DiscoveryBackToSelection", english);
@@ -475,16 +477,19 @@ public sealed class AuditGuiUxTests
             foreach (bool? create in new bool?[] { null, false, true })
             {
                 var confirmation = GuiViews.CommonMessageBoxes.ConfirmAutoDetectWorkshopLink(host, link);
-                var dialog = Assert.IsType<GuiViews.WorkshopLinkConfirmWindow>(Assert.Single(host.OwnedWindows));
+                var dialog = Assert.IsType<Ursa.Controls.CustomDialogWindow>(Assert.Single(host.OwnedWindows));
                 dialog.Opacity = 0;
                 Dispatcher.UIThread.RunJobs();
+                var content = Assert.IsType<GuiViews.FireAxeDialogContent>(dialog.Content);
                 Assert.Equal(Texts.WorkshopLinkDetected, dialog.Title);
-                Assert.Equal(link, dialog.FindControl<SelectableTextBlock>("linkText")!.Text);
+                Assert.Equal(link, content.GetVisualDescendants().OfType<SelectableTextBlock>()
+                    .Single(b => b.Name == "linkText").Text);
                 if (create == null) dialog.Close();
-                else Click(Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => create.Value ? b.IsDefault : b.IsCancel));
+                else Click(Assert.Single(content.GetVisualDescendants().OfType<Button>(), b => create.Value ? b.IsDefault : b.IsCancel));
                 AwaitOnDispatcher(confirmation);
                 Assert.Equal(create == true, confirmation.GetAwaiter().GetResult());
             }
+            CheckUnifiedDialogs(host);
             var reply = GuiViews.CommonMessageBoxes.GetWorkshopUpdatePromptReply(host,
                 Enumerable.Range(1, 12).Select(i => $"Mod {i}").ToArray());
             var prompt = Assert.IsType<GuiViews.WorkshopUpdatePromptWindow>(Assert.Single(host.OwnedWindows));
@@ -1763,5 +1768,129 @@ public sealed class AuditGuiUxTests
             }
             Assert.False(explorer.IsSearching);
         }
+    }
+
+    private static void CheckUnifiedDialogs(Window host)
+    {
+        var warningTask = GuiViews.CommonMessageBoxes.ShowWarning(host, "Careful", Texts.Warning);
+        var warningDialog = Assert.IsType<Ursa.Controls.CustomDialogWindow>(Assert.Single(host.OwnedWindows));
+        warningDialog.Opacity = 0;
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var content = Assert.IsType<GuiViews.FireAxeDialogContent>(warningDialog.Content);
+            Assert.Equal(Texts.Warning, warningDialog.Title);
+            Assert.Equal(Application.Current!.TryGetResource("color_warning", warningDialog.ActualThemeVariant, out var expectedWarning) ? expectedWarning : null,
+                content.FindControl<PathIcon>("SemanticIcon")!.Foreground);
+            Assert.Contains(content.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "Careful");
+        }
+        finally { warningDialog.Close(); }
+        AwaitOnDispatcher(warningTask);
+
+        var successTask = GuiViews.CommonMessageBoxes.ShowSuccess(host, "Done");
+        var successDialog = Assert.IsType<Ursa.Controls.CustomDialogWindow>(Assert.Single(host.OwnedWindows));
+        successDialog.Opacity = 0;
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var content = Assert.IsType<GuiViews.FireAxeDialogContent>(successDialog.Content);
+            Assert.Equal(Application.Current!.TryGetResource("color_success", successDialog.ActualThemeVariant, out var expectedSuccess) ? expectedSuccess : null,
+                content.FindControl<PathIcon>("SemanticIcon")!.Foreground);
+        }
+        finally { successDialog.Close(); }
+        AwaitOnDispatcher(successTask);
+
+        var dangerTask = GuiViews.CommonMessageBoxes.ConfirmDanger(host, "Delete all?", Texts.ConfirmDelete);
+        var dangerDialog = Assert.IsType<Ursa.Controls.CustomDialogWindow>(Assert.Single(host.OwnedWindows));
+        dangerDialog.Opacity = 0;
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var content = Assert.IsType<GuiViews.FireAxeDialogContent>(dangerDialog.Content);
+            var buttons = content.GetVisualDescendants().OfType<Button>().ToArray();
+            var yes = Assert.Single(buttons, b => b.Content as string == Texts.Yes);
+            var no = Assert.Single(buttons, b => b.Content as string == Texts.No);
+            Assert.False(yes.IsDefault);
+            Assert.Contains("Danger", yes.Classes);
+            Assert.True(no.IsDefault && no.IsCancel);
+            content.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        }
+        finally { if (dangerDialog.IsVisible) dangerDialog.Close(); }
+        AwaitOnDispatcher(dangerTask);
+        Assert.False(dangerTask.Result);
+
+        var confirmTask = GuiViews.CommonMessageBoxes.Confirm(host, "Proceed?");
+        var confirmDialog = Assert.IsType<Ursa.Controls.CustomDialogWindow>(Assert.Single(host.OwnedWindows));
+        confirmDialog.Opacity = 0;
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var buttons = Assert.IsType<GuiViews.FireAxeDialogContent>(confirmDialog.Content)
+                .GetVisualDescendants().OfType<Button>().ToArray();
+            Click(Assert.Single(buttons, b => b.Content as string == Texts.Yes));
+        }
+        finally { if (confirmDialog.IsVisible) confirmDialog.Close(); }
+        AwaitOnDispatcher(confirmTask);
+        Assert.True(confirmTask.Result);
+    }
+
+    [Fact]
+    public void ToolsPanelMapsAllEntriesAndAdaptsColumnsOnSta() => RunOnSta(nameof(CheckToolsPanel));
+
+    private static void CheckToolsPanel()
+    {
+        SetupGui();
+        var panel = new GuiViews.ToolsPanel();
+        var window = new Window { Width = 720, Height = 560, Opacity = 0, ShowActivated = false, ShowInTaskbar = false, Content = panel };
+        try
+        {
+            window.Show();
+            panel.PrepareOpen(900, 700);
+            Assert.True(panel.IsTwoColumnMode);
+            var entries = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("ToolEntryButton")).ToArray();
+            Assert.Equal(15, entries.Length);
+
+            panel.ApplyResponsiveLayout(480, 600);
+            Assert.False(panel.IsTwoColumnMode);
+            Assert.Equal(15, panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("ToolEntryButton")).Count());
+            panel.ApplyResponsiveLayout(900, 700);
+            Assert.True(panel.IsTwoColumnMode);
+
+            int executions = 0;
+            bool closed = false;
+            panel.RequestClose = () => closed = true;
+            var testButton = entries[0];
+            testButton.Command = new CountingCommand(() => executions++);
+            testButton.IsEnabled = true;
+            testButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(closed);
+            Assert.True(panel.LaunchedTool);
+            Assert.Equal(1, executions);
+        }
+        finally { window.Close(); }
+
+        var toolsDoc = XDocument.Load(GuiFile("Views", "ToolsPanel.axaml"));
+        var expectedCommands = new[]
+        {
+            "OpenProblemListWindowCommand", "OpenDownloadListWindowCommand", "OpenDeploymentWindowCommand", "OpenTagManagerWindowCommand",
+            "AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand", "OpenIgnoredWorkshopUpdatesWindowCommand", "OpenWorkshopVpkFinderWindowCommand",
+            "OpenVpkConflictListWindowCommand", "OpenIgnoreManagerCommand", "OpenVpkResourceUsageWindowCommand", "OpenVpkDuplicateFinderWindowCommand",
+            "OpenDependencyTreeWindowCommand", "OpenFileCleanerWindowCommand", "OpenAddonNameAutoSetterWindowCommand", "OpenFileNameFixerWindowCommand"
+        };
+        var actualCommands = toolsDoc.Descendants()
+            .Where(e => e.Name.LocalName == "Button")
+            .Select(e => (string?)e.Attribute("Command"))
+            .Where(c => c is not null)
+            .Select(c => c!.Trim('{', '}').Replace("Binding ", ""))
+            .ToArray();
+        Assert.Equal(expectedCommands.Order(StringComparer.Ordinal), actualCommands.Order(StringComparer.Ordinal));
+    }
+
+    private sealed class CountingCommand(Action execute) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => execute();
     }
 }

@@ -138,16 +138,17 @@ public static class CommonMessageBoxes
         return null;
     }
 
-    public static async Task<bool> Confirm(Window ownerWindow, string message, string? title = null)
+    public static Task<bool> Confirm(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(message);
-        title ??= Texts.Confirm;  
+        title ??= Texts.Confirm;
 
-        // Ursa MessageBoxWindow: CenterOwner via theme, Enter defaults to Yes.
-        var result = await MessageBox.ShowAsync(ownerWindow, message, title,
-            MessageBoxIcon.None, MessageBoxButton.YesNo);
-        return result == MessageBoxResult.Yes;
+        var context = new CustomDialogContext<bool>();
+        var yesButton = CreateDialogButton(Texts.Yes, context, true, isDefault: true, role: DialogButtonRole.Primary);
+        var noButton = CreateDialogButton(Texts.No, context, false, isCancel: true);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Confirm, message, null, [yesButton, noButton], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
     internal static async Task<bool> ConfirmRedundantVpkDeletion(Window owner, ResultNoticeHost? notices,
@@ -183,10 +184,9 @@ public static class CommonMessageBoxes
         title ??= Texts.Confirm;
 
         var context = new CustomDialogContext<bool>();
-        var yesButton = CreateDialogButton(Texts.Yes, context, true, isDefault: false);
-        yesButton.Classes.Add("Danger");
-        var noButton = CreateDialogButton(Texts.No, context, false, isDefault: true);
-        var content = CreateDialogContent(message, null, [yesButton, noButton], context, false);
+        var yesButton = CreateDialogButton(Texts.Yes, context, true, isDefault: false, role: DialogButtonRole.Danger);
+        var noButton = CreateDialogButton(Texts.No, context, false, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Danger, message, null, [yesButton, noButton], context, false);
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
@@ -196,15 +196,6 @@ public static class CommonMessageBoxes
         static string Format(Version version) => "v" + (version.Revision <= 0 && version.Build >= 0
             ? version.ToString(3) : version.ToString());
 
-        var icon = new PathIcon { Width = 14, Height = 14 };
-        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_warning");
-        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
-        var badge = new Border
-        {
-            Width = 24, Height = 24, CornerRadius = new(12), Child = icon,
-            Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
-        };
-        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_warning");
         var detail = new TextBlock { Text = Texts.ConfirmOpenHigherVersionFileDetail, TextWrapping = TextWrapping.Wrap };
         detail[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("color_text_secondary");
         var header = new StackPanel { Spacing = 4 };
@@ -239,22 +230,20 @@ public static class CommonMessageBoxes
         var card = new Border { Child = grid, BorderThickness = new(1), CornerRadius = new(8), Padding = new(12, 10) };
         card[!Border.BackgroundProperty] = new DynamicResourceExtension("color_surface_2");
         card[!Border.BorderBrushProperty] = new DynamicResourceExtension("color_border");
-        var body = new StackPanel { Spacing = 12, Children = { new DockPanel { Children = { badge, header } }, card } };
         var context = new CustomDialogContext<bool>();
-        var proceed = CreateDialogButton(Texts.ContinueAnyway, context, true, isDefault: false);
-        proceed.Classes.Add("Danger");
-        var cancel = CreateDialogButton(Texts.Cancel, context, false, isDefault: true);
+        var proceed = CreateDialogButton(Texts.ContinueAnyway, context, true, isDefault: false, role: DialogButtonRole.Danger);
+        var cancel = CreateDialogButton(Texts.Cancel, context, false, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
         return ShowCustomDialogAsync(ownerWindow, Texts.Warning,
-            CreateDialogContent(body, null, [proceed, cancel], context, false), context);
+            CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Warning, header, card, [proceed, cancel], context, false), context);
     }
 
     internal static Task<bool> ConfirmRedownload(Window owner)
     {
         var context = new CustomDialogContext<bool>();
-        var content = CreateDialogContent(Texts.ResumeIncompatible, null,
+        var content = CreateDialogContent(owner, FireAxeDialogSemantic.Confirm, Texts.ResumeIncompatible, null,
         [
             CreateDialogButton(Texts.ResumeAgain, context, true),
-            CreateDialogButton(Texts.Later, context, false, isDefault: true)
+            CreateDialogButton(Texts.Later, context, false, isDefault: true, isCancel: true, role: DialogButtonRole.Primary)
         ], context, false);
         return ShowCustomDialogAsync(owner, Texts.Download, content, context);
     }
@@ -268,11 +257,11 @@ public static class CommonMessageBoxes
             var context = new CustomDialogContext<DependencyUnlinkMode>();
             var message = string.Format(Texts.DependencyEdge, dependent.Name, name) + "\n\n"
                 + string.Format(Texts.DependencyWarning, source.Name);
-            var content = CreateDialogContent(message, null,
+            var content = CreateDialogContent(window, FireAxeDialogSemantic.Warning, message, null,
             [
                 CreateDialogButton(Texts.DependencySource, context, DependencyUnlinkMode.RemoveFromSource),
                 CreateDialogButton(Texts.DependencyLocal, context, DependencyUnlinkMode.DisableRefSyncAndRemove),
-                CreateDialogButton(Texts.Cancel, context, mode, isDefault: true)
+                CreateDialogButton(Texts.Cancel, context, mode, isDefault: true, isCancel: true, role: DialogButtonRole.Primary)
             ], context, mode);
             mode = await ShowCustomDialogAsync(window, Texts.DependencyUnlink, content, context);
             if (mode == DependencyUnlinkMode.DirectOnly || !dependent.IsValid ||
@@ -284,13 +273,12 @@ public static class CommonMessageBoxes
     public static Task<SaveFailureChoice> GetSaveFailureChoice(Window owner, bool settings, Exception error)
     {
         var context = new CustomDialogContext<SaveFailureChoice>();
-        var discard = CreateDialogButton(Texts.DiscardChanges, context, SaveFailureChoice.Discard);
-        discard.Classes.Add("Danger");
+        var discard = CreateDialogButton(Texts.DiscardChanges, context, SaveFailureChoice.Discard, role: DialogButtonRole.Danger);
         string message = settings ? Texts.SettingsSaveFailed : Texts.DirectorySaveFailed;
-        var content = CreateDialogContent(message + "\n\n" + error.Message, null,
+        var content = CreateDialogContent(owner, FireAxeDialogSemantic.Error, message + "\n\n" + error.Message, null,
         [
             CreateDialogButton(Texts.Retry, context, SaveFailureChoice.Retry),
-            CreateDialogButton(Texts.Cancel, context, SaveFailureChoice.Cancel, isDefault: true),
+            CreateDialogButton(Texts.Cancel, context, SaveFailureChoice.Cancel, isDefault: true, isCancel: true, role: DialogButtonRole.Primary),
             discard,
         ], context, SaveFailureChoice.Cancel);
         return ShowCustomDialogAsync(owner, Texts.Error, content, context);
@@ -306,10 +294,10 @@ public static class CommonMessageBoxes
                 ? "zh-cn" : "en-us";
             Utils.OpenWebsite($"https://learn.microsoft.com/{locale}/windows/advanced-settings/developer-mode");
         };
-        var content = CreateDialogContent(Texts.PushPermissionDenied, help,
+        var content = CreateDialogContent(owner, FireAxeDialogSemantic.Warning, Texts.PushPermissionDenied, help,
         [
             CreateDialogButton(Texts.RestartAsAdministrator, context, true),
-            CreateDialogButton(Texts.Cancel, context, false, isDefault: true),
+            CreateDialogButton(Texts.Cancel, context, false, isDefault: true, isCancel: true, role: DialogButtonRole.Primary),
         ], context, false);
         return ShowCustomDialogAsync(owner, Texts.PushErrorMessage, content, context);
     }
@@ -325,19 +313,14 @@ public static class CommonMessageBoxes
         title ??= Texts.Confirm;
 
         var context = new CustomDialogContext<bool>();
-        var content = CreateDialogContent(message, null,
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Confirm, message, null,
         [
-            CreateDialogButton(primaryButtonText, context, true, isDefault: true),
-            CreateDialogButton(cancelButtonText, context, false),
+            CreateDialogButton(primaryButtonText, context, true, isDefault: true, role: DialogButtonRole.Primary),
+            CreateDialogButton(cancelButtonText, context, false, isCancel: true),
         ], context, false);
         return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
-    // Ursa 1.15.1 MessageBox has no custom button texts (only
-    // OK/OKCancel/YesNo/YesNoCancel), so Skip/SkipAll/Abort are shown as
-    // custom content in an Ursa Dialog window instead. Skip stays the
-    // default (Enter) button, and Esc / closing the window also yields
-    // Skip, matching the old dialog's fall-through result.
     public static Task<OperationInterruptReply> GetOperationInterruptReply(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
@@ -345,9 +328,9 @@ public static class CommonMessageBoxes
         title ??= Texts.Error;
 
         var context = new CustomDialogContext<OperationInterruptReply>();
-        var content = CreateDialogContent(message, null,
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Error, message, null,
         [
-            CreateDialogButton(Texts.Skip, context, OperationInterruptReply.Skip, isDefault: true),
+            CreateDialogButton(Texts.Skip, context, OperationInterruptReply.Skip, isDefault: true, role: DialogButtonRole.Primary),
             CreateDialogButton(Texts.SkipAll, context, OperationInterruptReply.SkipAll),
             CreateDialogButton(Texts.Abort, context, OperationInterruptReply.Abort),
         ], context, OperationInterruptReply.Skip);
@@ -368,8 +351,34 @@ public static class CommonMessageBoxes
         ArgumentNullException.ThrowIfNull(message);
         title ??= Texts.Error;
 
-        return MessageBox.ShowAsync(ownerWindow, message, title,
-            MessageBoxIcon.Error, MessageBoxButton.OK);
+        var context = new CustomDialogContext<bool>();
+        var ok = CreateDialogButton(Texts.Ok, context, true, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Error, message, null, [ok], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
+    }
+
+    public static Task ShowWarning(Window ownerWindow, string message, string? title = null)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(message);
+        title ??= Texts.Warning;
+
+        var context = new CustomDialogContext<bool>();
+        var ok = CreateDialogButton(Texts.Ok, context, true, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Warning, message, null, [ok], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
+    }
+
+    public static Task ShowSuccess(Window ownerWindow, string message, string? title = null)
+    {
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(message);
+        title ??= "FireAxe Next";
+
+        var context = new CustomDialogContext<bool>();
+        var ok = CreateDialogButton(Texts.Ok, context, true, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Success, message, null, [ok], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
     public static Task ShowException(Window ownerWindow, Exception exception, string? message = null, string? title = null)
@@ -429,8 +438,8 @@ public static class CommonMessageBoxes
             }
         };
         var context = new CustomDialogContext<bool>();
-        var content = CreateDialogContent(new ScrollViewer { Content = body, MaxHeight = 240 }, expander,
-            [copy, CreateDialogButton(Texts.Ok, context, true, isDefault: true)], context, false);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Exception, body, expander,
+            [copy, CreateDialogButton(Texts.Ok, context, true, isDefault: true, isCancel: true, role: DialogButtonRole.Primary)], context, false);
         return ShowCustomDialogAsync(ownerWindow, title ?? Texts.Error, content, context);
     }
 
@@ -451,16 +460,16 @@ public static class CommonMessageBoxes
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
         ArgumentNullException.ThrowIfNull(message);
-        title ??= "";
+        title ??= "FireAxe Next";
 
-        return MessageBox.ShowAsync(ownerWindow, message, title,
-            MessageBoxIcon.None, MessageBoxButton.OK);
+        var context = new CustomDialogContext<bool>();
+        var ok = CreateDialogButton(Texts.Ok, context, true, isDefault: true, isCancel: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Info, message, null, [ok], context, false);
+        return ShowCustomDialogAsync(ownerWindow, title, content, context);
     }
 
-    // Ursa 1.15.1 MessageBox has no input field, so the text box and
-    // OK/Cancel buttons are custom content in an Ursa Dialog window.
-    // Enter accepts (OK), Esc / closing the window cancels (null), and
-    // the input starts focused with its default value selected.
+    // Ursa Dialog input prompt: Enter accepts (OK), Esc / closing cancels (null),
+    // and the input starts focused with its default value selected.
     public static Task<string?> Input(Window ownerWindow, string message, string title, string defaultValue = "")
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);
@@ -478,10 +487,10 @@ public static class CommonMessageBoxes
                 context.CloseWith(textBox.Text ?? "");
             }
         }, RoutingStrategies.Tunnel);
-        var content = CreateDialogContent(message, textBox,
+        var content = CreateDialogContent(ownerWindow, FireAxeDialogSemantic.Confirm, message, textBox,
         [
-            CreateDialogButton(Texts.Ok, context, () => textBox.Text ?? "", isDefault: true),
-            CreateDialogButton(Texts.Cancel, context, (string?)null),
+            CreateDialogButton(Texts.Ok, context, () => textBox.Text ?? "", isDefault: true, role: DialogButtonRole.Primary),
+            CreateDialogButton(Texts.Cancel, context, (string?)null, isCancel: true),
         ], context, null, () =>
         {
             textBox.Focus();
@@ -492,34 +501,42 @@ public static class CommonMessageBoxes
 
     internal static async Task ShowUpdateFailure(Window owner, string reason)
     {
-        var icon = new PathIcon { Width = 14, Height = 14 };
-        icon[!PathIcon.DataProperty] = new DynamicResourceExtension("icon_dismiss");
-        icon[!PathIcon.ForegroundProperty] = new DynamicResourceExtension("color_text_on_accent");
-        var badge = new Border
-        {
-            Width = 24, Height = 24, CornerRadius = new Avalonia.CornerRadius(12),
-            Child = icon, Margin = new Avalonia.Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top
-        };
-        badge[!Border.BackgroundProperty] = new DynamicResourceExtension("color_danger");
-        var body = new DockPanel();
-        body.Children.Add(badge);
-        body.Children.Add(new TextBlock { Text = reason, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         var context = new CustomDialogContext<bool>();
-        var content = CreateDialogContent(body, null,
+        var content = CreateDialogContent(owner, FireAxeDialogSemantic.Error, reason, null,
         [
             CreateDialogButton(Texts.OpenReleasesPage, context, true),
-            CreateDialogButton(Texts.Close, context, false, isDefault: true),
+            CreateDialogButton(Texts.Close, context, false, isDefault: true, isCancel: true, role: DialogButtonRole.Primary),
         ], context, false);
         if (await ShowCustomDialogAsync(owner, Texts.FailedToGetLatestVersion, content, context))
             Utils.OpenWebsite(AppGlobal.GithubReleasesUrl);
     }
 
-    // Workshop update summary prompt (#52): lists the first 10 items with
-    // an available update plus the total count. Later is the default
-    // (Enter/focus) button so a stray Enter cannot start downloads, and
-    // Esc / closing the window also yields Later (the enum default).
     public static Task<bool> ConfirmAutoDetectWorkshopLink(Window owner, string link)
-        => new WorkshopLinkConfirmWindow(link).ShowDialog<bool>(owner);
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(link);
+
+        var linkCard = new Border
+        {
+            CornerRadius = new Avalonia.CornerRadius(8),
+            Padding = new Avalonia.Thickness(10),
+            Child = new ScrollViewer
+            {
+                MaxHeight = 160,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                Content = new SelectableTextBlock { Name = "linkText", Text = link, TextWrapping = TextWrapping.Wrap }
+            }
+        };
+        linkCard[!Border.BackgroundProperty] = new DynamicResourceExtension("color_surface_3");
+
+        var context = new CustomDialogContext<bool>();
+        var cancel = CreateDialogButton(Texts.Cancel, context, false, isCancel: true);
+        var create = CreateDialogButton(Texts.Create, context, true, isDefault: true, role: DialogButtonRole.Primary);
+        var content = CreateDialogContent(owner, FireAxeDialogSemantic.Confirm,
+            Texts.AutoDetectWorkshopItemLinkDialogMessage, linkCard, [cancel, create], context, false,
+            iconResourceKey: "icon_steam");
+        return ShowCustomDialogAsync(owner, Texts.WorkshopLinkDetected, content, context);
+    }
 
     public static Task<WorkshopUpdatePromptReply> GetWorkshopUpdatePromptReply(Window ownerWindow, IReadOnlyList<string> itemNames)
     {
@@ -569,98 +586,80 @@ public static class CommonMessageBoxes
         }))!;
     }
 
-    private static Button CreateDialogButton<TResult>(
-        string text, CustomDialogContext<TResult> context, TResult result, bool isDefault = false)
+    private enum DialogButtonRole
     {
-        return CreateDialogButton(text, context, () => result, isDefault);
+        Secondary,
+        Primary,
+        Danger,
+        Ghost
     }
 
     private static Button CreateDialogButton<TResult>(
-        string text, CustomDialogContext<TResult> context, Func<TResult> result, bool isDefault = false)
+        string text, CustomDialogContext<TResult> context, TResult result,
+        bool isDefault = false, bool isCancel = false, DialogButtonRole? role = null)
+    {
+        return CreateDialogButton(text, context, () => result, isDefault, isCancel, role);
+    }
+
+    private static Button CreateDialogButton<TResult>(
+        string text, CustomDialogContext<TResult> context, Func<TResult> result,
+        bool isDefault = false, bool isCancel = false, DialogButtonRole? role = null)
     {
         var button = new Button
         {
             Content = text,
             MinWidth = 80,
             MinHeight = 32,
-            // Same radius for every dialog button: plain buttons would
-            // otherwise keep the Semi default (3) next to the Primary
-            // default button's 8. Set on the Button because the template
-            // presenter binds its CornerRadius to this value.
             CornerRadius = new Avalonia.CornerRadius(8),
             IsDefault = isDefault,
+            IsCancel = isCancel,
         };
-        if (isDefault)
+        var resolvedRole = role ?? (isDefault ? DialogButtonRole.Primary : DialogButtonRole.Secondary);
+        switch (resolvedRole)
         {
-            button.Classes.Add("Primary");
+            case DialogButtonRole.Primary:
+                button.Classes.Add("Primary");
+                break;
+            case DialogButtonRole.Danger:
+                button.Classes.Add("Danger");
+                break;
+            case DialogButtonRole.Ghost:
+                button.Classes.Add("Ghost");
+                break;
         }
         button.Click += (_, _) => context.CloseWith(result());
         return button;
     }
 
     private static Control CreateDialogContent<TResult>(
-        string message, Control? extra, IReadOnlyList<Button> buttons,
-        CustomDialogContext<TResult> context, TResult escapeResult, Action? onLoaded = null)
+        Window ownerWindow, FireAxeDialogSemantic semantic, string message, Control? extra,
+        IReadOnlyList<Button> buttons, CustomDialogContext<TResult> context, TResult escapeResult,
+        Action? onLoaded = null, string? iconResourceKey = null)
     {
-        return CreateDialogContent(new TextBlock
+        var body = new SelectableTextBlock
         {
             Text = message,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-        }, extra, buttons, context, escapeResult, onLoaded);
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        return CreateDialogContent(ownerWindow, semantic, body, extra, buttons, context, escapeResult, onLoaded, iconResourceKey);
     }
 
     private static Control CreateDialogContent<TResult>(
-        Control body, Control? extra, IReadOnlyList<Button> buttons,
-        CustomDialogContext<TResult> context, TResult escapeResult, Action? onLoaded = null)
+        Window ownerWindow, FireAxeDialogSemantic semantic, Control body, Control? extra,
+        IReadOnlyList<Button> buttons, CustomDialogContext<TResult> context, TResult escapeResult,
+        Action? onLoaded = null, string? iconResourceKey = null)
     {
-        // Ursa's CustomDialogWindow template overlays its title bar on the
-        // content (content starts at y=0, title at Margin 24,24), so the
-        // top margin reserves the title height: 24 title offset + ~20
-        // title line + 12 gap. Sides/bottom 24 align with the title,
-        // close button and MessageBox footer.
-        var panel = new StackPanel
+        var dialogContent = new FireAxeDialogContent(semantic, body, extra, buttons,
+            () => context.CloseWith(escapeResult), onLoaded, iconResourceKey);
+        if (ownerWindow.Screens.ScreenFromWindow(ownerWindow) is { } screen)
         {
-            Margin = new Avalonia.Thickness(24, 56, 24, 24),
-            Spacing = 16,
-            MinWidth = 320,
-            MaxWidth = 520,
-        };
-        panel.Children.Add(body);
-        if (extra is not null)
-        {
-            panel.Children.Add(extra);
+            double scale = double.IsFinite(screen.Scaling) && screen.Scaling > 0 ? screen.Scaling : 1;
+            var area = screen.WorkingArea;
+            dialogContent.ApplyWorkAreaBounds(area.Width / scale, area.Height / scale);
         }
-        var buttonRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-        };
-        foreach (var button in buttons)
-        {
-            buttonRow.Children.Add(button);
-        }
-        panel.Children.Add(buttonRow);
-        panel.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                e.Handled = true;
-                context.CloseWith(escapeResult);
-            }
-        };
-        panel.Loaded += (_, _) =>
-        {
-            if (onLoaded is not null)
-            {
-                onLoaded();
-            }
-            else
-            {
-                buttons.FirstOrDefault(button => button.IsDefault)?.Focus();
-            }
-        };
-        return panel;
+        return dialogContent;
     }
 
     private static string CombineMessageAndException(string? message, Exception exception)

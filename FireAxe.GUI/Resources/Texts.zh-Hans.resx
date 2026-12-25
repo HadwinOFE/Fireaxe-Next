@@ -3013,4 +3013,8 @@
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam 匿名</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>正在通过 Steam 匿名查询获取资料</value></data>
+  <data name="ToolsGroupCommon" xml:space="preserve"><value>常用工具</value></data>
+  <data name="ToolsGroupWorkshop" xml:space="preserve"><value>创意工坊</value></data>
+  <data name="ToolsGroupAnalysis" xml:space="preserve"><value>分析与诊断</value></data>
+  <data name="ToolsGroupMaintenance" xml:space="preserve"><value>文件维护</value></data>
 </root>

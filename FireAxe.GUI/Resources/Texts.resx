@@ -3013,4 +3013,8 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam Anonymous</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>Querying via Steam anonymous session</value></data>
+  <data name="ToolsGroupCommon" xml:space="preserve"><value>Common Tools</value></data>
+  <data name="ToolsGroupWorkshop" xml:space="preserve"><value>Steam Workshop</value></data>
+  <data name="ToolsGroupAnalysis" xml:space="preserve"><value>Analysis &amp; Diagnostics</value></data>
+  <data name="ToolsGroupMaintenance" xml:space="preserve"><value>File Maintenance</value></data>
 </root>

@@ -214,7 +214,7 @@ public sealed class ExplorerBatchAndFilterTests
 
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Join(root.FullName, "Directory.Build.props"))) root = root.Parent!;
-        var window = XDocument.Load(Path.Join(root.FullName, "FireAxe.GUI", "Views", "MainWindow.axaml"));
+        var window = XDocument.Load(Path.Join(root.FullName, "FireAxe.GUI", "Views", "ToolsPanel.axaml"));
         var manager = window.Descendants().Single(e => (string?)e.Attribute("Command") == "{Binding OpenIgnoreManagerCommand}");
         var icons = manager.Descendants().Where(e => e.Name.LocalName == "PathIcon").ToArray();
         Assert.Equal(["{StaticResource icon_conflict}", "{StaticResource icon_ignore}"],
