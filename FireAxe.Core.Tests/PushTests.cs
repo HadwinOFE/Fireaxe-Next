@@ -6,9 +6,9 @@ namespace FireAxe.Core.Tests;
 // created and the total size of their source VPKs.
 public class PushTests
 {
-    private static AddonRoot CreateRoot(string dir, string gamePath) => new()
+    private static AddonRoot CreateRoot(string dir, string gamePath, TaskScheduler? scheduler = null) => new()
     {
-        TaskScheduler = TaskScheduler.Default,
+        TaskScheduler = scheduler ?? TaskScheduler.Default,
         HttpClient = new HttpClient(new StubHttpMessageHandler()),
         DownloadService = new FakeDownloadService(),
         DirectoryPath = dir,
@@ -167,15 +167,20 @@ public class PushTests
             first.LoadFile();
             Assert.Equal(1, (await first.PushAsync()).Result.LinkedFileCount);
         }
-        await using var root = CreateRoot(dir, game);
+        // Like the UI scheduler, serialize Workshop and VPK check results on the same problem collection.
+        var scheduler = new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
+        await using var root = CreateRoot(dir, game, scheduler);
         using var hold = root.BlockAutoCheck();
         root.LoadFile();
         var workshop = Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes));
         Assert.Equal(Path.Join(workshop.FullFilePath, "mod.vpk"), workshop.VpkFilePath);
         var installed = root.TryComputeInstalledGamePushPlanSignature();
         Assert.Equal(root.ComputeEffectivePushPlanSignature(), installed);
-        root.Check();
-        await root.CheckTask!;
+        await Task.Factory.StartNew(() =>
+        {
+            root.Check();
+            return root.CheckTask!;
+        }, CancellationToken.None, TaskCreationOptions.None, scheduler).Unwrap();
         Assert.Equal(installed, root.ComputeEffectivePushPlanSignature());
         Assert.True((await workshop.ConvertToLocalAsync()).IsSucceeded);
         Assert.NotEqual(installed, root.ComputeEffectivePushPlanSignature());
