@@ -2103,7 +2103,8 @@ public sealed class AuditGuiUxTests
 
         string configText = File.ReadAllText(Path.Combine(dir, "config.yml"));
         Assert.Contains("blank_issues_enabled: true", configText);
-        Assert.Contains("https://github.com/HadwinOFE/Fireaxe-Next/security/advisories/new", configText);
+        Assert.DoesNotContain("contact_links", configText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("security/advisories/new", configText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("area: workshop", configText, StringComparison.OrdinalIgnoreCase);
     }
 
