@@ -234,10 +234,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     private WorkArea? _lastArea;
     private bool _boundsUpdatePending;
     private bool _refitPending;
+    private Avalonia.Controls.Primitives.PopupFlyoutBase? _toolsFlyout;
 
     private void ConfigureHeaderMenus()
     {
-        var toolsFlyout = toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase;
+        var toolsFlyout = _toolsFlyout = toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase;
         var headerFlyouts = new Avalonia.Controls.Primitives.FlyoutBase?[]
         {
             fileMenuButton.Flyout,
@@ -327,6 +328,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             settings.MainWindowY = bounds.Y;
             settings.MainWindowWidth = bounds.Width;
             settings.MainWindowHeight = bounds.Height;
+            if (_toolsFlyout?.IsOpen == true)
+            {
+                var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+                toolsPanel.ApplyResponsiveLayout(availWidth, availHeight);
+            }
         });
     }
 

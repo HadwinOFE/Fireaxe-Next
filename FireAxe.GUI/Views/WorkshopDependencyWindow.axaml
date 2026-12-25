@@ -95,6 +95,51 @@
         </Animation>
       </Style.Animations>
     </Style>
+    <Style Selector="Button.StageStepButton">
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.StageStepButton.interactive">
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.StageDetailsFlyout">
+      <Setter Property="Cursor" Value="Arrow"/>
+      <Setter Property="MaxWidth" Value="420"/>
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="Button.CopyDiagnosticsButton">
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="MaxLines" Value="2"/>
+      <Setter Property="Margin" Value="2,0"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-active">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_accent}"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-done">
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-pending">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-dim">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+      <Setter Property="Opacity" Value="0.65"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-failed">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
+    </Style>
+    <Style Selector="TextBlock.StageTitle.stage-warn">
+      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+    </Style>
     <Style Selector="ListBoxItem">
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Padding" Value="4,0"/>
@@ -145,89 +190,84 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkshopDependencyStageStep">
-              <Button HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Padding="0" BorderThickness="0"
-                      Background="{DynamicResource color_item_transparent}" IsHitTestVisible="{Binding HasEvents}"
-                      Focusable="{Binding HasEvents}" IsTabStop="{Binding HasEvents}" AutomationProperties.Name="{Binding Title}">
-                <Button.Flyout>
-                  <Flyout Placement="Bottom">
-                    <StackPanel Width="380" Spacing="10" x:DataType="vm:WorkshopDependencyStageStep">
-                      <TextBlock Text="{Binding Title}" Classes="Heading2"/>
-                      <ScrollViewer MaxHeight="235" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding History}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                              <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,6"/>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </ScrollViewer>
-                      <Button Content="{x:Static r:Texts.DiscoveryCopyDiagnostics}" Click="CopyDiagnostics"/>
-                    </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-                <StackPanel Spacing="4">
-                <Grid ColumnDefinitions="*,Auto,*" Height="18">
-                  <Panel Grid.Column="0" VerticalAlignment="Center" IsVisible="{Binding ShowLeftConnector}">
-                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
-                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
-                            Classes="StageConnector" Classes.filled="{Binding IsLeftConnectorFilled}"
-                            RenderTransformOrigin="0%,50%"/>
-                  </Panel>
-                  <Panel Grid.Column="1" Width="18" Height="18" Margin="4,0">
-                    <Ellipse Width="12" Height="12" StrokeThickness="1.5"
-                             Stroke="{DynamicResource color_border}"
-                             Fill="{DynamicResource color_item_transparent}"
-                             IsVisible="{Binding IsPending}"/>
-                    <Ellipse Width="12" Height="12" StrokeThickness="1.5"
-                             Stroke="{DynamicResource color_text_secondary}"
-                             Fill="{DynamicResource color_item_transparent}"
-                             Opacity="0.6"
-                             IsVisible="{Binding IsWaitingInactive}"/>
-                    <Ellipse Width="12" Height="12" StrokeThickness="1.5" Stroke="{DynamicResource color_accent}"
-                             Fill="{DynamicResource color_accent_subtle}" IsVisible="{Binding IsSweptInactive}"/>
-                    <Border Width="16" Height="16" CornerRadius="8" Background="{DynamicResource color_danger_subtle}"
-                            IsVisible="{Binding IsFailed}">
-                      <PathIcon Width="10" Height="10" Data="{StaticResource icon_dismiss}" Foreground="{DynamicResource color_danger}"/>
-                    </Border>
-                    <PathIcon Width="14" Height="14" Foreground="{DynamicResource color_warning}"
-                              Data="{StaticResource icon_warning}" IsVisible="{Binding IsWarning}"/>
-                    <Ellipse Classes="StageActiveDot" Width="12" Height="12"
-                             Fill="{DynamicResource color_accent}"
-                             IsVisible="{Binding IsActive}"/>
-                    <Border Width="16" Height="16" CornerRadius="8"
-                            Background="{DynamicResource color_success_subtle}"
-                            IsVisible="{Binding IsCompleted}">
-                      <PathIcon Width="10" Height="10" Data="{StaticResource icon_enabled}"
-                                Foreground="{DynamicResource color_success}"/>
-                    </Border>
-                  </Panel>
-                  <Panel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding ShowRightConnector}">
-                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
-                    <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
-                            Classes="StageConnector" Classes.filled="{Binding IsRightConnectorFilled}"
-                            RenderTransformOrigin="0%,50%"/>
-                  </Panel>
-                </Grid>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Margin="2,0" FontWeight="SemiBold" Foreground="{DynamicResource color_accent}"
-                           IsVisible="{Binding IsActive}"/>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text}"
-                           IsVisible="{Binding IsCompleted}"/>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text_secondary}"
-                           IsVisible="{Binding IsPending}"/>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_text_secondary}" Opacity="0.65"
-                           IsVisible="{Binding IsInactiveDim}"/>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_danger}" IsVisible="{Binding IsFailed}"/>
-                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
-                           MaxLines="2" Foreground="{DynamicResource color_text}" IsVisible="{Binding IsWarning}"/>
-                <TextBlock Text="{Binding StateLabel}" ToolTip.Tip="{Binding StateLabel}" FontSize="10.5" TextAlignment="Center"
-                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource color_text_secondary}"/>
-                </StackPanel>
-              </Button>
+              <Panel Background="{DynamicResource color_item_transparent}" ToolTip.Tip="{Binding HoverTip}">
+                <Button Classes="StageStepButton" Classes.interactive="{Binding HasEvents}"
+                        HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Padding="0" BorderThickness="0"
+                        Background="{DynamicResource color_item_transparent}" IsHitTestVisible="{Binding HasEvents}"
+                        Focusable="{Binding HasEvents}" IsTabStop="{Binding HasEvents}" AutomationProperties.Name="{Binding Title}">
+                  <Button.Flyout>
+                    <Flyout Placement="Bottom" FlyoutPresenterClasses="StageDetailsFlyout">
+                      <StackPanel MaxWidth="390" Spacing="10" Cursor="Arrow" x:DataType="vm:WorkshopDependencyStageStep">
+                        <TextBlock Text="{Binding Title}" Classes="Heading2" Cursor="Arrow"/>
+                        <ScrollViewer MaxHeight="235" HorizontalScrollBarVisibility="Disabled" Cursor="Arrow">
+                          <ItemsControl ItemsSource="{Binding History}" Cursor="Arrow">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,6" Cursor="Arrow"/>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                        <Button Classes="CopyDiagnosticsButton" Content="{x:Static r:Texts.DiscoveryCopyDiagnostics}" Click="CopyDiagnostics"/>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                  <Grid RowDefinitions="18,34,16" RowSpacing="3">
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto,*" Height="18">
+                    <Panel Grid.Column="0" VerticalAlignment="Center" IsVisible="{Binding ShowLeftConnector}">
+                      <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
+                      <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
+                              Classes="StageConnector" Classes.filled="{Binding IsLeftConnectorFilled}"
+                              RenderTransformOrigin="0%,50%"/>
+                    </Panel>
+                    <Panel Grid.Column="1" Width="18" Height="18" Margin="4,0">
+                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                               Stroke="{DynamicResource color_border}"
+                               Fill="{DynamicResource color_item_transparent}"
+                               IsVisible="{Binding IsPending}"/>
+                      <Ellipse Width="12" Height="12" StrokeThickness="1.5"
+                               Stroke="{DynamicResource color_text_secondary}"
+                               Fill="{DynamicResource color_item_transparent}"
+                               Opacity="0.6"
+                               IsVisible="{Binding IsWaitingInactive}"/>
+                      <Ellipse Width="12" Height="12" StrokeThickness="1.5" Stroke="{DynamicResource color_accent}"
+                               Fill="{DynamicResource color_accent_subtle}" IsVisible="{Binding IsSweptInactive}"/>
+                      <Border Width="16" Height="16" CornerRadius="8" Background="{DynamicResource color_danger_subtle}"
+                              IsVisible="{Binding IsFailed}">
+                        <PathIcon Width="10" Height="10" Data="{StaticResource icon_dismiss}" Foreground="{DynamicResource color_danger}"/>
+                      </Border>
+                      <PathIcon Width="14" Height="14" Foreground="{DynamicResource color_warning}"
+                                Data="{StaticResource icon_warning}" IsVisible="{Binding IsWarning}"/>
+                      <Ellipse Classes="StageActiveDot" Width="12" Height="12"
+                               Fill="{DynamicResource color_accent}"
+                               IsVisible="{Binding IsActive}"/>
+                      <Border Width="16" Height="16" CornerRadius="8"
+                              Background="{DynamicResource color_success_subtle}"
+                              IsVisible="{Binding IsCompleted}">
+                        <PathIcon Width="10" Height="10" Data="{StaticResource icon_enabled}"
+                                  Foreground="{DynamicResource color_success}"/>
+                      </Border>
+                    </Panel>
+                    <Panel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding ShowRightConnector}">
+                      <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
+                      <Border Height="2" CornerRadius="1" Background="{DynamicResource color_accent}"
+                              Classes="StageConnector" Classes.filled="{Binding IsRightConnectorFilled}"
+                              RenderTransformOrigin="0%,50%"/>
+                    </Panel>
+                  </Grid>
+                  <TextBlock Grid.Row="1" Text="{Binding Title}" ToolTip.Tip="{Binding HoverTip}"
+                             Classes="StageTitle"
+                             Classes.stage-active="{Binding IsActive}"
+                             Classes.stage-done="{Binding IsCompleted}"
+                             Classes.stage-pending="{Binding IsPending}"
+                             Classes.stage-dim="{Binding IsInactiveDim}"
+                             Classes.stage-failed="{Binding IsFailed}"
+                             Classes.stage-warn="{Binding IsWarning}"/>
+                  <TextBlock Grid.Row="2" Text="{Binding StateLabel}" ToolTip.Tip="{Binding HoverTip}" FontSize="10.5" TextAlignment="Center"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource color_text_secondary}"/>
+                  </Grid>
+                </Button>
+              </Panel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

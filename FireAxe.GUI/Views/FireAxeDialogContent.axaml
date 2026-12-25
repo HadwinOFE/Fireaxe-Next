@@ -14,25 +14,26 @@
 
   <!-- Reserve space for Ursa CustomDialogWindow's overlaid title bar (24,24 + line + 12 gap). -->
   <Grid x:Name="RootGrid" Margin="24,52,24,24" MinWidth="320" MaxWidth="520"
-        RowDefinitions="*,Auto,Auto" RowSpacing="14">
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-      <Border x:Name="IconBadge" Width="32" Height="32" CornerRadius="10" VerticalAlignment="Top"
-              Background="{DynamicResource color_accent_subtle}">
-        <PathIcon x:Name="SemanticIcon" Width="18" Height="18"
-                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Data="{StaticResource icon_info}"
-                  Foreground="{DynamicResource color_accent}"/>
-      </Border>
-      <ScrollViewer x:Name="BodyScrollViewer" Grid.Column="1" VerticalAlignment="Center"
-                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                    MaxHeight="340">
-        <ContentPresenter x:Name="BodyHost"/>
-      </ScrollViewer>
-    </Grid>
+        RowDefinitions="*,Auto" RowSpacing="14">
+    <ScrollViewer x:Name="BodyScrollViewer" VerticalAlignment="Center"
+                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                  MaxHeight="340">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Border x:Name="IconBadge" Width="32" Height="32" CornerRadius="10" VerticalAlignment="Top"
+                  Background="{DynamicResource color_accent_subtle}">
+            <PathIcon x:Name="SemanticIcon" Width="18" Height="18"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Data="{StaticResource icon_info}"
+                      Foreground="{DynamicResource color_accent}"/>
+          </Border>
+          <ContentPresenter x:Name="BodyHost" Grid.Column="1" VerticalAlignment="Center"/>
+        </Grid>
+        <ContentPresenter x:Name="ExtraHost" IsVisible="False"/>
+      </StackPanel>
+    </ScrollViewer>
 
-    <ContentPresenter x:Name="ExtraHost" Grid.Row="1" IsVisible="False"/>
-
-    <WrapPanel x:Name="FooterPanel" Grid.Row="2" HorizontalAlignment="Right"
+    <WrapPanel x:Name="FooterPanel" Grid.Row="1" HorizontalAlignment="Right"
                ItemSpacing="8" LineSpacing="8" Margin="0,2,0,0"/>
   </Grid>
 </UserControl>

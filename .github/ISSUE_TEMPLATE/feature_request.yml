@@ -1,6 +1,15 @@
 name: 功能建议 / Feature request
 description: 描述使用场景和希望改进的操作。 / Suggest an improvement to a workflow.
+labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先搜索是否已有类似建议。中文或英文填写均可，无需双语重复。
+        重点说明使用场景与遇到的问题，无需技术实现细节；截图前请遮住个人信息、路径和密钥。
+
+        Please search for duplicate suggestions first. Either Chinese or English is fine.
+        Focus on the use case and problem rather than implementation details; redact personal info, paths, and keys from screenshots.
   - type: textarea
     id: problem
     attributes:
@@ -18,10 +27,10 @@ body:
   - type: textarea
     id: alternatives
     attributes:
-      label: 已尝试的办法 / Alternatives tried
+      label: 已尝试的办法（可选） / Alternatives tried (optional)
       description: 现有方法有哪些不足？ / What limitations did you find?
   - type: textarea
     id: context
     attributes:
-      label: 补充信息 / Additional context
-      description: 截图前请遮住个人信息、路径和密钥。 / Hide personal data, paths and keys in screenshots.
+      label: 补充信息（可选） / Additional context (optional)
+      description: 截图前请遮住个人信息、路径和密钥。 / Hide personal data, paths, and keys in screenshots.

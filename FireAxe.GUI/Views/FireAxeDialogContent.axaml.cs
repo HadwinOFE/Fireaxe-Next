@@ -71,13 +71,13 @@ public partial class FireAxeDialogContent : UserControl
     {
         if (double.IsFinite(availableDipWidth) && availableDipWidth > 0)
         {
-            double maxW = Math.Clamp(availableDipWidth - 96, 320, 520);
+            double maxW = Math.Clamp(availableDipWidth - 64, 220, 520);
             RootGrid.MaxWidth = maxW;
-            RootGrid.MinWidth = Math.Min(320, maxW);
+            RootGrid.MinWidth = Math.Min(320, Math.Max(180, maxW));
         }
         if (double.IsFinite(availableDipHeight) && availableDipHeight > 0)
         {
-            BodyScrollViewer.MaxHeight = Math.Clamp(availableDipHeight - 240, 120, 380);
+            BodyScrollViewer.MaxHeight = Math.Clamp(availableDipHeight - 160, 72, 400);
         }
     }
 

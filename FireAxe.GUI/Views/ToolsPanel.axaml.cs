@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -11,7 +13,7 @@ namespace FireAxe.Views;
 
 public partial class ToolsPanel : UserControl
 {
-    public const double TwoColumnBreakpointDip = 620;
+    public const double TwoColumnBreakpointDip = 560;
 
     public bool IsTwoColumnMode { get; private set; } = true;
     public bool LaunchedTool { get; private set; }
@@ -36,12 +38,12 @@ public partial class ToolsPanel : UserControl
 
         bool twoColumn = availableDipWidth >= TwoColumnBreakpointDip;
         IsTwoColumnMode = twoColumn;
-        PanelScrollViewer.MaxHeight = Math.Max(180, availableDipHeight - 48);
+        double maxAllowedHeight = Math.Max(48, availableDipHeight - 40);
 
         if (twoColumn)
         {
-            ColumnsGrid.Width = Math.Min(576, Math.Max(420, availableDipWidth - 48));
-            ColumnsGrid.ColumnSpacing = 16;
+            ColumnsGrid.Width = Math.Min(600, Math.Max(420, availableDipWidth - 40));
+            ColumnsGrid.ColumnSpacing = 12;
             ColumnsGrid.ColumnDefinitions = new ColumnDefinitions("*,*");
             RightColumn.IsVisible = true;
             Grid.SetColumn(RightColumn, 1);
@@ -55,7 +57,7 @@ public partial class ToolsPanel : UserControl
         }
         else
         {
-            ColumnsGrid.Width = Math.Clamp(availableDipWidth - 40, 240, 340);
+            ColumnsGrid.Width = Math.Clamp(availableDipWidth - 32, 200, 340);
             ColumnsGrid.ColumnSpacing = 0;
             ColumnsGrid.ColumnDefinitions = new ColumnDefinitions("*");
             RightColumn.IsVisible = false;
@@ -76,6 +78,14 @@ public partial class ToolsPanel : UserControl
             SingleDividerMaintenance.IsVisible = true;
             RightDivider.IsVisible = false;
         }
+
+        ColumnsGrid.Measure(new Size(ColumnsGrid.Width, double.PositiveInfinity));
+        double naturalHeight = Math.Ceiling(ColumnsGrid.DesiredSize.Height);
+        bool needsScroll = naturalHeight > maxAllowedHeight;
+        PanelScrollViewer.VerticalScrollBarVisibility = needsScroll
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
+        PanelScrollViewer.MaxHeight = needsScroll ? maxAllowedHeight : double.PositiveInfinity;
     }
 
     private static void MoveSections(StackPanel target, IReadOnlyList<Control> items)

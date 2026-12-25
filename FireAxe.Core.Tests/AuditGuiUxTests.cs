@@ -1847,14 +1847,20 @@ public sealed class AuditGuiUxTests
             window.Show();
             panel.PrepareOpen(900, 700);
             Assert.True(panel.IsTwoColumnMode);
+            var scroller = panel.FindControl<ScrollViewer>("PanelScrollViewer")!;
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, scroller.VerticalScrollBarVisibility);
             var entries = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("ToolEntryButton")).ToArray();
             Assert.Equal(15, entries.Length);
+
+            panel.ApplyResponsiveLayout(900, 220);
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, scroller.VerticalScrollBarVisibility);
 
             panel.ApplyResponsiveLayout(480, 600);
             Assert.False(panel.IsTwoColumnMode);
             Assert.Equal(15, panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("ToolEntryButton")).Count());
             panel.ApplyResponsiveLayout(900, 700);
             Assert.True(panel.IsTwoColumnMode);
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, scroller.VerticalScrollBarVisibility);
 
             int executions = 0;
             bool closed = false;
@@ -1885,6 +1891,85 @@ public sealed class AuditGuiUxTests
             .Select(c => c!.Trim('{', '}').Replace("Binding ", ""))
             .ToArray();
         Assert.Equal(expectedCommands.Order(StringComparer.Ordinal), actualCommands.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void StagePipelineUsesFixedThreeRowBaselineAndArrowFlyoutCursor()
+    {
+        var doc = XDocument.Load(GuiFile("Views", "WorkshopDependencyWindow.axaml"));
+        var pipeline = doc.Descendants().Single(e => e.Name.LocalName == "ItemsControl"
+            && (string?)e.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == "StagePipeline");
+        var template = pipeline.Elements().Single(e => e.Name.LocalName == "ItemsControl.ItemTemplate")
+            .Elements().Single(e => e.Name.LocalName == "DataTemplate");
+        var wrapper = template.Elements().Single();
+        Assert.Equal("Panel", wrapper.Name.LocalName);
+        Assert.Equal("{Binding HoverTip}", (string?)wrapper.Attribute("ToolTip.Tip"));
+        var grid = wrapper.Descendants().First(e => e.Name.LocalName == "Grid"
+            && (string?)e.Attribute("RowDefinitions") == "18,34,16");
+        Assert.Equal("3", (string?)grid.Attribute("RowSpacing"));
+        Assert.Single(grid.Descendants(), e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Classes") == "StageTitle");
+
+        string Setter(string selector, string property)
+        {
+            var style = doc.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("Selector") == selector);
+            return (string)style.Elements().Single(e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == property).Attribute("Value")!;
+        }
+        Assert.Equal("Hand", Setter("Button.StageStepButton.interactive", "Cursor"));
+        Assert.Equal("Arrow", Setter("FlyoutPresenter.StageDetailsFlyout", "Cursor"));
+        Assert.Equal("Hand", Setter("Button.CopyDiagnosticsButton", "Cursor"));
+    }
+
+    [Fact]
+    public void ToolsPanelMatchesMenuFlyoutTokens()
+    {
+        var mainDoc = XDocument.Load(GuiFile("Views", "MainWindow.axaml"));
+        var toolsDoc = XDocument.Load(GuiFile("Views", "ToolsPanel.axaml"));
+        string Setter(XDocument doc, string selector, string property)
+        {
+            var style = doc.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("Selector") == selector);
+            return (string)style.Elements().Single(e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == property).Attribute("Value")!;
+        }
+        Assert.Equal("4", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "Padding"));
+        Assert.Equal("10", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "CornerRadius"));
+        Assert.Equal("Disabled", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "ScrollViewer.HorizontalScrollBarVisibility"));
+        Assert.Equal("Disabled", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "ScrollViewer.VerticalScrollBarVisibility"));
+        Assert.Equal("6", Setter(toolsDoc, "Button.ToolEntryButton", "CornerRadius"));
+        Assert.Equal("32", Setter(toolsDoc, "Button.ToolEntryButton", "MinHeight"));
+        Assert.Equal("13", Setter(toolsDoc, "Button.ToolEntryButton", "FontSize"));
+    }
+
+    [Fact]
+    public void IssueTemplatesHaveValidStructureLabelsAndUniqueIds()
+    {
+        var dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(GuiFile("Views", "MainWindow.axaml"))!, "..", "..", ".github", "ISSUE_TEMPLATE"));
+        var formLabels = new Dictionary<string, string>
+        {
+            ["bug_report.yml"] = "labels: [\"bug\"]",
+            ["workshop_issue.yml"] = "labels: [\"bug\"]",
+            ["feature_request.yml"] = "labels: [\"enhancement\"]"
+        };
+        foreach (var (file, expectedLabel) in formLabels)
+        {
+            string text = File.ReadAllText(Path.Combine(dir, file));
+            Assert.Contains(expectedLabel, text);
+            Assert.DoesNotContain("area: workshop", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(" / ", text);
+            var ids = Regex.Matches(text, @"(?m)^\s+id:\s*([a-z0-9_]+)\s*$")
+                .Select(m => m.Groups[1].Value).ToArray();
+            Assert.NotEmpty(ids);
+            Assert.Distinct(ids);
+            Assert.All(Regex.Matches(text, @"(?m)^\s+label:\s*(.+)$"), m => Assert.Contains(" / ", m.Groups[1].Value));
+        }
+
+        string bugText = File.ReadAllText(Path.Combine(dir, "bug_report.yml"));
+        var fsBlock = Regex.Match(bugText, @"(?s)id:\s*filesystem\b.*?(?=\r?\n  - type:|\z)").Value;
+        Assert.NotEmpty(fsBlock);
+        Assert.DoesNotContain("required: true", fsBlock);
+
+        string configText = File.ReadAllText(Path.Combine(dir, "config.yml"));
+        Assert.Contains("blank_issues_enabled: true", configText);
+        Assert.Contains("https://github.com/HadwinOFE/Fireaxe-Next/security/advisories/new", configText);
+        Assert.DoesNotContain("area: workshop", configText, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class CountingCommand(Action execute) : System.Windows.Input.ICommand

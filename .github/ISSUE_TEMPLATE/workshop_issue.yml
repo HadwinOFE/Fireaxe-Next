@@ -1,0 +1,106 @@
+name: 创意工坊问题 / Workshop issue
+description: 报告工坊添加、依赖检查、预览图、下载、更新或数据源连接问题。 / Report Workshop item, dependency, preview, download, update, or source issues.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        标题建议包含关键词与具体症状。中文或英文填写均可，无需双语重复。
+        此表单公开可见：**切勿提交 Steam API Key 本身、登录凭证、令牌、Cookie、代理 URL/账号密码、完整本地路径、IP、非公开物品信息或完整原始日志。**
+
+        Please use a concise title with the symptom. Either Chinese or English is fine.
+        This form is public: **never post your Steam API key, credentials, tokens, cookies, proxy URL/password, full local paths, IPs, private items, or full raw logs.**
+  - type: input
+    id: version
+    attributes:
+      label: FireAxe Next 版本 / App version
+      placeholder: v0.8.8
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 出现问题的阶段 / Stage
+      options:
+        - 添加 / 获取详情 / Add or fetch details
+        - 依赖检查 / Dependency check
+        - 预览图 / Preview image
+        - 下载 / 恢复下载 / Download or resume
+        - 模组更新 / Item update
+        - 数据源连接测试 / Source connection test
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps_and_error
+    attributes:
+      label: 复现步骤、实际错误与预期 / Steps, actual error, and expected behavior
+      description: 说明触发步骤、界面提示以及期望结果。 / Describe how to reproduce, what happened, and what you expected.
+      placeholder: |
+        1.
+        2.
+        实际 / Actual:
+        预期 / Expected:
+    validations:
+      required: true
+  - type: input
+    id: workshop_id
+    attributes:
+      label: 公开工坊链接或 ID（可选，强烈建议） / Public Workshop link or ID (optional, recommended)
+      description: 仅填写公开可访问的物品；若无法提供可留空。 / Public items only; leave blank if unavailable.
+      placeholder: "2847580324"
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本（可选） / Windows version (optional)
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: api_key_state
+    attributes:
+      label: Steam API Key 配置状态（可选） / Steam API Key configured? (optional)
+      description: 只选状态，不要填写密钥内容。 / Status only — never paste the key.
+      options:
+        - 已配置 / Configured
+        - 未配置 / Not configured
+        - 不确定 / Unknown
+  - type: dropdown
+    id: anonymous_state
+    attributes:
+      label: Steam 匿名查询（SteamKit2）（可选） / Steam anonymous query (optional)
+      options:
+        - 已启用 / Enabled
+        - 已关闭 / Disabled
+        - 不确定 / Unknown
+  - type: dropdown
+    id: third_party_state
+    attributes:
+      label: 第三方接口（可选） / Third-party source (optional)
+      options:
+        - 已启用 / Enabled
+        - 已关闭 / Disabled
+        - 不确定 / Unknown
+  - type: dropdown
+    id: source_priority
+    attributes:
+      label: 数据源优先级（可选） / Source priority (optional)
+      options:
+        - 有 Key Steam API → Steam API → Steam 匿名查询 → 第三方接口 → 公开页面（智能按分支复用） / Keyed → Public → Anonymous → Third-party → Public Page (smart affinity)
+        - 第三方接口 → 有 Key Steam API → Steam API → Steam 匿名查询 → 公开页面（严格顺序） / Third-party → Keyed → Public → Anonymous → Public Page (strict order)
+        - 有 Key Steam API → Steam 匿名查询 → Steam API → 第三方接口 → 公开页面（智能按分支复用） / Keyed → Anonymous → Public → Third-party → Public Page (smart affinity)
+        - 不确定 / Unknown
+  - type: dropdown
+    id: proxy_mode
+    attributes:
+      label: 代理模式（可选） / Proxy mode (optional)
+      description: 不要填写代理地址、端口或凭据。 / Do not include proxy URL, port, or credentials.
+      options:
+        - 跟随系统 / System
+        - 直连 / Direct
+        - 自定义 / Custom
+        - 不确定 / Unknown
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 连接测试结果或脱敏诊断信息（可选） / Connection test result or sanitized diagnostics (optional)
+      description: 可直接粘贴依赖查询详情弹层里的「复制诊断信息」文本，提交前请再次检查不含敏感信息。 / You may paste output from Copy Diagnostics after verifying it contains no secrets.
+      render: text

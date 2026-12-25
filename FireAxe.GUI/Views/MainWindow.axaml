@@ -44,11 +44,13 @@
       <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
     </Style>
     <Style Selector="FlyoutPresenter.ToolsPanel">
-      <Setter Property="Padding" Value="12"/>
-      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="4"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
       <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
     </Style>
     <Style Selector="Button.Primary.push-dirty /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_warning_button}"/>

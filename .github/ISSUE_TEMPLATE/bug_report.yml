@@ -1,16 +1,21 @@
 name: 问题报告 / Bug report
-description: 报告可复现的故障或异常行为。 / Report a failure or unexpected behavior.
+description: 报告可复现的故障或异常行为。 / Report a reproducible failure or unexpected behavior.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        这里的内容公开可见。请勿发布安全漏洞、密钥、密码或完整日志。
-        This form is public. Do not post vulnerabilities, keys, passwords or full logs.
+        提交前请先搜索是否已有相同 Issue，并确认适用版本。中文或英文填写均可，无需双语重复。
+        此表单公开可见，请勿提交安全漏洞（请改用安全漏洞私密报告入口）、密钥、密码或完整原始日志。
+
+        Please search existing issues first and note your version. Either Chinese or English is fine.
+        This form is public — do not post security vulnerabilities (use private security reporting), keys, passwords, or full raw logs.
   - type: input
     id: version
     attributes:
       label: FireAxe Next 版本 / App version
-      placeholder: v0.8.4
+      description: 填写正式版、预发布版号或 commit。 / Release, pre-release version, or commit hash.
+      placeholder: v0.8.8
     validations:
       required: true
   - type: input
@@ -22,28 +27,35 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: filesystem
+    id: area
     attributes:
-      label: 游戏所在磁盘的文件系统 / Game drive file system
-      description: 在资源管理器中查看驱动器属性。 / Check the drive properties in Explorer.
+      label: 问题所属功能 / Feature area
       options:
-        - NTFS
-        - exFAT
-        - FAT32
-        - ReFS
+        - 启动与崩溃 / Startup or crash
+        - 模组管理 / 导入 / Mod management or import
+        - Push / 部署 / 回退 / Push, deployment, or rollback
+        - 冲突 / VPK 分析 / Conflicts or VPK analysis
+        - 界面 / 交互 / UI or interaction
+        - 程序更新 / App updater
         - 其他 / Other
-        - 不确定或不适用 / Unknown or not applicable
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤 / Steps to reproduce
-      description: 从打开模组库开始，说明执行了哪些操作。 / Start with opening the library and list the actions you took.
+      description: 从打开模组库开始，说明执行了哪些操作。 / Start from opening the library and list the steps taken.
       placeholder: |
         1.
         2.
         3.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与错误 / Actual behavior and error
+      description: 请附相关错误提示（如有）。 / Include any relevant error message.
     validations:
       required: true
   - type: textarea
@@ -52,21 +64,35 @@ body:
       label: 预期结果 / Expected behavior
     validations:
       required: true
-  - type: textarea
-    id: actual
+  - type: dropdown
+    id: frequency
     attributes:
-      label: 实际结果 / Actual behavior
-      description: 请附相关错误信息。 / Include any relevant error message.
-    validations:
-      required: true
+      label: 复现频率（可选） / Frequency (optional)
+      options:
+        - 必现 / Always
+        - 经常出现 / Often
+        - 偶发 / Sometimes
+        - 仅遇到一次 / Once
+  - type: dropdown
+    id: filesystem
+    attributes:
+      label: 游戏或模组库磁盘文件系统（可选） / Drive file system (optional)
+      description: 仅在遇到 Push 或文件操作问题时填写。 / Only needed for Push or file-system issues.
+      options:
+        - NTFS
+        - exFAT
+        - FAT32
+        - ReFS
+        - 其他 / Other
+        - 不确定 / Unknown
   - type: textarea
     id: logs
     attributes:
-      label: 相关日志片段（可选） / Relevant log excerpt (optional)
+      label: 截图 / 录像说明或局部日志（可选） / Screenshots, notes, or log excerpt (optional)
       description: |
         通过「帮助 → 打开日志目录」或 `Documents/FireAxe/Logs` 找到日志。
-        仅贴出错前后几行，隐去用户名、完整路径、密钥、令牌及代理信息。
+        仅贴出错前后几行，隐去用户名、完整路径、密钥、令牌及代理凭据。
 
         Use Help → Open Log Directory or `Documents/FireAxe/Logs`.
-        Paste only the lines around the error. Remove usernames, full paths, keys, tokens and proxy details.
+        Paste only the lines around the error and redact usernames, full paths, keys, tokens, and proxy credentials.
       render: text

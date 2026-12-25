@@ -458,7 +458,19 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     private async void CopyDiagnostics(object? sender, RoutedEventArgs e)
     {
         if (_review is null || Clipboard is not { } clipboard) return;
-        try { await clipboard.SetTextAsync(_review.Progress.Diagnostics); }
+        try
+        {
+            await clipboard.SetTextAsync(_review.Progress.Diagnostics);
+            if (sender is Button button)
+            {
+                button.Content = Texts.LicenseCopied;
+                DispatcherTimer.RunOnce(() =>
+                {
+                    if (!_closed.IsCancellationRequested && IsVisible)
+                        button.Content = Texts.DiscoveryCopyDiagnostics;
+                }, TimeSpan.FromMilliseconds(1500));
+            }
+        }
         catch (Exception) { Serilog.Log.Warning("Unable to copy workshop diagnostics"); }
     }
 

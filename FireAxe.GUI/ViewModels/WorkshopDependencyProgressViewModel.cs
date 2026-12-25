@@ -609,7 +609,7 @@ public sealed class WorkshopDependencyStageStep(Stage stage, bool showLeftConnec
     public bool IsInactiveDim => IsNotConfigured || IsDisabled || IsSkipped;
     public string HoverTip => _last is { } last && (last.Error != null || last.RetryAfterSeconds != null || last.FallbackStage != null)
         ? WorkshopDependencyProgressViewModel.EventDetails(last)
-        : StateLabel;
+        : $"{Title} · {StateLabel}";
     public string StateLabel => State switch
     {
         StepState.Failed => Texts.DiscoveryStateFailedDetails,
