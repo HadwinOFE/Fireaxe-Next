@@ -282,8 +282,15 @@ public sealed class SteamKitMetadataTests
         using var client = new SteamKitAnonymousMetadataSource(async (_, ids, _, token) =>
         {
             Interlocked.Increment(ref calls);
-            using var registration = token.Register(() => cancelled.TrySetResult());
-            await release.Task.WaitAsync(token);
+            try
+            {
+                await release.Task.WaitAsync(token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                cancelled.TrySetResult();
+                throw;
+            }
             return ids.ToDictionary(id => id, _ => new GetPublishedFileDetailsResult(new(), GetPublishedFileDetailsResultStatus.Succeeded));
         });
         using var a = new CancellationTokenSource();

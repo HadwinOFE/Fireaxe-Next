@@ -77,6 +77,10 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
     {
         internal readonly CancellationTokenSource Stop = new();
         internal int Waiters;
+        internal Task? CancelTask { get; private set; }
+
+        // Called under _sync. Only the first CancelAsync tracks all outstanding callbacks.
+        internal void RequestStop() => CancelTask ??= Stop.CancelAsync();
     }
 
     private sealed class Flight(Batch batch)
@@ -145,7 +149,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                 lock (_sync)
                     foreach (var flight in pending.Values)
                         if (--flight.Batch.Waiters == 0 && !flight.Ready.Task.IsCompleted)
-                            _ = flight.Batch.Stop.CancelAsync();
+                            flight.Batch.RequestStop();
             }
         }
         return results;
@@ -175,21 +179,36 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                     session.Flights.Remove((id, children));
                 flight.Ready.TrySetResult(values?.GetValueOrDefault(id) ?? failure);
             }
-            batch.Stop.Dispose();
-            if (--session.Active != 0) return;
-            if (_disposed || session.Retiring || session.Lease.GenerationId.Value != _latest) Retire(session);
-            else
+            if (--session.Active == 0)
             {
-                var idle = new Timer(_ =>
+                if (_disposed || session.Retiring || session.Lease.GenerationId.Value != _latest) Retire(session);
+                else
                 {
-                    lock (_sync)
-                        if (session.Idle != null && session.Active == 0 && Environment.TickCount64 >= session.Expires)
-                            Retire(session);
-                });
-                session.Expires = Environment.TickCount64 + 120000;
-                session.Idle = idle;
-                idle.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+                    var idle = new Timer(_ =>
+                    {
+                        lock (_sync)
+                            if (session.Idle != null && session.Active == 0 && Environment.TickCount64 >= session.Expires)
+                                Retire(session);
+                    });
+                    session.Expires = Environment.TickCount64 + 120000;
+                    session.Idle = idle;
+                    idle.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+                }
             }
+        }
+
+        // All flights are detached and ready. No new cancellation can start for this batch.
+        try
+        {
+            if (batch.CancelTask is { } cancellation) await cancellation.ConfigureAwait(false);
+        }
+        catch (AggregateException ex)
+        {
+            Serilog.Log.Error(ex, "Anonymous Workshop RPC cancellation callback failed.");
+        }
+        finally
+        {
+            batch.Stop.Dispose();
         }
     }
 
@@ -223,7 +242,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
             foreach (var session in _sessions.Values.ToArray())
             {
                 foreach (var flight in session.Flights.Values)
-                    _ = flight.Batch.Stop.CancelAsync();
+                    flight.Batch.RequestStop();
                 if (session.Active == 0) Retire(session);
             }
         }
