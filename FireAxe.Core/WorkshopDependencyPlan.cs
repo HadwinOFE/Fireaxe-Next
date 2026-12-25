@@ -104,7 +104,7 @@ public sealed class WorkshopDependencyPlan
         return main;
     }
 
-    public WorkshopVpkAddon? ApplySingle()
+    public WorkshopVpkAddon? ApplySingle(bool? downloadImmediately = null)
     {
         if (!CanApplySingle || !_root.IsValid || (_parent is not null && (!_parent.IsValid || _parent.Root != _root))
             || (_target is not null && (!_target.IsValid || _target.Root != _root || _target.Group != _parent
@@ -129,8 +129,23 @@ public sealed class WorkshopDependencyPlan
             node.PublishedFileId = entry.Item.Id;
         }
 
-        if (check) _ = QueueMissingAsync(node, entry.Item.Id);
+        bool downloadNow = downloadImmediately ?? _root.IsAutoDownloadOnCheck;
+        if (check)
+            _ = downloadNow && entry.Item.Available
+                ? QueueMissingAsync(node, entry.Item.Id)
+                : QueueCheckAsync(node, entry.Item.Id);
         return node;
+    }
+
+    private static async Task QueueCheckAsync(WorkshopVpkAddon node, ulong id)
+    {
+        try
+        {
+            if (node.IsValid && node.Root.IsValid && node.PublishedFileId == id)
+                await node.CheckDownloadAsync(forceDownload: false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Error(ex, "Could not check workshop file {Id}.", id); }
     }
 
     private static async Task QueueMissingAsync(WorkshopVpkAddon node, ulong id)

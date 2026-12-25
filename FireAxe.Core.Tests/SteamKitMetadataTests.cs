@@ -13,7 +13,7 @@ public sealed class SteamKitMetadataTests
     private const ulong Id = 2419345608;
     private static Raw Item() => new()
     {
-        publishedfileid = Id, result = 1, consumer_appid = 550, file_type = 0, time_updated = 100,
+        publishedfileid = Id, result = 1, consumer_appid = 550, file_type = 0, time_updated = 100, file_size = 42,
         file_url = "https://cdn.steamusercontent.com/item.vpk", title = "Example\n"
     };
 
@@ -156,17 +156,17 @@ public sealed class SteamKitMetadataTests
 
         var detail = new SteamKitAnonymousMetadataSource.BatchDetail();
         List<string> calls = [];
-        using (detail.Bind(s => calls.Add("a" + s))) detail.Report("1");
-        detail.Report("idle");
-        using (detail.Bind(s => calls.Add("b" + s))) detail.Report("2");
-        detail.Report("idle");
-        Assert.Equal(["a1", "b2"], calls);
+        using (detail.Bind((_, n, _) => calls.Add("a" + n))) detail.Report(WorkshopProgressLogKind.ConnectingSteam3);
+        detail.Report(WorkshopProgressLogKind.Steam3Disconnected);
+        using (detail.Bind((_, n, _) => calls.Add("b" + n))) detail.Report(WorkshopProgressLogKind.ReusingSteam3Session);
+        detail.Report(WorkshopProgressLogKind.Steam3Disconnected);
+        Assert.Equal(["a0", "b0"], calls);
     }
 
     private sealed class Anonymous(List<string> calls, GetPublishedFileDetailsResult result) : ISteamAnonymousWorkshopMetadataClient
     {
         public Task<Results> GetPublishedFileDetailsAsync(IEnumerable<ulong> publishedFileIds, IProxyLease lease,
-            bool includeChildren, CancellationToken cancellationToken, Action<string>? onDetail = null)
+            bool includeChildren, CancellationToken cancellationToken, WorkshopProgressLogHandler? onLog = null)
         {
             calls.Add("anonymous");
             return Task.FromResult<Results>(publishedFileIds.ToDictionary(id => id, _ => result));

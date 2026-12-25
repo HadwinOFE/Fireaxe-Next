@@ -179,7 +179,7 @@ public class Batch2ReliabilityTests
         // 2. Mixed with downloadable item: button says "Add and download missing files".
         var availableDetails = new PublishedFileDetails
         {
-            Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true, FileSize = 1024
+            Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true, TimeUpdated = 20, FileSize = 1024
         };
         var mixed = new WorkshopDependencies(
         [

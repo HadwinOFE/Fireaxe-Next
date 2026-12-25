@@ -67,10 +67,11 @@ public static class PublishedFileUtils
         WorkshopMetadataQueryOptions? metadataOptions = null,
         Action<WorkshopDependencyStage>? onStage = null,
         Action<ulong>? onProbe = null,
-        Action<string>? onDetail = null)
+        WorkshopProgressLogHandler? onLog = null,
+        Action<WorkshopDependencyStage>? onStageFailed = null)
     {
         return GetPublishedFileDetailsCoreAsync(publishedFileIds, httpClient, steamApiKey, cancellationToken,
-            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions, onStage, onProbe, onDetail);
+            includeChildren: includeChildren, useThirdParty: useThirdParty, captureFailedPageHtml: true, metadataOptions, onStage, onProbe, onLog, onStageFailed);
     }
 
     private static async Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsCoreAsync(
@@ -84,7 +85,8 @@ public static class PublishedFileUtils
         WorkshopMetadataQueryOptions? metadataOptions = null,
         Action<WorkshopDependencyStage>? onStage = null,
         Action<ulong>? onProbe = null,
-        Action<string>? onDetail = null)
+        WorkshopProgressLogHandler? onLog = null,
+        Action<WorkshopDependencyStage>? onStageFailed = null)
     {
         ArgumentNullException.ThrowIfNull(publishedFileIds);
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -99,6 +101,17 @@ public static class PublishedFileUtils
         var options = metadataOptions ?? new(UseThirdParty: useThirdParty, Priority: WorkshopMetadataSourcePriority.ThirdPartyFirst);
         foreach (var batch in uniqueIds.Chunk(MaxDetailsBatchSize))
         {
+            var attempted = new HashSet<WorkshopDependencyStage>();
+            void ReportStage(WorkshopDependencyStage stage)
+            {
+                attempted.Add(stage);
+                onStage?.Invoke(stage);
+            }
+            void Failed(WorkshopDependencyStage stage)
+            {
+                if (attempted.Contains(stage)) onStageFailed?.Invoke(stage);
+            }
+
             var restricted = new HashSet<ulong>();
             var failures = new Dictionary<ulong, GetPublishedFileDetailsResult>();
             var missing = new HashSet<ulong>();
@@ -122,9 +135,12 @@ public static class PublishedFileUtils
                 if (!options.UseSteamAnonymous || options.AnonymousClient == null || options.Lease == null) return;
                 var ids = Pending();
                 if (ids.Length == 0) return;
-                onStage?.Invoke(WorkshopDependencyStage.QueryingSteamAnonymous);
+                ReportStage(WorkshopDependencyStage.QueryingSteamAnonymous);
                 var replies = await options.AnonymousClient.GetPublishedFileDetailsAsync(ids, options.Lease,
-                    includeChildren, cancellationToken, onDetail).ConfigureAwait(false);
+                    includeChildren, cancellationToken, onLog).ConfigureAwait(false);
+                if (ids.Any(id => !replies.TryGetValue(id, out var reply) ||
+                    reply.FailureKind == WorkshopMetadataFailureKind.SteamAnonymousFailed || reply.FailureReason != null))
+                    Failed(WorkshopDependencyStage.QueryingSteamAnonymous);
                 foreach (var id in ids)
                 {
                     if (!replies.TryGetValue(id, out var reply)) continue;
@@ -145,7 +161,8 @@ public static class PublishedFileUtils
                 var ids = Pending();
                 if (ids.Length == 0) return;
                 var replies = new Dictionary<ulong, GetPublishedFileDetailsResult>();
-                await FetchThirdPartyAsync(ids, httpClient, replies, cancellationToken, onStage: onStage).ConfigureAwait(false);
+                await FetchThirdPartyAsync(ids, httpClient, replies, cancellationToken, onStage: ReportStage).ConfigureAwait(false);
+                if (replies.Count < ids.Length) Failed(WorkshopDependencyStage.QueryingThirdParty);
                 foreach (var (id, reply) in replies) accumulated[id].Merge(reply.Content);
             }
 
@@ -157,14 +174,17 @@ public static class PublishedFileUtils
                 try
                 {
                     Merge(await FetchBatchDetailsWithApiKeyAsync(chunk, steamApiKey, httpClient, cancellationToken,
-                        includeChildren, restricted, onStage).ConfigureAwait(false));
+                        includeChildren, restricted, ReportStage).ConfigureAwait(false));
+                    if (IsSteamApiKeyRejected(steamApiKey)) Failed(WorkshopDependencyStage.QueryingSteamApiKey);
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
+                    Failed(WorkshopDependencyStage.QueryingSteamApiKey);
                     keyedFailure = new NetworkFailure(NetworkError.Timeout);
                 }
                 catch (NetworkFailure nf)
                 {
+                    Failed(WorkshopDependencyStage.QueryingSteamApiKey);
                     if (nf.Reason is NetworkError.Configuration or NetworkError.ProxyAuthentication or NetworkError.ProxyConnection)
                     {
                         foreach (var id in uniqueIds)
@@ -182,7 +202,8 @@ public static class PublishedFileUtils
             var fallbackIds = Pending();
             if (fallbackIds.Length > 0)
             {
-                var legacy = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, restricted, onStage).ConfigureAwait(false);
+                var legacy = await FetchBatchDetailsLegacyAsync(fallbackIds, httpClient, cancellationToken, restricted, ReportStage).ConfigureAwait(false);
+                if (legacy.Failure != null) Failed(WorkshopDependencyStage.QueryingSteamApiPublic);
                 legacyFailure = legacy.Failure;
                 missing.Clear();
                 Merge(legacy.Parsed);
@@ -237,6 +258,7 @@ public static class PublishedFileUtils
                         onProbe?.Invoke(id);
                         (exists, pageFailure, workshopPageHtml) = await FetchWorkshopPageForProbeAndParseAsync(id, httpClient, cancellationToken).ConfigureAwait(false);
                         workshopPageChecked = true;
+                        if (pageFailure != null) onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                     }
                     else
                     {
@@ -359,11 +381,11 @@ public static class PublishedFileUtils
         for (int attempt = 0; ; attempt++)
         {
             HttpResponseMessage response;
-            onStage?.Invoke(apiStage);
             await s_steamApiGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 if (CoolingDown(apiStage)) throw new NetworkFailure(NetworkError.RateLimited, HttpStatusCode.TooManyRequests);
+                onStage?.Invoke(apiStage);
                 using var request = requestFactory();
                 response = await httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
             }
@@ -438,7 +460,8 @@ public static class PublishedFileUtils
                 }
                 else
                 {
-                    Log.Warning("GetDetails via Steam API key returned HTTP status {StatusCode}; falling back to legacy endpoint without rejecting key.", (int)response.StatusCode);
+                    throw new NetworkFailure(response.StatusCode == HttpStatusCode.TooManyRequests
+                        ? NetworkError.RateLimited : NetworkError.Service, response.StatusCode);
                 }
                 return [];
             }
@@ -462,8 +485,7 @@ public static class PublishedFileUtils
         }
         catch (Exception ex)
         {
-            Log.Warning("Steam keyed details request failed ({ErrorType}).", ex.GetType().Name);
-            return [];
+            throw ex is JsonException ? new NetworkFailure(NetworkError.InvalidContent) : NetworkFailure.Classify(ex);
         }
     }
 
@@ -663,7 +685,8 @@ public static class PublishedFileUtils
                                 .OrderBy(child => int.TryParse(child["sortorder"]?.ToString(), out int order) ? order : int.MaxValue)
                                 .Select(child => ulong.TryParse(child["publishedfileid"]?.ToString(), out ulong id) ? id : 0)
                                 .Where(id => id > 0).Distinct().ToArray();
-                            content.ChildCount ??= children.Count;
+                            // An array alone cannot confirm that the service returned every child.
+                            if (content.ChildIds.Count != children.Count) content.ChildCount = null;
                         }
                     }
                 }

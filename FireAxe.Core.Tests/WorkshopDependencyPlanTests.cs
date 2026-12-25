@@ -6,11 +6,11 @@ namespace FireAxe.Core.Tests;
 
 public class WorkshopDependencyPlanTests
 {
-    private sealed class KeySettings(string key) : IAddonRootParentSettings
+    private sealed class KeySettings(string key, bool auto = false) : IAddonRootParentSettings
     {
         public bool IsAutoEnableDependenciesOnCheck => false;
         public bool IsAutoUpdateWorkshopItem => false;
-        public bool IsAutoDownloadOnCheck => false;
+        public bool IsAutoDownloadOnCheck => auto;
         public string SteamApiKey => key;
         public VpkAddonConflictCheckSettings VpkAddonConflictCheckSettings => VpkAddonConflictCheckSettings.Default;
     }
@@ -71,7 +71,7 @@ public class WorkshopDependencyPlanTests
     private static WorkshopDependencies Items(params ulong[] ids) => new(ids.Select(id =>
         new WorkshopDependency(id, new PublishedFileDetails
         {
-            Title = "Part " + id, FileUrl = "https://example.invalid/a.vpk", HasGameId = true
+            Title = "Part " + id, FileUrl = "https://example.invalid/a.vpk", HasGameId = true, TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
         }, true)).ToArray(), false);
 
     private static WorkshopVpkAddon Add(AddonRoot root, ulong id, AddonGroup? parent = null)
@@ -85,6 +85,49 @@ public class WorkshopDependencyPlanTests
     private static Task WaitForChecks(AddonRoot root) =>
         Task.WhenAll(root.GetDescendants().OfType<WorkshopVpkAddon>()
             .Select(node => node.DownloadCheckTask ?? Task.CompletedTask)).WaitAsync(TimeSpan.FromSeconds(10));
+
+    [Theory]
+    [InlineData(true, null, 1)]
+    [InlineData(false, null, 0)]
+    [InlineData(false, true, 1)]
+    public async Task SingleHonorsDownloadChoice(bool auto, bool? immediate, int downloads)
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        root.ParentSettings = new KeySettings("", auto);
+        using var block = root.BlockAutoCheck();
+        var node = new WorkshopDependencyPlan(Items(1), root, null, null).ApplySingle(immediate);
+        Assert.NotNull(node);
+        await WaitForChecks(root);
+        Assert.Equal(downloads, service.DownloadCount);
+        Assert.Equal(downloads == 0, node.Problems.OfType<AddonDownloadRequiredProblem>().Any());
+        if (downloads == 0) return;
+
+        var manual = Add(root, 88);
+        node.AddDependentAddon(manual.Id);
+        Assert.True(File.Exists(node.VpkFilePath));
+        Assert.Same(node, new WorkshopDependencyPlan(Items(1), root, null, null).ApplySingle(true));
+        await WaitForChecks(root);
+        Assert.Equal([manual.Id], node.DependentAddonIds);
+        Assert.Equal(1, service.DownloadCount);
+        Assert.Equal(2, root.Nodes.Count);
+    }
+
+    [Fact]
+    public async Task PendingSingleChecksWithoutForcingDownload()
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var block = root.BlockAutoCheck();
+        var result = new WorkshopDependencies([new(99, null, false, WorkshopDependencyLookupStatus.Unverified)], false);
+        var node = new WorkshopDependencyPlan(result, root, null, null).ApplySingle(true);
+        Assert.NotNull(node);
+        await WaitForChecks(root);
+        Assert.Equal(0, service.DownloadCount);
+        Assert.Contains(node.Problems, p => p is AddonDetailsUnavailableProblem);
+    }
 
     [Fact]
     public async Task ReusesChosenDuplicateAcrossGroupsAndPersistsLinks()
@@ -215,7 +258,7 @@ public class WorkshopDependencyPlanTests
             new(2419345608, null, false, WorkshopDependencyLookupStatus.Unverified),
             new(2618683747, new PublishedFileDetails
             {
-                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true
+                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true, TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
             }, true, WorkshopDependencyLookupStatus.Succeeded)
         ], false);
         var plan = new WorkshopDependencyPlan(unverifiedDeps, root, null, null);
@@ -236,7 +279,7 @@ public class WorkshopDependencyPlanTests
             new(999, null, false, WorkshopDependencyLookupStatus.Unavailable),
             new(2618683747, new PublishedFileDetails
             {
-                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true
+                Title = "Content Pack", FileUrl = "https://example.invalid/pack.vpk", HasGameId = true, TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
             }, true, WorkshopDependencyLookupStatus.Succeeded)
         ], false);
         var blockedPlan = new WorkshopDependencyPlan(unavailableDeps, root, null, null);

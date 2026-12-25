@@ -183,7 +183,7 @@ public sealed class AuditGuiUxTests
     private static WorkshopDependencies PreviewItems() => new(Enumerable.Range(1, 32).Select(i =>
         new WorkshopDependency((ulong)i, new PublishedFileDetails
         {
-            HasGameId = true, Title = $"Item {i}", FileUrl = "https://example.invalid/a.vpk",
+            HasGameId = true, TimeUpdated = 20, FileSize = 50, Title = $"Item {i}", FileUrl = "https://example.invalid/a.vpk",
             PreviewUrl = $"https://example.invalid/{i}.jpg"
         }, true)).ToArray(), false);
 
@@ -1137,7 +1137,8 @@ public sealed class AuditGuiUxTests
         using var temp = new TempDirectory();
         var root = new AddonRoot
         {
-            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default, ParentSettings = new WorkshopSettings()
+            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.FromCurrentSynchronizationContext(),
+            DownloadService = new FakeDownloadService(), ParentSettings = new WorkshopSettings()
         };
         try
         {
@@ -1207,10 +1208,10 @@ public sealed class AuditGuiUxTests
                 collection = context.Input.Item3;
                 context.SetOutput(default);
             });
-            foreach (int fileType in new[] { 2, 0 })
+            foreach (int fileType in new[] { 2, 0, 0 })
             {
                 string json = Fixtures.DetailsJson($$"""
-                    "consumer_appid":550,"result":1,"file_type":{{fileType}},"num_children":0,"url":"https://example.invalid/a"
+                    "consumer_appid":550,"result":1,"file_type":{{fileType}},"time_updated":20,"file_size":50,"num_children":0,"url":"https://example.invalid/a"
                     """);
                 using var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, json));
                 root.ProxyGenerations = new UpdateRoutes(client);
@@ -1228,10 +1229,17 @@ public sealed class AuditGuiUxTests
                     Assert.Equal("123456789", collection);
                     Assert.Empty(root.Nodes);
                 }
-                else Assert.Equal(987654321UL, Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes)).PublishedFileId);
+                else
+                {
+                    var node = Assert.IsType<WorkshopVpkAddon>(Assert.Single(root.Nodes));
+                    Assert.Equal(987654321UL, node.PublishedFileId);
+                    // Single-add now queues a check. Keep the response and dispatcher alive through apply.
+                    AwaitOnDispatcher(node.DownloadCheckTask ?? Task.CompletedTask);
+                    Assert.Contains(node.Problems, p => p is AddonDownloadRequiredProblem);
+                }
             }
         }
-        finally { root.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        finally { AwaitOnDispatcher(root.DisposeAsync().AsTask()); }
 
         static void CheckForm(Window dialog)
         {

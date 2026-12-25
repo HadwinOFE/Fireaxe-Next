@@ -36,12 +36,88 @@ public class WorkshopDependenciesTests
                 publishedfiledetails = ids.Select(id => new
                 {
                     publishedfileid = id, consumer_appid = 550, result = 1, file_type = 0,
-                    url = "https://example.invalid/a.vpk", num_children = edges(id).Length,
+                    url = "https://example.invalid/a.vpk", file_size = 50, time_updated = 20, num_children = edges(id).Length,
                     children = edges(id).Select((child, i) => new { publishedfileid = child.ToString(), sortorder = i, file_type = 0 }).Reverse()
                 }).ToArray()
             }
         });
     });
+
+    private sealed class Capture : IProgress<WorkshopDependencyProgressSnapshot>
+    {
+        public WorkshopDependencyProgressSnapshot Last { get; private set; } = null!;
+        public void Report(WorkshopDependencyProgressSnapshot value) => Last = value;
+    }
+
+    [Theory]
+    [InlineData(NetworkError.Timeout, WorkshopDependencyVerificationReason.PageTimeout)]
+    [InlineData(NetworkError.Network, WorkshopDependencyVerificationReason.NetworkUnreachable)]
+    [InlineData(NetworkError.Tls, WorkshopDependencyVerificationReason.NetworkUnreachable)]
+    [InlineData(null, WorkshopDependencyVerificationReason.PageUnparseable)]
+    public async Task MissingChildrenRequirePageConfirmation(NetworkError? error, WorkshopDependencyVerificationReason reason)
+    {
+        using var client = new HttpClient(new Handler(request => request.Method == HttpMethod.Post
+            ? Fixtures.LegacyOk : error.HasValue ? throw new NetworkFailure(error.Value) : "<html></html>"));
+        var capture = new Capture();
+        var result = await WorkshopDependencies.ResolveAsync(1645404411, client, null, default, progress: capture);
+        var item = Assert.Single(result.Items);
+        Assert.True(item.Available);
+        Assert.False(item.Verified);
+        Assert.True(result.Incomplete);
+        Assert.Equal(reason, item.VerificationReason);
+        Assert.Equal([WorkshopDependencyStage.ReadingWorkshopPage], capture.Last.FailedStages);
+    }
+
+    [Fact]
+    public async Task EmptyArrayWithoutCountCannotConfirmAbsence()
+    {
+        using var client = new HttpClient(new Handler(request => request.Method == HttpMethod.Post
+            ? Fixtures.DetailsJson("""
+                "result":1,"consumer_appid":550,"file_url":"https://example.com/mod.vpk",
+                "file_size":77996,"time_updated":12345,"children":[]
+                """) : "<html></html>"));
+        var result = await WorkshopDependencies.ResolveAsync(1, client, null, default);
+        Assert.False(Assert.Single(result.Items).Verified);
+        Assert.True(result.Incomplete);
+    }
+
+    [Theory]
+    [InlineData(0, 42)]
+    [InlineData(10, 0)]
+    public async Task PartialVersionStaysPending(int time, int size)
+    {
+        using var client = new HttpClient(new Handler(_ => Fixtures.DetailsJson($$"""
+            "consumer_appid":550,"result":1,"file_url":"https://example.com/mod.vpk",
+            "time_updated":{{time}},"file_size":{{size}},"num_children":0,"children":[]
+            """)));
+        var result = await WorkshopDependencies.ResolveAsync(1, client, null, default);
+        var item = Assert.Single(result.Items);
+        Assert.False(item.Available);
+        Assert.True(item.CanAdd);
+        Assert.True(result.Incomplete);
+        Assert.Equal(WorkshopDependencyLookupStatus.Unverified, item.LookupStatus);
+        Assert.Equal(WorkshopMetadataFailureKind.PendingDetails, item.FailureKind);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Key)]
+    public async Task ExplicitEmptyChildrenAreVerified(string? key)
+    {
+        var handler = new Handler(_ => Fixtures.DetailsJson("""
+            "result":1,"consumer_appid":550,"file_url":"https://example.com/mod.vpk",
+            "file_size":77996,"time_updated":12345,"num_children":0,"children":[]
+            """));
+        using var client = new HttpClient(handler);
+        var capture = new Capture();
+        var result = await WorkshopDependencies.ResolveAsync(1, client, key, default, progress: capture);
+        Assert.False(result.Incomplete);
+        var item = Assert.Single(result.Items);
+        Assert.True(item.Verified);
+        Assert.Equal(WorkshopDependencyVerificationReason.Verified, item.VerificationReason);
+        Assert.Empty(capture.Last.FailedStages!);
+        Assert.Single(handler.Requests);
+    }
 
     [Fact]
     public async Task OrdinaryLibraryChecksDoNotFetchDependencyPagesOrChildLists()
@@ -63,7 +139,7 @@ public class WorkshopDependenciesTests
     public async Task ExplicitZeroWithoutChildArrayIsDefinitive()
     {
         var handler = new Handler(_ => Fixtures.DetailsJson("""
-            "consumer_appid":550,"result":1,"file_type":0,"num_children":0,"url":"https://example.invalid/a"
+            "consumer_appid":550,"result":1,"file_type":0,"file_size":50,"time_updated":20,"num_children":0,"url":"https://example.invalid/a"
             """));
         using var client = new HttpClient(handler);
         var result = await WorkshopDependencies.ResolveAsync(1, client, Key, default);
@@ -138,6 +214,7 @@ public class WorkshopDependenciesTests
         using var deep = new HttpClient(handler);
         var result = await WorkshopDependencies.ResolveAsync(1, deep, Key, default);
         Assert.True(result.Truncated);
+        Assert.Equal(WorkshopDependencyVerificationReason.Truncated, result.Items[^1].VerificationReason);
         Assert.Equal(6, result.Items.Count);
 
         var wideHandler = Graph(id => id == 1 ? Enumerable.Range(2, 110).Select(x => (ulong)x).ToArray() : []);
@@ -186,11 +263,12 @@ public class WorkshopDependenciesTests
     {
         var handler = new Handler(request => request.RequestUri!.Host == "steamcommunity.com" ? NoDependencies :
             Fixtures.DetailsJson("""
-                "consumer_appid":550,"result":1,"file_type":0,"num_children":2,"children":[{"publishedfileid":7}],"url":"https://example.invalid/a"
+                "consumer_appid":550,"result":1,"file_type":0,"file_size":50,"time_updated":20,"num_children":2,"children":[{"publishedfileid":7}],"url":"https://example.invalid/a"
                 """));
         using var client = new HttpClient(handler);
         var result = await WorkshopDependencies.ResolveAsync(1, client, Key, default);
         Assert.True(result.Incomplete);
+        Assert.Equal(WorkshopDependencyVerificationReason.ChildCountMismatch, result.Items[0].VerificationReason);
         Assert.Equal(new ulong[] { 1, 7 }, result.Items.Select(item => item.Id));
         Assert.All(handler.Requests.Zip(handler.Keys), pair =>
         {
@@ -202,7 +280,7 @@ public class WorkshopDependenciesTests
     public async Task CollectionDoesNotExpandOrOfferDownload()
     {
         var handler = new Handler(_ => Fixtures.DetailsJson("""
-            "consumer_appid":550,"result":1,"file_type":2,"num_children":1,"children":[{"publishedfileid":7}],"url":"https://example.invalid/a"
+            "consumer_appid":550,"result":1,"file_type":2,"file_size":50,"time_updated":20,"num_children":1,"children":[{"publishedfileid":7}],"url":"https://example.invalid/a"
             """));
         using var client = new HttpClient(handler);
         var result = await WorkshopDependencies.ResolveAsync(1, client, Key, default);
@@ -218,8 +296,8 @@ public class WorkshopDependenciesTests
         var handler = new Handler(request => request.Method == HttpMethod.Post ? Fixtures.Result9 :
             request.RequestUri!.Host == "steamcommunity.com" ? Fixtures.HtmlError : """
             {"response":{"publishedfiledetails":[
-              {"result":1,"publishedfileid":"1","consumer_appid":550,"url":"https://example.invalid/a","num_children":2,"children":[{"publishedfileid":"2"},{"publishedfileid":"3"}]},
-              {"result":1,"publishedfileid":"2","consumer_appid":550,"url":"https://example.invalid/b","num_children":0},
+              {"result":1,"publishedfileid":"1","consumer_appid":550,"url":"https://example.invalid/a","file_size":50,"time_updated":20,"num_children":2,"children":[{"publishedfileid":"2"},{"publishedfileid":"3"}]},
+              {"result":1,"publishedfileid":"2","consumer_appid":550,"url":"https://example.invalid/b","file_size":50,"time_updated":20,"num_children":0},
               {"result":9,"publishedfileid":"3"}]}}
             """);
         using var client = new HttpClient(handler);
@@ -267,7 +345,7 @@ public class WorkshopDependenciesTests
                         new
                         {
                             publishedfileid = packId.ToString(), consumer_app_id = 550, result = 1, file_type = 0,
-                            title = "[Content Pack]", file_url = "https://example.invalid/pack.vpk", num_children = 0
+                            title = "[Content Pack]", file_url = "https://example.invalid/pack.vpk", file_size = 50, time_updated = 20, num_children = 0
                         }
                     }
                 }
@@ -318,7 +396,7 @@ public class WorkshopDependenciesTests
                         new
                         {
                             publishedfileid = packId.ToString(), consumer_app_id = 550, result = 1, file_type = 0,
-                            title = "Content Pack", file_url = "https://example.invalid/pack.vpk", num_children = 0
+                            title = "Content Pack", file_url = "https://example.invalid/pack.vpk", file_size = 50, time_updated = 20, num_children = 0
                         }
                     }
                 }

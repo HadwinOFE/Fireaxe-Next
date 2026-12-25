@@ -4,6 +4,11 @@ using System.Text.RegularExpressions;
 
 namespace FireAxe;
 
+public enum WorkshopDependencyVerificationReason
+{
+    None = 0, Verified, FieldsMissing, PageTimeout, NetworkUnreachable, ChildCountMismatch, PageUnparseable, Truncated
+}
+
 public enum WorkshopDependencyLookupStatus { Succeeded, Unverified, Unavailable }
 
 public sealed record WorkshopDependency(
@@ -15,9 +20,10 @@ public sealed record WorkshopDependency(
     NetworkError? FailureReason = null,
     HttpStatusCode? FailureStatus = null)
 {
+    public WorkshopDependencyVerificationReason VerificationReason { get; init; }
     public WorkshopMetadataFailureKind? FailureKind { get; init; }
     public bool Available => Details is { HasGameId: true, IsCollection: false, FileType: null or 0 }
-        && !string.IsNullOrWhiteSpace(Details.FileUrl);
+        && WorkshopMetadataAccumulator.Downloadable(Details);
     public bool CanAdd => Available || LookupStatus == WorkshopDependencyLookupStatus.Unverified;
     public string DisplayTitle =>
         !string.IsNullOrWhiteSpace(Details?.Title) ? Details.Title.Trim()
@@ -44,7 +50,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         reporter?.Switch(WorkshopDependencyStage.Starting);
         try
         {
-            var result = await DiscoverAsync(id, client, key, token, useThirdParty, reporter, metadataOptions).ConfigureAwait(false);
+            var result = await DiscoverAsync(id, client, key, token, useThirdParty, reporter, metadataOptions,
+                reporter is null ? null : reporter.MarkStageFailed).ConfigureAwait(false);
             reporter?.Switch(WorkshopDependencyStage.Finalizing);
             token.ThrowIfCancellationRequested();
             reporter?.Switch(WorkshopDependencyStage.Completed);
@@ -58,7 +65,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     }
 
     private static async Task<WorkshopDependencies> DiscoverAsync(ulong id, HttpClient client, string? key,
-        CancellationToken token, bool useThirdParty, DependencyReporter? reporter, WorkshopMetadataQueryOptions? metadataOptions)
+        CancellationToken token, bool useThirdParty, DependencyReporter? reporter, WorkshopMetadataQueryOptions? metadataOptions,
+        Action<WorkshopDependencyStage>? onStageFailed = null)
     {
         var seen = new HashSet<ulong> { id };
         var items = new List<WorkshopDependency>();
@@ -76,7 +84,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     metadataOptions: metadataOptions,
                     onStage: reporter is null ? null : reporter.Switch,
                     onProbe: current => reporter?.Update(new(current, null, false), reading: true),
-                    onDetail: reporter is null ? null : reporter.Detail)
+                    onLog: reporter is null ? null : reporter.AppendLog, onStageFailed: onStageFailed)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
@@ -100,19 +108,35 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 var item = new WorkshopDependency(current, details, false) { FailureKind = result.FailureKind };
                 if (result.IsSucceeded)
                 {
-                    if (!item.Available)
+                    if (details is not { HasGameId: true, IsCollection: false, FileType: null or 0 })
                         return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
-                    var ids = details!.ChildIds ?? [];
+                    if (!item.Available)
+                        item = item with
+                        {
+                            LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                            FailureKind = result.FailureKind ?? WorkshopMetadataFailureKind.PendingDetails
+                        };
+
+                    var ids = details.ChildIds ?? [];
                     if (details.ChildIds != null && details.ChildCount == ids.Count)
-                        return (item with { Verified = true }, children: ids.ToArray(), childTitles: EmptyTitles);
+                        return (item with { Verified = true, VerificationReason = WorkshopDependencyVerificationReason.Verified }, children: ids.ToArray(), childTitles: EmptyTitles);
 
                     reporter?.Update(item, reading: true);
                     var pageResult = await ReadPageAsync(current, client, token).ConfigureAwait(false);
                     var page = pageResult.Parsed?.Children;
                     bool verified = page is not null && (details.ChildCount is null || details.ChildCount == page.Count)
                         && ids.All(page.Contains);
-                    return (item with { Verified = verified, FailureReason = pageResult.FailureReason, FailureStatus = pageResult.FailureStatus }, children: ids.Union(page ?? []).ToArray(),
+                    if (page is null || pageResult.FailureReason != null)
+                        onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
+                    return (item with
+                    {
+                        Verified = verified,
+                        VerificationReason = verified ? WorkshopDependencyVerificationReason.Verified
+                            : page != null ? WorkshopDependencyVerificationReason.ChildCountMismatch
+                            : PageFailure(pageResult),
+                        FailureReason = pageResult.FailureReason, FailureStatus = pageResult.FailureStatus
+                    }, children: ids.Union(page ?? []).ToArray(),
                         childTitles: pageResult.Parsed?.ChildTitles ?? EmptyTitles);
                 }
 
@@ -134,15 +158,19 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                         return (item with
                         {
                             LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                            VerificationReason = PageFailure(new(null, false, result.FailureReason, result.FailureStatus)),
                             FallbackTitle = fallbackTitle,
                             FailureReason = result.FailureReason,
                             FailureStatus = result.FailureStatus
                         }, children: Array.Empty<ulong>(), childTitles: EmptyTitles);
 
                     var parsed = ParsePageDetails(html);
+                    if (parsed.Children == null) onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                     return (item with
                     {
                         LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                        VerificationReason = parsed.Children == null ? WorkshopDependencyVerificationReason.PageUnparseable
+                            : WorkshopDependencyVerificationReason.FieldsMissing,
                         FallbackTitle = parsed.Title ?? fallbackTitle,
                         FailureReason = result.FailureReason,
                         FailureStatus = result.FailureStatus
@@ -153,6 +181,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 // fetch the page once to extract RequiredItems and a fallback title.
                 reporter?.Update(item, reading: true);
                 var fallbackPage = await ReadPageAsync(current, client, token).ConfigureAwait(false);
+                if (fallbackPage.Parsed?.Children is null || fallbackPage.FailureReason != null)
+                    onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                 if (fallbackPage.ConfirmedMissing)
                     return (item with { LookupStatus = WorkshopDependencyLookupStatus.Unavailable, FallbackTitle = fallbackTitle,
                         FailureStatus = fallbackPage.FailureStatus },
@@ -161,6 +191,8 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 return (item with
                 {
                     LookupStatus = WorkshopDependencyLookupStatus.Unverified,
+                    VerificationReason = fallbackPage.Parsed?.Children is null ? PageFailure(fallbackPage)
+                        : WorkshopDependencyVerificationReason.FieldsMissing,
                     FallbackTitle = fallbackPage.Parsed?.Title ?? fallbackTitle,
                     FailureReason = fallbackPage.FailureReason ?? result.FailureReason,
                     FailureStatus = fallbackPage.FailureStatus ?? result.FailureStatus
@@ -182,6 +214,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     if (depth >= MaxDepth || seen.Count >= MaxItems)
                     {
                         truncated = true;
+                        items[^1] = item with { VerificationReason = WorkshopDependencyVerificationReason.Truncated };
                         break;
                     }
                     seen.Add(child);
@@ -205,6 +238,18 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         bool ConfirmedMissing,
         NetworkError? FailureReason = null,
         HttpStatusCode? FailureStatus = null);
+
+    private static WorkshopDependencyVerificationReason PageFailure(PageReadResult page) => page.FailureReason switch
+    {
+        NetworkError.Timeout => WorkshopDependencyVerificationReason.PageTimeout,
+        NetworkError.Network or NetworkError.Tls or NetworkError.ProxyConnection or NetworkError.ProxyAuthentication
+            or NetworkError.Service or NetworkError.Configuration or NetworkError.RateLimited =>
+            WorkshopDependencyVerificationReason.NetworkUnreachable,
+        NetworkError.InvalidContent => WorkshopDependencyVerificationReason.PageUnparseable,
+        _ when page.Parsed != null => WorkshopDependencyVerificationReason.PageUnparseable,
+        _ when page.FailureStatus != null => WorkshopDependencyVerificationReason.NetworkUnreachable,
+        _ => WorkshopDependencyVerificationReason.FieldsMissing
+    };
 
     private static async Task<PageReadResult> ReadPageAsync(ulong id, HttpClient client, CancellationToken token)
     {
@@ -233,11 +278,9 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 return new(null, ConfirmedMissing: true);
             return new(ParsePageDetails(html), ConfirmedMissing: false);
         }
-        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException or RegexMatchTimeoutException)
+        catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException or TimeoutException)
         {
             token.ThrowIfCancellationRequested();
-            if (ex is OperationCanceledException)
-                return new(null, ConfirmedMissing: false, NetworkError.Timeout);
             if (ex is RegexMatchTimeoutException)
                 return new(null, ConfirmedMissing: false, NetworkError.InvalidContent);
             var nf = ex as NetworkFailure ?? NetworkFailure.Classify(ex);

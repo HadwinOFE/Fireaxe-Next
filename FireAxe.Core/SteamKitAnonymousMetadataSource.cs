@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LogKind = FireAxe.WorkshopProgressLogKind;
 using System.Reflection;
 using SteamKit2;
 using SteamKit2.Internal;
@@ -86,12 +87,12 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
     }
 
     public async Task<Results> GetPublishedFileDetailsAsync(IEnumerable<ulong> publishedFileIds, IProxyLease lease,
-        bool includeChildren, CancellationToken cancellationToken, Action<string>? onDetail = null)
+        bool includeChildren, CancellationToken cancellationToken, WorkshopProgressLogHandler? onLog = null)
     {
-        static void Emit(Action<string>? callback, string message)
+        void Emit(LogKind kind, int count = 0, string? code = null)
         {
-            if (callback is null) return;
-            try { callback(message); } catch { }
+            if (cancellationToken.IsCancellationRequested) return;
+            try { onLog?.Invoke(kind, count, code); } catch { }
         }
         var results = new Dictionary<ulong, GetPublishedFileDetailsResult>();
         foreach (var ids in publishedFileIds.Distinct().Chunk(PublishedFileUtils.MaxDetailsBatchSize))
@@ -128,10 +129,10 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                 }
                 if (fresh.Count > 0) session.Active++;
             }
-            if (fresh.Count > 0) _ = RunBatchAsync(session, batch, fresh, includeChildren, message => Emit(onDetail, message));
+            if (fresh.Count > 0) _ = RunBatchAsync(session, batch, fresh, includeChildren, Emit);
             else
             {
-                Emit(onDetail, $"Waiting for shared Steam3 query ({ids.Length} item(s))...");
+                Emit(LogKind.WaitingSharedSteam3Query, ids.Length);
                 batch.Stop.Dispose();
             }
             try
@@ -150,7 +151,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
         return results;
     }
 
-    private async Task RunBatchAsync(Session session, Batch batch, Dictionary<ulong, Flight> fresh, bool children, Action<string>? onDetail = null)
+    private async Task RunBatchAsync(Session session, Batch batch, Dictionary<ulong, Flight> fresh, bool children, WorkshopProgressLogHandler? onLog = null)
     {
         Results? values = null;
         var failure = Failed();
@@ -158,7 +159,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
         {
             var ids = fresh.Keys.ToArray();
             values = _query == null
-                ? await session.QueryAsync(ids, children, batch.Stop.Token, onDetail).ConfigureAwait(false)
+                ? await session.QueryAsync(ids, children, batch.Stop.Token, onLog).ConfigureAwait(false)
                 : await _query(session.Lease, ids, children, batch.Stop.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -272,14 +273,14 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
 
     internal sealed class BatchDetail : IDisposable
     {
-        private volatile Action<string>? Active;
-        internal IDisposable Bind(Action<string>? callback)
+        private volatile WorkshopProgressLogHandler? Active;
+        internal IDisposable Bind(WorkshopProgressLogHandler? callback)
         {
             Active = callback;
             return this;
         }
         public void Dispose() => Active = null;
-        internal void Report(string message) => Active?.Invoke(message);
+        internal void Report(LogKind kind, string? code = null) => Active?.Invoke(kind, 0, code);
     }
 
     private sealed class Session(IProxyLease lease) : IDisposable
@@ -304,7 +305,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
             Interlocked.Exchange(ref _retryAt, 0);
         }
 
-        internal async Task<Results> QueryAsync(ulong[] ids, bool children, CancellationToken token, Action<string>? onDetail = null)
+        internal async Task<Results> QueryAsync(ulong[] ids, bool children, CancellationToken token, WorkshopProgressLogHandler? onLog = null)
         {
             await _gate.WaitAsync(token).ConfigureAwait(false);
             try
@@ -313,7 +314,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                 {
                     if (_rpc.Open || Environment.TickCount64 < Interlocked.Read(ref _retryAt))
                     {
-                        onDetail?.Invoke("Steam3 circuit breaker active; skipping reconnect.");
+                        onLog?.Invoke(LogKind.Steam3CircuitBreakerActive);
                         throw new NetworkFailure(NetworkError.Service);
                     }
                     bool loggedOn = false;
@@ -322,20 +323,20 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                     try
                     {
                         var detail = _connection?.Detail ?? new BatchDetail();
-                        using var binding = detail.Bind(onDetail);
+                        using var binding = detail.Bind(onLog);
                         if (_connection is null)
                         {
-                            onDetail?.Invoke("Connecting to Steam3 WebSocket...");
+                            onLog?.Invoke(LogKind.ConnectingSteam3);
                             _connection = new Connection(Lease, detail);
                         }
                         else
                         {
-                            onDetail?.Invoke("Reusing anonymous Steam3 session...");
+                            onLog?.Invoke(LogKind.ReusingSteam3Session);
                         }
                         await _connection.Ready.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
                         loggedOn = true;
                         Interlocked.Exchange(ref _failures, 0);
-                        var result = await _connection.FetchAsync(ids, children, timeout.Token, onDetail).ConfigureAwait(false);
+                        var result = await _connection.FetchAsync(ids, children, timeout.Token, onLog).ConfigureAwait(false);
                         _rpc.Reset();
                         return result;
                     }
@@ -345,10 +346,14 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                         _connection = null;
                         token.ThrowIfCancellationRequested();
                         int delay = loggedOn ? _rpc.Failure() : 250;
-                        if (_rpc.Open) throw;
+                        if (_rpc.Open)
+                        {
+                            onLog?.Invoke(LogKind.Steam3Cooldown);
+                            throw;
+                        }
                         if (!loggedOn && Interlocked.Increment(ref _failures) >= 3)
                         {
-                            onDetail?.Invoke("Steam3 anonymous connection failed repeatedly; cooling down.");
+                            onLog?.Invoke(LogKind.Steam3Cooldown);
                             Interlocked.Exchange(ref _retryAt, Environment.TickCount64 + 15000);
                             throw;
                         }
@@ -358,7 +363,7 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
                             if (loggedOn) await Task.Delay(delay, token).ConfigureAwait(false);
                             throw;
                         }
-                        onDetail?.Invoke("Steam3 disconnected; retrying once...");
+                        onLog?.Invoke(LogKind.Steam3RetryingOnce);
                         await Task.Delay(delay, token).ConfigureAwait(false);
                     }
                 }
@@ -400,18 +405,19 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
             var callbacks = new CallbackManager(_client);
             callbacks.Subscribe<SteamClient.ConnectedCallback>(_ =>
             {
-                detail.Report($"Connected to Steam3 ({_client.CurrentEndPoint}), logging on anonymously...");
+                detail.Report(LogKind.ConnectedLoggingOn);
                 _client.GetHandler<SteamUser>()!.LogOnAnonymous();
             });
             callbacks.Subscribe<SteamUser.LoggedOnCallback>(logon =>
             {
-                detail.Report($"Steam3 anonymous logon result: {logon.Result}");
+                if (logon.Result == EResult.OK) detail.Report(LogKind.AnonymousLogonSucceeded);
+                else detail.Report(LogKind.AnonymousLogonFailed, Enum.GetName(logon.Result));
                 if (logon.Result == EResult.OK) Ready.TrySetResult();
                 else Ready.TrySetException(new NetworkFailure(NetworkError.Service));
             });
             callbacks.Subscribe<SteamClient.DisconnectedCallback>(cb =>
             {
-                if (!cb.UserInitiated) detail.Report("Steam3 connection disconnected.");
+                if (!cb.UserInitiated) detail.Report(LogKind.Steam3Disconnected);
                 Ready.TrySetException(new NetworkFailure(NetworkError.Network));
                 _stop.Cancel();
             });
@@ -431,16 +437,16 @@ public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMet
             });
         }
 
-        internal async Task<Results> FetchAsync(ulong[] ids, bool children, CancellationToken token, Action<string>? onDetail = null)
+        internal async Task<Results> FetchAsync(ulong[] ids, bool children, CancellationToken token, WorkshopProgressLogHandler? onLog = null)
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _stop.Token);
             linked.Token.ThrowIfCancellationRequested();
-            onDetail?.Invoke($"Querying Steam3 PublishedFile.GetDetails ({ids.Length} item(s))...");
+            onLog?.Invoke(LogKind.QueryingSteam3Items, ids.Length);
             var service = _client.GetHandler<SteamUnifiedMessages>()!.CreateService<PublishedFile>();
             var request = new CPublishedFile_GetDetails_Request { includechildren = children, includetags = true };
             request.publishedfileids.AddRange(ids);
             var response = await service.GetDetails(request).ToTask().WaitAsync(linked.Token).ConfigureAwait(false);
-            onDetail?.Invoke($"Steam3 returned {response.Body.publishedfiledetails.Count} item(s) ({response.Result}).");
+            onLog?.Invoke(LogKind.Steam3ReturnedItems, response.Body.publishedfiledetails.Count);
             if ((int)response.Result is 15 or 24 or 17)
                 return ids.ToDictionary(id => id, _ => Failed(WorkshopMetadataFailureKind.AccessRestricted));
             if (response.Result != EResult.OK) throw new NetworkFailure(NetworkError.Service);

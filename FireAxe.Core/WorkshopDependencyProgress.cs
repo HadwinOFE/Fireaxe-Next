@@ -4,6 +4,17 @@ using Stage = FireAxe.WorkshopDependencyStage;
 
 namespace FireAxe;
 
+public enum WorkshopProgressLogKind
+{
+    ConnectingSteam3, ReusingSteam3Session, WaitingSharedSteam3Query, ConnectedLoggingOn,
+    AnonymousLogonSucceeded, AnonymousLogonFailed, QueryingSteam3Items, Steam3ReturnedItems,
+    Steam3Disconnected, Steam3RetryingOnce, Steam3Cooldown, Steam3CircuitBreakerActive
+}
+
+public delegate void WorkshopProgressLogHandler(WorkshopProgressLogKind kind, int count = 0, string? code = null);
+
+public sealed record WorkshopProgressLogEntry(long Id, WorkshopProgressLogKind Kind, int Count = 0, string? Code = null);
+
 public enum WorkshopDependencyNodeState
 {
     Discovered, Queued, Querying, ResolvingDependencies, Resolved, Unverified, Unavailable, Cancelled
@@ -24,7 +35,9 @@ public sealed record WorkshopDependencyNodeProgress(
 public sealed record WorkshopDependencyProgressSnapshot(
     Guid SessionId, int AttemptId, long Sequence, ulong RootId, WorkshopDependencyStage Stage,
     string? StageDetail, bool IsDiscoveringMore, bool IsCompleted, bool IsCancelled, bool Truncated,
-    IReadOnlyList<WorkshopDependencyNodeProgress> Nodes)
+    IReadOnlyList<WorkshopDependencyNodeProgress> Nodes,
+    IReadOnlyList<WorkshopProgressLogEntry>? Logs = null, int DroppedLogCount = 0,
+    IReadOnlyList<WorkshopDependencyStage>? FailedStages = null)
 {
     public int DiscoveredCount => Nodes.Count;
     public int WaitingCount => Nodes.Count(n => n.State is State.Discovered or State.Queued);
@@ -44,26 +57,27 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
     {
         [root] = new(root, State.Discovered, null, null, false, false, null, null, 0, [], [], false)
     };
+    private const int MaxLogEntries = 100;
+    private readonly Queue<WorkshopProgressLogEntry> _logs = new();
+    private readonly HashSet<Stage> _failedStages = [];
+    private int _droppedLogCount;
+    private long _nextLogId;
     private long _sequence;
     private Stage _stage;
-    private string? _stageDetail;
     private bool _truncated;
 
     private void Publish()
     {
-        sink.Report(new(session, attempt, ++_sequence, root, _stage, _stageDetail,
+        sink.Report(new(session, attempt, ++_sequence, root, _stage, null,
             _stage is not (Stage.Finalizing or Stage.Completed or Stage.Cancelled),
-            _stage == Stage.Completed, _stage == Stage.Cancelled, _truncated, _nodes.Values.ToArray()));
+            _stage == Stage.Completed, _stage == Stage.Cancelled, _truncated, _nodes.Values.ToArray(),
+            Array.AsReadOnly(_logs.ToArray()), _droppedLogCount, Array.AsReadOnly(_failedStages.ToArray())));
     }
 
-    public void Switch(Stage stage) => Switch(stage, null);
-
-    public void Switch(Stage stage, string? detail)
+    public void Switch(Stage stage)
     {
         lock (_nodes)
         {
-            if (_stage != stage) _stageDetail = detail;
-            else if (detail is not null) _stageDetail = detail;
             _stage = stage;
             if (stage == Stage.Cancelled)
                 foreach (var n in _nodes.Values.ToArray())
@@ -73,12 +87,28 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
         }
     }
 
-    public void Detail(string? detail)
+    public void AppendLog(WorkshopProgressLogKind kind, int count = 0, string? code = null)
     {
         lock (_nodes)
         {
-            _stageDetail = detail;
+            if (_stage is Stage.Cancelled or Stage.Completed) return;
+            if (kind != WorkshopProgressLogKind.AnonymousLogonFailed || code is null ||
+                !Enum.IsDefined(typeof(SteamKit2.EResult), code)) code = null;
+            _logs.Enqueue(new(++_nextLogId, kind, count, code));
+            if (_logs.Count > MaxLogEntries)
+            {
+                _logs.Dequeue();
+                _droppedLogCount++;
+            }
             Publish();
+        }
+    }
+
+    public void MarkStageFailed(Stage stage)
+    {
+        lock (_nodes)
+        {
+            if (_stage is not (Stage.Cancelled or Stage.Completed) && _failedStages.Add(stage)) Publish();
         }
     }
 

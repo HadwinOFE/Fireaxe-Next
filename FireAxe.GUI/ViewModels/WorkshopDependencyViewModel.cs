@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace FireAxe.ViewModels;
 
-public enum WorkshopChoice { Cancel, Single, Collection, Apply, Retry }
+public enum WorkshopChoice { Cancel, Single, Collection, Apply, Retry, SingleDownload }
 
 public sealed class WorkshopReview
 {
@@ -53,8 +53,8 @@ public sealed class WorkshopReview
                         progress: progress, sessionId: review.SessionId, attemptId: attempt, metadataOptions: root.MetadataOptions(lease));
                     if (attempt != review.AttemptId || !Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
-                    if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
                     review.Model = new WorkshopDependencyViewModel(result, root, parent, target, recheck, isRetry);
+                    if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
                     return null;
                 }
                 catch (OperationCanceledException) { return WorkshopChoice.Cancel; }
@@ -77,15 +77,15 @@ public sealed class WorkshopReview
                     if (main is null) continue; // Library changed while the dialog was open.
                     return (WorkshopChoice.Apply, main);
                 }
-                if (choice == WorkshopChoice.Single && target is null && review.Model is { } singleModel && singleModel.Plan.CanApplySingle)
+                if (choice is WorkshopChoice.Single or WorkshopChoice.SingleDownload && review.Model is { } singleModel && singleModel.Plan.CanApplySingle)
                 {
-                    var main = singleModel.Plan.ApplySingle();
+                    var main = singleModel.Plan.ApplySingle(downloadImmediately: choice == WorkshopChoice.SingleDownload ? true : null);
                     if (main is null) continue;
                     return (WorkshopChoice.Apply, main);
                 }
                 return (choice.Value, null);
             }
-            finally { request.Cancel(); }
+            finally { request.Cancel(); review.Model?.Dispose(); }
         }
         return (WorkshopChoice.Cancel, null);
     }

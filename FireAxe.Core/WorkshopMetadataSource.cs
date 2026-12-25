@@ -41,7 +41,7 @@ internal sealed class WorkshopMetadataAccumulator(WorkshopQueryPurpose purpose)
     internal bool Complete => Details is { } d && (purpose switch
     {
         WorkshopQueryPurpose.Download => d.IsCollection || Downloadable(d),
-        WorkshopQueryPurpose.Dependencies => (d.IsCollection || d.HasGameId && HasFile(d))
+        WorkshopQueryPurpose.Dependencies => (d.IsCollection || d.HasGameId && Downloadable(d))
             && Children(d) is WorkshopFieldState.Known or WorkshopFieldState.ConfirmedEmpty,
         _ => d.IsCollection || !string.IsNullOrWhiteSpace(d.Title) || HasFile(d)
     });
@@ -89,6 +89,6 @@ public interface ISteamAnonymousWorkshopMetadataClient : IDisposable
 {
     Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
         IEnumerable<ulong> publishedFileIds, IProxyLease lease, bool includeChildren, CancellationToken cancellationToken,
-        Action<string>? onDetail = null);
+        WorkshopProgressLogHandler? onLog = null);
     Task<SteamAnonymousTestResult> TestConnectionAsync(IProxyGenerationProvider isolatedRoutes, CancellationToken cancellationToken);
 }

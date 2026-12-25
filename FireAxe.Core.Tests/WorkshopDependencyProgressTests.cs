@@ -36,7 +36,7 @@ public class WorkshopDependencyProgressTests
             var publishedfiledetails = ids.Select(id => new
             {
                 publishedfileid = id, consumer_appid = 550, result = 1, file_type = 0,
-                url = "https://example.invalid/a.vpk", num_children = edges(id).Length,
+                url = "https://example.invalid/a.vpk", file_size = 50, time_updated = 20, num_children = edges(id).Length,
                 children = edges(id).Select((child, i) => new { publishedfileid = child.ToString(), sortorder = i, file_type = 0 })
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -63,6 +63,55 @@ public class WorkshopDependencyProgressTests
         Assert.Equal(Stage.Finalizing, recorder.Events[^2].Stage);
         Assert.True(recorder.Events[^1].IsCompleted);
         return recorder;
+    }
+
+    [Fact]
+    public void LogsAreBoundedSanitizedAndIsolatedByAttempt()
+    {
+        var session = Guid.NewGuid();
+        var recorder = new Recorder();
+        var first = new DependencyReporter(1, session, 1, recorder);
+        for (int i = 1; i <= 125; i++)
+            first.AppendLog(WorkshopProgressLogKind.QueryingSteam3Items, i,
+                "https://proxy:password@127.0.0.1:8080/key?api=secret exception");
+        var snapshot = recorder.Events[^1];
+        Assert.Equal(125, recorder.Events.Count);
+        Assert.Equal(25, snapshot.DroppedLogCount);
+        Assert.Equal(Enumerable.Range(26, 100), snapshot.Logs!.Select(l => l.Count));
+        Assert.All(snapshot.Logs!, entry =>
+        {
+            Assert.Equal(entry.Count, entry.Id);
+            Assert.Null(entry.Code);
+        });
+        Assert.Single(recorder.Events[0].Logs!);
+        first.AppendLog(WorkshopProgressLogKind.AnonymousLogonFailed, code: "not safe: host.example");
+        Assert.Null(recorder.Events[^1].Logs![^1].Code);
+        first.AppendLog(WorkshopProgressLogKind.AnonymousLogonFailed, code: "Fail");
+        Assert.Equal("Fail", recorder.Events[^1].Logs![^1].Code);
+        first.Switch(Stage.Cancelled);
+        var second = new DependencyReporter(1, session, 2, recorder);
+        second.AppendLog(WorkshopProgressLogKind.ReusingSteam3Session);
+        first.AppendLog(WorkshopProgressLogKind.Steam3Disconnected);
+        Assert.Equal(2, recorder.Events[^1].AttemptId);
+        Assert.Equal(1, Assert.Single(recorder.Events[^1].Logs!).Id);
+        Assert.Equal(0, recorder.Events[^1].DroppedLogCount);
+    }
+
+    [Fact]
+    public async Task OnlyAttemptedFailuresAreRecordedAcrossFallback()
+    {
+        using var client = new HttpClient(new StubHttpMessageHandler()
+            .MapThrow(Fixtures.GetDetailsFragment).MapThrow(Fixtures.LegacyFragment)
+            .MapThrow("steamworkshopdownloader.io")
+            .Map(Fixtures.PageFragment, HttpStatusCode.OK, "<html></html>"));
+        using var routes = new ProxyGenerationProvider(new(ProxyMode.Direct, null), "Tests/1");
+        using var lease = routes.Acquire();
+        using var anonymous = new SteamKitAnonymousMetadataSource((_, _, _, _) => throw new NetworkFailure(NetworkError.Timeout));
+        var recorder = new Recorder();
+        await WorkshopDependencies.ResolveAsync(1, client, "stage-test", default, progress: recorder,
+            metadataOptions: new(true, true, AnonymousClient: anonymous, Lease: lease));
+        Assert.Equal([Stage.QueryingSteamApiKey, Stage.QueryingSteamApiPublic, Stage.QueryingSteamAnonymous,
+            Stage.QueryingThirdParty, Stage.ReadingWorkshopPage], recorder.Events[^1].FailedStages);
     }
 
     [Fact]
@@ -162,6 +211,7 @@ public class WorkshopDependencyProgressTests
         var recorder = new Recorder();
         await WorkshopDependencies.ResolveAsync(1, client, null, default, true, recorder);
         Assert.DoesNotContain(recorder.Events, s => s.Stage is Stage.QueryingSteamAnonymous or Stage.QueryingThirdParty);
+        Assert.Equal([Stage.ReadingWorkshopPage], recorder.Events[^1].FailedStages);
         Assert.Contains(recorder.Events, s => s.Stage is Stage.QueryingSteamApiPublic or Stage.QueryingSteamApiKey);
     }
 
