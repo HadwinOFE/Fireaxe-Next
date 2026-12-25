@@ -5,136 +5,93 @@
              x:Class="FireAxe.Views.ToolsPanel"
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Styles>
-    <Style Selector="TextBlock.ToolsGroupHeader">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
-      <Setter Property="Margin" Value="10,4,10,2"/>
-    </Style>
+    <StyleInclude Source="/Assets/HeaderMenuStyles.axaml"/>
     <Style Selector="Border.ToolsSectionDivider">
-      <Setter Property="Height" Value="1"/>
-      <Setter Property="Background" Value="{DynamicResource color_border}"/>
-      <Setter Property="Margin" Value="6,6"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton">
-      <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="Padding" Value="10,5"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-      <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-      <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:focus-visible">
-      <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:disabled">
-      <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:disabled PathIcon.MenuActionIcon">
-      <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
-    </Style>
-    <Style Selector="Button.ToolEntryButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="Margin" Value="8,8"/>
     </Style>
   </UserControl.Styles>
 
   <ScrollViewer x:Name="PanelScrollViewer"
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Disabled">
-    <Grid x:Name="ColumnsGrid" Width="600" ColumnDefinitions="*,*" ColumnSpacing="12">
+    <Grid x:Name="ColumnsGrid" HorizontalAlignment="Stretch" ColumnDefinitions="*,*" ColumnSpacing="16">
       <StackPanel x:Name="LeftColumn" Grid.Column="0" Spacing="0">
         <StackPanel x:Name="CommonSection" Spacing="2">
-          <TextBlock Classes="ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupCommon}"/>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenProblemListWindowCommand}"
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupCommon}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenProblemListWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.ProblemList}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_warning}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ProblemList}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ProblemList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenDownloadListWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDownloadListWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.DownloadList}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_download}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DownloadList}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DownloadList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenDeploymentWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDeploymentWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.DeploymentTitle}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_deployment_preview}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DeploymentTitle}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DeploymentTitle}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenTagManagerWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenTagManagerWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.TagManager}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_tag}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.TagManager}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.TagManager}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
         </StackPanel>
 
-        <Border x:Name="LeftDivider" Classes="ToolsSectionDivider"/>
+        <Border x:Name="LeftDivider" Classes="HeaderMenuDivider ToolsSectionDivider"/>
 
         <StackPanel x:Name="WorkshopSection" Spacing="2">
-          <TextBlock Classes="ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupWorkshop}"/>
-          <Button Classes="ToolEntryButton"
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupWorkshop}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton"
                   Command="{Binding AddonNodeExplorerViewModel.OpenWorkshopToLocalCommand}"
                   IsEnabled="{Binding AddonNodeExplorerViewModel, Converter={x:Static ObjectConverters.IsNotNull}}"
                   AutomationProperties.Name="{x:Static r:Texts.WorkshopToLocal}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_drive}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopToLocal}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopToLocal}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenIgnoredWorkshopUpdatesWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.IgnoredWorkshopUpdates}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.IgnoredWorkshopUpdates}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.IgnoredWorkshopUpdates}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenWorkshopVpkFinderWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.WorkshopVpkFinder}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_search}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopVpkFinder}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.WorkshopVpkFinder}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
         </StackPanel>
 
-        <Border x:Name="SingleDividerAnalysis" Classes="ToolsSectionDivider" IsVisible="False"/>
-        <Border x:Name="SingleDividerMaintenance" Classes="ToolsSectionDivider" IsVisible="False"/>
+        <Border x:Name="SingleDividerAnalysis" Classes="HeaderMenuDivider ToolsSectionDivider" IsVisible="False"/>
+        <Border x:Name="SingleDividerMaintenance" Classes="HeaderMenuDivider ToolsSectionDivider" IsVisible="False"/>
       </StackPanel>
 
       <StackPanel x:Name="RightColumn" Grid.Column="1" Spacing="0">
         <StackPanel x:Name="AnalysisSection" Spacing="2">
-          <TextBlock Classes="ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupAnalysis}"/>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenVpkConflictListWindowCommand}"
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupAnalysis}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkConflictListWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.VpkConflictList}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_conflict}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkConflictList}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkConflictList}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenIgnoreManagerCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenIgnoreManagerCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.ConflictIgnoreManager}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <Grid Width="16" Height="16" VerticalAlignment="Center">
@@ -143,56 +100,56 @@
                 <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_ignore}" Width="9" Height="9"
                           HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
               </Grid>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ConflictIgnoreManager}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.ConflictIgnoreManager}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenVpkResourceUsageWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkResourceUsageWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.VpkResourceUsage}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_chart}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkResourceUsage}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkResourceUsage}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenVpkDuplicateFinderWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenVpkDuplicateFinderWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.VpkDuplicateFinder}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_duplicate}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkDuplicateFinder}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.VpkDuplicateFinder}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenDependencyTreeWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDependencyTreeWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.DependencyTree}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_dependency_branch}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DependencyTree}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.DependencyTree}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
         </StackPanel>
 
-        <Border x:Name="RightDivider" Classes="ToolsSectionDivider"/>
+        <Border x:Name="RightDivider" Classes="HeaderMenuDivider ToolsSectionDivider"/>
 
         <StackPanel x:Name="MaintenanceSection" Spacing="2">
-          <TextBlock Classes="ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupMaintenance}"/>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenFileCleanerWindowCommand}"
+          <TextBlock Classes="HeaderMenuGroupHeader ToolsGroupHeader" Text="{x:Static r:Texts.ToolsGroupMaintenance}"/>
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenFileCleanerWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.FileCleaner}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_broom}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileCleaner}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileCleaner}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenAddonNameAutoSetterWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenAddonNameAutoSetterWindowCommand}"
                   AutomationProperties.Name="{x:Static r:Texts.AddonNameAutoSetter}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_wand}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.AddonNameAutoSetter}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.AddonNameAutoSetter}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
-          <Button Classes="ToolEntryButton" Command="{Binding OpenFileNameFixerWindowCommand}"
+          <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenFileNameFixerWindowCommand}"
                   ToolTip.Tip="{x:Static r:Texts.FileNameFixerTip}"
                   AutomationProperties.Name="{x:Static r:Texts.FileNameFixer}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_edit}" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileNameFixer}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{x:Static r:Texts.FileNameFixer}" Classes="HeaderMenuLabel" VerticalAlignment="Center"/>
             </Grid>
           </Button>
         </StackPanel>

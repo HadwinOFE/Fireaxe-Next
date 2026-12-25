@@ -748,23 +748,23 @@ public sealed class AuditGuiUxTests
         handler.Respond(ReplayFeed);
         WithMainWindow(settings, handler, (window, main) =>
         {
-            var help = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Flyout is MenuFlyout
-                && b.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == Texts.Help));
-            var menu = Assert.IsType<MenuFlyout>(help.Flyout);
+            var help = window.FindControl<Button>("helpMenuButton")!;
+            var menu = Assert.IsType<Flyout>(help.Flyout);
             menu.ShowAt(help);
             Dispatcher.UIThread.RunJobs();
-            var entries = menu.Items.OfType<MenuItem>().ToList();
-            var item = Assert.Single(entries, i => i.Header as string == Texts.CheckForAnnouncements);
-            Assert.Equal(Texts.CancelUpdateCheck, entries[entries.IndexOf(item) - 1].Header);
+            var panel = window.FindControl<GuiViews.HeaderMenuPanel>("helpMenuPanel")!;
+            var entries = panel.Items.OfType<Button>().ToList();
+            var item = Assert.Single(entries, i => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(i).OfType<TextBlock>().Any(t => t.Text == Texts.CheckForAnnouncements));
+            Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(entries[entries.IndexOf(item) - 1]).OfType<TextBlock>(), t => t.Text == Texts.CancelUpdateCheck);
             Assert.Same(main.CheckAnnouncementsCommand, item.Command);
-            var icon = Assert.IsType<PathIcon>(item.Icon);
+            var icon = Assert.Single(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(item).OfType<PathIcon>());
             Assert.Same(window.FindResource("icon_announcement"), icon.Data);
             Assert.True(icon.Data!.Bounds.Width > 0 && icon.Data.Bounds.Height > 0);
             int requests = 0;
             main.ManualAnnouncementsRequested += () => requests++;
-            item.Command!.Execute(null);
-            menu.Hide();
+            item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
+            Assert.False(menu.IsOpen);
             Assert.Equal("old", main.CurrentAnnouncement?.Id);
             Assert.Equal("old", Assert.Single(settings.DismissedAnnouncementIds));
             var host = window.FindControl<Border>("announcementHost")!;
@@ -1924,18 +1924,153 @@ public sealed class AuditGuiUxTests
     {
         var mainDoc = XDocument.Load(GuiFile("Views", "MainWindow.axaml"));
         var toolsDoc = XDocument.Load(GuiFile("Views", "ToolsPanel.axaml"));
+        var sharedDoc = XDocument.Load(GuiFile("Assets", "HeaderMenuStyles.axaml"));
+        var appDoc = XDocument.Load(GuiFile("", "App.axaml"));
+        var xName = XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml");
         string Setter(XDocument doc, string selector, string property)
         {
             var style = doc.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("Selector") == selector);
             return (string)style.Elements().Single(e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == property).Attribute("Value")!;
         }
-        Assert.Equal("4", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "Padding"));
-        Assert.Equal("10", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "CornerRadius"));
-        Assert.Equal("Disabled", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "ScrollViewer.HorizontalScrollBarVisibility"));
-        Assert.Equal("Disabled", Setter(mainDoc, "FlyoutPresenter.ToolsPanel", "ScrollViewer.VerticalScrollBarVisibility"));
-        Assert.Equal("6", Setter(toolsDoc, "Button.ToolEntryButton", "CornerRadius"));
-        Assert.Equal("32", Setter(toolsDoc, "Button.ToolEntryButton", "MinHeight"));
-        Assert.Equal("13", Setter(toolsDoc, "Button.ToolEntryButton", "FontSize"));
+
+        foreach (var buttonName in new[] { "fileMenuButton", "toolsMenuButton", "operationsMenuButton", "helpMenuButton" })
+        {
+            var button = mainDoc.Descendants().Single(e => e.Name.LocalName == "Button" && (string?)e.Attribute(xName) == buttonName);
+            var flyout = button.Descendants().Single(e => e.Name.LocalName == "Flyout");
+            Assert.Equal("HeaderMenuPresenter", (string?)flyout.Attribute("FlyoutPresenterClasses"));
+        }
+
+        Assert.Equal("12", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "Padding"));
+        Assert.Equal("12", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "CornerRadius"));
+        Assert.Equal("Infinity", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "MaxWidth"));
+        Assert.Equal("Infinity", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "MaxHeight"));
+        Assert.Equal("Disabled", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "ScrollViewer.HorizontalScrollBarVisibility"));
+        Assert.Equal("Disabled", Setter(sharedDoc, "FlyoutPresenter.HeaderMenuPresenter", "ScrollViewer.VerticalScrollBarVisibility"));
+        Assert.Equal("8", Setter(sharedDoc, "Button.HeaderMenuEntry", "CornerRadius"));
+        Assert.Equal("34", Setter(sharedDoc, "Button.HeaderMenuEntry", "MinHeight"));
+        Assert.Equal("10,6", Setter(sharedDoc, "Button.HeaderMenuEntry", "Padding"));
+        Assert.Equal("13.5", Setter(sharedDoc, "Button.HeaderMenuEntry", "FontSize"));
+
+        var columnsGrid = toolsDoc.Descendants().Single(e => e.Name.LocalName == "Grid" && (string?)e.Attribute(xName) == "ColumnsGrid");
+        Assert.Null(columnsGrid.Attribute("Width"));
+        Assert.Equal("16", (string?)columnsGrid.Attribute("ColumnSpacing"));
+
+        Assert.Equal("4", Setter(appDoc, "MenuFlyoutPresenter, ContextMenu", "Padding"));
+        Assert.Equal("10", Setter(appDoc, "MenuFlyoutPresenter, ContextMenu", "CornerRadius"));
+    }
+
+    [Fact]
+    public void MainWindowHeaderMenusSharePresenterAvoidClippingAndExcludeEachOtherOnSta()
+        => RunOnSta(nameof(CheckMainWindowHeaderMenus));
+
+    private static void CheckMainWindowHeaderMenus()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        var handler = new AnnouncementHandler();
+        WithMainWindow(settings, handler, (window, _) =>
+        {
+            var fileBtn = window.FindControl<Button>("fileMenuButton")!;
+            var toolsBtn = window.FindControl<Button>("toolsMenuButton")!;
+            var opsBtn = window.FindControl<Button>("operationsMenuButton")!;
+            var helpBtn = window.FindControl<Button>("helpMenuButton")!;
+            var fileFlyout = Assert.IsType<Flyout>(fileBtn.Flyout);
+            var toolsFlyout = Assert.IsType<Flyout>(toolsBtn.Flyout);
+            var opsFlyout = Assert.IsType<Flyout>(opsBtn.Flyout);
+            var helpFlyout = Assert.IsType<Flyout>(helpBtn.Flyout);
+
+            var filePanel = window.FindControl<GuiViews.HeaderMenuPanel>("fileMenuPanel")!;
+            var toolsPanel = window.FindControl<GuiViews.ToolsPanel>("toolsPanel")!;
+            var opsPanel = window.FindControl<GuiViews.HeaderMenuPanel>("operationsMenuPanel")!;
+            var helpPanel = window.FindControl<GuiViews.HeaderMenuPanel>("helpMenuPanel")!;
+
+            Assert.Equal(5, filePanel.Items.OfType<Button>().Count());
+            Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(filePanel).OfType<TextBlock>(), t => t.Text == "Ctrl+O");
+            Assert.Equal(15, Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(toolsPanel).OfType<Button>().Count(b => b.Classes.Contains("ToolEntryButton")));
+            Assert.Equal(12, opsPanel.Items.OfType<Button>().Count()); // 10 operations + Crash? + Crash!!!
+            Assert.Equal(5, helpPanel.Items.OfType<Button>().Count());
+
+            // Verify mutual exclusion across all 4 header menus.
+            fileFlyout.ShowAt(fileBtn);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(fileFlyout.IsOpen);
+
+            toolsFlyout.ShowAt(toolsBtn);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(fileFlyout.IsOpen);
+            Assert.True(toolsFlyout.IsOpen);
+
+            // Verify live ToolsPanel FlyoutPresenter dimensions and outer hover corner clearance.
+            var presenter = toolsPanel.FindAncestorOfType<FlyoutPresenter>();
+            Assert.NotNull(presenter);
+            presenter!.UpdateLayout();
+            var scroller = toolsPanel.FindControl<ScrollViewer>("PanelScrollViewer")!;
+            var grid = toolsPanel.FindControl<Grid>("ColumnsGrid")!;
+            Assert.Equal(new Thickness(12), presenter.Padding);
+            Assert.InRange(presenter.Bounds.Width, 550, 600.5);
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, scroller.VerticalScrollBarVisibility);
+            Assert.True(grid.Bounds.Width <= scroller.Viewport.Width + 0.5, $"grid={grid.Bounds.Width}, viewport={scroller.Viewport.Width}");
+            Assert.True(scroller.Extent.Width <= scroller.Viewport.Width + 0.5, $"extent={scroller.Extent.Width}, viewport={scroller.Viewport.Width}");
+
+            var leftEntries = toolsPanel.FindControl<StackPanel>("CommonSection")!.Children.OfType<Button>().ToArray();
+            var rightEntries = toolsPanel.FindControl<StackPanel>("AnalysisSection")!.Children.OfType<Button>().ToArray();
+            var leftOrigin = leftEntries[0].TranslatePoint(new Point(0, 0), presenter);
+            var rightEdge = rightEntries[0].TranslatePoint(new Point(rightEntries[0].Bounds.Width, 0), presenter);
+            Assert.NotNull(leftOrigin);
+            Assert.NotNull(rightEdge);
+            Assert.True(leftOrigin!.Value.X >= 12.0, $"left edge clipped: {leftOrigin.Value.X}");
+            Assert.True(rightEdge!.Value.X <= presenter.Bounds.Width - 12.0, $"right edge clipped: {rightEdge.Value.X} vs {presenter.Bounds.Width}");
+
+            // Mutual exclusion continues for Operations and Help.
+            opsFlyout.ShowAt(opsBtn);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(toolsFlyout.IsOpen);
+            Assert.True(opsFlyout.IsOpen);
+
+            helpFlyout.ShowAt(helpBtn);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(opsFlyout.IsOpen);
+            Assert.True(helpFlyout.IsOpen);
+
+            // Verify single command execution & auto-close on click.
+            int executions = 0;
+            var aboutBtn = helpPanel.Items.OfType<Button>().Last();
+            aboutBtn.Command = new CountingCommand(() => executions++);
+            aboutBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(helpFlyout.IsOpen);
+            Assert.Equal(1, executions);
+        });
+    }
+
+    [Fact]
+    public void SteamApiKeyAndMetadataPriorityHelpCopyMatchConfirmedText()
+    {
+        var previous = Texts.Culture;
+        try
+        {
+            Texts.Culture = System.Globalization.CultureInfo.GetCultureInfo("zh-Hans");
+            Assert.Equal(
+                "可选。用于通过 Steam 官方 Web API 获取更完整的工坊详情和依赖信息，也有助于查询未列出的模组。密钥使用 Windows DPAPI 加密后保存在本地，仅发送至 Steam 官方 API。",
+                Texts.SteamApiKeyHelp);
+            Assert.Equal(
+                "按所选顺序查询，跳过禁用的数据源；信息完整后停止，否则继续补全。官方优先模式下，若匿名 Steam 已确认依赖关系，则优先复用该会话查询子依赖。第三方优先模式严格遵循所选顺序。",
+                Texts.MetadataPriorityHelp);
+
+            Texts.Culture = System.Globalization.CultureInfo.InvariantCulture;
+            Assert.Equal(
+                "Optional. Retrieves more complete Workshop details and dependency information through the official Steam Web API, and can help query unlisted items. Your key is encrypted locally using Windows DPAPI and sent only to the official Steam API.",
+                Texts.SteamApiKeyHelp);
+            Assert.Equal(
+                "Enabled sources are queried in the selected order until the required information is complete. Steam-first modes prioritize the existing anonymous session for child dependencies discovered through it. Third-party-first mode strictly follows the selected order.",
+                Texts.MetadataPriorityHelp);
+        }
+        finally
+        {
+            Texts.Culture = previous;
+        }
     }
 
     [Fact]

@@ -1168,7 +1168,7 @@
     <value>为什么要配置 Steam API 密钥？</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>可选。密钥可帮助查询未列出物品。填写时正常显示密钥，点击“验证密钥”并通过后直接保存并生效（输入框随后显示[已隐藏]，重新填写会从零开始）。验证使用当前代理表单，不会保存代理更改。请勿与他人分享密钥。</value>
+    <value>可选。用于通过 Steam 官方 Web API 获取更完整的工坊详情和依赖信息，也有助于查询未列出的模组。密钥使用 Windows DPAPI 加密后保存在本地，仅发送至 Steam 官方 API。</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
     <value>免费申请 Steam Web API Key</value>
@@ -2921,7 +2921,7 @@
     <value>数据源优先级如何生效？</value>
   </data>
   <data name="MetadataPriorityHelp" xml:space="preserve">
-    <value>按所选顺序依次尝试已启用的数据源；禁用的数据源不会发起网络请求。在两个官方优先模式下，若 Steam 匿名查询确认了某个父项的依赖列表，该分支的子项批次会优先复用匿名会话以减少回退等待；第三方优先模式始终严格按上方顺序执行。升级自旧版且原本开启第三方接口的用户会自动保留第三方优先。</value>
+    <value>按所选顺序查询，跳过禁用的数据源；信息完整后停止，否则继续补全。官方优先模式下，若匿名 Steam 已确认依赖关系，则优先复用该会话查询子依赖。第三方优先模式严格遵循所选顺序。</value>
   </data>
   <data name="DiscoverySubtitle" xml:space="preserve"><value>检查主项目及其依赖关系</value></data>
   <data name="DiscoveryBusy" xml:space="preserve"><value>正在检查 {0} 项</value></data>

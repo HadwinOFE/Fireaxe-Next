@@ -234,54 +234,111 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     private WorkArea? _lastArea;
     private bool _boundsUpdatePending;
     private bool _refitPending;
-    private Avalonia.Controls.Primitives.PopupFlyoutBase? _toolsFlyout;
+    private (Avalonia.Controls.Primitives.PopupFlyoutBase Flyout, Action<double, double> ApplyLayout)[] _openHeaderMenus = [];
 
     private void ConfigureHeaderMenus()
     {
-        var toolsFlyout = _toolsFlyout = toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase;
-        var headerFlyouts = new Avalonia.Controls.Primitives.FlyoutBase?[]
+        var menus = new (
+            Button Button,
+            Avalonia.Controls.Primitives.PopupFlyoutBase? Flyout,
+            Action<Action> SetClose,
+            Action<double, double> PrepareOpen,
+            Action<double, double> ApplyLayout,
+            Func<bool> FocusFirst,
+            Func<bool> WasLaunched)[]
         {
-            fileMenuButton.Flyout,
-            toolsFlyout,
-            operationsMenuButton.Flyout,
-            helpMenuButton.Flyout
+            (
+                fileMenuButton,
+                fileMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => fileMenuPanel.RequestClose = close,
+                (w, h) => fileMenuPanel.PrepareOpen(w, h),
+                (w, h) => fileMenuPanel.ApplyResponsiveLayout(w, h),
+                () => fileMenuPanel.FocusFirstEnabled(),
+                () => fileMenuPanel.LaunchedAction
+            ),
+            (
+                toolsMenuButton,
+                toolsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => toolsPanel.RequestClose = close,
+                (w, h) => toolsPanel.PrepareOpen(w, h),
+                (w, h) => toolsPanel.ApplyResponsiveLayout(w, h),
+                () => toolsPanel.FocusFirstEnabled(),
+                () => toolsPanel.LaunchedTool
+            ),
+            (
+                operationsMenuButton,
+                operationsMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => operationsMenuPanel.RequestClose = close,
+                (w, h) => operationsMenuPanel.PrepareOpen(w, h),
+                (w, h) => operationsMenuPanel.ApplyResponsiveLayout(w, h),
+                () => operationsMenuPanel.FocusFirstEnabled(),
+                () => operationsMenuPanel.LaunchedAction
+            ),
+            (
+                helpMenuButton,
+                helpMenuButton.Flyout as Avalonia.Controls.Primitives.PopupFlyoutBase,
+                close => helpMenuPanel.RequestClose = close,
+                (w, h) => helpMenuPanel.PrepareOpen(w, h),
+                (w, h) => helpMenuPanel.ApplyResponsiveLayout(w, h),
+                () => helpMenuPanel.FocusFirstEnabled(),
+                () => helpMenuPanel.LaunchedAction
+            )
         };
-        foreach (var flyout in headerFlyouts)
+
+        var allFlyouts = menus.Select(m => m.Flyout).Where(f => f is not null).Cast<Avalonia.Controls.Primitives.PopupFlyoutBase>().ToArray();
+        _openHeaderMenus = menus
+            .Where(m => m.Flyout is not null)
+            .Select(m => (m.Flyout!, m.ApplyLayout))
+            .ToArray();
+
+        foreach (var menu in menus)
         {
-            if (flyout is null) continue;
+            if (menu.Flyout is not { } flyout) continue;
+            menu.SetClose(() => flyout.Hide());
+            flyout.Opening += (_, _) =>
+            {
+                var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+                menu.PrepareOpen(availWidth, availHeight);
+            };
             flyout.Opened += (_, _) =>
             {
-                foreach (var other in headerFlyouts)
+                foreach (var other in allFlyouts)
                 {
-                    if (other is not null && !ReferenceEquals(other, flyout) && other.IsOpen)
+                    if (!ReferenceEquals(other, flyout) && other.IsOpen)
                     {
                         other.Hide();
                     }
                 }
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (flyout.IsOpen) menu.FocusFirst();
+                }, DispatcherPriority.Input);
+            };
+            flyout.Closed += (_, _) =>
+            {
+                if (!menu.WasLaunched() && IsVisible)
+                {
+                    menu.Button.Focus();
+                }
             };
         }
 
-        if (toolsFlyout is null) return;
-        toolsPanel.RequestClose = () => toolsFlyout.Hide();
-        toolsFlyout.Opening += (_, _) =>
+        operationsMenuPanel.ResetTransientState = () => debugCrashActionButton.IsVisible = false;
+        debugCrashMenuItem.Click += (_, _) =>
         {
+            debugCrashActionButton.IsVisible = !debugCrashActionButton.IsVisible;
             var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
-            toolsPanel.PrepareOpen(availWidth, availHeight);
+            operationsMenuPanel.ApplyResponsiveLayout(availWidth, availHeight);
+            if (debugCrashActionButton.IsVisible) debugCrashActionButton.Focus();
         };
-        toolsFlyout.Opened += (_, _) =>
+    }
+
+    private void CloseOpenHeaderMenus()
+    {
+        foreach (var (flyout, _) in _openHeaderMenus)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (toolsFlyout.IsOpen) toolsPanel.FocusFirstEnabled();
-            }, DispatcherPriority.Input);
-        };
-        toolsFlyout.Closed += (_, _) =>
-        {
-            if (!toolsPanel.LaunchedTool && IsVisible)
-            {
-                toolsMenuButton.Focus();
-            }
-        };
+            if (flyout.IsOpen) flyout.Hide();
+        }
     }
 
     private (double WidthDip, double HeightDip) GetAvailableToolsPanelSpace()
@@ -328,10 +385,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             settings.MainWindowY = bounds.Y;
             settings.MainWindowWidth = bounds.Width;
             settings.MainWindowHeight = bounds.Height;
-            if (_toolsFlyout?.IsOpen == true)
+            foreach (var (flyout, applyLayout) in _openHeaderMenus)
             {
-                var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
-                toolsPanel.ApplyResponsiveLayout(availWidth, availHeight);
+                if (flyout.IsOpen)
+                {
+                    var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
+                    applyLayout(availWidth, availHeight);
+                }
             }
         });
     }
@@ -712,6 +772,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             if (!vm.IsOpeningDirectory && ((ICommand)vm.OpenDirectoryCommand).CanExecute(null))
             {
                 e.Handled = true;
+                CloseOpenHeaderMenus();
                 ((ICommand)vm.OpenDirectoryCommand).Execute(null);
             }
         }
@@ -720,6 +781,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             if (((ICommand)vm.OpenSettingsWindowCommand).CanExecute(null))
             {
                 e.Handled = true;
+                CloseOpenHeaderMenus();
                 ((ICommand)vm.OpenSettingsWindowCommand).Execute(null);
             }
         }

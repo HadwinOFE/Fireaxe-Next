@@ -1168,7 +1168,7 @@ Host: {2}</value>
     <value>Why use a Steam API key?</value>
   </data>
   <data name="SteamApiKeyHelp" xml:space="preserve">
-    <value>Optional. A key can help Steam return details for unlisted items. Your key is shown while typing; select Verify Key and it will be saved and applied automatically once verified (the input displays [Hidden] afterward). Verification uses the current proxy form without saving proxy changes. Keep your key private.</value>
+    <value>Optional. Retrieves more complete Workshop details and dependency information through the official Steam Web API, and can help query unlisted items. Your key is encrypted locally using Windows DPAPI and sent only to the official Steam API.</value>
   </data>
   <data name="GetSteamApiKey" xml:space="preserve">
     <value>Get a free Steam Web API Key</value>
@@ -2921,7 +2921,7 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>How does source priority work?</value>
   </data>
   <data name="MetadataPriorityHelp" xml:space="preserve">
-    <value>Enabled sources are tried in the selected order. Disabled sources never send network requests. Under the two official-first modes, if Steam Anonymous confirms a parent item's dependencies, that branch's child batch tries Steam Anonymous first to avoid unnecessary fallback delays. Third-party-first always keeps the strict order shown above. Existing users who already enabled the third-party source keep third-party-first priority automatically.</value>
+    <value>Enabled sources are queried in the selected order until the required information is complete. Steam-first modes prioritize the existing anonymous session for child dependencies discovered through it. Third-party-first mode strictly follows the selected order.</value>
   </data>
   <data name="DiscoverySubtitle" xml:space="preserve"><value>Checking the main item and its dependencies</value></data>
   <data name="DiscoveryBusy" xml:space="preserve"><value>Checking {0}</value></data>

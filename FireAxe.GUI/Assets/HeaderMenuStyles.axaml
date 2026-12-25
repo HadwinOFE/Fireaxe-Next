@@ -1,0 +1,82 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="FlyoutPresenter.HeaderMenuPresenter">
+    <Setter Property="Padding" Value="12"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Background" Value="{DynamicResource color_surface_2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource color_border}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MaxWidth" Value="Infinity"/>
+    <Setter Property="MaxHeight" Value="Infinity"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+  </Style>
+
+  <Style Selector="TextBlock.HeaderMenuGroupHeader">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    <Setter Property="Margin" Value="10,2,10,4"/>
+  </Style>
+
+  <Style Selector="Border.HeaderMenuDivider">
+    <Setter Property="Height" Value="1"/>
+    <Setter Property="Background" Value="{DynamicResource color_border}"/>
+    <Setter Property="Margin" Value="8,6"/>
+  </Style>
+
+  <Style Selector="Button.HeaderMenuEntry">
+    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource color_text}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+    <Setter Property="Transitions" Value="{DynamicResource motion_button_100}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource color_item_hover}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource color_item_pressed}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource color_accent}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:disabled PathIcon.MenuActionIcon">
+    <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:disabled TextBlock.HeaderMenuGesture">
+    <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+  </Style>
+  <Style Selector="Button.HeaderMenuEntry:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+  </Style>
+
+  <Style Selector="TextBlock.HeaderMenuLabel">
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+
+  <Style Selector="TextBlock.HeaderMenuGesture">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Margin" Value="16,0,0,0"/>
+  </Style>
+</Styles>

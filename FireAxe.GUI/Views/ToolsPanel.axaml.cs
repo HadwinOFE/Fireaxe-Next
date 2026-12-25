@@ -14,6 +14,8 @@ namespace FireAxe.Views;
 public partial class ToolsPanel : UserControl
 {
     public const double TwoColumnBreakpointDip = 560;
+    public const double PresenterChromeDip = 34;
+    public const double TargetOuterTwoColumnWidthDip = 600;
 
     public bool IsTwoColumnMode { get; private set; } = true;
     public bool LaunchedTool { get; private set; }
@@ -38,12 +40,16 @@ public partial class ToolsPanel : UserControl
 
         bool twoColumn = availableDipWidth >= TwoColumnBreakpointDip;
         IsTwoColumnMode = twoColumn;
-        double maxAllowedHeight = Math.Max(48, availableDipHeight - 40);
+        double maxAllowedHeight = Math.Max(64, availableDipHeight - 40 - PresenterChromeDip);
+
+        ColumnsGrid.Width = double.NaN;
+        ColumnsGrid.Margin = default;
 
         if (twoColumn)
         {
-            ColumnsGrid.Width = Math.Min(600, Math.Max(420, availableDipWidth - 40));
-            ColumnsGrid.ColumnSpacing = 12;
+            double outerWidth = Math.Min(TargetOuterTwoColumnWidthDip, Math.Max(446, availableDipWidth - 24));
+            Width = outerWidth - PresenterChromeDip;
+            ColumnsGrid.ColumnSpacing = 16;
             ColumnsGrid.ColumnDefinitions = new ColumnDefinitions("*,*");
             RightColumn.IsVisible = true;
             Grid.SetColumn(RightColumn, 1);
@@ -57,7 +63,8 @@ public partial class ToolsPanel : UserControl
         }
         else
         {
-            ColumnsGrid.Width = Math.Clamp(availableDipWidth - 32, 200, 340);
+            double outerWidth = Math.Clamp(availableDipWidth - 24, 226, 360);
+            Width = outerWidth - PresenterChromeDip;
             ColumnsGrid.ColumnSpacing = 0;
             ColumnsGrid.ColumnDefinitions = new ColumnDefinitions("*");
             RightColumn.IsVisible = false;
@@ -79,13 +86,17 @@ public partial class ToolsPanel : UserControl
             RightDivider.IsVisible = false;
         }
 
-        ColumnsGrid.Measure(new Size(ColumnsGrid.Width, double.PositiveInfinity));
+        ColumnsGrid.Measure(new Size(Width, double.PositiveInfinity));
         double naturalHeight = Math.Ceiling(ColumnsGrid.DesiredSize.Height);
         bool needsScroll = naturalHeight > maxAllowedHeight;
         PanelScrollViewer.VerticalScrollBarVisibility = needsScroll
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Disabled;
         PanelScrollViewer.MaxHeight = needsScroll ? maxAllowedHeight : double.PositiveInfinity;
+        if (needsScroll)
+        {
+            ColumnsGrid.Margin = new Thickness(0, 0, 12, 0);
+        }
     }
 
     private static void MoveSections(StackPanel target, IReadOnlyList<Control> items)
