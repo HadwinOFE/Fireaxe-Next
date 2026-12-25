@@ -117,7 +117,7 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1033, english.Length);
+        Assert.Equal(1049, english.Length);
         Assert.DoesNotContain("DiscoveryNextCountdown", english);
         Assert.Contains("DiscoveryViewTree", english);
         Assert.Contains("DiscoveryBackToSelection", english);
@@ -182,6 +182,13 @@ public sealed class AuditGuiUxTests
         Assert.DoesNotContain(compact.Descendants(), e => e.Name.LocalName is "CheckBox" or "ListBox");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Click") == "SingleDownload");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding LogLines}");
+        var stage = doc.Descendants().Single(e => (string?)e.Attribute("IsTabStop") == "{Binding HasEvents}");
+        Assert.Equal("Button", stage.Name.LocalName);
+        Assert.Contains(stage.Descendants(), e => e.Name.LocalName == "Flyout");
+        Assert.Contains(stage.Descendants(), e => (string?)e.Attribute("Click") == "CopyDiagnostics");
+        Assert.Contains(stage.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding History}");
+        Assert.All(doc.Descendants().Where(e => (string?)e.Attribute("Click") is "Apply" or "Single" or "SingleDownload"),
+            e => Assert.Equal("{Binding !IsStale}", (string?)e.Attribute("IsEnabled")));
     }
 
     [Theory]
@@ -261,6 +268,16 @@ public sealed class AuditGuiUxTests
             Assert.Equal("preserved", model.GroupName);
             Assert.False(model.Rows[2].Selected);
             Assert.Same(existing, model.Rows[1].Existing);
+
+            review.ReloadAsync = (_, _) => Task.FromException<Models.WorkshopChoice?>(new OperationCanceledException());
+            AwaitOnDispatcher(window.RunInPlaceRetryAsync());
+            Assert.True(model.IsStale && model.ShowFooterRetry);
+            Assert.Same(model, window.DataContext);
+            Assert.True(content.IsVisible);
+            var buttons = window.FindControl<WrapPanel>("SelectionActions")!.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Contains(buttons, b => Equals(b.Content, Texts.Retry) && b.IsVisible && b.IsEnabled);
+            Assert.Contains(buttons, b => Equals(b.Content, model.ApplyButtonText) && !b.IsEnabled);
+            Assert.All(buttons.Where(b => Equals(b.Content, model.SinglePrimaryActionText)), b => Assert.False(b.IsEnabled));
         }
         finally
         {
@@ -1251,7 +1268,7 @@ public sealed class AuditGuiUxTests
             foreach (int fileType in new[] { 2, 0, 0 })
             {
                 string json = Fixtures.DetailsJson($$"""
-                    "consumer_appid":550,"result":1,"file_type":{{fileType}},"time_updated":20,"file_size":50,"num_children":0,"url":"https://example.invalid/a"
+                    "consumer_appid":550,"result":1,"file_type":{{fileType}},"time_updated":20,"file_size":50,"num_children":0,"url":"https://cdn.steamusercontent.com/a"
                     """);
                 using var client = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.GetDetailsFragment, HttpStatusCode.OK, json));
                 root.ProxyGenerations = new UpdateRoutes(client);

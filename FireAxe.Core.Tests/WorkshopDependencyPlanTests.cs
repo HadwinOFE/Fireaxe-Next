@@ -132,6 +132,7 @@ public class WorkshopDependencyPlanTests
     [InlineData(true, null, 1)]
     [InlineData(false, null, 0)]
     [InlineData(false, true, 1)]
+    [InlineData(true, false, 0)]
     public async Task SingleHonorsDownloadChoice(bool auto, bool? immediate, int downloads)
     {
         using var temp = new TempDirectory();
@@ -154,6 +155,109 @@ public class WorkshopDependencyPlanTests
         Assert.Equal([manual.Id], node.DependentAddonIds);
         Assert.Equal(1, service.DownloadCount);
         Assert.Equal(2, root.Nodes.Count);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CommittedDownloadConvergesAcrossGenerationChange(bool newerInstalled, bool retarget)
+    {
+        using var temp = new TempDirectory();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded, release.Task);
+        await using var root = CreateRoot(temp.Path, service);
+        using var block = root.BlockAutoCheck();
+        var node = Add(root, 1);
+        node.IsEnabled = true;
+        node.IgnoredUpdateTimeUpdated = 19;
+        await node.CheckDownloadOnlyAsync();
+        Assert.Contains(node.Problems, p => p is AddonDownloadRequiredProblem);
+        string before = root.ComputeEffectivePushPlanSignature();
+        var running = node.DownloadMissingAsync(1);
+        string path = await service.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var metaPath = Path.Join(node.FullFilePath, WorkshopVpkAddon.MetaInfoFileName);
+        PublishedFileDetails latest;
+        try
+        {
+            root.UseSteamAnonymousWorkshopApi = true;
+            using var old = root.HttpClient;
+            root.HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK,
+                Fixtures.LegacyOk.Replace("Legacy Title", "New generation")));
+            latest = (await node.GetPublishedFileDetailsAsync()).Content;
+            if (newerInstalled)
+            {
+                string newer = Path.Join(node.FullFilePath, "newer.vpk");
+                File.Copy(path, newer);
+                path = newer;
+                File.WriteAllText(metaPath, JsonConvert.SerializeObject(new WorkshopVpkMetaInfo
+                    { PublishedFileId = 1, CurrentFile = "newer.vpk", TimeUpdated = 30 }));
+            }
+            if (retarget) node.PublishedFileId = 2;
+        }
+        finally { release.SetResult(); }
+        await running.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, service.DownloadCount);
+        if (retarget)
+        {
+            Assert.Null(node.VpkFilePath);
+            Assert.Equal(before, root.ComputeEffectivePushPlanSignature());
+            return;
+        }
+        var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaPath))!;
+        Assert.Equal(newerInstalled ? 30UL : 20UL, meta.TimeUpdated);
+        Assert.Equal(Path.GetFileName(path), meta.CurrentFile);
+        Assert.Equal(path, node.VpkFilePath);
+        Assert.True(File.Exists(path));
+        Assert.NotEqual(before, root.ComputeEffectivePushPlanSignature());
+        Assert.Equal(19UL, node.IgnoredUpdateTimeUpdated);
+        Assert.Same(latest, node.PublishedFileDetailsCache);
+        Assert.Equal("New generation", latest.Title);
+        Assert.DoesNotContain(node.Problems, p => p is AddonDownloadRequiredProblem or AddonDownloadFailedProblem or WorkshopVpkNotLoadedProblem);
+    }
+
+    [Fact]
+    public async Task PendingAddOnlyAndVersionBoundVerificationSurviveSettingsChanges()
+    {
+        using var temp = new TempDirectory();
+        var service = new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded);
+        await using var root = CreateRoot(temp.Path, service);
+        using var block = root.BlockAutoCheck();
+        var pending = new WorkshopDependencies([new(1, null, false, WorkshopDependencyLookupStatus.Unverified)], false);
+        using var review = new Model(pending, root, null, null, false);
+        root.ParentSettings = new KeySettings("", true);
+        var node = review.Plan.ApplySingle(review.SingleIntent)!;
+        await WaitForChecks(root);
+        Assert.Equal(0, service.DownloadCount);
+        Assert.Contains(node.Problems, p => p is AddonDownloadRequiredProblem);
+        var item = Items(1).Items[0] with { Verified = false, VerificationReason = WorkshopDependencyVerificationReason.PageTimeout };
+        var plan = new WorkshopDependencyPlan(new([item], false), root, null, null);
+        Assert.Same(node, plan.ApplySingle(WorkshopSingleAddDownloadIntent.DownloadNow));
+        await WaitForChecks(root);
+        Assert.True(node.HasUnverifiedDependencies);
+        var path = Path.Join(node.FullFilePath, WorkshopVpkAddon.MetaInfoFileName);
+        WorkshopVpkMetaInfo Meta() => JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(path))!;
+        Assert.True(Meta().DependenciesUnverified);
+        Assert.Equal(20UL, Meta().DependenciesUnverifiedVersion);
+        await using var restored = CreateRoot(temp.Path, new FakeDownloadService());
+        using var hold = restored.BlockAutoCheck();
+        restored.LoadSave(root.CreateSave());
+        var copy = Assert.Single(restored.GetDescendants().OfType<WorkshopVpkAddon>());
+        Assert.True(copy.HasUnverifiedDependencies);
+        Assert.Equal(WorkshopDependencyVerificationReason.PageTimeout, copy.DependenciesVerificationReason);
+        node.RecordDependencyVerification(item with { Verified = true });
+        Assert.False(node.HasUnverifiedDependencies);
+        Assert.Null(Meta().DependenciesUnverified);
+        node.RecordDependencyVerification(item);
+        using var old = root.HttpClient;
+        root.HttpClient = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, Fixtures.LegacyOk));
+        await node.GetPublishedFileDetailsAsync();
+        Assert.False(node.HasUnverifiedDependencies);
+        Assert.Null(Meta().DependenciesUnverifiedVersion);
+        node.RecordDependencyVerification(item);
+        node.PublishedFileId = 2;
+        Assert.False(node.HasUnverifiedDependencies);
+        Assert.Equal(1, service.DownloadCount);
     }
 
     [Fact]

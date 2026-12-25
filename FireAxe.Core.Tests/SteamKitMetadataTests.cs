@@ -126,7 +126,7 @@ public sealed class SteamKitMetadataTests
         using var anonymous = new Anonymous(calls, Validate(raw));
         var json = Fixtures.DetailsJson("""
             "result":1,"consumer_app_id":550,"title":"Original","time_updated":10,"file_size":20,"filename":"old.vpk"
-            """ + (dependencies ? ""","file_url":"https://example.com/old.vpk" """ : ""));
+            """ + (dependencies ? ""","file_url":"https://cdn.steamusercontent.com/old.vpk" """ : ""));
         using var http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, System.Net.HttpStatusCode.OK, json));
         var replies = await PublishedFileUtils.GetPublishedFileDetailsAsync([Id], http, null, default,
             includeChildren: dependencies, metadataOptions: new(true, AnonymousClient: anonymous, Lease: lease)
@@ -134,7 +134,7 @@ public sealed class SteamKitMetadataTests
         var d = replies[Id].Content;
         Assert.Equal(["anonymous"], calls);
         Assert.Equal("Original", d.Title);
-        Assert.Equal(dependencies ? "https://example.com/old.vpk" : raw.file_url, d.FileUrl);
+        Assert.Equal(dependencies ? "https://cdn.steamusercontent.com/old.vpk" : raw.file_url, d.FileUrl);
         Assert.Equal(dependencies ? 10UL : 100UL, d.TimeUpdated);
         Assert.Equal(dependencies ? 20UL : 900UL, d.FileSize);
         Assert.Equal(dependencies ? "old.vpk" : "new.vpk", d.FileName);
@@ -161,6 +161,23 @@ public sealed class SteamKitMetadataTests
         using (detail.Bind((_, n, _) => calls.Add("b" + n))) detail.Report(WorkshopProgressLogKind.ReusingSteam3Session);
         detail.Report(WorkshopProgressLogKind.Steam3Disconnected);
         Assert.Equal(["a0", "b0"], calls);
+    }
+
+    [Theory]
+    [InlineData("https://cdn.steamusercontent.com.evil.invalid/a")]
+    [InlineData("http://cdn.steamusercontent.com/a")]
+    [InlineData("https://user:password@cdn.steamusercontent.com/a")]
+    public async Task RoutedOfficialResponsesCannotOfferUntrustedDownloads(string url)
+    {
+        using var routes = Routes();
+        using var lease = routes.Acquire();
+        using var http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment,
+            System.Net.HttpStatusCode.OK, Fixtures.LegacyOk.Replace("https://example.com/a.vpk", url)));
+        var result = await PublishedFileUtils.GetPublishedFileDetailsAsync(Id, http, null, default,
+            metadataOptions: new(Lease: lease) { Purpose = WorkshopQueryPurpose.Download });
+        Assert.Equal(Kind.PendingDetails, result.FailureKind);
+        Assert.Empty(result.Content.FileUrl);
+        Assert.False(WorkshopMetadataAccumulator.Downloadable(result.Content));
     }
 
     private sealed class Anonymous(List<string> calls, GetPublishedFileDetailsResult result) : ISteamAnonymousWorkshopMetadataClient

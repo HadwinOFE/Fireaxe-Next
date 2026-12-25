@@ -45,12 +45,15 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         IProgress<WorkshopDependencyProgressSnapshot>? progress = null, Guid sessionId = default, int attemptId = 1,
         WorkshopMetadataQueryOptions? metadataOptions = null)
     {
-        var reporter = progress is null ? null : new DependencyReporter(id,
-            sessionId == default ? Guid.NewGuid() : sessionId, attemptId, progress);
+        if (sessionId == default) sessionId = Guid.NewGuid();
+        metadataOptions ??= new(UseThirdParty: useThirdParty, Priority: WorkshopMetadataSourcePriority.ThirdPartyFirst);
+        var reporter = progress is null ? null : new DependencyReporter(id, sessionId, attemptId, progress);
+        var context = new DependencyQueryContext(sessionId, attemptId, metadataOptions, key, WorkshopQueryPurpose.Dependencies, reporter);
+        if (reporter != null) reporter.FrozenConfig = context.Config;
         reporter?.Switch(WorkshopDependencyStage.Starting);
         try
         {
-            var result = await DiscoverAsync(id, client, key, token, useThirdParty, reporter, metadataOptions,
+            var result = await DiscoverAsync(id, client, key, token, useThirdParty, reporter, metadataOptions, context,
                 reporter is null ? null : reporter.MarkStageFailed).ConfigureAwait(false);
             reporter?.Switch(WorkshopDependencyStage.Finalizing);
             token.ThrowIfCancellationRequested();
@@ -65,7 +68,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
     }
 
     private static async Task<WorkshopDependencies> DiscoverAsync(ulong id, HttpClient client, string? key,
-        CancellationToken token, bool useThirdParty, DependencyReporter? reporter, WorkshopMetadataQueryOptions? metadataOptions,
+        CancellationToken token, bool useThirdParty, DependencyReporter? reporter, WorkshopMetadataQueryOptions? metadataOptions, DependencyQueryContext context,
         Action<WorkshopDependencyStage>? onStageFailed = null)
     {
         var seen = new HashSet<ulong> { id };
@@ -76,6 +79,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
         for (int depth = 0; level.Count != 0; depth++)
         {
             token.ThrowIfCancellationRequested();
+            context.BeginLayer(depth);
             reporter?.Batch(level, WorkshopDependencyNodeState.Querying);
             IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult> results;
             try
@@ -84,7 +88,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     metadataOptions: metadataOptions,
                     onStage: reporter is null ? null : reporter.Switch,
                     onProbe: current => reporter?.Update(new(current, null, false), reading: true),
-                    onLog: reporter is null ? null : reporter.AppendLog, onStageFailed: onStageFailed)
+                    onLog: reporter is null ? null : reporter.AppendLog, onStageFailed: onStageFailed, context: context)
                     .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is NetworkFailure or HttpRequestException or IOException or OperationCanceledException)
@@ -103,6 +107,15 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
             async Task<(WorkshopDependency item, ulong[] children, IReadOnlyDictionary<ulong, string> childTitles)> ResolveItemAsync(ulong current)
             {
                 var result = results[current];
+                long started = Environment.TickCount64;
+                void PageEvent(bool verified, NetworkError? error, HttpStatusCode? status)
+                {
+                    bool failed = error is not null and not NetworkError.InvalidContent;
+                    context.Record(WorkshopDependencyStage.ReadingWorkshopPage,
+                        failed ? WorkshopProviderOutcomeKind.Failed : verified ? WorkshopProviderOutcomeKind.Succeeded
+                            : WorkshopProviderOutcomeKind.Unverified, [current], started,
+                        completed: verified ? 1 : 0, failed: failed ? 1 : 0, error: error, status: status);
+                }
                 var details = result.IsSucceeded ? result.Content : null;
                 var fallbackTitle = discoveredTitles.GetValueOrDefault(current);
                 var item = new WorkshopDependency(current, details, false) { FailureKind = result.FailureKind };
@@ -127,6 +140,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                     var page = pageResult.Parsed?.Children;
                     bool verified = page is not null && (details.ChildCount is null || details.ChildCount == page.Count)
                         && ids.All(page.Contains);
+                    PageEvent(verified, pageResult.FailureReason, pageResult.FailureStatus);
                     if (page is null || pageResult.FailureReason != null)
                         onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                     return (item with
@@ -181,6 +195,7 @@ public sealed record WorkshopDependencies(IReadOnlyList<WorkshopDependency> Item
                 // fetch the page once to extract RequiredItems and a fallback title.
                 reporter?.Update(item, reading: true);
                 var fallbackPage = await ReadPageAsync(current, client, token).ConfigureAwait(false);
+                PageEvent(fallbackPage.Parsed?.Children != null, fallbackPage.FailureReason, fallbackPage.FailureStatus);
                 if (fallbackPage.Parsed?.Children is null || fallbackPage.FailureReason != null)
                     onStageFailed?.Invoke(WorkshopDependencyStage.ReadingWorkshopPage);
                 if (fallbackPage.ConfirmedMissing)

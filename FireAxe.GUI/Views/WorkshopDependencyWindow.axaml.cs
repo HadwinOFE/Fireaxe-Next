@@ -3,6 +3,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -339,24 +340,25 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
     internal async Task ShowModelAsync(WorkshopDependencyViewModel model)
     {
         _viewingCompletedTree = false;
-        if (DataContext is WorkshopDependencyViewModel previous && !ReferenceEquals(previous, model))
-            previous.Dispose();
+        var previous = DataContext as WorkshopDependencyViewModel;
         _review?.Progress.Flush();
         UpdateProgressBars();
         DataContext = model;
+        if (!ReferenceEquals(previous, model)) previous?.Dispose();
         await TransitionViewAsync(Loading, ContentGrid);
     }
 
-    private async Task RunInPlaceRetryAsync()
+    internal async Task RunInPlaceRetryAsync()
     {
         if (_isRetrying || _review?.ReloadAsync is not { } reload) return;
+        if (DataContext is not WorkshopDependencyViewModel previousModel) return;
         _isRetrying = true;
         _followLogs = true;
         try
         {
             _viewingCompletedTree = false;
             RefreshBusy();
-            (DataContext as WorkshopDependencyViewModel)?.Dispose();
+            previousModel.CancelImages();
             await TransitionViewAsync(ContentGrid, Loading);
             UpdateProgressBars();
             if (!IsVisible) return;
@@ -367,14 +369,16 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
                 Close(choice);
                 return;
             }
-            await ShowModelAsync(_review.Model!);
+            if (_review.Model is not { } next || ReferenceEquals(previousModel, next))
+                throw new InvalidOperationException(Texts.RequiredStale);
+            await ShowModelAsync(next);
         }
-        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             if (!IsVisible) return;
-            await CommonMessageBoxes.ShowException(this, ex);
+            previousModel.IsStale = true;
             await TransitionViewAsync(Loading, ContentGrid);
+            if (ex is not OperationCanceledException && IsVisible) await CommonMessageBoxes.ShowException(this, ex);
         }
         finally
         {
@@ -451,7 +455,19 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
             await windowManager.OpenSettingsWindowForSteamApiKeyAsync(this);
         (DataContext as WorkshopDependencyViewModel)?.RefreshSources();
     }
-    private void SingleDownload(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.SingleDownload);
-    private void Single(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Single);
-    private void Apply(object? sender, RoutedEventArgs e) => Close(WorkshopChoice.Apply);
+    private async void CopyDiagnostics(object? sender, RoutedEventArgs e)
+    {
+        if (_review is null || Clipboard is not { } clipboard) return;
+        try { await clipboard.SetTextAsync(_review.Progress.Diagnostics); }
+        catch (Exception) { Serilog.Log.Warning("Unable to copy workshop diagnostics"); }
+    }
+
+    private void Commit(WorkshopChoice choice)
+    {
+        if (!_isRetrying && DataContext is WorkshopDependencyViewModel { IsStale: false }) Close(choice);
+    }
+
+    private void SingleDownload(object? sender, RoutedEventArgs e) => Commit(WorkshopChoice.SingleDownload);
+    private void Single(object? sender, RoutedEventArgs e) => Commit(WorkshopChoice.Single);
+    private void Apply(object? sender, RoutedEventArgs e) => Commit(WorkshopChoice.Apply);
 }

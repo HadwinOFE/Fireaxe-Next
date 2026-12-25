@@ -68,7 +68,8 @@ internal sealed record WorkshopCheckOutcome(
     NetworkError? DetailsFailureReason = null,
     HttpStatusCode? DetailsFailureStatus = null,
     WorkshopFailureStage? DetailsFailureStage = null,
-    WorkshopMetadataFailureKind? DetailsFailureKind = null);
+    WorkshopMetadataFailureKind? DetailsFailureKind = null,
+    bool LocalFileCommitted = false);
 
 internal sealed class WorkshopCheckScanHooks
 {
@@ -180,6 +181,7 @@ internal static class WorkshopCheckScanner
         var pfd = snapshot.CachedDetails;
         PublishedFileDetails? freshDetails = null;
         bool invalidPublishedFileId = false;
+        bool localFileCommitted = false;
         NetworkError? detailsFailureReason = null;
         HttpStatusCode? detailsFailureStatus = null;
         WorkshopFailureStage? detailsFailureStage = null;
@@ -247,6 +249,14 @@ internal static class WorkshopCheckScanner
             detailsFailureReason = result.FailureReason;
             detailsFailureStatus = result.FailureStatus;
             detailsFailureStage = result.FailureStage;
+        }
+
+        if (routes != null && pfd is { IsCollection: false }
+            && (!Uri.TryCreate(pfd.FileUrl, UriKind.Absolute, out var file) || !ConnectionDiagnostics.IsSteamFile(file)))
+        {
+            pfd = freshDetails = null;
+            detailsFailureReason = NetworkError.InvalidContent;
+            detailsFailureStage = WorkshopFailureStage.DetailsApi;
         }
 
         // A transfer owns its exact temporary files. Never prune other, possibly
@@ -327,14 +337,16 @@ internal static class WorkshopCheckScanner
                         var validationError = ValidateDownloadedVpkFile(downloadFilePath, pfd.FileSize);
                         if (validationError is null)
                         {
-                            metaInfo = new WorkshopVpkMetaInfo()
+                            // A newer installation may have finished while this transfer was running.
+                            var disk = WorkshopVpkAddon.ReadInstalledMeta(dirPath, snapshot.PublishedFileId);
+                            metaInfo = disk != null && disk.TimeUpdated > pfd.TimeUpdated ? disk : new WorkshopVpkMetaInfo
                             {
                                 PublishedFileId = snapshot.PublishedFileId,
                                 TimeUpdated = pfd.TimeUpdated,
                                 CurrentFile = downloadFileName
                             };
                             FileSystemUtils.AtomicWriteAllText(metaInfoPath, JsonConvert.SerializeObject(metaInfo, WorkshopVpkAddon.s_metaInfoJsonSettings));
-
+                            localFileCommitted = true;
                             downloadProblemAction = WorkshopDownloadProblemAction.Clear;
                         }
                         else
@@ -391,7 +403,7 @@ internal static class WorkshopCheckScanner
             failedDownloadException,
             detailsFailureReason,
             detailsFailureStatus,
-            detailsFailureStage, result.FailureKind);
+            detailsFailureStage, result.FailureKind, localFileCommitted);
     }
 
     internal static Exception? ValidateDownloadedVpkFile(string filePath, ulong? expectedFileSize)

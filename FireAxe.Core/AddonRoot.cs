@@ -335,7 +335,7 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
     public WorkshopMetadataQueryOptions MetadataOptions(IProxyLease? lease)
     {
         var source = WorkshopSourceGeneration;
-        return new(source.UseAnonymous, source.UseThirdParty, source.Priority, SteamAnonymousMetadataClient, lease);
+        return new(source.UseAnonymous, source.UseThirdParty, source.Priority, SteamAnonymousMetadataClient, lease, source);
     }
 
     public string SteamApiKey => ParentSettings?.SteamApiKey ?? "";

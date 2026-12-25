@@ -2992,6 +2992,22 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryLogSteam3Cooldown" xml:space="preserve"><value>Steam3 anonymous connection failed repeatedly; cooling down</value></data>
   <data name="DiscoveryLogSteam3CircuitBreakerActive" xml:space="preserve"><value>Steam3 circuit breaker active; skipping reconnect</value></data>
   <data name="DiscoveryLogTruncated" xml:space="preserve"><value>Earlier messages omitted ({0})</value></data>
+  <data name="DiscoveryStateRecovered" xml:space="preserve"><value>Recovered</value></data>
+  <data name="DiscoveryStatePartial" xml:space="preserve"><value>Partial {0}/{1}</value></data>
+  <data name="DiscoveryStateCooling" xml:space="preserve"><value>Cooling down</value></data>
+  <data name="DiscoveryStateFailedDetails" xml:space="preserve"><value>Failed · Details</value></data>
+  <data name="DiscoveryLayerBatch" xml:space="preserve"><value>Layer {0} · Batch of {1}</value></data>
+  <data name="DiscoveryCopyDiagnostics" xml:space="preserve"><value>Copy Diagnostics</value></data>
+  <data name="DiscoveryEventLine" xml:space="preserve"><value>Layer {0} · Batch {1} · {2} · {3}</value></data>
+  <data name="DiscoveryEventCounts" xml:space="preserve"><value>Requested {0} · Complete {1} · Partial {2} · Failed {3} · Unverified {4} · Restricted {5} · {6} ms</value></data>
+  <data name="DiscoveryEventRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="DiscoveryEventDelay" xml:space="preserve"><value>Wait {0} s</value></data>
+  <data name="DiscoveryEventFallback" xml:space="preserve"><value>Fallback to {0}</value></data>
+  <data name="DiscoveryEventAffinity" xml:space="preserve"><value>Handled by anonymous session</value></data>
+  <data name="DiscoveryEventComplete" xml:space="preserve"><value>Already complete</value></data>
+  <data name="DiscoveryEventRestricted" xml:space="preserve"><value>Access restricted</value></data>
+  <data name="RequiredStale" xml:space="preserve"><value>Retry failed. These previous results are for reference only. Retry or cancel.</value></data>
+  <data name="RequiredUnverifiedVersion" xml:space="preserve"><value>Dependencies for this version have not been verified. Check dependencies again later.</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>View Discovery Tree</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>Back to Selection</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>

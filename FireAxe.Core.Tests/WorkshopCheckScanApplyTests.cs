@@ -138,8 +138,10 @@ public class WorkshopCheckScannerTests
 
     private sealed class StubDownloadItem : IDownloadItem
     {
-        public StubDownloadItem(string url, string filePath, DownloadStatus status)
+        private readonly Task _completion;
+        public StubDownloadItem(string url, string filePath, DownloadStatus status, Task? completion = null)
         {
+            _completion = completion ?? Task.CompletedTask;
             Url = url;
             FilePath = filePath;
             Status = status;
@@ -162,18 +164,21 @@ public class WorkshopCheckScannerTests
         public void Resume() { }
         public void Cancel() { }
         public void Wait() { }
-        public Task WaitAsync() => Task.CompletedTask;
+        public Task WaitAsync() => _completion;
         public void Dispose() { }
     }
 
-    internal sealed class StubDownloadService(DownloadStatus status) : IDownloadService
+    internal sealed class StubDownloadService(DownloadStatus status, Task? completion = null) : IDownloadService
     {
+        public TaskCompletionSource<string> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int DownloadCount { get; private set; }
 
         public IDownloadItem Download(string url, string filePath)
         {
             DownloadCount++;
-            return new StubDownloadItem(url, filePath, status);
+            var item = new StubDownloadItem(url, filePath, status, completion);
+            Started.TrySetResult(filePath);
+            return item;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

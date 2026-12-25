@@ -2992,6 +2992,22 @@
   <data name="DiscoveryLogSteam3Cooldown" xml:space="preserve"><value>Steam3 匿名连接连续失败，进入冷却</value></data>
   <data name="DiscoveryLogSteam3CircuitBreakerActive" xml:space="preserve"><value>Steam3 处于熔断冷却期，跳过本次重连</value></data>
   <data name="DiscoveryLogTruncated" xml:space="preserve"><value>更早消息已省略（共省略 {0} 条）</value></data>
+  <data name="DiscoveryStateRecovered" xml:space="preserve"><value>已恢复</value></data>
+  <data name="DiscoveryStatePartial" xml:space="preserve"><value>部分成功 {0}/{1}</value></data>
+  <data name="DiscoveryStateCooling" xml:space="preserve"><value>冷却中</value></data>
+  <data name="DiscoveryStateFailedDetails" xml:space="preserve"><value>失败 · 查看详情</value></data>
+  <data name="DiscoveryLayerBatch" xml:space="preserve"><value>第 {0} 层 · 本批 {1} 项</value></data>
+  <data name="DiscoveryCopyDiagnostics" xml:space="preserve"><value>复制诊断信息</value></data>
+  <data name="DiscoveryEventLine" xml:space="preserve"><value>第 {0} 层 · 批次 {1} · {2} · {3}</value></data>
+  <data name="DiscoveryEventCounts" xml:space="preserve"><value>请求 {0} · 完整 {1} · 部分 {2} · 失败 {3} · 未验证 {4} · 受限 {5} · {6} 毫秒</value></data>
+  <data name="DiscoveryEventRetry" xml:space="preserve"><value>重试</value></data>
+  <data name="DiscoveryEventDelay" xml:space="preserve"><value>等待 {0} 秒</value></data>
+  <data name="DiscoveryEventFallback" xml:space="preserve"><value>回退至 {0}</value></data>
+  <data name="DiscoveryEventAffinity" xml:space="preserve"><value>匿名会话已完成查询</value></data>
+  <data name="DiscoveryEventComplete" xml:space="preserve"><value>已由其他来源完成</value></data>
+  <data name="DiscoveryEventRestricted" xml:space="preserve"><value>访问受限</value></data>
+  <data name="RequiredStale" xml:space="preserve"><value>重试失败，之前的结果仅供参考。请重试或取消。</value></data>
+  <data name="RequiredUnverifiedVersion" xml:space="preserve"><value>此版本的依赖关系尚未确认，请稍后重新检查依赖。</value></data>
   <data name="DiscoveryViewTree" xml:space="preserve"><value>查看依赖查询树</value></data>
   <data name="DiscoveryBackToSelection" xml:space="preserve"><value>返回待添加列表</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>

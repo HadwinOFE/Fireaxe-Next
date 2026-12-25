@@ -205,6 +205,7 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     private CancellationTokenSource? _review;
     internal void CancelReview() => _review?.Cancel();
     public Interaction<WorkshopReview, WorkshopChoice> ReviewDependenciesInteraction { get; } = new();
+    public bool HasUnverifiedDependencies => Addon is WorkshopVpkAddon { HasUnverifiedDependencies: true };
     public ReactiveCommand<RxVoid, RxVoid> CheckDependenciesCommand { get; }
 
     private async System.Threading.Tasks.Task AssignItemIdAsync(WorkshopVpkAddon addon, ulong id, bool recheck = false)
@@ -303,6 +304,9 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         base.OnNewAddon(addon0, disposables);
 
         var addon = (WorkshopVpkAddon)addon0;
+        addon.WhenAnyValue(x => x.HasUnverifiedDependencies)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(HasUnverifiedDependencies)))
+            .DisposeWith(disposables);
         addon.WhenAnyValue(x => x.PublishedFileId)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(ItemId)))
             .DisposeWith(disposables);

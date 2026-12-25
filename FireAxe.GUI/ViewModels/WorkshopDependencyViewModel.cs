@@ -27,7 +27,7 @@ public sealed class WorkshopReview
     public CancellationToken Cancellation { get; private init; }
     public Task<WorkshopChoice?> Ready { get; private set; } = null!;
     public WorkshopDependencyViewModel? Model { get; private set; }
-    public Func<bool, CancellationToken, Task<WorkshopChoice?>>? ReloadAsync { get; private set; }
+    public Func<bool, CancellationToken, Task<WorkshopChoice?>>? ReloadAsync { get; internal set; }
 
     public static async Task<(WorkshopChoice Choice, WorkshopVpkAddon? Main)> RunAsync(
         AddonRoot root, AddonGroup? parent, ulong id, WorkshopVpkAddon? target, bool recheck,
@@ -53,6 +53,7 @@ public sealed class WorkshopReview
                     var result = await WorkshopDependencies.ResolveAsync(id, lease.Http, root.SteamApiKey, linked.Token,
                         progress: progress, sessionId: review.SessionId, attemptId: attempt, metadataOptions: root.MetadataOptions(lease));
                     if (attempt != review.AttemptId || !Active() || linked.IsCancellationRequested) return WorkshopChoice.Cancel;
+                    if (recheck && target?.PublishedFileId == id) target.RecordDependencyVerification(result.Items[0]);
                     if (result.Items[0].Details?.IsCollection == true) return WorkshopChoice.Collection;
                     review.Model = new WorkshopDependencyViewModel(result, root, parent, target, recheck, isRetry);
                     if (!recheck && !result.Incomplete && result.Items.Count == 1) return WorkshopChoice.Single;
@@ -72,15 +73,17 @@ public sealed class WorkshopReview
                 choice ??= await prompt.Handle(review);
                 if (!Active() || request.IsCancellationRequested) break;
                 if (choice == WorkshopChoice.Retry) continue;
+                if (review.Model?.IsStale == true) return (WorkshopChoice.Cancel, null);
                 if (choice == WorkshopChoice.Apply && review.Model is { } model)
                 {
                     var main = model.Plan.Apply(model.GroupNew && model.CanGroup ? model.GroupName : null, model.Link);
                     if (main is null) continue; // Library changed while the dialog was open.
                     return (WorkshopChoice.Apply, main);
                 }
-                if (choice is WorkshopChoice.Single or WorkshopChoice.SingleDownload && review.Model is { } singleModel && singleModel.Plan.CanApplySingle)
+                if (choice is WorkshopChoice.Single or WorkshopChoice.SingleDownload && review.Model is { } singleModel && singleModel.CanSingle)
                 {
-                    var main = singleModel.Plan.ApplySingle(downloadImmediately: choice == WorkshopChoice.SingleDownload ? true : null);
+                    var main = singleModel.Plan.ApplySingle(choice == WorkshopChoice.SingleDownload
+                        ? WorkshopSingleAddDownloadIntent.DownloadNow : singleModel.SingleIntent);
                     if (main is null) continue;
                     return (WorkshopChoice.Apply, main);
                 }
@@ -103,7 +106,17 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
     public WorkshopDependencyEntryRow[] Rows { get; }
     public bool Incomplete { get; }
     public bool HasUnverified { get; }
-    public bool ShowFooterRetry => Incomplete && !HasUnverified;
+    public bool IsStale
+    {
+        get;
+        internal set
+        {
+            this.RaiseAndSetIfChanged(ref field, value);
+            this.RaisePropertyChanged(nameof(ShowFooterRetry));
+        }
+    }
+    public bool ShowFooterRetry => IsStale || Incomplete && !HasUnverified;
+    public WorkshopSingleAddDownloadIntent SingleIntent { get; }
     public bool ShowUnverifiedBanner => HasUnverified;
     public bool CanEnableAnonymous => !_root.UseSteamAnonymousWorkshopApi;
     public string PrimaryAction => CanEnableAnonymous ? Texts.MetadataEnableRetry : Texts.MetadataRetry;
@@ -162,10 +175,10 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
     public bool IsSingleDependenciesUnknown => IsCompactSingleItem && IsMainDownloadable && !MainRow.Entry.Item.Verified;
     public bool ShowCompactSinglePrimaryAction => IsCompactSingleItem && CanSingle;
     public bool ShowCompactSingleExplicitDownload => ShowCompactSinglePrimaryAction && IsMainDownloadable
-        && MainRow.Entry.NeedsCheck && !_root.IsAutoDownloadOnCheck;
+        && MainRow.Entry.NeedsCheck && SingleIntent == WorkshopSingleAddDownloadIntent.AddOnly;
     public string SinglePrimaryActionText => IsMainPendingDetails ? Texts.RequiredSingleAddPending
         : !MainRow.Entry.NeedsCheck ? Texts.RequiredSingleLocateExisting
-        : _root.IsAutoDownloadOnCheck ? Texts.RequiredSingleAddAndDownload : Texts.RequiredSingle;
+        : SingleIntent == WorkshopSingleAddDownloadIntent.DownloadNow ? Texts.RequiredSingleAddAndDownload : Texts.RequiredSingle;
     public string SingleExplicitDownloadText => Texts.RequiredSingleAddAndDownloadNow;
     public string CompactSingleDescription => IsSingleDependenciesUnknown
         ? (_recheck ? Texts.RequiredSingleUnknownRecheck : Texts.RequiredSingleUnknown)
@@ -229,6 +242,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
     {
         _root = root;
         _recheck = recheck;
+        SingleIntent = root.IsAutoDownloadOnCheck ? WorkshopSingleAddDownloadIntent.DownloadNow : WorkshopSingleAddDownloadIntent.AddOnly;
         _loadImage = loader ?? ((url, token) => PreviewLoader.RemoteAsync(_root, url, null, 96, token));
         Plan = new(result, root, parent, target);
         Incomplete = result.Incomplete;

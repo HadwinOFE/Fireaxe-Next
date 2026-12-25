@@ -2,6 +2,8 @@ using Serilog;
 
 namespace FireAxe;
 
+public enum WorkshopSingleAddDownloadIntent { FollowSettings, AddOnly, DownloadNow }
+
 public sealed class WorkshopDependencyPlan
 {
     public sealed class Entry(WorkshopDependency item, WorkshopVpkAddon[] matches, bool converted)
@@ -93,6 +95,7 @@ public sealed class WorkshopDependencyPlan
                     node.Name = node.Parent.GetUniqueChildName(item.DisplayTitle);
                 }
                 node.PublishedFileId = item.Id;
+                node.RecordDependencyVerification(item);
                 if (main is null) main = node;
                 else if (link) main.AddDependentAddon(node.Id);
                 if (check) missing.Add((node, item.Id));
@@ -104,7 +107,14 @@ public sealed class WorkshopDependencyPlan
         return main;
     }
 
-    public WorkshopVpkAddon? ApplySingle(bool? downloadImmediately = null)
+    public WorkshopVpkAddon? ApplySingle(bool? downloadImmediately) => ApplySingle(downloadImmediately switch
+    {
+        true => WorkshopSingleAddDownloadIntent.DownloadNow,
+        false => WorkshopSingleAddDownloadIntent.AddOnly,
+        null => WorkshopSingleAddDownloadIntent.FollowSettings
+    });
+
+    public WorkshopVpkAddon? ApplySingle(WorkshopSingleAddDownloadIntent intent = WorkshopSingleAddDownloadIntent.FollowSettings)
     {
         if (!CanApplySingle || !_root.IsValid || (_parent is not null && (!_parent.IsValid || _parent.Root != _root))
             || (_target is not null && (!_target.IsValid || _target.Root != _root || _target.Group != _parent
@@ -127,22 +137,24 @@ public sealed class WorkshopDependencyPlan
             if (entry.Existing is null)
                 node.Name = node.Parent.GetUniqueChildName(entry.Item.DisplayTitle);
             node.PublishedFileId = entry.Item.Id;
+            node.RecordDependencyVerification(entry.Item);
         }
 
-        bool downloadNow = downloadImmediately ?? _root.IsAutoDownloadOnCheck;
+        bool downloadNow = intent == WorkshopSingleAddDownloadIntent.DownloadNow
+            || intent == WorkshopSingleAddDownloadIntent.FollowSettings && _root.IsAutoDownloadOnCheck;
         if (check)
             _ = downloadNow && entry.Item.Available
                 ? QueueMissingAsync(node, entry.Item.Id)
-                : QueueCheckAsync(node, entry.Item.Id);
+                : QueueCheckAsync(node, entry.Item.Id, !downloadNow);
         return node;
     }
 
-    private static async Task QueueCheckAsync(WorkshopVpkAddon node, ulong id)
+    private static async Task QueueCheckAsync(WorkshopVpkAddon node, ulong id, bool checkOnly)
     {
         try
         {
             if (node.IsValid && node.Root.IsValid && node.PublishedFileId == id)
-                await node.CheckDownloadAsync(forceDownload: false);
+                await (checkOnly ? node.CheckDownloadOnlyAsync() : node.CheckDownloadAsync(forceDownload: false));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.Error(ex, "Could not check workshop file {Id}.", id); }

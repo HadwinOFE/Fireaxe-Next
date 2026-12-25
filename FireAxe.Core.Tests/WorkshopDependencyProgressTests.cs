@@ -47,6 +47,101 @@ public class WorkshopDependencyProgressTests
         }
     }
 
+    private sealed class LayerClient(List<string> calls, bool restricted) : ISteamAnonymousWorkshopMetadataClient
+    {
+        public Task<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>> GetPublishedFileDetailsAsync(
+            IEnumerable<ulong> publishedFileIds, IProxyLease lease, bool includeChildren, CancellationToken cancellationToken,
+            WorkshopProgressLogHandler? onLog = null)
+        {
+            var ids = publishedFileIds.ToArray();
+            calls.Add("anon:" + string.Join(",", ids));
+            onLog?.Invoke(WorkshopProgressLogKind.QueryingSteam3Items, ids.Length);
+            return Task.FromResult<IReadOnlyDictionary<ulong, GetPublishedFileDetailsResult>>(ids.ToDictionary(id => id, id =>
+            {
+                if (restricted && id == 8) return new GetPublishedFileDetailsResult(null, GetPublishedFileDetailsResultStatus.Failed,
+                    failureKind: WorkshopMetadataFailureKind.AccessRestricted);
+                var children = id == 1 ? new ulong[] { 2, 3, 4, 5, 6, 7, 8 } : [];
+                return new GetPublishedFileDetailsResult(new()
+                {
+                    HasGameId = true, FileUrl = "https://cdn.steamusercontent.com/mod.vpk", TimeUpdated = 100,
+                    FileSize = 123, ChildCount = id == 8 ? null : children.Length, ChildIds = children
+                }, GetPublishedFileDetailsResultStatus.Succeeded);
+            }));
+        }
+
+        public Task<SteamAnonymousTestResult> TestConnectionAsync(IProxyGenerationProvider routes, CancellationToken token)
+            => throw new NotSupportedException();
+        public void Dispose() { }
+    }
+
+    private sealed class LayerHttp(List<string> calls) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            if (request.RequestUri!.Host == "steamworkshopdownloader.io")
+            {
+                calls.Add("third");
+                return new() { Content = new StringContent("[]") };
+            }
+            Assert.Contains(Fixtures.LegacyFragment, request.RequestUri.AbsoluteUri);
+            string body = await request.Content!.ReadAsStringAsync(token);
+            var ids = Regex.Matches(body, @"\]=(\d+)").Select(m => m.Groups[1].Value).ToArray();
+            calls.Add("public:" + string.Join(",", ids));
+            return new() { Content = new StringContent(ids.Contains("8")
+                ? Fixtures.DetailsJson("""
+                  "publishedfileid":8,"result":1,"consumer_appid":550,"file_url":"https://cdn.steamusercontent.com/mod.vpk","time_updated":100,"file_size":123,"num_children":0
+                  """) : """{"response":{"publishedfiledetails":[]}}""") };
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task AffinityOnlyCompletesPendingIdsAndNeverOverridesThirdPartyFirst(bool thirdFirst, bool restricted)
+    {
+        List<string> calls = [];
+        using var routes = new ProxyGenerationProvider(new(ProxyMode.Direct, null), "Tests/1");
+        using var lease = routes.Acquire();
+        using var anonymous = new LayerClient(calls, restricted);
+        using var http = new HttpClient(new LayerHttp(calls));
+        var options = new WorkshopMetadataQueryOptions(true, thirdFirst, thirdFirst
+            ? WorkshopMetadataSourcePriority.ThirdPartyFirst : WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty,
+            anonymous, lease);
+        var recorder = new Recorder();
+        for (int attempt = 1; attempt <= 2; attempt++)
+        {
+            calls.Clear();
+            var result = await WorkshopDependencies.ResolveAsync(1, http, null, default, progress: recorder,
+                attemptId: attempt, metadataOptions: options);
+            Assert.Equal(8, result.Items.Count);
+            Assert.Equal(restricted, result.Incomplete);
+            if (thirdFirst)
+                Assert.Equal(["third", "public:1", "anon:1", "third", "public:2,3,4,5,6,7,8", "anon:2,3,4,5,6,7"], calls);
+            else if (restricted)
+            {
+                Assert.Equal(["public:1", "anon:1", "anon:2,3,4,5,6,7,8"], calls);
+                Assert.False(result.Items[^1].CanAdd);
+            }
+            else
+                Assert.Equal(["public:1", "anon:1", "anon:2,3,4,5,6,7,8", "public:8"], calls);
+            var end = recorder.Events[^1];
+            Assert.Equal(1, end.CurrentDepth);
+            Assert.Equal(7, end.CurrentBatchSize);
+            Assert.Equal(thirdFirst, end.FrozenConfig!.UseThirdParty);
+            Assert.All(end.ProviderEvents!, e => Assert.Equal(attempt, e.AttemptId));
+            if (!thirdFirst)
+            {
+                var layer = end.ProviderEvents!.Single(e => e.Depth == 1 && e.Stage == Stage.QueryingSteamAnonymous);
+                Assert.Equal(WorkshopProviderOutcomeKind.Partial, layer.Outcome);
+                Assert.Equal(6, layer.CompletedCount);
+                Assert.Equal(restricted ? 1 : 0, layer.RestrictedCount);
+                Assert.Equal(restricted ? 0 : 1, layer.PartialCount);
+                Assert.DoesNotContain(end.ProviderEvents!, e => e.Stage == Stage.QueryingThirdParty && e.RequestedCount != 0);
+            }
+        }
+    }
+
     private static async Task<Recorder> Run(Graph graph)
     {
         using var client = new HttpClient(graph);
@@ -199,6 +294,51 @@ public class WorkshopDependencyProgressTests
         Assert.True(model.Rows[0].IsExpanded);
         Assert.False(model.Rows[1].IsExpanded);
         Assert.Equal(2, model.Rows.Count);
+    }
+
+    [Fact]
+    public void DiagnosticsStaySanitizedAndFrozenThroughRetryRecoveryAndCancellation()
+    {
+        var session = Guid.NewGuid();
+        using var model = new ProgressModel(session, post: _ => { });
+        model.BeginAttempt(1);
+        var reporter = new DependencyReporter(1, session, 1, model)
+        {
+            FrozenConfig = new(WorkshopMetadataSourcePriority.ThirdPartyFirst, false, true, true)
+        };
+        reporter.BeginBatch(1, 10);
+        reporter.Switch(Stage.QueryingThirdParty);
+        reporter.Provider(new(0, session, 1, Stage.QueryingThirdParty, 1, 2, WorkshopProviderOutcomeKind.Failed,
+            WorkshopProviderSkipReason.None, 10, 0, 0, 10, 0, 0, [1], 20, NetworkError.Service, HttpStatusCode.BadGateway,
+            "https://proxy:password@127.0.0.1/api?key=secret", 1, Stage.QueryingSteamAnonymous, true));
+        reporter.Switch(Stage.WaitingRetry);
+        model.Flush();
+        Assert.True(model.Stages[1].IsActive);
+        Assert.Equal(Stage.QueryingThirdParty, model.Snapshot!.RetrySourceStage);
+        Assert.Contains("502", model.Diagnostics);
+        Assert.DoesNotContain("secret", model.Diagnostics);
+        Assert.DoesNotContain("127.0.0.1", model.Diagnostics);
+        reporter.Provider(new(0, session, 1, Stage.QueryingThirdParty, 1, 3, WorkshopProviderOutcomeKind.Succeeded,
+            WorkshopProviderSkipReason.None, 10, 10, 0, 0, 0, 0, [1], 31));
+        reporter.Switch(Stage.QueryingSteamApiPublic);
+        reporter.Provider(new(0, session, 1, Stage.QueryingSteamApiPublic, 1, 3, WorkshopProviderOutcomeKind.Partial,
+            WorkshopProviderSkipReason.None, 10, 8, 0, 0, 2, 0, [1], 30));
+        reporter.Switch(Stage.Completed);
+        model.Flush();
+        Assert.Equal(Gui::FireAxe.ViewModels.WorkshopDependencyStageStepState.Recovered, model.Stages[1].State);
+        Assert.Equal(2, model.Stages[1].History.Count);
+        Assert.Contains("8/10", model.Stages[3].StateLabel);
+        Assert.True(model.Stages[^1].IsSweptInactive);
+        Assert.True(model.Stages[4].IsSkipped);
+        Assert.Equal(3, model.LogLines.Count);
+        model.BeginAttempt(2);
+        var next = new DependencyReporter(1, session, 2, model);
+        next.Switch(Stage.QueryingSteamApiPublic);
+        next.Switch(Stage.Cancelled);
+        model.Flush();
+        Assert.False(model.Stages[^1].IsPassed);
+        Assert.True(model.Stages[^1].IsPending);
+        Assert.Empty(model.Diagnostics);
     }
 
     [Fact]

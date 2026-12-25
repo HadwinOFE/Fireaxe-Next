@@ -1,3 +1,5 @@
+extern alias Gui;
+
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -413,6 +415,45 @@ public sealed class Batch3PerformanceTests
         Assert.Equal(SteamApiKeyTestResult.Valid, await PublishedFileUtils.TestSteamApiKeyAsync(key, http, default));
         Assert.Equal("GetDetails Title", (await PublishedFileUtils.GetPublishedFileDetailsAsync(42, http, key, default)).Content.Title);
         Assert.Equal(4, hits);
+    }
+
+    [Fact]
+    public async Task ExhaustedRateLimitIsScopedToTheCurrentSourceGeneration()
+    {
+        int requests = 0;
+        using var http = new HttpClient(new DynamicHttpHandler((_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        }));
+        var prior = PublishedFileUtils.TransientRetryBaseDelay;
+        PublishedFileUtils.TransientRetryBaseDelay = TimeSpan.Zero;
+        try
+        {
+            async Task<WorkshopDependencyProgressSnapshot> Query(long generation)
+            {
+                var session = Guid.NewGuid();
+                using var progress = new Gui::FireAxe.ViewModels.WorkshopDependencyProgressViewModel(session, post: _ => { });
+                progress.BeginAttempt(1);
+                await WorkshopDependencies.ResolveAsync(1, http, null, default, progress: progress, sessionId: session,
+                    metadataOptions: new(SourceGeneration: new(generation, default, false, false, "hash")));
+                progress.Flush();
+                return progress.Snapshot!;
+            }
+            var first = await Query(20);
+            Assert.Contains(first.ProviderEvents!, e => e.RetryAfterSeconds == 15);
+            int afterFirst = requests;
+            var second = await Query(20);
+            Assert.Contains(second.ProviderEvents!, e => e.Outcome == WorkshopProviderOutcomeKind.CoolingDown);
+            Assert.Equal(afterFirst + 1, requests); // Only the workshop page.
+            await Query(21);
+            Assert.Equal(2 * afterFirst + 1, requests);
+        }
+        finally
+        {
+            PublishedFileUtils.TransientRetryBaseDelay = prior;
+            PublishedFileUtils.ResetSourceCooldowns();
+        }
     }
 
     [Fact]

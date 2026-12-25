@@ -145,7 +145,27 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkshopDependencyStageStep">
-              <StackPanel Spacing="4">
+              <Button HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Padding="0" BorderThickness="0"
+                      Background="{DynamicResource color_item_transparent}" IsHitTestVisible="{Binding HasEvents}"
+                      Focusable="{Binding HasEvents}" IsTabStop="{Binding HasEvents}" AutomationProperties.Name="{Binding Title}">
+                <Button.Flyout>
+                  <Flyout Placement="Bottom">
+                    <StackPanel Width="380" Spacing="10" x:DataType="vm:WorkshopDependencyStageStep">
+                      <TextBlock Text="{Binding Title}" Classes="Heading2"/>
+                      <ScrollViewer MaxHeight="235" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding History}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,6"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <Button Content="{x:Static r:Texts.DiscoveryCopyDiagnostics}" Click="CopyDiagnostics"/>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+                <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto,*" Height="18">
                   <Panel Grid.Column="0" VerticalAlignment="Center" IsVisible="{Binding ShowLeftConnector}">
                     <Border Height="2" CornerRadius="1" Background="{DynamicResource color_border}"/>
@@ -169,6 +189,8 @@
                             IsVisible="{Binding IsFailed}">
                       <PathIcon Width="10" Height="10" Data="{StaticResource icon_dismiss}" Foreground="{DynamicResource color_danger}"/>
                     </Border>
+                    <PathIcon Width="14" Height="14" Foreground="{DynamicResource color_warning}"
+                              Data="{StaticResource icon_warning}" IsVisible="{Binding IsWarning}"/>
                     <Ellipse Classes="StageActiveDot" Width="12" Height="12"
                              Fill="{DynamicResource color_accent}"
                              IsVisible="{Binding IsActive}"/>
@@ -200,9 +222,12 @@
                            IsVisible="{Binding IsInactiveDim}"/>
                 <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
                            MaxLines="2" Margin="2,0" Foreground="{DynamicResource color_danger}" IsVisible="{Binding IsFailed}"/>
-                <TextBlock Text="{Binding StateLabel}" FontSize="10.5" TextAlignment="Center"
+                <TextBlock Text="{Binding Title}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxLines="2" Foreground="{DynamicResource color_text}" IsVisible="{Binding IsWarning}"/>
+                <TextBlock Text="{Binding StateLabel}" ToolTip.Tip="{Binding StateLabel}" FontSize="10.5" TextAlignment="Center"
                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource color_text_secondary}"/>
-              </StackPanel>
+                </StackPanel>
+              </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -282,7 +307,10 @@
                     Background="{DynamicResource color_accent}" Width="0"/>
           </Panel>
         </Border>
-        <TextBlock Text="{Binding Counts}" TextWrapping="Wrap"/>
+        <WrapPanel ItemSpacing="12">
+          <TextBlock Text="{Binding Counts}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding LayerBatch}" IsVisible="{Binding HasBatch}" Foreground="{DynamicResource color_text_secondary}"/>
+        </WrapPanel>
         <TextBlock Text="{x:Static r:Texts.DiscoveryMore}" IsVisible="{Binding IsDiscoveringMore}"
                    Classes="Caption" Foreground="{DynamicResource color_text_secondary}"/>
         <TextBlock Text="{Binding StageText}" Foreground="{DynamicResource color_accent}"/>
@@ -307,6 +335,8 @@
     </Grid>
     <Grid x:Name="ContentGrid" IsVisible="False" IsHitTestVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
       <StackPanel Spacing="6">
+        <TextBlock Text="{x:Static r:Texts.RequiredStale}" IsVisible="{Binding IsStale}"
+                   Foreground="{DynamicResource color_warning}" TextWrapping="Wrap"/>
         <Panel IsVisible="{Binding IsMultiItem}">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !ShowUnverifiedBanner}"/>
         </Panel>
@@ -439,11 +469,11 @@
               Content="{x:Static r:Texts.DiscoveryBackToSelection}" Click="BackToSelection"/>
       <WrapPanel x:Name="SelectionActions" ItemSpacing="8" LineSpacing="4" HorizontalAlignment="Right" IsVisible="False">
         <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding ShowFooterRetry}"/>
-        <Button Content="{Binding SingleExplicitDownloadText}" Click="SingleDownload" IsVisible="{Binding ShowCompactSingleExplicitDownload}"/>
-        <Button Content="{Binding SinglePrimaryActionText}" Click="Single" IsVisible="{Binding ShowCompactSinglePrimaryAction}" Classes="Primary"/>
+        <Button Content="{Binding SingleExplicitDownloadText}" Click="SingleDownload" IsEnabled="{Binding !IsStale}" IsVisible="{Binding ShowCompactSingleExplicitDownload}"/>
+        <Button Content="{Binding SinglePrimaryActionText}" Click="Single" IsEnabled="{Binding !IsStale}" IsVisible="{Binding ShowCompactSinglePrimaryAction}" Classes="Primary"/>
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsMultiItem}">
-          <Button Content="{Binding SinglePrimaryActionText}" Click="Single" IsVisible="{Binding CanSingle}"/>
-          <Button Content="{Binding ApplyButtonText}" Click="Apply" IsVisible="{Binding CanApply}" Classes="Primary"/>
+          <Button Content="{Binding SinglePrimaryActionText}" Click="Single" IsEnabled="{Binding !IsStale}" IsVisible="{Binding CanSingle}"/>
+          <Button Content="{Binding ApplyButtonText}" Click="Apply" IsEnabled="{Binding !IsStale}" IsVisible="{Binding CanApply}" Classes="Primary"/>
         </StackPanel>
       </WrapPanel>
     </DockPanel>

@@ -12,7 +12,8 @@ public sealed record WorkshopMetadataQueryOptions(
     bool UseThirdParty = false,
     WorkshopMetadataSourcePriority Priority = WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty,
     ISteamAnonymousWorkshopMetadataClient? AnonymousClient = null,
-    IProxyLease? Lease = null)
+    IProxyLease? Lease = null,
+    WorkshopSourceGeneration? SourceGeneration = null)
 {
     public WorkshopQueryPurpose Purpose { get; init; } = WorkshopQueryPurpose.Metadata;
 }
@@ -22,6 +23,64 @@ internal enum WorkshopFieldState { Unknown, Known, ConfirmedEmpty, Invalid }
 
 public sealed record WorkshopSourceGeneration(long GenerationId, WorkshopMetadataSourcePriority Priority,
     bool UseAnonymous, bool UseThirdParty, string KeyIdentityHash);
+
+internal sealed class DependencyQueryContext(Guid sessionId, int attemptId, WorkshopMetadataQueryOptions options,
+    string? key, WorkshopQueryPurpose purpose, DependencyReporter? reporter)
+{
+    public Guid SessionId { get; } = sessionId;
+    public int AttemptId { get; } = attemptId;
+    public WorkshopMetadataSourcePriority Priority { get; } = options.SourceGeneration?.Priority ?? options.Priority;
+    public bool UseAnonymous { get; } = options.SourceGeneration?.UseAnonymous ?? options.UseSteamAnonymous;
+    public bool UseThirdParty { get; } = options.SourceGeneration?.UseThirdParty ?? options.UseThirdParty;
+    public bool HasApiKey { get; } = !string.IsNullOrWhiteSpace(key);
+    public string KeyIdentityHash { get; } = options.SourceGeneration?.KeyIdentityHash ?? PublishedFileUtils.ComputeSteamApiKeyHash(key ?? "");
+    public long ProxyGenerationId { get; } = options.Lease?.GenerationId.Value ?? 0;
+    public long SourceGenerationId { get; } = options.SourceGeneration?.GenerationId ?? 0;
+    public WorkshopQueryPurpose Purpose { get; } = purpose;
+    public bool RequireSteamFileUrl { get; } = options.Lease != null;
+    public DependencyReporter? Reporter { get; } = reporter;
+    public WorkshopProgressSourceConfig Config => new(Priority, HasApiKey, UseAnonymous, UseThirdParty);
+    public int Depth { get; private set; }
+    public int BatchSequence { get; private set; }
+    public bool PreferAnonymousAffinity { get; private set; }
+    private bool _anonymousSucceeded;
+    private readonly Dictionary<ulong, int> _batches = [];
+
+    public void BeginLayer(int depth)
+    {
+        Depth = depth;
+        PreferAnonymousAffinity = depth > 0 && _anonymousSucceeded && UseAnonymous
+            && options.AnonymousClient != null && options.Lease != null
+            && Priority is WorkshopMetadataSourcePriority.OfficialThenAnonymousThenThirdParty
+                or WorkshopMetadataSourcePriority.AnonymousBeforeKeylessHttp;
+    }
+
+    public void AnonymousResult(bool success, bool failed)
+    {
+        if (failed) PreferAnonymousAffinity = _anonymousSucceeded = false;
+        else if (success) _anonymousSucceeded = true;
+    }
+
+    public void BeginBatch(ulong[] ids)
+    {
+        BatchSequence++;
+        foreach (var id in ids) _batches[id] = BatchSequence;
+        Reporter?.BeginBatch(Depth, ids.Length);
+    }
+
+    public void Record(WorkshopDependencyStage stage, WorkshopProviderOutcomeKind outcome, ulong[] ids,
+        long started, int completed = 0, int partial = 0, int failed = 0, int restricted = 0,
+        NetworkError? error = null, System.Net.HttpStatusCode? status = null,
+        WorkshopProviderSkipReason skip = WorkshopProviderSkipReason.None, int? retryAfter = null,
+        WorkshopDependencyStage? fallback = null, bool retry = false, string? code = null)
+    {
+        if (Reporter == null) return;
+        int requested = outcome is WorkshopProviderOutcomeKind.Skipped or WorkshopProviderOutcomeKind.CoolingDown ? 0 : ids.Length;
+        Reporter.Provider(new(0, SessionId, AttemptId, stage, Depth, _batches[ids[0]], outcome, skip,
+            requested, completed, partial, failed, Math.Max(0, requested - completed - partial - failed - restricted),
+            restricted, Array.AsReadOnly(ids), Environment.TickCount64 - started, error, status, code, retryAfter, fallback, retry));
+    }
+}
 
 internal sealed class WorkshopMetadataAccumulator(WorkshopQueryPurpose purpose)
 {

@@ -4,6 +4,20 @@ using Stage = FireAxe.WorkshopDependencyStage;
 
 namespace FireAxe;
 
+public enum WorkshopProviderOutcomeKind { Succeeded, Partial, Unverified, Skipped, CoolingDown, Failed, Restricted, Cancelled }
+public enum WorkshopProviderSkipReason { None, NotConfigured, Disabled, AlreadyComplete, SessionAffinity, CoolingDown }
+public sealed record WorkshopProgressSourceConfig(WorkshopMetadataSourcePriority Priority, bool HasApiKey, bool UseAnonymous, bool UseThirdParty);
+
+public sealed record WorkshopProviderEvent(long EventId, Guid SessionId, int AttemptId, Stage Stage, int Depth, int BatchId,
+    WorkshopProviderOutcomeKind Outcome, WorkshopProviderSkipReason SkipReason, int RequestedCount, int CompletedCount,
+    int PartialCount, int FailedCount, int UnverifiedCount, int RestrictedCount, IReadOnlyList<ulong> AffectedIds,
+    long ElapsedMs, NetworkError? Error = null, HttpStatusCode? HttpStatus = null, string? SteamResultCode = null,
+    int? RetryAfterSeconds = null, Stage? FallbackStage = null, bool IsRetry = false)
+{
+    public string? SteamResultCode { get; } = SteamResultCode is not null &&
+        Enum.IsDefined(typeof(SteamKit2.EResult), SteamResultCode) ? SteamResultCode : null;
+}
+
 public enum WorkshopProgressLogKind
 {
     ConnectingSteam3, ReusingSteam3Session, WaitingSharedSteam3Query, ConnectedLoggingOn,
@@ -37,7 +51,9 @@ public sealed record WorkshopDependencyProgressSnapshot(
     string? StageDetail, bool IsDiscoveringMore, bool IsCompleted, bool IsCancelled, bool Truncated,
     IReadOnlyList<WorkshopDependencyNodeProgress> Nodes,
     IReadOnlyList<WorkshopProgressLogEntry>? Logs = null, int DroppedLogCount = 0,
-    IReadOnlyList<WorkshopDependencyStage>? FailedStages = null)
+    IReadOnlyList<WorkshopDependencyStage>? FailedStages = null,
+    IReadOnlyList<WorkshopProviderEvent>? ProviderEvents = null, int CurrentDepth = 0, int CurrentBatchSize = 0,
+    Stage? RetrySourceStage = null, WorkshopProgressSourceConfig? FrozenConfig = null)
 {
     public int DiscoveredCount => Nodes.Count;
     public int WaitingCount => Nodes.Count(n => n.State is State.Discovered or State.Queued);
@@ -62,6 +78,29 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
     private readonly HashSet<Stage> _failedStages = [];
     private int _droppedLogCount;
     private long _nextLogId;
+    private readonly List<WorkshopProviderEvent> _events = [];
+    private Stage? _retrySource;
+    private int _depth, _batchSize;
+    public WorkshopProgressSourceConfig? FrozenConfig { get; set; }
+
+    public void BeginBatch(int depth, int size)
+    {
+        lock (_nodes)
+        {
+            _depth = depth;
+            _batchSize = size;
+        }
+    }
+
+    public void Provider(WorkshopProviderEvent entry)
+    {
+        lock (_nodes)
+        {
+            if (_stage is Stage.Cancelled or Stage.Completed || entry.SessionId != session || entry.AttemptId != attempt) return;
+            _events.Add(entry with { EventId = ++_nextLogId });
+            Publish();
+        }
+    }
     private long _sequence;
     private Stage _stage;
     private bool _truncated;
@@ -71,13 +110,15 @@ internal sealed class DependencyReporter(ulong root, Guid session, int attempt,
         sink.Report(new(session, attempt, ++_sequence, root, _stage, null,
             _stage is not (Stage.Finalizing or Stage.Completed or Stage.Cancelled),
             _stage == Stage.Completed, _stage == Stage.Cancelled, _truncated, _nodes.Values.ToArray(),
-            Array.AsReadOnly(_logs.ToArray()), _droppedLogCount, Array.AsReadOnly(_failedStages.ToArray())));
+            Array.AsReadOnly(_logs.ToArray()), _droppedLogCount, Array.AsReadOnly(_failedStages.ToArray()),
+            Array.AsReadOnly(_events.ToArray()), _depth, _batchSize, _retrySource, FrozenConfig));
     }
 
     public void Switch(Stage stage)
     {
         lock (_nodes)
         {
+            _retrySource = stage == Stage.WaitingRetry ? _stage : null;
             _stage = stage;
             if (stage == Stage.Cancelled)
                 foreach (var n in _nodes.Values.ToArray())
