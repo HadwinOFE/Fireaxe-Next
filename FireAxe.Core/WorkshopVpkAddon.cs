@@ -326,7 +326,7 @@ public class WorkshopVpkAddon : VpkAddon
     {
         generation = CurrentDetailsGeneration();
         var task = _getPublishedFileDetailsTask;
-        if (task == null || _detailsGeneration != generation)
+        if (task == null || task.IsCompleted || _detailsGeneration != generation)
         {
             _detailsGeneration = generation;
             var addonTaskCreator = this.GetValidTaskCreator();
