@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using SteamKit2;
 using SteamKit2.Internal;
 using RawDetails = SteamKit2.Internal.PublishedFileDetails;
@@ -8,6 +9,10 @@ namespace FireAxe;
 
 public sealed class SteamKitAnonymousMetadataSource : ISteamAnonymousWorkshopMetadataClient
 {
+    public static string AssemblyVersion => typeof(SteamClient).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(SteamClient).Assembly.GetName().Version?.ToString() ?? "unknown";
+
     private const ulong ControlId = 2847580324;
     private readonly object _sync = new();
     private readonly Dictionary<ProxyGenerationId, Session> _sessions = [];

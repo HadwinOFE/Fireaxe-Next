@@ -21,7 +21,7 @@ public sealed class WorkshopReview
     public int AttemptId => Volatile.Read(ref _attempt);
     public WorkshopDependencyProgressViewModel Progress { get; }
 
-    private WorkshopReview(AddonRoot root) => Progress = new(SessionId, root);
+    internal WorkshopReview(AddonRoot root) => Progress = new(SessionId, root);
 
     public CancellationToken Cancellation { get; private init; }
     public Task<WorkshopChoice?> Ready { get; private set; } = null!;
@@ -91,8 +91,12 @@ public sealed class WorkshopReview
     }
 }
 
-public sealed class WorkshopDependencyViewModel : ViewModelBase
+public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
 {
+    private readonly SemaphoreSlim _images = new(3);
+    private readonly CancellationTokenSource _imageCancellation = new();
+    private readonly Func<string, CancellationToken, Task<Bitmap>> _loadImage;
+    private bool _disposed;
     private readonly AddonRoot _root;
     public WorkshopDependencyPlan Plan { get; }
     public WorkshopDependencyEntryRow[] Rows { get; }
@@ -174,12 +178,17 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
     }
 
     public WorkshopDependencyViewModel(WorkshopDependencies result, AddonRoot root, AddonGroup? parent, WorkshopVpkAddon? target, bool recheck, bool isRetry = false)
+        : this(result, root, parent, target, recheck, null, isRetry) { }
+
+    internal WorkshopDependencyViewModel(WorkshopDependencies result, AddonRoot root, AddonGroup? parent,
+        WorkshopVpkAddon? target, bool recheck, Func<string, CancellationToken, Task<Bitmap>>? loader, bool isRetry = false)
     {
         _root = root;
+        _loadImage = loader ?? ((url, token) => PreviewLoader.RemoteAsync(_root, url, null, 96, token));
         Plan = new(result, root, parent, target);
         Incomplete = result.Incomplete;
         CanApply = Plan.Entries.Count > 1 && Plan.CanApplyMain;
-        Rows = Plan.Entries.Select((entry, index) => new WorkshopDependencyEntryRow(entry, index == 0, CanApply, SelectionChanged)).ToArray();
+        Rows = Plan.Entries.Select((entry, index) => new WorkshopDependencyEntryRow(entry, index == 0, CanApply, SelectionChanged, RequestImage)).ToArray();
         HasUnverified = Rows.Any(row => row.Entry.Item.LookupStatus == WorkshopDependencyLookupStatus.Unverified);
         CanEnableThirdParty = !root.UseThirdPartyWorkshopApi;
         RetryErrorMessage = isRetry && HasUnverified ? BuildRetryErrorMessage(result.Items) : null;
@@ -236,33 +245,50 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         foreach (var row in Rows.Where(row => row.CanSelect)) row.Selected = value;
     }
 
-    public async Task LoadImagesAsync(CancellationToken token)
+    private void RequestImage(WorkshopDependencyEntryRow row)
     {
-        using var gate = new SemaphoreSlim(3);
-        await Task.WhenAll(Rows.Select(async row =>
-        {
-            if (string.IsNullOrEmpty(row.Entry.Item.Details?.PreviewUrl)) return;
-            await gate.WaitAsync(token);
-            try
-            {
-                row.ImageError = null;
-                var bitmap = await PreviewLoader.RemoteAsync(_root, row.Entry.Item.Details.PreviewUrl, null, 96, token);
-                if (token.IsCancellationRequested) bitmap.Dispose();
-                else
-                {
-                    row.Image?.Dispose();
-                    row.Image = bitmap;
-                }
-            }
-            catch (Exception ex)
-            {
-                if (!token.IsCancellationRequested) row.ImageError = PreviewLoader.Error(ex);
-            }
-            finally { gate.Release(); }
-        }));
+        if (_disposed || _imageCancellation.IsCancellationRequested ||
+            row.Entry.Item.Details?.PreviewUrl is not { Length: > 0 } url) return;
+        _ = LoadImageAsync(row, url, _imageCancellation.Token);
     }
 
-    public sealed class WorkshopDependencyEntryRow(WorkshopDependencyPlan.Entry entry, bool main, bool canApply, Action changed) : ViewModelBase
+    private async Task LoadImageAsync(WorkshopDependencyEntryRow row, string url, CancellationToken token)
+    {
+        try
+        {
+            await _images.WaitAsync(token);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var image = await _loadImage(url, token);
+                if (token.IsCancellationRequested || _disposed) image.Dispose();
+                else row.Image = image;
+            }
+            finally { _images.Release(); }
+        }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested && !_disposed) row.ImageError = PreviewLoader.Error(ex);
+        }
+    }
+
+    public void CancelImages()
+    {
+        if (!_disposed) _imageCancellation.Cancel();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _imageCancellation.Cancel();
+        _imageCancellation.Dispose();
+        foreach (var row in Rows) row.DisposeImage();
+        // Outstanding loaders still release the semaphore after cancellation.
+    }
+
+    public sealed class WorkshopDependencyEntryRow(WorkshopDependencyPlan.Entry entry, bool main, bool canApply, Action changed,
+        Action<WorkshopDependencyEntryRow>? requestImage = null) : ViewModelBase
     {
         public WorkshopDependencyPlan.Entry Entry => entry;
         public string Title => entry.Item.DisplayTitle;
@@ -273,7 +299,28 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase
         public bool Multiple => Matches.Count > 1;
         public IReadOnlyList<WorkshopVpkAddon> Matches => entry.Matches;
         public string? ImageError { get; set => this.RaiseAndSetIfChanged(ref field, value); }
-        public Bitmap? Image { get; set => this.RaiseAndSetIfChanged(ref field, value); }
+        private bool _requested;
+        private Bitmap? _image;
+        public Bitmap? Image
+        {
+            get
+            {
+                if (!_requested)
+                {
+                    _requested = true;
+                    requestImage?.Invoke(this);
+                }
+                return _image;
+            }
+            set => this.RaiseAndSetIfChanged(ref _image, value);
+        }
+
+        internal void DisposeImage()
+        {
+            _requested = true;
+            _image?.Dispose();
+            _image = null;
+        }
 
         public WorkshopVpkAddon? Existing
         {

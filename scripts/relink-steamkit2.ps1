@@ -21,6 +21,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Relink publish failed.' }
     Rename-Item -LiteralPath (Join-Path $output 'FireAxe.exe') -NewName 'FireAxeNext.exe'
     $exe = Join-Path $output 'FireAxeNext.exe'
+    if (Get-ChildItem -LiteralPath $output -Recurse -File -Filter '*.pdb') {
+        throw 'Unexpected PDB files in relink output.'
+    }
     $help = & $exe --diagnose-routes --help | Out-String
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($help)) { throw 'Relink smoke test failed.' }
     Write-Output "Smoke test passed: $exe (SDK $sdk)"

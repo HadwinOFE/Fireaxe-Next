@@ -67,6 +67,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FireAxe.Core.Tests" />
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
   </ItemGroup>
 

@@ -5086,7 +5086,8 @@ namespace FireAxe.Resources {
         public static string DiscoveryStageSteamApiPublic => ResourceManager.GetString("DiscoveryStageSteamApiPublic", resourceCulture);
         public static string DiscoveryQueryingSteamApiKey => ResourceManager.GetString("DiscoveryQueryingSteamApiKey", resourceCulture);
         public static string DiscoveryQueryingSteamApiPublic => ResourceManager.GetString("DiscoveryQueryingSteamApiPublic", resourceCulture);
-        public static string DiscoveryNextCountdown => ResourceManager.GetString("DiscoveryNextCountdown", resourceCulture);
+        public static string DiscoveryViewTree => ResourceManager.GetString("DiscoveryViewTree", resourceCulture);
+        public static string DiscoveryBackToSelection => ResourceManager.GetString("DiscoveryBackToSelection", resourceCulture);
         public static string DiscoveryChildrenCount => ResourceManager.GetString("DiscoveryChildrenCount", resourceCulture);
         public static string DiscoveryStageAnonymous => ResourceManager.GetString("DiscoveryStageAnonymous", resourceCulture);
         public static string DiscoveryQueryingSteamAnonymous => ResourceManager.GetString("DiscoveryQueryingSteamAnonymous", resourceCulture);

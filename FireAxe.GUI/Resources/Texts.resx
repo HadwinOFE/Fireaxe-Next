@@ -2962,7 +2962,8 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
   <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>Querying Workshop via Steam API key</value></data>
   <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>Querying Workshop via public Steam API</value></data>
-  <data name="DiscoveryNextCountdown" xml:space="preserve"><value>Next ({0})</value></data>
+  <data name="DiscoveryViewTree" xml:space="preserve"><value>View Discovery Tree</value></data>
+  <data name="DiscoveryBackToSelection" xml:space="preserve"><value>Back to Selection</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} dependencies</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam Anonymous</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>Querying via Steam anonymous session</value></data>

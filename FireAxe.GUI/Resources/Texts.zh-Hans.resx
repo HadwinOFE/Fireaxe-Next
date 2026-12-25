@@ -2962,7 +2962,8 @@
   <data name="DiscoveryStageSteamApiPublic" xml:space="preserve"><value>Steam API</value></data>
   <data name="DiscoveryQueryingSteamApiKey" xml:space="preserve"><value>正在通过 Steam API 密钥查询工坊资料</value></data>
   <data name="DiscoveryQueryingSteamApiPublic" xml:space="preserve"><value>正在通过 Steam 公开接口查询工坊资料</value></data>
-  <data name="DiscoveryNextCountdown" xml:space="preserve"><value>下一步 ({0})</value></data>
+  <data name="DiscoveryViewTree" xml:space="preserve"><value>查看依赖查询树</value></data>
+  <data name="DiscoveryBackToSelection" xml:space="preserve"><value>返回待添加列表</value></data>
   <data name="DiscoveryChildrenCount" xml:space="preserve"><value>{0} 个子依赖</value></data>
   <data name="DiscoveryStageAnonymous" xml:space="preserve"><value>Steam 匿名</value></data>
   <data name="DiscoveryQueryingSteamAnonymous" xml:space="preserve"><value>正在通过 Steam 匿名查询获取资料</value></data>

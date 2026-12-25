@@ -117,7 +117,10 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1002, english.Length);
+        Assert.Equal(1003, english.Length);
+        Assert.DoesNotContain("DiscoveryNextCountdown", english);
+        Assert.Contains("DiscoveryViewTree", english);
+        Assert.Contains("DiscoveryBackToSelection", english);
         Assert.Distinct(english);
         Assert.Equal(english, Keys("Texts.zh-Hans.resx"));
         string source = File.ReadAllText(GuiFile("Resources", "Texts.Designer.cs"));
@@ -125,6 +128,154 @@ public sealed class AuditGuiUxTests
             Assert.Equal(english, Regex.Matches(source, pattern).Select(m => m.Groups[1].Value).Order(StringComparer.Ordinal));
         foreach (string removed in new[] { "InvalidUri", "RestartNow", "SaveAddonRootFileSuccess", "WebProxyChangedRestartMessage" })
             Assert.DoesNotContain(removed, english);
+    }
+
+    [Theory]
+    [InlineData("release.yml")]
+    [InlineData("pre-release.yml")]
+    public void BothReleaseChannelsPublishRelinkingMaterials(string workflow)
+    {
+        string yaml = File.ReadAllText(GuiFile("../.github/workflows", workflow));
+        Assert.Contains("./scripts/package-lgpl-materials.ps1 -Version", yaml);
+        var files = yaml[yaml.LastIndexOf("files: |", StringComparison.Ordinal)..].Split('\n').Select(line => line.Trim());
+        const string package = "FireAxe-Next-${{ steps.ver.outputs.version }}-lgpl-relink-materials.zip";
+        Assert.Contains(package, files);
+        Assert.Contains(package + ".sha256", files);
+    }
+
+    [Fact]
+    public void AnonymousProbeAcceptsOnlyReadOnlyOptions()
+    {
+        Assert.True(Gui::FireAxe.RouteDiagnosticsCli.ParseAnonymous([], out var id, out var mode));
+        Assert.Equal(2419345608UL, id);
+        Assert.Equal(ProxyMode.System, mode);
+        Assert.True(Gui::FireAxe.RouteDiagnosticsCli.ParseAnonymous(["--id", "23", "--proxy-mode", "direct"], out id, out mode));
+        Assert.Equal(23UL, id);
+        Assert.Equal(ProxyMode.Direct, mode);
+        foreach (string[] args in new string[][] { ["--id"], ["--id", "0"], ["--proxy-mode", "custom"],
+            ["--id", "23", "--id", "24"], ["--out", "file"] })
+            Assert.False(Gui::FireAxe.RouteDiagnosticsCli.ParseAnonymous(args, out _, out _));
+    }
+
+    [Fact]
+    public void DiscoveryAndSelectionAreVirtualizedWithoutCountdown()
+    {
+        var file = GuiFile("Views", "WorkshopDependencyWindow.axaml");
+        var doc = XDocument.Load(file);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        foreach (var panel in new[] { "Loading", "ContentGrid" })
+        {
+            var grid = doc.Descendants().Single(e => (string?)e.Attribute(x + "Name") == panel);
+            Assert.Single(grid.Descendants(), e => e.Name.LocalName == "VirtualizingStackPanel");
+        }
+        var names = doc.Descendants().Select(e => (string?)e.Attribute(x + "Name"));
+        Assert.Contains("ViewDiscoveryTreeButton", names);
+        Assert.Contains("BackToSelectionButton", names);
+        Assert.DoesNotContain("ProceedNextButton", names);
+        var code = File.ReadAllText(file + ".cs");
+        Assert.DoesNotContain("Countdown", code);
+        Assert.DoesNotContain("Task.Delay", code);
+    }
+
+    [Fact]
+    public void DependencySelectionSurvivesTreeNavigation() => RunOnSta(nameof(CheckDependencySelection));
+
+    private static WorkshopDependencies PreviewItems() => new(Enumerable.Range(1, 32).Select(i =>
+        new WorkshopDependency((ulong)i, new PublishedFileDetails
+        {
+            HasGameId = true, Title = $"Item {i}", FileUrl = "https://example.invalid/a.vpk",
+            PreviewUrl = $"https://example.invalid/{i}.jpg"
+        }, true)).ToArray(), false);
+
+    private static void CheckDependencySelection()
+    {
+        SetupGui();
+        var root = new AddonRoot { TaskScheduler = TaskScheduler.Default };
+        using var block = root.BlockAutoCheck();
+        foreach (string name in new[] { "first", "second" })
+        {
+            var node = AddonNode.Create<WorkshopVpkAddon>(root);
+            node.Name = name;
+            node.PublishedFileId = 2;
+        }
+        using var model = new Models.WorkshopDependencyViewModel(PreviewItems(), root, null, null, false,
+            (_, _) => Task.FromException<Avalonia.Media.Imaging.Bitmap>(new InvalidDataException()));
+        model.GroupNew = model.Link = true;
+        model.GroupName = "preserved";
+        model.Rows[2].Selected = false;
+        var existing = model.Rows[1].Matches[1];
+        model.Rows[1].Existing = existing;
+        var review = new Models.WorkshopReview(root);
+        var window = new GuiViews.WorkshopDependencyWindow(review);
+        try
+        {
+            AwaitOnDispatcher(window.ShowModelAsync(model));
+            Assert.True(window.FindControl<Button>("ViewDiscoveryTreeButton")!.IsVisible);
+            AwaitOnDispatcher(window.SetTreeViewAsync(true));
+            Assert.True(window.FindControl<Button>("BackToSelectionButton")!.IsVisible);
+            Assert.Same(review.Progress, window.FindControl<Grid>("Loading")!.DataContext);
+            Assert.False(window.FindControl<ProgressBar>("IndeterminateBar")!.IsIndeterminate);
+            AwaitOnDispatcher(window.SetTreeViewAsync(false));
+            Assert.Same(model, window.DataContext);
+            Assert.True(model.GroupNew && model.Link);
+            Assert.Equal("preserved", model.GroupName);
+            Assert.False(model.Rows[2].Selected);
+            Assert.Same(existing, model.Rows[1].Existing);
+        }
+        finally
+        {
+            window.Close();
+            AwaitOnDispatcher(root.DisposeAsync().AsTask());
+        }
+    }
+
+    [Fact]
+    public void ConfirmationImagesAreLazyAndBounded() => RunOnSta(nameof(CheckLazyImages));
+
+    private static void CheckLazyImages()
+    {
+        SetupGui();
+        var root = new AddonRoot { TaskScheduler = TaskScheduler.Default };
+        var calls = new List<string>();
+        var fourth = new TaskCompletionSource();
+        var pending = new TaskCompletionSource<Avalonia.Media.Imaging.Bitmap>();
+        var tokens = new List<CancellationToken>();
+        Task<Avalonia.Media.Imaging.Bitmap> Load(string url, CancellationToken token)
+        {
+            calls.Add(url);
+            tokens.Add(token);
+            if (calls.Count == 4) fourth.SetResult();
+            return pending.Task;
+        }
+        using var model = new Models.WorkshopDependencyViewModel(PreviewItems(), root, null, null, false, Load);
+        Assert.Empty(calls);
+        foreach (var row in model.Rows.Take(4)) Assert.Null(row.Image);
+        Assert.Equal(3, calls.Count);
+        pending.SetException(new InvalidDataException());
+        AwaitOnDispatcher(fourth.Task);
+        Dispatcher.UIThread.RunJobs();
+        Assert.All(model.Rows.Take(4), row =>
+        {
+            Assert.Null(row.Image);
+            Assert.NotNull(row.ImageError);
+        });
+        Assert.Equal(model.Rows.Take(4).Select(r => r.Entry.Item.Details!.PreviewUrl), calls);
+        Assert.All(model.Rows.Skip(4), row => Assert.Null(row.ImageError));
+        model.Dispose();
+        Assert.All(tokens, token => Assert.True(token.IsCancellationRequested));
+        Assert.Null(model.Rows[5].Image);
+        Assert.Equal(4, calls.Count);
+
+        var late = new TaskCompletionSource<Avalonia.Media.Imaging.Bitmap>();
+        using var cancelled = new Models.WorkshopDependencyViewModel(PreviewItems(), root, null, null, false,
+            (_, _) => late.Task);
+        Assert.Null(cancelled.Rows[0].Image);
+        cancelled.Dispose();
+        late.SetResult(new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(1, 1), new Vector(96, 96)));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(cancelled.Rows[0].Image);
+        Assert.Null(cancelled.Rows[0].ImageError);
+        AwaitOnDispatcher(root.DisposeAsync().AsTask());
     }
 
     [Fact]

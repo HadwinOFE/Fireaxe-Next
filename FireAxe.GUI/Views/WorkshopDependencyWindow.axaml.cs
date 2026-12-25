@@ -22,10 +22,8 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
 {
     private static readonly Easing SmoothEasing = new SplineEasing(0.16, 1, 0.3, 1);
     private readonly CancellationTokenSource _closed = new();
-    private CancellationTokenSource? _imageCts;
     private CancellationTokenSource? _transitionCts;
-    private CancellationTokenSource? _countdownCts;
-    private TaskCompletionSource? _skipCountdown;
+    private bool _viewingCompletedTree;
     private WorkshopReview? _review;
     private bool _isRetrying;
 
@@ -47,10 +45,6 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
             Checking.IsVisible = false;
             IndeterminateBar.IsIndeterminate = false;
             ActiveBar.Classes.Remove("motion-on");
-            _countdownCts?.Cancel();
-            _countdownCts?.Dispose();
-            _countdownCts = null;
-            _skipCountdown?.TrySetResult();
             _transitionCts?.Cancel();
             _transitionCts?.Dispose();
             _transitionCts = null;
@@ -58,10 +52,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
             if (_review is not null) _review.Progress.PropertyChanged -= OnProgressPropertyChanged;
             _review?.Progress.Dispose();
             _closed.Cancel();
-            _imageCts?.Cancel();
-            _imageCts?.Dispose();
-            if (DataContext is WorkshopDependencyViewModel model)
-                foreach (var row in model.Rows) row.Image?.Dispose();
+            (DataContext as WorkshopDependencyViewModel)?.Dispose();
             _closed.Dispose();
         };
     }
@@ -80,7 +71,11 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
 
     private void RefreshBusy()
     {
-        bool active = Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
+        bool selecting = ContentGrid.IsVisible && !_viewingCompletedTree && !_isRetrying;
+        SelectionActions.IsVisible = selecting;
+        ViewDiscoveryTreeButton.IsVisible = selecting && _review is not null;
+        BackToSelectionButton.IsVisible = _viewingCompletedTree;
+        bool active = !_viewingCompletedTree && Loading.IsVisible && IsVisible && WindowState != WindowState.Minimized;
         Checking.IsVisible = active;
         IndeterminateBar.IsIndeterminate = active && Motion.IsEnabled;
         bool pulse = active && Motion.IsEnabled && (_review?.Progress.HasActiveItems == true);
@@ -212,19 +207,20 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
             to.Opacity = 1;
             to.RenderTransform = null;
             to.IsVisible = true;
+            RefreshBusy();
             return;
         }
 
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
         _transitionCts = cts;
         from.RenderTransform = new TranslateTransform(0, 0);
-        to.RenderTransform = new TranslateTransform(0, 10);
+        to.RenderTransform = new TranslateTransform(0, 6);
         to.Opacity = 0;
-        to.IsVisible = true;
+        to.IsVisible = false;
 
         var exit = new Animation
         {
-            Duration = TimeSpan.FromMilliseconds(150),
+            Duration = TimeSpan.FromMilliseconds(240),
             Easing = SmoothEasing,
             FillMode = FillMode.None,
             Children =
@@ -244,14 +240,14 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
                     Setters =
                     {
                         new Setter(OpacityProperty, 0d),
-                        new Setter(TranslateTransform.YProperty, -6d)
+                        new Setter(TranslateTransform.YProperty, -4d)
                     }
                 }
             }
         };
         var enter = new Animation
         {
-            Duration = TimeSpan.FromMilliseconds(210),
+            Duration = TimeSpan.FromMilliseconds(320),
             Easing = SmoothEasing,
             FillMode = FillMode.None,
             Children =
@@ -262,7 +258,7 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
                     Setters =
                     {
                         new Setter(OpacityProperty, 0d),
-                        new Setter(TranslateTransform.YProperty, 10d)
+                        new Setter(TranslateTransform.YProperty, 6d)
                     }
                 },
                 new KeyFrame
@@ -279,32 +275,44 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
 
         try
         {
-            await Task.WhenAll(exit.RunAsync(from, cts.Token), enter.RunAsync(to, cts.Token));
+            await exit.RunAsync(from, cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            from.IsVisible = false;
+            to.IsVisible = true;
+            RefreshBusy();
+            await enter.RunAsync(to, cts.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception) { }
         finally
         {
-            from.IsVisible = false;
-            from.Opacity = 1;
-            from.RenderTransform = null;
-            to.Opacity = 1;
-            to.RenderTransform = null;
             if (ReferenceEquals(_transitionCts, cts))
             {
+                from.IsVisible = false;
+                from.Opacity = 1;
+                from.RenderTransform = null;
+                to.IsVisible = true;
+                to.Opacity = 1;
+                to.RenderTransform = null;
+                RefreshBusy();
                 _transitionCts.Dispose();
                 _transitionCts = null;
             }
         }
     }
 
+    internal WorkshopDependencyWindow(WorkshopReview review) : this()
+    {
+        _review = review;
+        review.Progress.Flush();
+        Loading.DataContext = review.Progress;
+        review.Progress.PropertyChanged += OnProgressPropertyChanged;
+        UpdateProgressBars();
+    }
+
     public static async Task<WorkshopChoice> ReviewAsync(Window owner, WorkshopReview review)
     {
-        var window = new WorkshopDependencyWindow { _review = review };
-        review.Progress.Flush();
-        window.Loading.DataContext = review.Progress;
-        review.Progress.PropertyChanged += window.OnProgressPropertyChanged;
-        window.UpdateProgressBars();
+        var window = new WorkshopDependencyWindow(review);
         using var cancellation = review.Cancellation.Register(() => Dispatcher.UIThread.Post(() =>
         {
             if (window.IsVisible) window.Close(WorkshopChoice.Cancel);
@@ -333,58 +341,27 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         return await window.ShowDialog<WorkshopChoice>(owner);
     }
 
-    private void ProceedNext(object? sender, RoutedEventArgs e) => _skipCountdown?.TrySetResult();
+    private async void ViewDiscoveryTree(object? sender, RoutedEventArgs e) => await SetTreeViewAsync(true);
+    private async void BackToSelection(object? sender, RoutedEventArgs e) => await SetTreeViewAsync(false);
 
-    private async Task RunCountdownIfNeededAsync(int dependencyCount)
+    internal async Task SetTreeViewAsync(bool viewing)
     {
-        if (!Loading.IsVisible || dependencyCount < 2 || !IsVisible) return;
-        _countdownCts?.Cancel();
-        _countdownCts?.Dispose();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        _countdownCts = cts;
-        var skip = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _skipCountdown = skip;
-        ProceedNextButton.IsVisible = true;
-        try
-        {
-            for (int remaining = 3; remaining >= 1; remaining--)
-            {
-                ProceedNextButton.Content = Texts.DiscoveryNextCountdown.FormatNoThrow(remaining);
-                var finished = await Task.WhenAny(Task.Delay(1000, cts.Token), skip.Task);
-                if (finished == skip.Task || cts.IsCancellationRequested || !IsVisible) break;
-            }
-        }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            ProceedNextButton.IsVisible = false;
-            if (ReferenceEquals(_skipCountdown, skip)) _skipCountdown = null;
-            if (ReferenceEquals(_countdownCts, cts))
-            {
-                _countdownCts.Dispose();
-                _countdownCts = null;
-            }
-        }
+        if (_review is null || _isRetrying || _viewingCompletedTree == viewing || DataContext is not WorkshopDependencyViewModel) return;
+        _viewingCompletedTree = viewing;
+        RefreshBusy();
+        if (viewing) await TransitionViewAsync(ContentGrid, Loading);
+        else await TransitionViewAsync(Loading, ContentGrid);
     }
 
-    private async Task ShowModelAsync(WorkshopDependencyViewModel model)
+    internal async Task ShowModelAsync(WorkshopDependencyViewModel model)
     {
+        _viewingCompletedTree = false;
         if (DataContext is WorkshopDependencyViewModel previous && !ReferenceEquals(previous, model))
-            foreach (var row in previous.Rows) row.Image?.Dispose();
-        _imageCts?.Cancel();
-        _imageCts?.Dispose();
-        _imageCts = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+            previous.Dispose();
         _review?.Progress.Flush();
         UpdateProgressBars();
-        int dependencyCount = Math.Max(0, model.Rows.Length - 1);
-        if (Loading.IsVisible && dependencyCount >= 2)
-        {
-            await RunCountdownIfNeededAsync(dependencyCount);
-            if (!IsVisible || _closed.IsCancellationRequested) return;
-        }
         DataContext = model;
         await TransitionViewAsync(Loading, ContentGrid);
-        await model.LoadImagesAsync(_imageCts.Token);
     }
 
     private async Task RunInPlaceRetryAsync()
@@ -393,11 +370,12 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         _isRetrying = true;
         try
         {
-            _countdownCts?.Cancel();
-            _skipCountdown?.TrySetResult();
-            _imageCts?.Cancel();
+            _viewingCompletedTree = false;
+            RefreshBusy();
+            (DataContext as WorkshopDependencyViewModel)?.Dispose();
             await TransitionViewAsync(ContentGrid, Loading);
             UpdateProgressBars();
+            if (!IsVisible) return;
             var action = await reload(true, _closed.Token);
             if (!IsVisible) return;
             if (action is { } choice)
@@ -417,13 +395,17 @@ public partial class WorkshopDependencyWindow : Window, Motion.IMotionAware
         finally
         {
             _isRetrying = false;
+            RefreshBusy();
         }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.Escape) Close(WorkshopChoice.Cancel);
+        if (e.Handled || e.Key != Key.Escape) return;
+        e.Handled = true;
+        if (_viewingCompletedTree) BackToSelection(this, e);
+        else Close(WorkshopChoice.Cancel);
     }
 
     private void SizeHint_PointerPressed(object? sender, PointerPressedEventArgs e)

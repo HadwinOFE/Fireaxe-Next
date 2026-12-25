@@ -74,6 +74,32 @@
         </Animation>
       </Style.Animations>
     </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover, ListBoxItem:selected, ListBoxItem:selected:pointerover, ListBoxItem:pressed">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ListBoxItem /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter,
+                     ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter,
+                     ListBoxItem:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
   </Window.Styles>
   <Grid Margin="16" RowDefinitions="*,Auto" RowSpacing="12">
     <Grid x:Name="Loading" x:DataType="vm:WorkshopDependencyProgressViewModel"
@@ -157,34 +183,6 @@
         <ListBox ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
                  BorderThickness="0" Padding="0">
-          <ListBox.Styles>
-            <Style Selector="ListBoxItem">
-              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-              <Setter Property="Padding" Value="4,0"/>
-              <Setter Property="Margin" Value="0,1"/>
-              <Setter Property="CornerRadius" Value="10"/>
-              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderThickness" Value="0"/>
-            </Style>
-            <Style Selector="ListBoxItem:pointerover, ListBoxItem:selected, ListBoxItem:selected:pointerover, ListBoxItem:pressed">
-              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderThickness" Value="0"/>
-            </Style>
-            <Style Selector="ListBoxItem /template/ ContentPresenter">
-              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderThickness" Value="0"/>
-            </Style>
-            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter,
-                             ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter,
-                             ListBoxItem:pressed /template/ ContentPresenter">
-              <Setter Property="Background" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderBrush" Value="{DynamicResource color_item_transparent}"/>
-              <Setter Property="BorderThickness" Value="0"/>
-            </Style>
-          </ListBox.Styles>
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
@@ -304,9 +302,13 @@
         <TextBlock Text="{Binding Summary}" Classes="Heading2" VerticalAlignment="Center"/>
       </DockPanel>
       <Border Grid.Row="2" Classes="ListFrame">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl ItemsSource="{Binding Rows}">
-            <ItemsControl.ItemTemplate>
+        <ListBox ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource color_item_transparent}"
+                 BorderThickness="0" Padding="0">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:WorkshopDependencyViewModel+WorkshopDependencyEntryRow">
                 <Grid ColumnDefinitions="Auto,52,*,Auto" RowDefinitions="Auto,Auto" Margin="12,10" ColumnSpacing="10">
                   <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center"/>
@@ -333,9 +335,8 @@
                   </ComboBox>
                 </Grid>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+          </ListBox.ItemTemplate>
+        </ListBox>
       </Border>
       <StackPanel Grid.Row="3" IsVisible="{Binding CanApply}" Spacing="4">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding CanGroup}">
@@ -347,9 +348,11 @@
     </Grid>
     <DockPanel Grid.Row="1">
       <Button DockPanel.Dock="Right" Content="{x:Static r:Texts.Cancel}" Click="Cancel" Margin="8,0,0,0"/>
-      <Button x:Name="ProceedNextButton" DockPanel.Dock="Right" Classes="Primary"
-              IsVisible="False" Click="ProceedNext" Margin="8,0,0,0"/>
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding #ContentGrid.IsVisible}">
+      <Button x:Name="ViewDiscoveryTreeButton" DockPanel.Dock="Left" IsVisible="False"
+              Content="{x:Static r:Texts.DiscoveryViewTree}" Click="ViewDiscoveryTree"/>
+      <Button x:Name="BackToSelectionButton" DockPanel.Dock="Right" Classes="Primary" IsVisible="False"
+              Content="{x:Static r:Texts.DiscoveryBackToSelection}" Click="BackToSelection"/>
+      <StackPanel x:Name="SelectionActions" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="False">
         <Button Content="{x:Static r:Texts.Retry}" Click="Retry" IsVisible="{Binding ShowFooterRetry}"/>
         <Button Content="{x:Static r:Texts.RequiredSingle}" Click="Single" IsVisible="{Binding CanSingle}"/>
         <Button Content="{Binding ApplyButtonText}" Click="Apply" IsVisible="{Binding CanApply}" Classes="Primary"/>
