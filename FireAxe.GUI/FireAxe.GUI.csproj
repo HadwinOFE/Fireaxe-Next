@@ -51,6 +51,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
+    <PackageReference Include="Downloader" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="Avalonia.Desktop" />
