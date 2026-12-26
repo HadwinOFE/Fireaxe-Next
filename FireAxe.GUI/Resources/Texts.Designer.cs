@@ -1306,6 +1306,24 @@ namespace FireAxe.Resources {
             }
         }
 
+        public static string ZipNameEncoding {
+            get {
+                return ResourceManager.GetString("ZipNameEncoding", resourceCulture);
+            }
+        }
+
+        public static string ZipNameHint {
+            get {
+                return ResourceManager.GetString("ZipNameHint", resourceCulture);
+            }
+        }
+
+        public static string ZipReuseEncoding {
+            get {
+                return ResourceManager.GetString("ZipReuseEncoding", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Extracting {0} ({1}/{2})….
         /// </summary>

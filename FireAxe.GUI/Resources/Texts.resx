@@ -1224,6 +1224,15 @@ Host: {2}</value>
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
     <value>Could not copy or extract these files: {0}</value>
   </data>
+  <data name="ZipNameEncoding" xml:space="preserve">
+    <value>ZIP filename encoding</value>
+  </data>
+  <data name="ZipNameHint" xml:space="preserve">
+    <value>{0} does not specify an encoding for this name. Choose the encoding that shows the correct path. Cancel to skip this ZIP and stop importing the remaining archives.</value>
+  </data>
+  <data name="ZipReuseEncoding" xml:space="preserve">
+    <value>Use this encoding for other compatible names in this ZIP</value>
+  </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
     <value>Extracting ({1}/{2}) · {0}</value>
   </data>

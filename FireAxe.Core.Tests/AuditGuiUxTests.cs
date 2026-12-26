@@ -119,7 +119,10 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1055, english.Length);
+        Assert.Equal(1058, english.Length);
+        Assert.Contains("ZipNameEncoding", english);
+        Assert.Contains("ZipNameHint", english);
+        Assert.Contains("ZipReuseEncoding", english);
         Assert.DoesNotContain("DiscoveryNextCountdown", english);
         Assert.Contains("DiscoveryViewTree", english);
         Assert.Contains("DiscoveryBackToSelection", english);

@@ -423,6 +423,10 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
             await CommonMessageBoxes.ShowException(this.GetRootWindow(), context.Input, Texts.ImportErrorMessage);
             context.SetOutput(Unit.Default);
         }).DisposeWith(disposables);
+        viewModel.ChooseZipNameInteraction.RegisterHandler(async context =>
+        {
+            context.SetOutput(await CommonMessageBoxes.ChooseZipName(this.GetRootWindow(), context.Input));
+        }).DisposeWith(disposables);
         viewModel.ShowDropImportSummaryInteraction.RegisterHandler(context =>
         {
             Notices?.Enqueue(Texts.DropImportSummary, NoticeKind.Warning, context.Input);

@@ -138,6 +138,32 @@ public static class CommonMessageBoxes
         return null;
     }
 
+    internal static Task<ZipNameSelection?> ChooseZipName(Window owner, ZipNamePrompt prompt)
+    {
+        var context = new CustomDialogContext<ZipNameSelection?>();
+        var encoding = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = prompt.Options.Select(item => item.Label).ToArray(),
+            SelectedIndex = 0
+        };
+        Avalonia.Automation.AutomationProperties.SetName(encoding, Texts.ZipNameEncoding);
+        var preview = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, Text = prompt.Options[0].Path };
+        encoding.SelectionChanged += (_, _) =>
+        {
+            if (encoding.SelectedIndex >= 0) preview.Text = prompt.Options[encoding.SelectedIndex].Path;
+        };
+        var reuse = new CheckBox { Content = new TextBlock { Text = Texts.ZipReuseEncoding, TextWrapping = TextWrapping.Wrap } };
+        var content = new StackPanel { Spacing = 10, Children = { encoding, preview, reuse } };
+        var proceed = CreateDialogButton(Texts.Confirm, context,
+            () => new ZipNameSelection(prompt.Options[encoding.SelectedIndex].CodePage, reuse.IsChecked == true),
+            isDefault: true);
+        var cancel = CreateDialogButton(Texts.Cancel, context, (ZipNameSelection?)null, isCancel: true);
+        return ShowCustomDialogAsync(owner, Texts.ZipNameEncoding,
+            CreateDialogContent(owner, FireAxeDialogSemantic.Confirm, Texts.ZipNameHint.FormatNoThrow(prompt.Archive),
+                content, [proceed, cancel], context, null), context);
+    }
+
     public static Task<bool> Confirm(Window ownerWindow, string message, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(ownerWindow);

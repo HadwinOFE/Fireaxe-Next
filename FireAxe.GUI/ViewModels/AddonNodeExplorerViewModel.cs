@@ -837,7 +837,9 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
             drop = await Imports.DropAsync(CurrentGroup, filePaths, (index, count, name, done, total) =>
                 progress.Report(count > 1
                     ? Texts.DropImportExtractingProgressMulti.FormatNoThrow(index, count, name, done, total)
-                    : Texts.DropImportExtractingProgress.FormatNoThrow(name, done, total)));
+                    : Texts.DropImportExtractingProgress.FormatNoThrow(name, done, total)),
+                prompt => Dispatcher.UIThread.InvokeAsync(async () =>
+                    IsValid ? await ChooseZipNameInteraction.Handle(prompt) : null));
         }
         catch (Exception ex)
         {
@@ -922,6 +924,8 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
     public Interaction<Exception, Unit> ShowImportErrorInteraction { get; } = new();
 
     public Interaction<string, Unit> ShowDropImportSummaryInteraction { get; } = new();
+
+    public Interaction<ZipNamePrompt, ZipNameSelection?> ChooseZipNameInteraction { get; } = new();
 
     public ReactiveCommand<RxVoid, RxVoid> OpenWorkshopToLocalCommand { get; }
     public Interaction<WorkshopVpkAddon[], Unit> ShowWorkshopToLocalInteraction { get; } = new();

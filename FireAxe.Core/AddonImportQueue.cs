@@ -37,12 +37,14 @@ public sealed class AddonImportQueue(AddonRoot root)
         });
 
     public Task<DropImportResult?> DropAsync(AddonGroup? group, IReadOnlyList<string> paths,
-        Action<int, int, string, int, int>? progress = null)
+        Action<int, int, string, int, int>? progress = null,
+        Func<ZipNamePrompt, Task<ZipNameSelection?>>? chooseName = null,
+        CancellationToken cancellationToken = default)
         => EnqueueAsync(group, async directory =>
         {
             var result = new DropImportResult();
             var landed = new List<ImportPlanItem>();
-            await Task.Run(() => result.CopyFiles(paths, directory, landed, progress));
+            await Task.Run(() => result.CopyFilesAsync(paths, directory, landed, progress, chooseName, cancellationToken));
             if (landed.Count > 0)
             {
                 result.Import = Apply(group, directory, landed);
@@ -172,12 +174,14 @@ public sealed class DropImportResult
     public List<string> FailedFileNames { get; } = [];
     public int IgnoredFileCount { get; private set; }
 
-    internal void CopyFiles(IReadOnlyList<string> paths, string directory, List<ImportPlanItem> landed,
-        Action<int, int, string, int, int>? progress)
+    internal async Task CopyFilesAsync(IReadOnlyList<string> paths, string directory, List<ImportPlanItem> landed,
+        Action<int, int, string, int, int>? progress, Func<ZipNamePrompt, Task<ZipNameSelection?>>? chooseName,
+        CancellationToken cancellationToken)
     {
         var archives = new List<string>();
         foreach (string path in paths)
         {
+            if (cancellationToken.IsCancellationRequested) return;
             if (!ImportScanner.IsVpk(path))
             {
                 if (ArchiveVpkExtractor.IsSupportedArchiveExtension(Path.GetExtension(path))) archives.Add(path);
@@ -213,21 +217,23 @@ public sealed class DropImportResult
             if (string.IsNullOrWhiteSpace(folder) || folder is "." or "..") folder = name;
             try
             {
-                var outcome = ArchiveVpkExtractor.ExtractVpkFilesCore(path, Path.Join(directory, folder),
+                var outcome = await ArchiveVpkExtractor.ExtractVpkFilesCore(path, Path.Join(directory, folder),
                     (done, total) => progress?.Invoke(i + 1, archives.Count, name, done, total),
                     limits: null,
                     // Record each move immediately, even if the archive later fails to read.
                     onExtracted: target => landed.Add(new ImportPlanItem(target,
                         Path.GetRelativePath(directory, Path.GetDirectoryName(target)!),
-                        ImportPlanItemKind.Local, null)));
+                        ImportPlanItemKind.Local, null)), chooseName, cancellationToken);
+                if (outcome.Cancelled) break;
                 SkippedFileNames.AddRange(outcome.SkippedFileNames.Select(file => Path.Join(folder, file)));
                 UnsafeEntryKeys.AddRange(outcome.UnsafeEntryKeys);
                 FailedFileNames.AddRange(outcome.FailedEntryNames.Select(file => Path.Join(folder, file)));
                 if (!outcome.HasVpkEntries) NoVpkArchiveNames.Add(name);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to extract dropped archive {Path}", path);
+                Log.Warning("Failed to extract dropped archive ({Reason}).", ex.GetType().Name);
                 FailedArchiveNames.Add(name);
             }
         }

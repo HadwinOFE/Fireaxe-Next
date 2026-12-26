@@ -1224,6 +1224,15 @@
   <data name="DropImportEntryExtractFailedMessage" xml:space="preserve">
     <value>以下文件复制或解压失败：{0}</value>
   </data>
+  <data name="ZipNameEncoding" xml:space="preserve">
+    <value>ZIP 文件名编码</value>
+  </data>
+  <data name="ZipNameHint" xml:space="preserve">
+    <value>{0} 未声明此文件名的编码。请选择能正确显示路径的编码。取消将跳过此 ZIP 并停止导入后续压缩包。</value>
+  </data>
+  <data name="ZipReuseEncoding" xml:space="preserve">
+    <value>对此 ZIP 中其他兼容的未标记名称使用相同编码</value>
+  </data>
   <data name="DropImportExtractingProgress" xml:space="preserve">
     <value>正在解压（{1}/{2}）· {0}</value>
   </data>
