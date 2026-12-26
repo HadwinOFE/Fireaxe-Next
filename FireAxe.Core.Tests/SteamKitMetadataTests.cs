@@ -407,8 +407,15 @@ public sealed class SteamKitMetadataTests
         var inFlightTest = new Gui::FireAxe.ViewModels.WorkshopSourceTest(proxy, async (_, token) =>
         {
             started.TrySetResult();
-            using var reg = token.Register(() => cancelled.TrySetResult());
-            await Task.Delay(Timeout.Infinite, token);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                cancelled.TrySetResult();
+                throw;
+            }
             return Gui::FireAxe.Resources.Texts.Success;
         });
         var pending = inFlightTest.RunAsync();
