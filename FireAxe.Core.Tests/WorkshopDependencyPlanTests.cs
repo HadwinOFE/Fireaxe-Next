@@ -72,11 +72,13 @@ public class WorkshopDependencyPlanTests
             """)),
     };
 
-    private static WorkshopDependencies Items(params ulong[] ids) => new(ids.Select(id =>
-        new WorkshopDependency(id, new PublishedFileDetails
-        {
-            Title = "Part " + id, FileUrl = "https://example.invalid/a.vpk", HasGameId = true, TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
-        }, true)).ToArray(), false);
+    private static WorkshopDependency Item(ulong id, string title) => new(id, new PublishedFileDetails
+    {
+        Title = title, FileUrl = "https://example.invalid/a.vpk", HasGameId = true,
+        TimeUpdated = 20, FileSize = (ulong)WorkshopCheckScannerTests.DownloadSize
+    }, true);
+
+    private static WorkshopDependencies Items(params ulong[] ids) => new(ids.Select(id => Item(id, "Part " + id)).ToArray(), false);
 
     [Theory]
     [InlineData(true)]
@@ -127,6 +129,55 @@ public class WorkshopDependencyPlanTests
     private static Task WaitForChecks(AddonRoot root) =>
         Task.WhenAll(root.GetDescendants().OfType<WorkshopVpkAddon>()
             .Select(node => node.DownloadCheckTask ?? Task.CompletedTask)).WaitAsync(TimeSpan.FromSeconds(10));
+
+    [Theory]
+    [InlineData("Dark Wood (Extended) Part 1/5", "Dark Wood (Extended) Part 1-5")]
+    [InlineData("Part 2/10", "Part 2-10")]
+    [InlineData("Part 10/12", "Part 10-12")]
+    [InlineData("A/B/C", "A-B-C")]
+    [InlineData("A／B//C", "A／B--C")]
+    [InlineData("普通模组名称", "普通模组名称")]
+    [InlineData("Normal Mod", "Normal Mod")]
+    [InlineData("A/B:C*D?E\"F<G>H|I\\J", "A-BCDEFGHIJ")]
+    [InlineData("CON", "UNNAMED")]
+    [InlineData("?:*", "UNNAMED")]
+    public async Task SingleImportPreservesWorkshopTitleAndSanitizesLocalName(string title, string expected)
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path, new FakeDownloadService());
+        using var block = root.BlockAutoCheck();
+        var item = Item(1, title);
+        var plan = new WorkshopDependencyPlan(new([item], false), root, null, null);
+        var node = plan.ApplySingle(WorkshopSingleAddDownloadIntent.AddOnly);
+        await WaitForChecks(root);
+
+        Assert.Equal(title, item.Details!.Title);
+        Assert.Equal(title, item.DisplayTitle);
+        Assert.Equal(expected, node?.Name);
+    }
+
+    [Fact]
+    public async Task DependencyImportStripsPartSuffixBeforeNamingGroupAndResolvesFallbackTitleCollision()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path, new WorkshopCheckScannerTests.StubDownloadService(DownloadStatus.Succeeded));
+        using var block = root.BlockAutoCheck();
+        var dependencies = new WorkshopDependencies([
+            Item(1, "A/B Part 1/5"),
+            Item(2, "Part 1-5"),
+            new(3, null, false, WorkshopDependencyLookupStatus.Unverified, "Part 1/5")
+        ], false);
+        using var review = new Model(dependencies, root, null, null, false);
+        var main = review.Plan.Apply(review.GroupName, link: true);
+        await WaitForChecks(root);
+
+        Assert.Equal("A/B Part 1/5", review.MainRow.Title);
+        Assert.Equal("Part 1/5", review.Rows[2].Title);
+        Assert.NotNull(main);
+        Assert.Equal("A-B", main.Group?.Name);
+        Assert.Equal("A-B Part 1-5", main.Name);
+        Assert.Equal(["Part 1-5", "Part 1-5(1)"], main.DependentAddons.Select(node => node.Name));
+    }
 
     [Theory]
     [InlineData(true, null, 1)]

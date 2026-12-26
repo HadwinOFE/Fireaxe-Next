@@ -148,7 +148,9 @@ public partial class App : Application
     }
 
     internal Task ApplyUpdateAsync(Action launch)
-        => BeginShutdown((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!, restart: false, applyUpdate: launch);
+        => ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? BeginShutdown(desktop, restart: false, applyUpdate: launch)
+            : throw new InvalidOperationException("Applying an update requires a desktop application lifetime.");
 
     private Task BeginShutdown(IClassicDesktopStyleApplicationLifetime desktop, bool restart, bool elevate = false,
         Action? applyUpdate = null)

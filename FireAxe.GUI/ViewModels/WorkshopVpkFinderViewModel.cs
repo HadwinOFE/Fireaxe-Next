@@ -209,7 +209,7 @@ public class WorkshopVpkFinderViewModel : ViewModelBase, IActivatableViewModel, 
             var addon = AddonNode.Create<WorkshopVpkAddon>(addonRoot, addonGroup);
             if (stagedItem.Title is { } title)
             {
-                addon.Name = addon.Parent.GetUniqueChildName(title);
+                addon.Name = addon.Parent.GetUniqueChildName(PublishedFileUtils.PrepareTitleForLocalName(title));
             }
             else
             {

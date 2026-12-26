@@ -1174,6 +1174,54 @@ public sealed class AuditGuiUxTests
     [Fact]
     public void WorkshopCreationReviewsBeforeAddingNodes() => RunOnSta(nameof(CheckWorkshopCreation));
 
+    [Fact]
+    public void WorkshopCollectionAndFinderUseLocalNamesOnImport() => RunOnSta(nameof(CheckWorkshopImportNames));
+
+    private static void CheckWorkshopImportNames()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        settings.IsAutoDetectWorkshopItemLinkInClipboard = false;
+        var handler = new StubHttpMessageHandler()
+            .Map(Fixtures.LegacyFragment, HttpStatusCode.OK, """
+                {"response":{"publishedfiledetails":[
+                  {"publishedfileid":1,"result":1,"consumer_app_id":550,"file_type":2,"title":"Maps/Extras"},
+                  {"publishedfileid":2,"result":1,"consumer_app_id":550,"title":"Part 1/5","file_url":"https://cdn.steamusercontent.com/a.vpk","time_updated":20,"file_size":50}
+                ]}}
+                """)
+            .Map("GetCollectionDetails", HttpStatusCode.OK, """
+                {"response":{"result":1,"collectiondetails":[{"result":1,"children":[{"filetype":0,"publishedfileid":"2"}]}]}}
+                """);
+        WithMainWindow(settings, handler, (_, main) =>
+        {
+            AwaitOnDispatcher(main.OpenDirectoryAsync(Directory.CreateDirectory(Path.Join(temp.Path, "mods")).FullName));
+            var root = Assert.IsType<AddonRoot>(main.AddonRoot);
+            using var block = root.BlockAutoCheck();
+            using var collection = new Models.NewWorkshopCollectionViewModel(root, null, "1");
+            AwaitOnDispatcher(collection.CreateAsync());
+            Assert.Null(collection.Error);
+            var group = Assert.IsType<AddonGroup>(Assert.Single(root.Nodes));
+            var child = Assert.IsType<WorkshopVpkAddon>(Assert.Single(group.Children));
+            AwaitOnDispatcher(child.CheckDownloadOnlyAsync());
+
+            using var finder = new Models.WorkshopVpkFinderViewModel(main, root.ProxyGenerations!);
+            var source = Directory.CreateDirectory(Path.Join(temp.Path, "workshop")).FullName;
+            File.WriteAllText(Path.Join(source, "2.vpk"), "");
+            Assert.Equal(1, finder.FindFromDirectory(source));
+            var staged = Assert.Single(finder.StagedItems);
+            WaitForFrame(() => staged.Title != null || staged.IsGetTitleFailed);
+            Assert.Equal("Part 1/5", staged.Title);
+            finder.Create();
+            var found = Assert.Single(root.Nodes.OfType<WorkshopVpkAddon>());
+            Assert.Multiple(
+                () => Assert.Equal("Maps-Extras", group.Name),
+                () => Assert.Equal("Part 1-5", child.Name),
+                () => Assert.Equal("Part 1-5", found.Name));
+        });
+    }
+
     private sealed class WorkshopSettings : IAddonRootParentSettings
     {
         public bool IsAutoUpdateWorkshopItem => false;

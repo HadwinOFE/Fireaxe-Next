@@ -85,6 +85,35 @@ public sealed class ToolWindowsBatchBTests
         Assert.Equal(0, cleaner.TotalFileSize);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AutoSetterKeepsWorkshopPartSeparatorAndWaitsForApply(bool forceWorkshopTitle)
+    {
+        using var temp = new TempDirectory();
+        var response = Fixtures.DetailsJson("""
+            "publishedfileid":"575658578","result":1,"consumer_app_id":550,"title":"Dark Wood (Extended) Part 1/5",
+            "file_url":"https://example.invalid/mod.vpk","time_updated":1724057952,"file_size":205369631
+            """);
+        using var http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, System.Net.HttpStatusCode.OK, response));
+        await using var root = new AddonRoot { DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default, HttpClient = http };
+        using var block = root.BlockAutoCheck();
+        var addon = AddonNode.Create<WorkshopVpkAddon>(root);
+        addon.Name = "Dark Wood (Extended) Part 15";
+        addon.PublishedFileId = 575658578;
+        var details = await addon.GetPublishedFileDetailsAllowCacheAsync();
+
+        using var setter = new Models.AddonNameAutoSetterViewModel(root) { ForceUseWorkshopTitle = forceWorkshopTitle };
+        Assert.True(setter.AddTargetAddon(addon.Id));
+        Assert.True(setter.Start());
+        var job = Assert.Single(setter.JobViewModels);
+        Assert.Equal("Dark Wood (Extended) Part 1-5", job.TargetName);
+        Assert.Equal("Dark Wood (Extended) Part 15", addon.Name);
+        Assert.True(job.Apply());
+        Assert.Equal("Dark Wood (Extended) Part 1-5", addon.Name);
+        Assert.Equal("Dark Wood (Extended) Part 1/5", details?.Title);
+    }
+
     [Fact]
     public void ToolWindowsLayoutOnSta() => RunOnSta(nameof(Render));
 

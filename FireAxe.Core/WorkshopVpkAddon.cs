@@ -800,7 +800,7 @@ public class WorkshopVpkAddon : VpkAddon
 
         if ((await GetPublishedFileDetailsAllowCacheAsync(cancellationToken).ConfigureAwait(false))?.Title is { } title)
         {
-            title = SanitizeName(title, out bool empty);
+            title = SanitizeName(PublishedFileUtils.PrepareTitleForLocalName(title), out bool empty);
             if (!empty)
             {
                 return title;
@@ -1155,7 +1155,7 @@ public class WorkshopVpkAddon : VpkAddon
         {
             blockMove.Current.Dispose();
 
-            var name = Parent.GetUniqueChildName(pfd.Title);
+            var name = Parent.GetUniqueChildName(PublishedFileUtils.PrepareTitleForLocalName(pfd.Title));
             try
             {
                 Name = name;

@@ -254,7 +254,7 @@ public sealed class WorkshopDependencyViewModel : ViewModelBase, IDisposable
         CanSingle = !recheck && Plan.CanApplySingle;
         string title = Rows[0].Title;
         string name = Regex.Replace(title, @"[\s\-–_:\[(]*\bpart\s*\d+(?:\s*(?:/|of)\s*\d+)?[\s\])]*$", "", RegexOptions.IgnoreCase);
-        GroupName = string.IsNullOrWhiteSpace(name) ? title : name.Trim();
+        GroupName = PublishedFileUtils.PrepareTitleForLocalName(string.IsNullOrWhiteSpace(name) ? title : name.Trim());
         Message = result.Truncated ? Texts.RequiredLimit
             : HasUnverified ? Texts.RequiredUnverifiedHint
             : Incomplete ? Texts.RequiredIncomplete

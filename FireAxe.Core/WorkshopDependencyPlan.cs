@@ -94,7 +94,7 @@ public sealed class WorkshopDependencyPlan
                 if (node is null)
                 {
                     node = AddonNode.Create<WorkshopVpkAddon>(_root, parent);
-                    node.Name = node.Parent.GetUniqueChildName(item.DisplayTitle);
+                    node.Name = node.Parent.GetUniqueChildName(PublishedFileUtils.PrepareTitleForLocalName(item.DisplayTitle));
                 }
                 node.PublishedFileId = item.Id;
                 node.RecordDependencyVerification(item, graphTruncated: entry == Entries[0] && _truncated);
@@ -137,7 +137,7 @@ public sealed class WorkshopDependencyPlan
         {
             node = entry.Existing ?? AddonNode.Create<WorkshopVpkAddon>(_root, _parent);
             if (entry.Existing is null)
-                node.Name = node.Parent.GetUniqueChildName(entry.Item.DisplayTitle);
+                node.Name = node.Parent.GetUniqueChildName(PublishedFileUtils.PrepareTitleForLocalName(entry.Item.DisplayTitle));
             node.PublishedFileId = entry.Item.Id;
             node.RecordDependencyVerification(entry.Item, graphTruncated: _truncated);
         }

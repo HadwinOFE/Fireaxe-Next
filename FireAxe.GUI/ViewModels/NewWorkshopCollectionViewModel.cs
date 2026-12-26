@@ -173,8 +173,8 @@ public sealed class NewWorkshopCollectionViewModel : ViewModelBase, IActivatable
             var itemIds = content.ItemIds;
             var collectionDetails = details.Content;
             var collectionGroup = AddonNode.Create<AddonGroup>(_addonRoot, _addonGroupRef?.TryGet());
-            var collectionName = collectionGroup.Parent.GetUniqueChildName(collectionDetails.Title);
-            collectionGroup.Name = collectionName;
+            var title = PublishedFileUtils.PrepareTitleForLocalName(collectionDetails.Title);
+            collectionGroup.Name = collectionGroup.Parent.GetUniqueChildName(title);
             foreach (var itemId in itemIds)
             {
                 var addon = AddonNode.Create<WorkshopVpkAddon>(_addonRoot, collectionGroup);

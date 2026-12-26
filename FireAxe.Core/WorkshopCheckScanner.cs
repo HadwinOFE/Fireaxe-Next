@@ -293,7 +293,8 @@ internal static class WorkshopCheckScanner
             }
             else if (decision.ShouldDownload)
             {
-                string downloadFileName = $"{pfd.Title}-time_updated-{pfd.TimeUpdated}.vpk";
+                string title = PublishedFileUtils.PrepareTitleForLocalName(pfd.Title);
+                string downloadFileName = $"{title}-time_updated-{pfd.TimeUpdated}.vpk";
                 downloadFileName = FileSystemUtils.SanitizeFileName(downloadFileName);
                 if (downloadFileName == "")
                 {

@@ -1,3 +1,4 @@
+using System.Net;
 using Newtonsoft.Json;
 using Xunit;
 
@@ -338,6 +339,53 @@ public class WorkshopCheckScannerTests
             File.ReadAllText(Path.Join(dir, WorkshopVpkAddon.MetaInfoFileName)),
             WorkshopVpkAddon.s_metaInfoJsonSettings);
         Assert.Equal(outcome.MetaInfo.CurrentFile, metaOnDisk!.CurrentFile);
+    }
+
+    [Theory]
+    [InlineData("Dark Wood (Extended) Part 1/5", "Dark Wood (Extended) Part 1-5")]
+    [InlineData("Part 2/10", "Part 2-10")]
+    [InlineData(@"maps/../A\B:C?*", "maps-..-ABC")]
+    public async Task WorkshopTitleNamesDownloadAndSuggestionWithoutOverwritingManualName(string title, string expected)
+    {
+        using var temp = new TempDirectory();
+        string response = Fixtures.DetailsJson($$"""
+            "publishedfileid":"575658578","result":1,"consumer_app_id":550,"title":{{JsonConvert.SerializeObject(title)}},
+            "file_url":"https://example.invalid/mod.vpk","time_updated":1724057952,"file_size":{{DownloadSize}}
+            """);
+        using var http = new HttpClient(new StubHttpMessageHandler().Map(Fixtures.LegacyFragment, HttpStatusCode.OK, response));
+        await using var root = new AddonRoot
+        {
+            DirectoryPath = temp.Path, TaskScheduler = TaskScheduler.Default,
+            HttpClient = http, DownloadService = new StubDownloadService(DownloadStatus.Succeeded)
+        };
+        using var block = root.BlockAutoCheck();
+        var addon = AddonNode.Create<WorkshopVpkAddon>(root);
+        addon.Name = "Pending";
+        addon.RequestAutoSetName = true;
+        addon.PublishedFileId = 575658578;
+        await addon.CheckDownloadAsync(forceDownload: true);
+
+        var details = await addon.GetPublishedFileDetailsAllowCacheAsync();
+        var suggested = await addon.TryGetSuggestedNameAsync(WorkshopVpkAddon.ForceUseWorkshopTitle);
+        var meta = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(
+            File.ReadAllText(Path.Join(addon.FullFilePath, WorkshopVpkAddon.MetaInfoFileName)))!;
+        var file = Assert.Single(Directory.EnumerateFiles(addon.FullFilePath, "*.vpk"));
+        Assert.Same(details, addon.PublishedFileDetailsCache);
+        Assert.Equal(title, details?.Title);
+        Assert.Equal(file, addon.VpkFilePath);
+        Assert.Equal(Path.GetFileName(file), meta.CurrentFile);
+        Assert.True(FileSystemUtils.IsPathUnderDirectory(file, addon.FullFilePath));
+        Assert.Multiple(
+            () => Assert.Equal(expected, addon.Name),
+            () => Assert.Equal(expected, suggested),
+            () => Assert.Equal($"{expected}-time_updated-1724057952.vpk", meta.CurrentFile));
+
+        addon.Name = "My campaign";
+        await addon.CheckDownloadAsync();
+        Assert.Equal("My campaign", addon.Name);
+        Assert.Equal(Path.Join(addon.FullFilePath, meta.CurrentFile), addon.VpkFilePath);
+        using var vpk = File.OpenRead(addon.VpkFilePath!);
+        Assert.Equal(DownloadSize, vpk.Length);
     }
 
     [Fact]

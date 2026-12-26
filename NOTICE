@@ -20,28 +20,29 @@ FireAxe.Core
   SteamKit2                                         3.5.0         LGPL-2.1-only
   Downloader                                        7.1.0         MIT
   Newtonsoft.Json                                   13.0.4        MIT
-  Serilog                                           4.3.0         Apache-2.0
+  Serilog                                           4.4.2         Apache-2.0
   SharpCompress                                     1.0.0         MIT
   ValveKeyValue                                     0.80.0.542    MIT
   ValvePak                                          4.0.0.142     MIT
 
 FireAxe.GUI
-  Avalonia                                          12.1.6        MIT
-  Avalonia.Desktop                                  12.1.6        MIT
-  Avalonia.Fonts.Inter                              12.1.6        MIT
+  Avalonia                                          12.2.2        MIT
+  Avalonia.Desktop                                  12.2.2        MIT
+  Avalonia.Fonts.Inter                              12.2.2        MIT
   DynamicData                                       9.5.0         MIT
   Irihi.Ursa                                        2.3.2         MIT
   Irihi.Ursa.Themes.Semi                            2.3.2         MIT
-  Microsoft.Extensions.DependencyInjection          10.0.0        MIT
+  Microsoft.Extensions.DependencyInjection          10.0.16       MIT
   ReactiveUI.Avalonia                               12.1.9        MIT
-  Semi.Avalonia                                     12.1.0.2      MIT
-  Serilog.Sinks.Console                             6.1.1         Apache-2.0
+  Semi.Avalonia                                     12.2.0        MIT
+  Serilog                                           4.4.2         Apache-2.0
+  Serilog.Sinks.Console                             6.1.2         Apache-2.0
   Serilog.Sinks.File                                7.0.0         Apache-2.0
   System.Reactive                                   7.0.0         MIT
-  System.Security.Cryptography.ProtectedData        10.0.0        MIT
+  System.Security.Cryptography.ProtectedData        10.0.16       MIT
 
 FireAxe.Core.Tests (test dependencies)
-  Microsoft.NET.Test.Sdk                            18.12.0       MIT
+  Microsoft.NET.Test.Sdk                            18.13.0       MIT
   xunit                                             2.9.3         Apache-2.0
   xunit.runner.visualstudio                         4.0.2         Apache-2.0
 

@@ -1065,6 +1065,13 @@ public static class PublishedFileUtils
         }
     }
 
+    // Preserve the separator in "Part 1/5". Callers still sanitize the final name.
+    public static string PrepareTitleForLocalName(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return title.Replace('/', '-');
+    }
+
     public static bool TryParsePublishedFileId(string input, out ulong id)
     {
         ArgumentNullException.ThrowIfNull(input);
