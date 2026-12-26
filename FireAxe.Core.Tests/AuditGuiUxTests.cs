@@ -1986,7 +1986,7 @@ public sealed class AuditGuiUxTests
 
         foreach (var buttonName in new[] { "fileMenuButton", "toolsMenuButton", "operationsMenuButton", "helpMenuButton" })
         {
-            var button = mainDoc.Descendants().Single(e => e.Name.LocalName == "Button" && (string?)e.Attribute(xName) == buttonName);
+            var button = mainDoc.Descendants().Single(e => e.Name.LocalName == "HeaderMenuButton" && (string?)e.Attribute(xName) == buttonName);
             var flyout = button.Descendants().Single(e => e.Name.LocalName == "Flyout");
             Assert.Equal("HeaderMenuPresenter", (string?)flyout.Attribute("FlyoutPresenterClasses"));
         }
@@ -2013,6 +2013,225 @@ public sealed class AuditGuiUxTests
     [Fact]
     public void MainWindowHeaderMenusSharePresenterAvoidClippingAndExcludeEachOtherOnSta()
         => RunOnSta(nameof(CheckMainWindowHeaderMenus));
+
+    [Fact]
+    public void HeaderHoverSharesOneTimerAndRespectsKeyboardAndActivation() => RunOnSta(nameof(CheckHeaderHover));
+
+    // Send window lifecycle events without activating real windows on the user's desktop.
+    private static void SetActive(Window window, bool active) =>
+        typeof(WindowBase).GetMethod(active ? "HandleActivated" : "HandleDeactivated",
+            BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+
+    private static void CheckHeaderHover()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        WithMainWindow(settings, new AnnouncementHandler(), (window, main) =>
+        {
+            SetActive(window, true);
+            var headers = new[] { "file", "tools", "operations", "help" }
+                .Select(id => window.FindControl<Button>(id + "MenuButton")!).ToArray();
+            var menus = headers.Select(button => Assert.IsType<Flyout>(button.Flyout)).ToArray();
+            var pointer = new Avalonia.Input.Pointer(1, PointerType.Mouse, true);
+            void Move(Control control, bool enter) =>
+                control.RaiseEvent(new PointerEventArgs(enter ? InputElement.PointerEnteredEvent : InputElement.PointerExitedEvent,
+                    control, pointer, window, default, 0, new PointerPointProperties(), KeyModifiers.None));
+            void StayClosed()
+            {
+                AwaitOnDispatcher(Task.Delay(260));
+                Assert.DoesNotContain(menus, menu => menu.IsOpen);
+            }
+
+            Move(headers[0], true);
+            Assert.False(menus[0].IsOpen);
+            Move(headers[0], false);
+            Move(headers[1], true);
+            WaitForFrame(() => menus[1].IsOpen);
+            Assert.Single(menus, m => m.IsOpen);
+            Assert.Equal(FlyoutShowMode.Transient, menus[1].ShowMode);
+            Move(headers[1], false);
+            var tools = window.FindControl<GuiViews.ToolsPanel>("toolsPanel")!;
+            var presenter = tools.FindAncestorOfType<FlyoutPresenter>()!;
+            Move(presenter, true);
+            AwaitOnDispatcher(Task.Delay(240));
+            Assert.True(menus[1].IsOpen);
+            Move(presenter, false);
+            Move(headers[2], true);
+            WaitForFrame(() => menus[2].IsOpen);
+            Assert.Single(menus, m => m.IsOpen);
+            Move(headers[2], false);
+            WaitForFrame(() => !menus[2].IsOpen);
+            Move(headers[3], true);
+            WaitForFrame(() => menus[3].IsOpen);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            StayClosed();
+
+            for (int i = 0; i < 20; i++)
+            {
+                Move(headers[i % 4], true);
+                Move(headers[i % 4], false);
+            }
+            StayClosed();
+            Move(headers[3], true);
+            WaitForFrame(() => menus[3].IsOpen);
+            var help = window.FindControl<GuiViews.HeaderMenuPanel>("helpMenuPanel")!;
+            Assert.Contains(help.Items.OfType<TextBlock>(), t => t.Text == Texts.PushTip && t.Text.Contains("Ctrl+P"));
+            var first = help.Items.OfType<Button>().First(b => b.IsEffectivelyEnabled && b.IsEffectivelyVisible);
+            int executions = 0;
+            first.Command = new CountingCommand(() => executions++);
+            var tab = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab };
+            window.RaiseEvent(tab);
+            Assert.True(tab.Handled);
+            Assert.True(first.IsFocused);
+            Move(headers[3], false);
+            AwaitOnDispatcher(Task.Delay(240));
+            Assert.True(menus[3].IsOpen);
+            first.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+            WaitForFrame(() => executions > 0);
+            Assert.Equal(1, executions);
+            Assert.False(menus[3].IsOpen);
+
+            // A click on an already visible hover menu pins the same popup.
+            // Crossing back to the panel or another header must not unpin it.
+            for (int i = 0; i < headers.Length; i++)
+            {
+                var menu = menus[i];
+                Move(headers[i], true);
+                WaitForFrame(() => menu.IsOpen);
+                int closes = 0;
+                menu.Closed += (_, _) => closes++;
+                Click(headers[i]);
+                Assert.True(menu.IsOpen);
+                Assert.Equal(FlyoutShowMode.Standard, menu.ShowMode);
+                Move(headers[i], false);
+                var panel = ((Control)menu.Content!).FindAncestorOfType<FlyoutPresenter>()!;
+                Move(panel, true);
+                Move(panel, false);
+                AwaitOnDispatcher(Task.Delay(250));
+                Assert.True(menu.IsOpen);
+                Assert.Equal(0, closes);
+                Click(headers[i]);
+                Assert.False(menu.IsOpen);
+                Assert.Equal(1, closes);
+            }
+
+            Move(headers[0], true);
+            WaitForFrame(() => menus[0].IsOpen);
+            Click(headers[0]);
+            var pinnedPanel = window.FindControl<GuiViews.HeaderMenuPanel>("fileMenuPanel")!;
+            pinnedPanel.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            StayClosed();
+            Assert.True(headers[0].IsFocused);
+
+            Click(headers[0]);
+            Assert.True(menus[0].IsOpen);
+            Assert.Equal(FlyoutShowMode.Standard, menus[0].ShowMode);
+            Move(headers[0], false);
+            Move(headers[1], true);
+            AwaitOnDispatcher(Task.Delay(250));
+            Assert.True(menus[0].IsOpen);
+            Assert.False(menus[1].IsOpen);
+            Click(headers[1]);
+            Assert.False(menus[0].IsOpen);
+            Assert.True(menus[1].IsOpen);
+            Move(headers[1], false);
+            AwaitOnDispatcher(Task.Delay(250));
+            Assert.True(menus[1].IsOpen);
+            Click(headers[0]);
+            Assert.False(menus[1].IsOpen);
+            var file = window.FindControl<GuiViews.HeaderMenuPanel>("fileMenuPanel")!;
+            file.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+            Move(headers[0], false);
+            AwaitOnDispatcher(Task.Delay(230));
+            Assert.True(menus[0].IsOpen);
+            Click(headers[0]);
+            Assert.False(menus[0].IsOpen);
+            Move(headers[1], true);
+            SetActive(window, false);
+            StayClosed();
+            SetActive(window, true);
+            Move(headers[0], true);
+            var modal = new Window { ShowInTaskbar = false, Opacity = 0, ShowActivated = false };
+            var dialog = modal.ShowDialog(window);
+            try { StayClosed(); }
+            finally { modal.Close(); AwaitOnDispatcher(dialog); }
+        });
+    }
+
+    [Fact]
+    public void ZipPreviewAndCtrlPUseTheExistingDropAndDeploymentCommands() => RunOnSta(nameof(CheckZipAndPush));
+
+    private static void CheckZipAndPush()
+    {
+        SetupGui();
+        using var temp = new TempDirectory();
+        using var settings = LoadSettings(temp.Path);
+        settings.IsAutoCheckAppUpdateEnabled = false;
+        settings.IsAutoDetectWorkshopItemLinkInClipboard = false;
+        settings.ShowPushPreview = true;
+        WithMainWindow(settings, new AnnouncementHandler(), (window, main) =>
+        {
+            string library = Directory.CreateDirectory(Path.Join(temp.Path, "mods")).FullName;
+            AwaitOnDispatcher(main.OpenDirectoryAsync(library));
+            var root = main.AddonRoot!;
+            using var block = root.BlockAutoCheck();
+            root.GamePath = Path.Join(temp.Path, "game");
+            var addons = Directory.CreateDirectory(GamePathUtils.GetAddonsPath(root.GamePath));
+            var job = main.AddonNodeExplorerViewModel!.ImportDroppedFilesAsync([ZipImportTests.CreateSample(temp.Path)]);
+            WaitForFrame(() => window.OwnedWindows.Count > 0 || job.IsCompleted);
+            var dialog = Assert.Single(window.OwnedWindows);
+            dialog.Opacity = 0;
+            dialog.UpdateLayout();
+            var body = Assert.IsType<GuiViews.FireAxeDialogContent>(dialog.Content);
+            const string name = "【Map】猎人巢穴 Lair of the Hunters";
+            var combo = body.GetVisualDescendants().OfType<ComboBox>().Single();
+            Assert.Contains("GBK", combo.SelectedItem?.ToString());
+            Assert.Contains(body.GetVisualDescendants().OfType<SelectableTextBlock>(), b => b.Text == name + ".vpk");
+            Assert.Empty(root.Nodes);
+            combo.SelectedIndex = combo.ItemCount - 1;
+            Assert.DoesNotContain(body.GetVisualDescendants().OfType<SelectableTextBlock>(), b => b.Text == name + ".vpk");
+            combo.SelectedIndex = 0;
+            Click(body.GetVisualDescendants().OfType<Button>().Single(b => b.IsDefault));
+            AwaitOnDispatcher(job);
+            var mod = Assert.Single(root.GetDescendants().OfType<LocalVpkAddon>());
+            Assert.Equal(name, mod.Name);
+            Assert.Single(root.Nodes).IsEnabled = mod.IsEnabled = true;
+            WaitForFrame(() => main.IsPushDirty);
+            Assert.Empty(addons.GetFileSystemInfos());
+            var panel = window.FindControl<GuiViews.HeaderMenuPanel>("operationsMenuPanel")!;
+            Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(panel).OfType<TextBlock>(),
+                t => t.Text == "Ctrl+P");
+            SetActive(window, true);
+            bool Shortcut(KeyModifiers modifiers, Control? source = null)
+            {
+                var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.P,
+                    KeyModifiers = modifiers };
+                (source ?? window).RaiseEvent(args);
+                return args.Handled;
+            }
+            var search = window.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "searchTextBox");
+            Assert.True(search.Focus());
+            Shortcut(KeyModifiers.Control, search);
+            Assert.Empty(window.OwnedWindows);
+            Assert.True(window.FindControl<Button>("operationsMenuButton")!.Focus());
+            Assert.False(Shortcut(KeyModifiers.Control | KeyModifiers.Shift));
+            Assert.Empty(window.OwnedWindows);
+            Assert.True(Shortcut(KeyModifiers.Control));
+            WaitForFrame(() => window.OwnedWindows.Count > 0);
+            var deployment = Assert.IsType<GuiViews.DeploymentWindow>(Assert.Single(window.OwnedWindows));
+            deployment.Opacity = 0;
+            Shortcut(KeyModifiers.Control);
+            Assert.Same(deployment, Assert.Single(window.OwnedWindows));
+            deployment.Close(Models.DeploymentDecision.Cancel);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(addons.GetFileSystemInfos());
+            Assert.True(settings.ShowPushPreview);
+            Assert.True(main.IsPushDirty);
+            Assert.Empty(window.OwnedWindows);
+        });
+    }
 
     private static void CheckMainWindowHeaderMenus()
     {

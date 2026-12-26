@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -22,6 +24,11 @@ namespace FireAxe.Views;
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IMotionAware
 {
     private readonly ResultNoticeHost _notices;
+    private readonly HeaderMenuHover _headerHover;
+    private bool _pushKeyDown;
+
+    private bool CanUseHeader() => IsActive && IsEffectivelyEnabled && IsVisible
+        && !OwnedWindows.Any(w => w.IsVisible && (w.IsDialog || w.IsActive));
 
     internal void RestoreAndActivate()
     {
@@ -194,6 +201,22 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         };
         UpdatePushMotion();
         explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
+        _headerHover = new HeaderMenuHover(this, headerMenuBar, CanUseHeader);
+        Deactivated += (_, _) =>
+        {
+            _pushKeyDown = false;
+            _headerHover.Dismiss();
+        };
+        Closed += (_, _) => _headerHover.Close();
+        AddHandler(KeyUpEvent, (_, e) =>
+        {
+            if (e.Key is Key.P or Key.LeftCtrl or Key.RightCtrl) _pushKeyDown = false;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape || !IsTextInput(e.Source)) _headerHover.WindowKeyDown(e);
+            else _headerHover.CancelPending();
+        }, RoutingStrategies.Tunnel);
         ConfigureHeaderMenus();
 #if DEBUG
         debugCrashSeparator.IsVisible = true;
@@ -239,7 +262,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     private void ConfigureHeaderMenus()
     {
         var menus = new (
-            Button Button,
+            HeaderMenuButton Button,
             Avalonia.Controls.Primitives.PopupFlyoutBase? Flyout,
             Action<Action> SetClose,
             Action<double, double> PrepareOpen,
@@ -285,7 +308,6 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             )
         };
 
-        var allFlyouts = menus.Select(m => m.Flyout).Where(f => f is not null).Cast<Avalonia.Controls.Primitives.PopupFlyoutBase>().ToArray();
         _openHeaderMenus = menus
             .Where(m => m.Flyout is not null)
             .Select(m => (m.Flyout!, m.ApplyLayout))
@@ -293,33 +315,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
         foreach (var menu in menus)
         {
-            if (menu.Flyout is not { } flyout) continue;
+            if (menu.Flyout is not Flyout flyout) continue;
+            _headerHover.Attach(menu.Button, flyout, menu.FocusFirst, menu.WasLaunched);
             menu.SetClose(() => flyout.Hide());
             flyout.Opening += (_, _) =>
             {
                 var (availWidth, availHeight) = GetAvailableToolsPanelSpace();
                 menu.PrepareOpen(availWidth, availHeight);
-            };
-            flyout.Opened += (_, _) =>
-            {
-                foreach (var other in allFlyouts)
-                {
-                    if (!ReferenceEquals(other, flyout) && other.IsOpen)
-                    {
-                        other.Hide();
-                    }
-                }
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (flyout.IsOpen) menu.FocusFirst();
-                }, DispatcherPriority.Input);
-            };
-            flyout.Closed += (_, _) =>
-            {
-                if (!menu.WasLaunched() && IsVisible)
-                {
-                    menu.Button.Focus();
-                }
             };
         }
 
@@ -335,6 +337,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     private void CloseOpenHeaderMenus()
     {
+        _headerHover.CancelPending();
         foreach (var (flyout, _) in _openHeaderMenus)
         {
             if (flyout.IsOpen) flyout.Hide();
@@ -744,6 +747,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         catch (Exception ex) { await CommonMessageBoxes.ReportEventError(this, ex); }
     }
 
+    private static bool IsTextInput(object? input) => input is Visual visual &&
+        visual.GetSelfAndVisualAncestors().Any(v => v is TextBox or AutoCompleteBox or NumericUpDown);
+
     private void HandleKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -767,7 +773,18 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             return;
         }
 #endif
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
+        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.P)
+        {
+            if (!CanUseHeader() || IsTextInput(e.Source) || IsTextInput(FocusManager?.GetFocusedElement())) return;
+            if (_pushKeyDown) { e.Handled = true; return; }
+            _pushKeyDown = true;
+            ICommand command = vm.PushCommand;
+            if (vm.IsPushing || vm.IsOpeningDirectory || !command.CanExecute(null)) return;
+            e.Handled = true;
+            CloseOpenHeaderMenus();
+            command.Execute(null);
+        }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O)
         {
             if (!vm.IsOpeningDirectory && ((ICommand)vm.OpenDirectoryCommand).CanExecute(null))
             {

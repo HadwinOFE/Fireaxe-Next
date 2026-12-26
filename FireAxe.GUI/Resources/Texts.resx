@@ -587,7 +587,7 @@
 If the game is running, open "Add-ons" in-game to refresh mods.</value>
   </data>
   <data name="PushTip" xml:space="preserve">
-    <value>Push enablement states of all addons to the game.</value>
+    <value>Push (Ctrl+P) applies the current addon selection to the game.</value>
   </data>
   <data name="RandomlySelect" xml:space="preserve">
     <value>Randomly Select</value>

@@ -135,12 +135,12 @@
         </StackPanel>
 
         <!-- Dropdown command buttons -->
-        <StackPanel
+        <StackPanel x:Name="headerMenuBar"
           DockPanel.Dock="Left"
           Orientation="Horizontal"
           VerticalAlignment="Center">
 
-          <Button x:Name="fileMenuButton" Classes="HeaderButton">
+          <v:HeaderMenuButton x:Name="fileMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.File}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -192,9 +192,9 @@
                 </v:HeaderMenuPanel>
               </Flyout>
             </Button.Flyout>
-          </Button>
+          </v:HeaderMenuButton>
 
-          <Button x:Name="toolsMenuButton" Classes="HeaderButton">
+          <v:HeaderMenuButton x:Name="toolsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Tools}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -205,9 +205,9 @@
                 <v:ToolsPanel x:Name="toolsPanel"/>
               </Flyout>
             </Button.Flyout>
-          </Button>
+          </v:HeaderMenuButton>
 
-          <Button x:Name="operationsMenuButton" Classes="HeaderButton">
+          <v:HeaderMenuButton x:Name="operationsMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Operations}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -218,10 +218,11 @@
                 <v:HeaderMenuPanel x:Name="operationsMenuPanel">
                   <Button Classes="HeaderMenuEntry" Command="{Binding PushCommand}"
                           ToolTip.Tip="{x:Static r:Texts.PushTip}"
-                          AutomationProperties.Name="{x:Static r:Texts.Push}">
-                    <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
+                          AutomationProperties.Name="{x:Static r:Texts.Push}" AutomationProperties.AcceleratorKey="Ctrl+P">
+                    <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="10">
                       <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_arrow_up_circle}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Push}"/>
+                      <TextBlock Grid.Column="2" Classes="HeaderMenuGesture" Text="Ctrl+P"/>
                     </Grid>
                   </Button>
                   <Button Classes="HeaderMenuEntry" Command="{Binding CheckCommand}"
@@ -319,9 +320,9 @@
                 </v:HeaderMenuPanel>
               </Flyout>
             </Button.Flyout>
-          </Button>
+          </v:HeaderMenuButton>
 
-          <Button x:Name="helpMenuButton" Classes="HeaderButton">
+          <v:HeaderMenuButton x:Name="helpMenuButton" Classes="HeaderButton">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{x:Static r:Texts.Help}" VerticalAlignment="Center"/>
               <Control Width="6"/>
@@ -368,10 +369,13 @@
                       <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.AboutApp}"/>
                     </Grid>
                   </Button>
+                  <Border Classes="HeaderMenuDivider"/>
+                  <TextBlock Classes="HeaderMenuGesture" Margin="10,4" TextWrapping="Wrap"
+                             Text="{x:Static r:Texts.PushTip}"/>
                 </v:HeaderMenuPanel>
               </Flyout>
             </Button.Flyout>
-          </Button>
+          </v:HeaderMenuButton>
         </StackPanel>
 
         <!-- Primary action (right) -->

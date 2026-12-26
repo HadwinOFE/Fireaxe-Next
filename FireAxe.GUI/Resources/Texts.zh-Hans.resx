@@ -587,7 +587,7 @@
 若游戏运行中，请进入"附加内容"菜单以刷新模组</value>
   </data>
   <data name="PushTip" xml:space="preserve">
-    <value>推送所有模组的启用状态给游戏。</value>
+    <value>推送（Ctrl+P）将当前模组启用状态应用到游戏。</value>
   </data>
   <data name="RandomlySelect" xml:space="preserve">
     <value>随机选择</value>

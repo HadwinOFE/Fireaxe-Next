@@ -64,8 +64,8 @@ Since v0.8.7, the app can download updates, verify SHA-256 checksums, replace th
 
 1. **Create a mod library.** Use a separate folder, such as `D:\L4D2-Mods`. Do not use the game's `left4dead2/addons` folder as your library.
 2. **Open the library and set the game path.** Pick the library under **File → Open Directory**, then set the L4D2 path in **File → Settings**.
-3. **Add mods.** Drag a `.vpk`, `.zip`, `.rar`, or `.7z` from File Explorer into the app. To add a Workshop item, right-click and choose **New → Workshop Addon**, then paste its link or ID.
-4. **Enable and push.** Enable the mods and their parent groups, then click **Push**. Review and confirm the changes in the preview, which is on by default. If the game is already running, open its **Add-ons** menu to refresh the list.
+3. **Add mods.** Drag a `.vpk`, `.zip`, `.rar`, or `.7z` from File Explorer into the app. If a ZIP filename has several possible encodings, choose the one that displays the correct path in the preview. To add a Workshop item, right-click and choose **New → Workshop Addon**, then paste its link or ID.
+4. **Enable and push.** Enable the mods and their parent groups, then click **Push** or press `Ctrl+P` in the main window. Review and confirm the changes in the preview, which is on by default. If the game is already running, open its **Add-ons** menu to refresh the list.
 
 ## Three ways to use it
 

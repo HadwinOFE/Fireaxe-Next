@@ -5,11 +5,15 @@
 ## 中文
 
 - **修复创意工坊标题中的斜杠丢失问题（#27）。** 导入模组、合集或依赖时，本地名称和新下载的 VPK 文件名会将 `/` 替换为 `-`。例如，`Part 1/5` 会变为 `Part 1-5`，Steam 原标题不变。模组名称自动设置器和创意工坊 VPK 查找器也遵循这一规则。升级不会自动重命名已有模组。
+- **修复部分 ZIP 中的中文文件名乱码。** 拖入旧版 ZIP 时，如果文件名有多种可能的编码，可以预览路径并选择正确的编码。推送预览和游戏链接使用实际导入的文件路径。已有模组不会自动改名。
+- **减少菜单和推送操作步骤（#28）。** 悬停可临时展开顶部菜单，单击后移开鼠标也会保持展开。再次单击、点击外部或按 Esc 即可关闭。主窗口新增 `Ctrl+P` 快捷键，沿用「推送」按钮的预览与确认设置。
 - **更新界面和运行依赖。** 升级至 Avalonia 12.2.2 和 Semi.Avalonia 12.2.0，更新依赖注入、Windows 凭据保护、Serilog 日志组件和测试 SDK。Windows x64 自包含程序随附 .NET 10.0.16。
 
 ## English
 
 - **Fixed missing slashes in Workshop names (#27).** When importing mods, collections or dependencies, FireAxe now replaces `/` with `-` in local names and newly downloaded VPK filenames. For example, `Part 1/5` becomes `Part 1-5`. The original Steam title stays intact. Addon Name Auto Setter and Workshop VPK Finder follow the same rule. Upgrading leaves existing mod names untouched.
+- **Fixed garbled Chinese filenames in some ZIP archives.** When a legacy ZIP filename has several possible encodings, you can preview the path and choose the correct encoding. Push previews and game links use the imported file’s actual path. Existing mods keep their names.
+- **Added hover menus and a Push shortcut (#28).** Hover over a top menu to preview it. Click to keep it open when the pointer moves away. Click again, click outside, or press Esc to close it. Press `Ctrl+P` in the main window to use Push with your existing preview and confirmation settings.
 - **Updated the UI framework and runtime dependencies.** Upgraded to Avalonia 12.2.2 and Semi.Avalonia 12.2.0 and updated dependency injection, Windows credential protection, Serilog logging components and the test SDK. The self-contained Windows x64 build includes .NET 10.0.16.
 
 # v0.8.8
