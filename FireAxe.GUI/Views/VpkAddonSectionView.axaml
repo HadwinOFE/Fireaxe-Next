@@ -7,7 +7,8 @@
              xmlns:r="using:FireAxe.Resources"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="450"
              x:Class="FireAxe.Views.VpkAddonSectionView"
-             x:DataType="vm:VpkAddonViewModel">
+             x:DataType="vm:VpkAddonViewModel"
+             IsVisible="{Binding !IsNonVpkArchiveOnly}">
   <StackPanel
     Orientation="Vertical">
     <StackPanel.Styles>

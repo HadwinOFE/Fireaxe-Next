@@ -26,10 +26,37 @@ public partial class WorkshopVpkAddonSectionView : ReactiveUserControl<WorkshopV
 
         this.RegisterViewModelConnection((viewModel, disposables) =>
         {
+            var owner = this.GetRootWindow();
+            viewModel.ShowResultAfterRemoval = message => CommonMessageBoxes.ShowInfo(owner, message);
+            viewModel.ShowExceptionAfterRemoval = ex => CommonMessageBoxes.ShowException(owner, ex);
+            Disposable.Create(() =>
+            {
+                viewModel.ShowResultAfterRemoval = null;
+                viewModel.ShowExceptionAfterRemoval = null;
+            }).DisposeWith(disposables);
             ResultNoticeHost? Notices() => this.FindAncestorOfType<AddonNodeExplorerView>()?.Notices;
             viewModel.ConfirmRedownload.RegisterHandler(async context =>
             {
                 context.SetOutput(await CommonMessageBoxes.ConfirmRedownload(this.GetRootWindow()));
+            }).DisposeWith(disposables);
+            viewModel.SaveRawArchiveFileInteraction.RegisterHandler(async context =>
+            {
+                string ext = context.Input.Extension;
+                string? path = await CommonMessageBoxes.SaveFile(this.GetRootWindow(), new SaveFileOptions
+                {
+                    Title = Texts.SaveRawWorkshopFileAs,
+                    SuggestedFileName = context.Input.SuggestedFileName,
+                    DefaultFileExtension = ext,
+                    FilePatterns = string.Equals(ext, "vpk", StringComparison.OrdinalIgnoreCase)
+                        ? ["*.vpk", "*"]
+                        : [$"*.{ext}", "*.vpk", "*"]
+                });
+                context.SetOutput(path);
+            }).DisposeWith(disposables);
+            viewModel.ShowSaveRawArchiveResultInteraction.RegisterHandler(async context =>
+            {
+                await CommonMessageBoxes.ShowInfo(this.GetRootWindow(), context.Input);
+                context.SetOutput(Unit.Default);
             }).DisposeWith(disposables);
             viewModel.ShowScanFailureInteraction.RegisterHandler(async context =>
             {

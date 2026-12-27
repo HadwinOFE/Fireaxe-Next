@@ -63,6 +63,8 @@ public class AddonNodeViewModel : AddonNodeSimpleViewModel
         }
     }
 
+    public virtual bool IsNonVpkArchiveOnly => false;
+
     public AddonNodeDependenciesViewModel? DependenciesViewModel => _dependenciesViewModel.Value;
 
     public static AddonNodeViewModel Create(AddonNode addonNode)

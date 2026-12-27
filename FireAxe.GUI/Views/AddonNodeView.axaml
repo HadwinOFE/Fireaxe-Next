@@ -42,6 +42,7 @@
       Name="nameEditingControl"
       Classes="NameEditor"
       Value="{Binding Addon.Name}"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       HorizontalAlignment="Stretch">
       <v:EditableTextBlock.Styles>
         <Style Selector="v|EditableTextBlock.NameEditor /template/ Grid#PART_DisplayView">
@@ -62,12 +63,22 @@
         </Style>
       </v:EditableTextBlock.Styles>
     </v:EditableTextBlock>
+    <SelectableTextBlock
+      Text="{Binding Addon.Name}"
+      IsVisible="{Binding IsNonVpkArchiveOnly}"
+      FontSize="{DynamicResource font_title}"
+      FontWeight="Bold"
+      TextWrapping="Wrap"
+      HorizontalAlignment="Left"
+      TextAlignment="Left"
+      Margin="0,2"/>
 
     <!--enable button-->
     <StackPanel
       Orientation="Horizontal"
       HorizontalAlignment="Left"
       VerticalAlignment="Center"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       Margin="0,3">
       <TextBlock
         Text="{x:Static r:Texts.EnabledOrDisabled}"
@@ -77,7 +88,7 @@
     </StackPanel>
 
     <!--priority (merged with global priority)-->
-    <DockPanel Classes="PropertyRow" LastChildFill="False">
+    <DockPanel Classes="PropertyRow" LastChildFill="False" IsVisible="{Binding !IsNonVpkArchiveOnly}">
       <TextBlock
         Classes="PropertyName"
         DockPanel.Dock="Left"
@@ -118,6 +129,7 @@
     <!--buttons (grouped 3-row action card)-->
     <Border
       Classes="ActionGroup"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       Margin="0, 6, 0, 6">
       <StackPanel Orientation="Vertical">
         <Button
@@ -182,7 +194,7 @@
           </ItemsControl.ItemsPanel>
 
           <ItemsControl.ItemTemplate>
-            <DataTemplate>
+            <DataTemplate x:DataType="x:Object">
               <SelectableTextBlock
                 Text="{Binding Converter={x:Static conv:ObjectExplanationConverter.Default}}"
                 TextWrapping="Wrap"
@@ -202,6 +214,7 @@
     <!--tags-->
     <Border
       Classes="Level1"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       Padding="10"
       Margin="0, 5, 0, 5">
       <StackPanel Orientation="Vertical">
@@ -228,7 +241,7 @@
             ItemsSource="{Binding Addon.TagsInHierarchy}"
             HorizontalAlignment="Left">
             <ItemsControl.ItemTemplate>
-              <DataTemplate>
+              <DataTemplate x:DataType="x:String">
                 <Panel Margin="5">
                   <v:AddonTagView/>
                 </Panel>
@@ -254,6 +267,7 @@
     <!--dependencies-->
     <Expander
       IsExpanded="False"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       HorizontalAlignment="Stretch"
       Margin="0, 5, 0, 5">
       <Expander.Header>
@@ -267,7 +281,8 @@
 
     <!--creation time-->
     <DockPanel
-      Classes="PropertyRow">
+      Classes="PropertyRow"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}">
       <TextBlock
         Classes="PropertyName"
         DockPanel.Dock="Left"
@@ -282,6 +297,7 @@
     <Button
       Name="customizeImageButton"
       Classes="PropertyAction"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       Tag="{StaticResource icon_image_edit}"
       Content="{x:Static r:Texts.CustomizePreviewImage}"
       HorizontalAlignment="Stretch"
@@ -291,6 +307,7 @@
     <!--advanced panel-->
     <Expander
       IsExpanded="False"
+      IsVisible="{Binding !IsNonVpkArchiveOnly}"
       Margin="0, 5, 0, 5"
       HorizontalAlignment="Stretch">
       <Expander.Header>

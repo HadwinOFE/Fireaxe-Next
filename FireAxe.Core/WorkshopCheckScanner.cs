@@ -92,6 +92,19 @@ internal sealed class WorkshopCheckScanHooks
     public Func<IDownloadItem?, Task<bool>>? SetDownloadItemAsync { get; init; }
 }
 
+internal sealed class NonVpkArchiveRecord
+{
+    public required ulong PublishedFileId { get; init; }
+
+    public required ulong TimeUpdated { get; init; }
+
+    public required string FileName { get; init; }
+
+    public required string ArchiveFormat { get; init; }
+
+    public string? Url { get; init; }
+}
+
 internal static class WorkshopCheckScanner
 {
     // Pure download-decision computation, extracted from the old
@@ -263,6 +276,7 @@ internal static class WorkshopCheckScanner
         // incompatible downloads just because the directory was checked.
         if (pfd is not null)
         {
+            string sidecarPath = Path.Join(dirPath, WorkshopVpkAddon.NonVpkArchiveFileName);
             bool currentFileExists = metaInfo?.CurrentFile is { } currentFile
                 && WorkshopVpkMetaInfo.IsValidCurrentFileName(currentFile)
                 && FileSystemUtils.IsPathUnderDirectory(Path.Join(dirPath, currentFile), dirPath)
@@ -277,13 +291,29 @@ internal static class WorkshopCheckScanner
                 snapshot.IsAutoDownloadOnCheck,
                 pfd.IsCollection);
 
-            if (snapshot.ForceDownload)
+            if (!snapshot.ForceDownload && decision.ShouldDownload
+                && TryReadRetainedNonVpkArchive(dirPath, sidecarPath, snapshot.PublishedFileId, pfd.TimeUpdated) is { } retained)
+            {
+                string retainedPath = Path.Join(dirPath, retained.FileName);
+                Log.Information("Skipping re-download for published file {PublishedFileId}: retained {ArchiveFormat} archive exists ({FileName}).", snapshot.PublishedFileId, retained.ArchiveFormat, retained.FileName);
+                downloadProblemAction = WorkshopDownloadProblemAction.Failed;
+                failedDownloadUrl = !string.IsNullOrWhiteSpace(retained.Url) ? retained.Url : pfd.FileUrl;
+                failedDownloadFilePath = retainedPath;
+                failedDownloadException = new WorkshopNonVpkArchiveException(
+                    retained.ArchiveFormat,
+                    $"Downloaded file is a {retained.ArchiveFormat} archive, not a valid VPK archive.");
+            }
+            else if (snapshot.ForceDownload)
             {
                 string fileUrlHost = Uri.TryCreate(pfd.FileUrl, UriKind.Absolute, out var fileUrlUri) ? fileUrlUri.Host : "<invalid>";
                 Log.Information("Manual download for published file {PublishedFileId}: needDownload={NeedDownload}, updateAvailable={UpdateAvailable}, shouldDownload={ShouldDownload}, fileUrlHost={FileUrlHost}.", snapshot.PublishedFileId, decision.NeedDownload, decision.UpdateAvailable, decision.ShouldDownload, fileUrlHost);
             }
 
-            if (decision.IsCheckOnly)
+            if (downloadProblemAction == WorkshopDownloadProblemAction.Failed)
+            {
+                // Retained non-VPK archive already populated the failure state; do not re-download.
+            }
+            else if (decision.IsCheckOnly)
             {
                 // A missing file is labelled "download required"; an
                 // update-only item is labelled "update available". The user
@@ -341,10 +371,27 @@ internal static class WorkshopCheckScanner
                             var committed = WorkshopVpkAddon.CommitDownloadedMetaInfo(dirPath, snapshot.PublishedFileId, pfd.TimeUpdated, downloadFileName);
                             if (committed is not null)
                             {
+                                ClearRetainedNonVpkArchive(dirPath, sidecarPath, keepFileName: downloadFileName);
                                 metaInfo = committed;
                                 localFileCommitted = true;
                                 downloadProblemAction = WorkshopDownloadProblemAction.Clear;
                             }
+                        }
+                        else if (validationError is WorkshopNonVpkArchiveException archiveEx)
+                        {
+                            Log.Warning(validationError, "Downloaded file for published file {PublishedFileId} is a {ArchiveFormat} archive, keeping raw file in workshop directory: {FilePath}", snapshot.PublishedFileId, archiveEx.ArchiveFormat, downloadFilePath);
+                            SaveRetainedNonVpkArchive(dirPath, sidecarPath, new NonVpkArchiveRecord
+                            {
+                                PublishedFileId = snapshot.PublishedFileId,
+                                TimeUpdated = pfd.TimeUpdated,
+                                FileName = downloadFileName,
+                                ArchiveFormat = archiveEx.ArchiveFormat,
+                                Url = url
+                            });
+                            downloadProblemAction = WorkshopDownloadProblemAction.Failed;
+                            failedDownloadUrl = url;
+                            failedDownloadFilePath = downloadFilePath;
+                            failedDownloadException = archiveEx;
                         }
                         else
                         {
@@ -429,7 +476,143 @@ internal static class WorkshopCheckScanner
         }
         catch (Exception ex)
         {
+            if (DetectArchiveFormat(filePath) is { } archiveFormat)
+            {
+                return new WorkshopNonVpkArchiveException(
+                    archiveFormat,
+                    $"Downloaded file is a {archiveFormat} archive, not a valid VPK archive.",
+                    ex);
+            }
             return new InvalidDataException("Downloaded file is not a valid VPK archive.", ex);
+        }
+        return null;
+    }
+
+    internal static NonVpkArchiveRecord? TryReadRetainedNonVpkArchive(
+        string dirPath,
+        string sidecarPath,
+        ulong publishedFileId,
+        ulong detailsTimeUpdated)
+    {
+        if (!File.Exists(sidecarPath))
+        {
+            return null;
+        }
+        try
+        {
+            var record = JsonConvert.DeserializeObject<NonVpkArchiveRecord>(
+                File.ReadAllText(sidecarPath),
+                WorkshopVpkAddon.s_metaInfoJsonSettings);
+            if (record is null
+                || record.PublishedFileId != publishedFileId
+                || record.TimeUpdated < detailsTimeUpdated
+                || !WorkshopVpkMetaInfo.IsValidCurrentFileName(record.FileName))
+            {
+                return null;
+            }
+            string filePath = Path.Join(dirPath, record.FileName);
+            if (!FileSystemUtils.IsPathUnderDirectory(filePath, dirPath) || !File.Exists(filePath))
+            {
+                return null;
+            }
+            if (DetectArchiveFormat(filePath) is not { } format)
+            {
+                return null;
+            }
+            return new NonVpkArchiveRecord
+            {
+                PublishedFileId = record.PublishedFileId,
+                TimeUpdated = record.TimeUpdated,
+                FileName = record.FileName,
+                ArchiveFormat = format,
+                Url = record.Url
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Debug(ex, "Unable to read non-VPK archive marker: {FilePath}", sidecarPath);
+            return null;
+        }
+    }
+
+    private static void SaveRetainedNonVpkArchive(string dirPath, string sidecarPath, NonVpkArchiveRecord record)
+    {
+        ClearRetainedNonVpkArchive(dirPath, sidecarPath, keepFileName: record.FileName);
+        string tempPath = sidecarPath + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tempPath, JsonConvert.SerializeObject(record, WorkshopVpkAddon.s_metaInfoJsonSettings));
+            File.Move(tempPath, sidecarPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Unable to write non-VPK archive marker: {FilePath}", sidecarPath);
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+    }
+
+    private static void ClearRetainedNonVpkArchive(string dirPath, string sidecarPath, string? keepFileName)
+    {
+        if (!File.Exists(sidecarPath))
+        {
+            return;
+        }
+        try
+        {
+            var old = JsonConvert.DeserializeObject<NonVpkArchiveRecord>(
+                File.ReadAllText(sidecarPath),
+                WorkshopVpkAddon.s_metaInfoJsonSettings);
+            if (old?.FileName is { } oldName
+                && WorkshopVpkMetaInfo.IsValidCurrentFileName(oldName)
+                && !string.Equals(oldName, keepFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                string oldPath = Path.Join(dirPath, oldName);
+                if (FileSystemUtils.IsPathUnderDirectory(oldPath, dirPath) && File.Exists(oldPath))
+                {
+                    File.Delete(oldPath);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Debug(ex, "Unable to clean up old retained non-VPK file from marker: {FilePath}", sidecarPath);
+        }
+        try
+        {
+            File.Delete(sidecarPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug(ex, "Unable to delete non-VPK archive marker: {FilePath}", sidecarPath);
+        }
+    }
+
+    internal static string? DetectArchiveFormat(string filePath)
+    {
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            Span<byte> header = stackalloc byte[8];
+            int length = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            ReadOnlySpan<byte> span = header[..length];
+            if (span is [0x50, 0x4B, 0x03, 0x04, ..]
+                or [0x50, 0x4B, 0x05, 0x06, ..]
+                or [0x50, 0x4B, 0x07, 0x08, ..])
+            {
+                return "ZIP";
+            }
+            if (span is [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, ..])
+            {
+                return "7Z";
+            }
+            if (span is [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, ..])
+            {
+                return "RAR";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug(ex, "Unable to inspect archive header for downloaded file: {FilePath}", filePath);
         }
         return null;
     }

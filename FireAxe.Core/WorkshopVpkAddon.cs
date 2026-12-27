@@ -11,6 +11,8 @@ public class WorkshopVpkAddon : VpkAddon
 {
     public const string MetaInfoFileName = ".workshop";
 
+    public const string NonVpkArchiveFileName = ".nonvpk-archive.json";
+
     public static readonly object ForceUseWorkshopTitle = new();
 
     internal static readonly JsonSerializerSettings s_metaInfoJsonSettings = new()
@@ -239,7 +241,266 @@ public class WorkshopVpkAddon : VpkAddon
 
     public bool CanRequestUpdate() => IsValid && PublishedFileId.HasValue
         && DownloadItem is null && DownloadCheckTask is not { IsCompleted: false }
+        && SaveRawArchiveTask is not { IsCompleted: false }
         && (AvailableUpdateTimeUpdated.HasValue || Problems.Any(problem => problem is AddonDownloadRequiredProblem or AddonUpdateAvailableProblem));
+
+    public AddonDownloadFailedProblem? GetNonVpkArchiveProblem() => IsValid
+        ? Problems.OfType<AddonDownloadFailedProblem>().FirstOrDefault(p => p is WorkshopNonVpkArchiveProblem || p.Exception is WorkshopNonVpkArchiveException)
+        : null;
+
+    public bool IsNonVpkArchiveOnly => IsValid && VpkFilePath is null && GetNonVpkArchiveProblem() is not null;
+
+    public string? NonVpkArchiveFormat => (GetNonVpkArchiveProblem()?.Exception as WorkshopNonVpkArchiveException)?.ArchiveFormat;
+
+    public static string GetArchiveExtension(string? archiveFormat) => archiveFormat?.ToUpperInvariant() switch
+    {
+        "ZIP" => ".zip",
+        "7Z" => ".7z",
+        "RAR" => ".rar",
+        _ => ".vpk"
+    };
+
+    public bool CanSaveRawArchive() => IsValid && PublishedFileId.HasValue
+        && DownloadItem is null && DownloadCheckTask is not { IsCompleted: false }
+        && SaveRawArchiveTask is not { IsCompleted: false }
+        && GetNonVpkArchiveProblem() is not null;
+
+    public string? GetRawArchiveSaveFileName()
+    {
+        if (GetNonVpkArchiveProblem() is not { } problem)
+        {
+            return null;
+        }
+        string ext = GetArchiveExtension((problem.Exception as WorkshopNonVpkArchiveException)?.ArchiveFormat);
+        string rawName = FileSystemUtils.SanitizeFileName(Path.GetFileName(problem.FilePath));
+        if (rawName.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase))
+        {
+            rawName = rawName[..^4];
+        }
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            rawName = PublishedFileId is { } id ? id.ToString() : "workshop-item";
+        }
+        if (!rawName.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+        {
+            rawName += ext;
+        }
+        return rawName;
+    }
+
+    public sealed record RawArchiveSaveResult(DownloadStatus Status, Exception? Exception = null);
+
+    public Task<RawArchiveSaveResult>? SaveRawArchiveTask { get; private set => NotifyAndSetIfChanged(ref field, value); } = null;
+
+    public Task<RawArchiveSaveResult> SaveRawArchiveAsync(string targetPath)
+    {
+        this.ThrowIfInvalid();
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
+
+        if (!CanSaveRawArchive() || GetNonVpkArchiveProblem() is not { } problem)
+        {
+            return Task.FromResult(new RawArchiveSaveResult(DownloadStatus.Failed,
+                new InvalidOperationException("No non-VPK workshop archive is ready to save.")));
+        }
+
+        string fullTargetPath;
+        try
+        {
+            fullTargetPath = Path.GetFullPath(targetPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return Task.FromResult(new RawArchiveSaveResult(DownloadStatus.Failed, ex));
+        }
+
+        string? localSourcePath = null;
+        if (!string.IsNullOrWhiteSpace(problem.FilePath))
+        {
+            try
+            {
+                string fullDir = Path.GetFullPath(FullFilePath);
+                string candidate = Path.GetFullPath(problem.FilePath);
+                if (FileSystemUtils.IsPathUnderDirectory(candidate, fullDir) && File.Exists(candidate))
+                {
+                    localSourcePath = candidate;
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                localSourcePath = null;
+            }
+        }
+
+        Task<RawArchiveSaveResult> task;
+        if (localSourcePath is not null)
+        {
+            task = RunCopyRawArchiveAsync(localSourcePath, fullTargetPath, DestructionCancellationToken);
+        }
+        else
+        {
+            if (!Uri.TryCreate(problem.Url, UriKind.Absolute, out var uri) || !ConnectionDiagnostics.IsSteamFile(uri))
+            {
+                return Task.FromResult(new RawArchiveSaveResult(DownloadStatus.Failed,
+                    new NetworkFailure(NetworkError.InvalidContent)));
+            }
+            var creator = this.GetValidTaskCreator();
+            task = RunSaveRawArchiveAsync(problem.Url, fullTargetPath, Root.DownloadService, creator, DestructionCancellationToken);
+        }
+
+        SaveRawArchiveTask = task;
+        task.ContinueWith(_ =>
+        {
+            if (SaveRawArchiveTask == task)
+            {
+                SaveRawArchiveTask = null;
+            }
+        }, Root.TaskScheduler);
+        return task;
+    }
+
+    private static async Task<RawArchiveSaveResult> RunCopyRawArchiveAsync(
+        string localSourcePath,
+        string fullTargetPath,
+        CancellationToken cancellationToken)
+    {
+        string? parentDir = Path.GetDirectoryName(fullTargetPath);
+        if (string.IsNullOrEmpty(parentDir))
+        {
+            return new RawArchiveSaveResult(DownloadStatus.Failed, new IOException("Target directory is invalid."));
+        }
+
+        string tempPath = Path.Join(parentDir, $".fireaxe-raw-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            Directory.CreateDirectory(parentDir);
+            await using (var source = new FileStream(localSourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
+            await using (var destination = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            }
+            File.Move(tempPath, fullTargetPath, overwrite: true);
+            return new RawArchiveSaveResult(DownloadStatus.Succeeded);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new RawArchiveSaveResult(DownloadStatus.Cancelled);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new RawArchiveSaveResult(DownloadStatus.Failed, ex);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "Failed cleaning up temporary copied workshop file: {TempPath}", tempPath);
+            }
+        }
+    }
+
+    private static async Task<RawArchiveSaveResult> RunSaveRawArchiveAsync(
+        string url,
+        string fullTargetPath,
+        IDownloadService downloadService,
+        ValidTaskCreator<WorkshopVpkAddon> addonTaskCreator,
+        CancellationToken cancellationToken)
+    {
+        string? parentDir = Path.GetDirectoryName(fullTargetPath);
+        if (string.IsNullOrEmpty(parentDir))
+        {
+            return new RawArchiveSaveResult(DownloadStatus.Failed, new IOException("Target directory is invalid."));
+        }
+
+        string tempPath = Path.Join(parentDir, $".fireaxe-raw-{Guid.NewGuid():N}.tmp");
+        IDownloadItem? download = null;
+        try
+        {
+            Directory.CreateDirectory(parentDir);
+            download = downloadService.Download(url, tempPath);
+            if (await addonTaskCreator.StartNew(self => self.DownloadItem = download).ConfigureAwait(false))
+            {
+                download.Cancel();
+                await WaitForDownloadCleanupAsync(download, tempPath).ConfigureAwait(false);
+                return new RawArchiveSaveResult(DownloadStatus.Cancelled);
+            }
+
+            try
+            {
+                await download.WaitAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                download.Cancel();
+                await WaitForDownloadCleanupAsync(download, tempPath).ConfigureAwait(false);
+                return new RawArchiveSaveResult(DownloadStatus.Cancelled);
+            }
+
+            if (download.Status == DownloadStatus.Succeeded)
+            {
+                if (!File.Exists(tempPath))
+                {
+                    return new RawArchiveSaveResult(DownloadStatus.Failed, new FileNotFoundException("Downloaded file is missing.", tempPath));
+                }
+                File.Move(tempPath, fullTargetPath, overwrite: true);
+                return new RawArchiveSaveResult(DownloadStatus.Succeeded);
+            }
+            if (download.Status == DownloadStatus.Cancelled)
+            {
+                return new RawArchiveSaveResult(DownloadStatus.Cancelled);
+            }
+            return new RawArchiveSaveResult(DownloadStatus.Failed, download.Exception);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new RawArchiveSaveResult(DownloadStatus.Failed, ex);
+        }
+        finally
+        {
+            if (download is not null)
+            {
+                var captured = download;
+                download.Dispose();
+                await addonTaskCreator.StartNew(self =>
+                {
+                    if (self.DownloadItem == captured)
+                    {
+                        self.DownloadItem = null;
+                    }
+                }).ConfigureAwait(false);
+            }
+            try
+            {
+                ResumeRecord.DeleteTempFiles(tempPath);
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "Failed cleaning up temporary raw workshop file: {TempPath}", tempPath);
+            }
+        }
+    }
+
+    private static async Task WaitForDownloadCleanupAsync(IDownloadItem download, string tempPath)
+    {
+        try
+        {
+            await download.WaitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed waiting for cancelled raw download to finish cleanup: {FilePath}", tempPath);
+        }
+    }
 
     public IDownloadItem? DownloadItem
     {
@@ -530,7 +791,7 @@ public class WorkshopVpkAddon : VpkAddon
     {
         sourceFilePath = targetFilePath = "";
         if (!IsValid || !Root.IsDirectoryPathSet) return ConvertToLocalStatus.Failed;
-        if (IsPendingDeletion || DownloadItem != null || DownloadCheckTask is { IsCompleted: false })
+        if (IsPendingDeletion || DownloadItem != null || DownloadCheckTask is { IsCompleted: false } || SaveRawArchiveTask is { IsCompleted: false })
             return ConvertToLocalStatus.Busy;
         try
         {
@@ -845,12 +1106,16 @@ public class WorkshopVpkAddon : VpkAddon
         this.ThrowIfInvalid();
         if (_publishedFileId is not { } id)
         {
-            SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null ? new(this) : null);
+            SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null && GetNonVpkArchiveProblem() is null ? new(this) : null);
             return Task.CompletedTask;
         }
 
         // Requests are made on the node's owning thread. Join the whole scan,
         // including queueing, transfer, validation and application of results.
+        if (SaveRawArchiveTask is { IsCompleted: false } saving)
+        {
+            return saving;
+        }
         if (DownloadCheckTask is { IsCompleted: false } running)
         {
             if (_checkingId != id)
@@ -874,7 +1139,7 @@ public class WorkshopVpkAddon : VpkAddon
             if (DownloadCheckTask == checkTask) DownloadCheckTask = null;
         }, Root.TaskScheduler);
 
-        SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null ? new(this) : null);
+        SetProblem<WorkshopVpkNotLoadedProblem>(VpkFilePath is null && GetNonVpkArchiveProblem() is null ? new(this) : null);
         return checkTask;
     }
 
@@ -1015,6 +1280,7 @@ public class WorkshopVpkAddon : VpkAddon
                 InvalidateProblem<WorkshopVpkNotLoadedProblem>();
                 InvalidateProblem<AddonDownloadRequiredProblem>();
                 InvalidateProblem<AddonDownloadFailedProblem>();
+                InvalidateProblem<WorkshopNonVpkArchiveProblem>();
                 if (AvailableUpdateTimeUpdated is { } avail && avail <= diskMeta.TimeUpdated)
                     AvailableUpdateTimeUpdated = null;
                 if (diskMeta.DependenciesUnverified == true || diskMeta.DependenciesVerifiedVersion.HasValue)
@@ -1079,6 +1345,20 @@ public class WorkshopVpkAddon : VpkAddon
         switch (outcome.DownloadProblemAction)
         {
             case WorkshopDownloadProblemAction.Failed:
+                if (outcome.FailedDownloadException is WorkshopNonVpkArchiveException)
+                {
+                    InvalidateProblem<AddonDownloadFailedProblem>();
+                    InvalidateProblem<WorkshopVpkNotLoadedProblem>();
+                    InvalidateProblem<AddonDownloadRequiredProblem>();
+                    SetProblem(new WorkshopNonVpkArchiveProblem(this)
+                    {
+                        Url = outcome.FailedDownloadUrl!,
+                        FilePath = outcome.FailedDownloadFilePath!,
+                        Exception = outcome.FailedDownloadException
+                    });
+                    break;
+                }
+                InvalidateProblem<WorkshopNonVpkArchiveProblem>();
                 SetProblem(new AddonDownloadFailedProblem(this)
                 {
                     Url = outcome.FailedDownloadUrl!,
@@ -1091,6 +1371,7 @@ public class WorkshopVpkAddon : VpkAddon
                     goto case WorkshopDownloadProblemAction.CheckOnly;
                 break;
             case WorkshopDownloadProblemAction.CheckOnly:
+                InvalidateProblem<WorkshopNonVpkArchiveProblem>();
                 if (outcome.Decision is { FileMissing: true })
                 {
                     SetProblem(new AddonDownloadRequiredProblem(this));
@@ -1107,6 +1388,7 @@ public class WorkshopVpkAddon : VpkAddon
                 InvalidateProblem<AddonDownloadRequiredProblem>();
                 AvailableUpdateTimeUpdated = null;
                 InvalidateProblem<AddonDownloadFailedProblem>();
+                InvalidateProblem<WorkshopNonVpkArchiveProblem>();
                 // Confirmed up to date (nothing to download, or the download
                 // just landed): an ignored version that is not newer than
                 // the current details is stale, e.g. the item was updated
@@ -1199,6 +1481,11 @@ public class WorkshopVpkAddon : VpkAddon
         if (DownloadCheckTask is { } downloadCheckTask)
         {
             tasks.Add(downloadCheckTask);
+        }
+
+        if (SaveRawArchiveTask is { } saveRawArchiveTask)
+        {
+            tasks.Add(saveRawArchiveTask);
         }
 
         if (_getPublishedFileDetailsTask != null)

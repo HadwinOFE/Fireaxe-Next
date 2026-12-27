@@ -34,17 +34,14 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                 var node = Addon;
                 var target = node is RefAddonNode refNode ? refNode.ActualSourceAddon : node;
                 ShowSourceBadge = (settings?.IsSourceBadgeVisible ?? true) && target is WorkshopVpkAddon;
-                _isGroupCountVisible = settings?.IsGroupCountVisible ?? false;
+                bool showCounts = settings?.IsGroupCountVisible ?? false;
+                if (showCounts != _isGroupCountVisible)
+                {
+                    _isGroupCountVisible = showCounts;
+                    RebuildCounts();
+                }
                 GroupCountText = _isGroupCountVisible ? _rawGroupCountText : null;
             }
-
-            this.WhenAnyValue(x => x.Addon).Subscribe(_ => Update()).DisposeWith(disposables);
-            if (settings is not null)
-            {
-                settings.WhenAnyValue(x => x.IsSourceBadgeVisible).Subscribe(_ => Update()).DisposeWith(disposables);
-                settings.WhenAnyValue(x => x.IsGroupCountVisible).Subscribe(_ => Update()).DisposeWith(disposables);
-            }
-            Update();
 
             GroupCountTracker? tracker = null;
             RefAddonNode? trackedRef = null;
@@ -60,6 +57,10 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                 }
                 GroupCountText = null;
                 _rawGroupCountText = null;
+                if (!_isGroupCountVisible)
+                {
+                    return;
+                }
                 var node = Addon;
                 if (node is RefAddonNode refNode)
                 {
@@ -82,7 +83,17 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                 }
             }
 
-            this.WhenAnyValue(x => x.Addon).Subscribe(_ => RebuildCounts()).DisposeWith(disposables);
+            this.WhenAnyValue(x => x.Addon).Subscribe(_ =>
+            {
+                Update();
+                RebuildCounts();
+            }).DisposeWith(disposables);
+            if (settings is not null)
+            {
+                settings.WhenAnyValue(x => x.IsSourceBadgeVisible).Subscribe(_ => Update()).DisposeWith(disposables);
+                settings.WhenAnyValue(x => x.IsGroupCountVisible).Subscribe(_ => Update()).DisposeWith(disposables);
+            }
+            Update();
             disposables.Add(Disposable.Create(() =>
             {
                 tracker?.Dispose();
@@ -91,7 +102,6 @@ public class AddonNodeListItemViewModel : AddonNodeSimpleViewModel
                     trackedRef.PropertyChanged -= OnRefPropertyChanged;
                 }
             }));
-            RebuildCounts();
         });
     }
 

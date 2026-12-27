@@ -1158,6 +1158,28 @@ Addons that are currently pushed to the game need to be pushed again after conve
 File: {1}
 Host: {2}</value>
   </data>
+  <data name="AddonDownloadFailedProblemExplain_ArchiveNotVpk" xml:space="preserve">
+    <value>This workshop item is actually a {0} archive instead of a standard VPK mod. FireAxe Next only manages VPK mods and does not manage this type of file (it was not corrupted during download). The downloaded file is kept in its .workshop folder. Click "Save as {0} archive..." below to copy it to your chosen location and remove this item from the library.
+Host: {1}</value>
+  </data>
+  <data name="RemoveFromLibrary" xml:space="preserve">
+    <value>Remove from Library</value>
+  </data>
+  <data name="SaveAsArchiveFormat" xml:space="preserve">
+    <value>Save as {0} archive...</value>
+  </data>
+  <data name="WorkshopNonVpkArchiveProblemTitle" xml:space="preserve">
+    <value>Non-VPK archive (save as archive only)</value>
+  </data>
+  <data name="SaveRawWorkshopFileAs" xml:space="preserve">
+    <value>Save as archive...</value>
+  </data>
+  <data name="SaveRawWorkshopFileSucceeded" xml:space="preserve">
+    <value>Saved archive to: {0}</value>
+  </data>
+  <data name="SaveRawWorkshopFileSucceededAndRemoved" xml:space="preserve">
+    <value>Saved archive to: {0} and removed the item from the library.</value>
+  </data>
   <data name="DownloadFailed" xml:space="preserve">
     <value>Download Failed</value>
   </data>
