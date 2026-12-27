@@ -241,6 +241,69 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This workshop item is actually a {0} archive instead of a standard VPK mod.
+        /// </summary>
+        public static string AddonDownloadFailedProblemExplain_ArchiveNotVpk {
+            get {
+                return ResourceManager.GetString("AddonDownloadFailedProblemExplain_ArchiveNotVpk", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove from Library
+        /// </summary>
+        public static string RemoveFromLibrary {
+            get {
+                return ResourceManager.GetString("RemoveFromLibrary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Save as {0} archive...
+        /// </summary>
+        public static string SaveAsArchiveFormat {
+            get {
+                return ResourceManager.GetString("SaveAsArchiveFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Non-VPK archive (save as archive only)
+        /// </summary>
+        public static string WorkshopNonVpkArchiveProblemTitle {
+            get {
+                return ResourceManager.GetString("WorkshopNonVpkArchiveProblemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Save as archive...
+        /// </summary>
+        public static string SaveRawWorkshopFileAs {
+            get {
+                return ResourceManager.GetString("SaveRawWorkshopFileAs", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saved archive to: {0}
+        /// </summary>
+        public static string SaveRawWorkshopFileSucceeded {
+            get {
+                return ResourceManager.GetString("SaveRawWorkshopFileSucceeded", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saved archive to: {0} and removed the item from the library.
+        /// </summary>
+        public static string SaveRawWorkshopFileSucceededAndRemoved {
+            get {
+                return ResourceManager.GetString("SaveRawWorkshopFileSucceededAndRemoved", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Addon file does not exist..
         /// </summary>
         public static string AddonFileNotExist {

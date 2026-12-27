@@ -52,7 +52,7 @@
       <ListBox ItemsSource="{Binding VisibleRows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                Background="{DynamicResource color_item_transparent}" BorderThickness="0" Padding="0">
         <ListBox.ItemsPanel>
-          <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+          <ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5"/></ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.Styles>
           <Style Selector="ListBoxItem">

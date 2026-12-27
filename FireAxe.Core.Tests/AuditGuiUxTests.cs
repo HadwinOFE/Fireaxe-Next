@@ -119,7 +119,14 @@ public sealed partial class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1101, english.Length);
+        Assert.Equal(1108, english.Length);
+        Assert.Contains("AddonDownloadFailedProblemExplain_ArchiveNotVpk", english);
+        Assert.Contains("RemoveFromLibrary", english);
+        Assert.Contains("SaveAsArchiveFormat", english);
+        Assert.Contains("SaveRawWorkshopFileAs", english);
+        Assert.Contains("SaveRawWorkshopFileSucceeded", english);
+        Assert.Contains("SaveRawWorkshopFileSucceededAndRemoved", english);
+        Assert.Contains("WorkshopNonVpkArchiveProblemTitle", english);
         Assert.Contains("AutoPushDelayRecommended", english);
         Assert.Contains("PushNoChanges", english);
         Assert.Contains("AutoPushRecoveryStatus", english);
@@ -1156,6 +1163,19 @@ public sealed partial class AuditGuiUxTests
         Assert.Contains("test.vpk", explanation);
         Assert.DoesNotContain(raw, explanation);
         Assert.DoesNotContain("private", explanation);
+
+        var archiveProblem = new AddonDownloadFailedProblem(node)
+        {
+            Exception = new WorkshopNonVpkArchiveException("ZIP", raw),
+            FilePath = "test.vpk",
+            Url = "https://example.invalid/test?private=1"
+        };
+        string archiveExplanation = manager.Get(archiveProblem);
+        Assert.Contains("ZIP", archiveExplanation);
+        Assert.Contains("example.invalid", archiveExplanation);
+        Assert.DoesNotContain("test.vpk", archiveExplanation);
+        Assert.DoesNotContain(raw, archiveExplanation);
+        Assert.DoesNotContain("private", archiveExplanation);
     }
 
     private static void CheckEnableState(Window host, AddonGroup group, AddonNode child)

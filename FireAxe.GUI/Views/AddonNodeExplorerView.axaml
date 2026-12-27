@@ -482,7 +482,7 @@
               SelectedItems="{Binding SelectedNodes}"
               SelectionMode="{Binding $parent[v:AddonNodeExplorerView].ExpectedSelectionMode}">
               <ListBox.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="local:AddonNode">
                   <Border
                     Classes="NodeBorder"
                     DataContext="{Binding, Converter={x:Static conv:AddonNodeConverters.ToListItemViewModel}}">
@@ -507,7 +507,7 @@
               SelectedItems="{Binding SelectedNodes}"
               SelectionMode="{Binding $parent[v:AddonNodeExplorerView].ExpectedSelectionMode}">
               <ListBox.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="local:AddonNode">
                   <Border
                     Classes="NodeBorder"
                     DataContext="{Binding, Converter={x:Static conv:AddonNodeConverters.ToListItemViewModel}}">
@@ -517,7 +517,7 @@
               </ListBox.ItemTemplate>
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <VirtualizingStackPanel/>
+                  <VirtualizingStackPanel CacheLength="0.5"/>
                 </ItemsPanelTemplate>
               </ListBox.ItemsPanel>
             </ListBox>

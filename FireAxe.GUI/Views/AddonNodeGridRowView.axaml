@@ -54,7 +54,7 @@
       <ItemsControl
         ItemsSource="{Binding Addon.TagsInHierarchy}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate>
+          <DataTemplate x:DataType="x:String">
             <Panel Margin="2">
               <v:AddonTagView/>
             </Panel>

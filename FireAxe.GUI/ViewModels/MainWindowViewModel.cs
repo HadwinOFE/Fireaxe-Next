@@ -1614,9 +1614,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
                 continue;
             }
 
-            if (workshopVpkAddon.Problems.OfType<AddonDownloadFailedProblem>().Any(p =>
-                p.Exception is NetworkFailure { Reason: NetworkError.ProxyAuthentication or NetworkError.Tls
-                    or NetworkError.Configuration or NetworkError.Resume })) continue;
+            if (workshopVpkAddon.Problems.OfType<AddonDownloadFailedProblem>().Any(p => p.BlocksAutoRedownload)) continue;
 
             int attempts = 1;
             if (_autoRedownloadBackoff.TryGetValue(workshopVpkAddon, out var state))

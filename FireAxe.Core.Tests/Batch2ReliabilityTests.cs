@@ -458,6 +458,232 @@ public class Batch2ReliabilityTests
         Assert.NotEqual("old.vpk", metaAfterGood.CurrentFile);
     }
 
+    [Theory]
+    [InlineData("ZIP", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00 })]
+    [InlineData("ZIP", new byte[] { 0x50, 0x4B, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00 })]
+    [InlineData("7Z", new byte[] { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, 0x00, 0x04 })]
+    [InlineData("RAR", new byte[] { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00 })]
+    public async Task WorkshopDownload_IntegrityCheck_IdentifiesNonVpkArchiveFormatsAndPreservesOldMeta(string expectedFormat, byte[] payload)
+    {
+        using var temp = new TempDirectory();
+        string dir = Path.Join(temp.Path, "ArchiveMod.workshop");
+        Directory.CreateDirectory(dir);
+        string oldVpk = Path.Join(dir, "old.vpk");
+        File.WriteAllBytes(oldVpk, BuildMinimalVpkBytes());
+        string metaPath = Path.Join(dir, WorkshopVpkAddon.MetaInfoFileName);
+        File.WriteAllText(metaPath, JsonConvert.SerializeObject(new WorkshopVpkMetaInfo
+        {
+            PublishedFileId = 3785109042,
+            TimeUpdated = 100,
+            CurrentFile = "old.vpk",
+        }, WorkshopVpkAddon.s_metaInfoJsonSettings));
+
+        var snapshot = new WorkshopCheckSnapshot(
+            PublishedFileId: 3785109042,
+            DirPath: dir,
+            MetaInfoPath: metaPath,
+            ImageCacheFilePath: Path.Join(dir, "image-cache"),
+            CachedDetails: null,
+            IsAutoUpdateActually: true,
+            IsAutoDownloadOnCheck: true,
+            ForceDownload: true,
+            RequestAutoSetName: false,
+            RequestApplyTagsFromWorkshop: false);
+
+        var details = JsonConvert.DeserializeObject<PublishedFileDetails>(
+            $"{{\"title\":\"ArchiveMod\",\"file_url\":\"https://cdn.steamusercontent.com/ugc/1/2/\",\"preview_url\":\"https://example.invalid/p.jpg\",\"time_updated\":200,\"file_size\":{payload.Length}}}")!;
+
+        var outcome = await WorkshopCheckScanner.ScanAsync(
+            snapshot,
+            new HttpClient(new StubHttpMessageHandler()),
+            new CustomBytesDownloadService(payload),
+            new WorkshopCheckScanHooks
+            {
+                FetchDetailsAsync = () => Task.FromResult(new GetPublishedFileDetailsResult(details, GetPublishedFileDetailsResultStatus.Succeeded)),
+            },
+            CancellationToken.None);
+
+        Assert.NotNull(outcome);
+        Assert.Equal(WorkshopDownloadProblemAction.Failed, outcome.DownloadProblemAction);
+        var archiveEx = Assert.IsType<WorkshopNonVpkArchiveException>(outcome.FailedDownloadException);
+        Assert.Equal(expectedFormat, archiveEx.ArchiveFormat);
+        Assert.NotNull(outcome.FailedDownloadFilePath);
+        Assert.True(File.Exists(outcome.FailedDownloadFilePath));
+        Assert.True(File.Exists(Path.Join(dir, WorkshopVpkAddon.NonVpkArchiveFileName)));
+        Assert.Equal(payload, File.ReadAllBytes(outcome.FailedDownloadFilePath));
+        var metaAfter = JsonConvert.DeserializeObject<WorkshopVpkMetaInfo>(File.ReadAllText(metaPath), WorkshopVpkAddon.s_metaInfoJsonSettings)!;
+        Assert.Equal("old.vpk", metaAfter.CurrentFile);
+
+        // A subsequent check for the same version reuses the retained archive marker and does not re-download.
+        int downloadCalls = 0;
+        var secondOutcome = await WorkshopCheckScanner.ScanAsync(
+            snapshot with { ForceDownload = false },
+            new HttpClient(new StubHttpMessageHandler()),
+            new CountingDownloadService(payload, () => downloadCalls++),
+            new WorkshopCheckScanHooks
+            {
+                FetchDetailsAsync = () => Task.FromResult(new GetPublishedFileDetailsResult(details, GetPublishedFileDetailsResultStatus.Succeeded)),
+            },
+            CancellationToken.None);
+        Assert.NotNull(secondOutcome);
+        Assert.Equal(0, downloadCalls);
+        Assert.Equal(WorkshopDownloadProblemAction.Failed, secondOutcome.DownloadProblemAction);
+        var secondArchiveEx = Assert.IsType<WorkshopNonVpkArchiveException>(secondOutcome.FailedDownloadException);
+        Assert.Equal(expectedFormat, secondArchiveEx.ArchiveFormat);
+        Assert.Equal(outcome.FailedDownloadFilePath, secondOutcome.FailedDownloadFilePath);
+    }
+
+    private sealed class CountingDownloadService(byte[] payload, Action onDownload) : IDownloadService
+    {
+        private readonly CustomBytesDownloadService _inner = new(payload);
+        public IDownloadItem Download(string url, string filePath)
+        {
+            onDownload();
+            return _inner.Download(url, filePath);
+        }
+        public ValueTask DisposeAsync() => _inner.DisposeAsync();
+    }
+
+    [Fact]
+    public void WorkshopDownload_IntegrityCheck_PlainCorruptBytesRemainGenericInvalidDataException()
+    {
+        using var temp = new TempDirectory();
+        string filePath = Path.Join(temp.Path, "corrupt.vpk");
+        byte[] payload = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
+        File.WriteAllBytes(filePath, payload);
+
+        var error = WorkshopCheckScanner.ValidateDownloadedVpkFile(filePath, (ulong)payload.Length);
+        Assert.IsType<InvalidDataException>(error);
+        Assert.IsNotType<WorkshopNonVpkArchiveException>(error);
+    }
+
+    [Fact]
+    public async Task AddonDownloadFailedProblem_BlocksAutoRedownload_MatchesExpectedExceptions()
+    {
+        using var temp = new TempDirectory();
+        await using var root = CreateRoot(temp.Path);
+        var node = AddonNode.Create<WorkshopVpkAddon>(root);
+
+        AddonDownloadFailedProblem Create(Exception? ex) => new(node)
+        {
+            Url = "https://cdn.steamusercontent.com/test",
+            FilePath = Path.Join(temp.Path, "test.vpk"),
+            Exception = ex,
+        };
+
+        Assert.True(Create(new WorkshopNonVpkArchiveException("ZIP", "zip")).BlocksAutoRedownload);
+        Assert.True(Create(new NetworkFailure(NetworkError.ProxyAuthentication)).BlocksAutoRedownload);
+        Assert.True(Create(new NetworkFailure(NetworkError.Tls)).BlocksAutoRedownload);
+        Assert.True(Create(new NetworkFailure(NetworkError.Configuration)).BlocksAutoRedownload);
+        Assert.True(Create(new NetworkFailure(NetworkError.Resume)).BlocksAutoRedownload);
+
+        Assert.False(Create(null).BlocksAutoRedownload);
+        Assert.False(Create(new InvalidDataException("corrupt")).BlocksAutoRedownload);
+        Assert.False(Create(new NetworkFailure(NetworkError.Timeout)).BlocksAutoRedownload);
+        Assert.False(Create(new NetworkFailure(NetworkError.Network)).BlocksAutoRedownload);
+    }
+
+    private sealed class FailingDownloadItem(string url, string filePath, Exception error) : IDownloadItem
+    {
+        public string Url => url;
+        public string FilePath => filePath;
+        public long DownloadedBytes => 0;
+        public long TotalBytes => 0;
+        public double BytesPerSecondSpeed => 0;
+        public DownloadStatus Status => DownloadStatus.Failed;
+        public Exception Exception => error;
+        public void Pause() { }
+        public void Resume() { }
+        public void Cancel() { }
+        public void Wait() { }
+        public Task WaitAsync() => Task.CompletedTask;
+        public void Dispose() { }
+    }
+
+    private sealed class FailingDownloadService(Exception error) : IDownloadService
+    {
+        public IDownloadItem Download(string url, string filePath) => new FailingDownloadItem(url, filePath, error);
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task WorkshopSaveRawArchive_CopiesLocalRetainedFile_UsesArchiveExtension_AndFallsBackToSteamUrl()
+    {
+        using var temp = new TempDirectory();
+        byte[] zipBytes = [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0xAB, 0xCD];
+        int downloadCalls = 0;
+        await using var root = CreateRoot(temp.Path);
+        root.DownloadService = new CountingDownloadService(zipBytes, () => downloadCalls++);
+        WorkshopVpkAddon node;
+        using (root.BlockAutoCheck())
+        {
+            node = AddonNode.Create<WorkshopVpkAddon>(root);
+            node.PublishedFileId = 3785109042;
+        }
+        Directory.CreateDirectory(node.FullFilePath);
+        string retainedPath = Path.Join(node.FullFilePath, "L4D2Evolved-time_updated-1798282231.vpk");
+        File.WriteAllBytes(retainedPath, zipBytes);
+
+        node.SetProblem(new AddonDownloadFailedProblem(node)
+        {
+            Url = "https://cdn.steamusercontent.com/ugc/11798054166366614968/TEST/",
+            FilePath = retainedPath,
+            Exception = new WorkshopNonVpkArchiveException("ZIP", "zip"),
+        });
+
+        Assert.True(node.CanSaveRawArchive());
+        Assert.True(node.IsNonVpkArchiveOnly);
+        Assert.Equal(".zip", WorkshopVpkAddon.GetArchiveExtension("ZIP"));
+        Assert.Equal(".7z", WorkshopVpkAddon.GetArchiveExtension("7Z"));
+        Assert.Equal(".rar", WorkshopVpkAddon.GetArchiveExtension("RAR"));
+        Assert.Equal("L4D2Evolved-time_updated-1798282231.zip", node.GetRawArchiveSaveFileName());
+
+        string saveDir = Path.Join(temp.Path, "saved");
+        string targetPath = Path.Join(saveDir, "L4D2Evolved-time_updated-1798282231.zip");
+
+        // 1. Copies the retained local archive directly without hitting the download service.
+        var first = await node.SaveRawArchiveAsync(targetPath);
+        Assert.Equal(DownloadStatus.Succeeded, first.Status);
+        Assert.Equal(0, downloadCalls);
+        Assert.Equal(zipBytes, File.ReadAllBytes(targetPath));
+        Assert.Null(node.VpkFilePath);
+        Assert.NotNull(node.GetNonVpkArchiveProblem());
+        Assert.Empty(Directory.GetFiles(saveDir, "*.tmp"));
+
+        // 2. Overwrites an existing target path atomically via local copy.
+        File.WriteAllBytes(targetPath, [1, 2, 3]);
+        var overwrite = await node.SaveRawArchiveAsync(targetPath);
+        Assert.Equal(DownloadStatus.Succeeded, overwrite.Status);
+        Assert.Equal(0, downloadCalls);
+        Assert.Equal(zipBytes, File.ReadAllBytes(targetPath));
+        Assert.Empty(Directory.GetFiles(saveDir, "*.tmp"));
+
+        // 3. When the retained file is deleted, falls back to the Steam CDN download.
+        File.Delete(retainedPath);
+        var fallback = await node.SaveRawArchiveAsync(targetPath);
+        Assert.Equal(DownloadStatus.Succeeded, fallback.Status);
+        Assert.Equal(1, downloadCalls);
+        Assert.Equal(zipBytes, File.ReadAllBytes(targetPath));
+
+        // 4. A failed fallback transfer preserves the existing target file and leaves no temp file.
+        root.DownloadService = new FailingDownloadService(new NetworkFailure(NetworkError.Network));
+        var failed = await node.SaveRawArchiveAsync(targetPath);
+        Assert.Equal(DownloadStatus.Failed, failed.Status);
+        Assert.Equal(zipBytes, File.ReadAllBytes(targetPath));
+        Assert.Empty(Directory.GetFiles(saveDir, "*.tmp"));
+
+        // 5. Rejects non-Steam URLs when local file is missing.
+        node.SetProblem(new AddonDownloadFailedProblem(node)
+        {
+            Url = "https://example.invalid/not-steam.vpk",
+            FilePath = Path.Join(node.FullFilePath, "missing.vpk"),
+            Exception = new WorkshopNonVpkArchiveException("ZIP", "zip"),
+        });
+        var blocked = await node.SaveRawArchiveAsync(targetPath);
+        Assert.Equal(DownloadStatus.Failed, blocked.Status);
+        Assert.IsType<NetworkFailure>(blocked.Exception);
+    }
+
     [Fact]
     public async Task BackUpIfNeed_Interval_SameContent_MaxRetained_And_FutureFiles()
     {

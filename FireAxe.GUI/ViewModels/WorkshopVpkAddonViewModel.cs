@@ -10,6 +10,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace FireAxe.ViewModels;
 
@@ -20,6 +21,12 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     private PublishedFileDetails? _publishedFileDetails = null;
 
     private bool _hasPendingDownload = false;
+
+    private bool _canSaveRawArchive = false;
+
+    private bool _isNonVpkArchiveOnly = false;
+
+    private string _saveRawArchiveButtonText = Texts.SaveRawWorkshopFileAs;
 
     private readonly ObservableAsPropertyHelper<string> _displayItemId;
 
@@ -82,6 +89,64 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
                 await ShowExceptionInteraction.Handle(ex);
             }
         }, this.WhenAnyValue(x => x.HasPendingDownload));
+        SaveRawArchiveCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            if (Addon is not { } addon || !addon.CanSaveRawArchive()) return;
+            if (addon.GetRawArchiveSaveFileName() is not { } suggestedFileName) return;
+            string extension = WorkshopVpkAddon.GetArchiveExtension(addon.NonVpkArchiveFormat).TrimStart('.');
+            string? targetPath = await SaveRawArchiveFileInteraction.Handle((suggestedFileName, extension));
+            if (string.IsNullOrWhiteSpace(targetPath) || Addon != addon || !addon.CanSaveRawArchive()) return;
+
+            bool shouldRemove = addon.IsNonVpkArchiveOnly;
+            var showResult = ShowResultAfterRemoval;
+            var showError = ShowExceptionAfterRemoval;
+            var result = await addon.SaveRawArchiveAsync(targetPath);
+            if (Addon != addon || !addon.IsValid) return;
+            if (result.Status == DownloadStatus.Succeeded)
+            {
+                if (shouldRemove && addon.IsNonVpkArchiveOnly)
+                {
+                    try
+                    {
+                        await addon.DestroyWithFileAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        if (showError is not null) await showError(ex);
+                        else await TryHandleInteractionAsync(ShowExceptionInteraction, ex);
+                        return;
+                    }
+                    string message = Texts.SaveRawWorkshopFileSucceededAndRemoved.FormatNoThrow(targetPath);
+                    if (showResult is not null) await showResult(message);
+                    else await TryHandleInteractionAsync(ShowSaveRawArchiveResultInteraction, message);
+                }
+                else
+                {
+                    string message = Texts.SaveRawWorkshopFileSucceeded.FormatNoThrow(targetPath);
+                    if (showResult is not null) await showResult(message);
+                    else await TryHandleInteractionAsync(ShowSaveRawArchiveResultInteraction, message);
+                }
+            }
+            else if (result.Status == DownloadStatus.Failed && result.Exception is { } ex)
+            {
+                if (showError is not null) await showError(ex);
+                else await TryHandleInteractionAsync(ShowExceptionInteraction, ex);
+            }
+        }, this.WhenAnyValue(x => x.CanSaveRawArchive));
+        RemoveFromLibraryCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            if (Addon is not { } addon || !addon.IsNonVpkArchiveOnly) return;
+            var showError = ShowExceptionAfterRemoval;
+            try
+            {
+                await addon.DestroyWithFileAsync();
+            }
+            catch (Exception ex)
+            {
+                if (showError is not null) await showError(ex);
+                else await TryHandleInteractionAsync(ShowExceptionInteraction, ex);
+            }
+        }, this.WhenAnyValue(x => x.IsNonVpkArchiveOnly));
         DeleteRedundantVpkFilesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             var addon = Addon;
@@ -257,6 +322,20 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         private set => this.RaiseAndSetIfChanged(ref _hasPendingDownload, value);
     }
 
+    public bool CanSaveRawArchive
+    {
+        get => _canSaveRawArchive;
+        private set => this.RaiseAndSetIfChanged(ref _canSaveRawArchive, value);
+    }
+
+    public override bool IsNonVpkArchiveOnly => _isNonVpkArchiveOnly;
+
+    public string SaveRawArchiveButtonText
+    {
+        get => _saveRawArchiveButtonText;
+        private set => this.RaiseAndSetIfChanged(ref _saveRawArchiveButtonText, value);
+    }
+
     public DownloadItemViewModel? DownloadItemViewModel
     {
         get => _downloadItemViewModel;
@@ -274,6 +353,30 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
     public Interaction<Unit, bool> ConfirmRedownload { get; } = new();
 
     public ReactiveCommand<RxVoid, RxVoid> DownloadCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> SaveRawArchiveCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> RemoveFromLibraryCommand { get; }
+
+    public Interaction<(string SuggestedFileName, string Extension), string?> SaveRawArchiveFileInteraction { get; } = new();
+
+    public Interaction<string, Unit> ShowSaveRawArchiveResultInteraction { get; } = new();
+
+    internal Func<string, Task>? ShowResultAfterRemoval { get; set; }
+
+    internal Func<Exception, Task>? ShowExceptionAfterRemoval { get; set; }
+
+    private static async Task TryHandleInteractionAsync<TIn, TOut>(Interaction<TIn, TOut> interaction, TIn input)
+    {
+        try
+        {
+            await interaction.Handle(input);
+        }
+        catch (Exception ex) when (ex.GetType().Name.StartsWith("UnhandledInteractionException", StringComparison.Ordinal))
+        {
+            Log.Debug(ex, "Skipped interaction after view deactivation.");
+        }
+    }
 
     public ReactiveCommand<RxVoid, RxVoid> DeleteRedundantVpkFilesCommand { get; }
 
@@ -324,8 +427,14 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         void UpdateProblemDerivedState()
         {
             HasPendingDownload = addon.CanRequestUpdate();
+            CanSaveRawArchive = addon.CanSaveRawArchive();
+            string? format = addon.NonVpkArchiveFormat;
+            SaveRawArchiveButtonText = string.IsNullOrWhiteSpace(format)
+                ? Texts.SaveRawWorkshopFileAs
+                : Texts.SaveAsArchiveFormat.FormatNoThrow(format);
+            this.RaiseAndSetIfChanged(ref _isNonVpkArchiveOnly, addon.IsNonVpkArchiveOnly, nameof(IsNonVpkArchiveOnly));
         }
-        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.DownloadItem, x => x.AvailableUpdateTimeUpdated)
+        addon.WhenAnyValue(x => x.DownloadCheckTask, x => x.SaveRawArchiveTask, x => x.DownloadItem, x => x.AvailableUpdateTimeUpdated, x => x.VpkFilePath)
             .Subscribe(_ => UpdateProblemDerivedState())
             .DisposeWith(disposables);
         // NOTE: Problems is a ReadOnlyObservableCollection, whose
@@ -360,6 +469,9 @@ public class WorkshopVpkAddonViewModel : VpkAddonViewModel
         this.RaisePropertyChanged(nameof(ItemId));
         DownloadItemViewModel = null;
         HasPendingDownload = false;
+        CanSaveRawArchive = false;
+        SaveRawArchiveButtonText = Texts.SaveRawWorkshopFileAs;
+        this.RaiseAndSetIfChanged(ref _isNonVpkArchiveOnly, false, nameof(IsNonVpkArchiveOnly));
     }
 
     protected override void OnRefresh(CancellationToken cancellationToken)

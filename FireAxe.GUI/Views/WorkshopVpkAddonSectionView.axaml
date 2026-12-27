@@ -10,8 +10,50 @@
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="800"
              x:Class="FireAxe.Views.WorkshopVpkAddonSectionView"
              x:DataType="vm:WorkshopVpkAddonViewModel">
+  <StackPanel Orientation="Vertical" Spacing="8">
+    <!--minimal archive-only view: warning already shown above, offer only save/folder/page/remove-->
+    <Border Classes="ActionGroup" IsVisible="{Binding IsNonVpkArchiveOnly}">
+      <StackPanel Orientation="Vertical">
+        <Button
+          Classes="GroupedAction top"
+          CornerRadius="9,9,0,0"
+          Tag="{StaticResource icon_download}"
+          Content="{Binding SaveRawArchiveButtonText}"
+          Command="{Binding SaveRawArchiveCommand}"/>
+        <Border Classes="ActionDivider"/>
+        <Button
+          Classes="GroupedAction"
+          Tag="{StaticResource icon_folder}"
+          Content="{x:Static r:Texts.ShowInFileExplorer}"
+          Command="{Binding ShowInFileExplorer}"/>
+        <Border Classes="ActionDivider"/>
+        <Button
+          Classes="GroupedAction"
+          Tag="{StaticResource icon_steam}"
+          Content="{x:Static r:Texts.OpenWorkshopPage}"
+          Command="{Binding OpenWorkshopPage}"/>
+        <Border Classes="ActionDivider"/>
+        <Button
+          Classes="GroupedAction bottom"
+          CornerRadius="0,0,9,9"
+          Tag="{StaticResource icon_delete}"
+          Content="{x:Static r:Texts.RemoveFromLibrary}"
+          Command="{Binding RemoveFromLibraryCommand}"/>
+      </StackPanel>
+    </Border>
+
+    <StackPanel
+      Margin="0, 5, 0, 5"
+      IsVisible="{Binding DownloadItemViewModel, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+      <TextBlock
+        Classes="PropertyName"
+        Text="{x:Static r:Texts.Download}"/>
+      <v:DownloadItemView DataContext="{Binding DownloadItemViewModel}"/>
+    </StackPanel>
+
   <Grid
-    RowDefinitions="Auto, Auto, Auto, Auto, Auto"
+    IsVisible="{Binding !IsNonVpkArchiveOnly}"
+    RowDefinitions="Auto, Auto, Auto, Auto"
     ColumnDefinitions="Auto, *">
     <!--title, buttons-->
     <StackPanel
@@ -54,6 +96,15 @@
             Content="{x:Static r:Texts.DownloadUpdateNow}"
             Command="{Binding DownloadCommand}"
             IsVisible="{Binding HasPendingDownload}"/>
+          <Border
+            Classes="ActionDivider"
+            IsVisible="{Binding CanSaveRawArchive}"/>
+          <Button
+            Classes="GroupedAction"
+            Tag="{StaticResource icon_download}"
+            Content="{Binding SaveRawArchiveButtonText}"
+            Command="{Binding SaveRawArchiveCommand}"
+            IsVisible="{Binding CanSaveRawArchive}"/>
           <Border Classes="ActionDivider"/>
           <Button
             Classes="GroupedAction"
@@ -93,20 +144,9 @@
       IsThreeState="True"
       IsChecked="{Binding Addon.IsAutoUpdate}"/>
 
-    <!--download item-->
-    <StackPanel
-      Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
-      Margin="0, 5, 0, 5"
-      IsVisible="{Binding DownloadItemViewModel, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-      <TextBlock
-        Classes="PropertyName"
-        Text="{x:Static r:Texts.Download}"/>
-      <v:DownloadItemView DataContext="{Binding DownloadItemViewModel}"/>
-    </StackPanel>
-
     <!--published file details-->
     <Grid
-      Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
+      Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
       RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto"
       ColumnDefinitions="Auto, *">
       <StackPanel
@@ -199,4 +239,5 @@
         Text="{Binding PublishedFileDetails.LifetimeFavorited}"/>
     </Grid>
   </Grid>
+  </StackPanel>
 </UserControl>

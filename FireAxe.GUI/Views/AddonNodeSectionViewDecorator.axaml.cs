@@ -14,5 +14,6 @@ public partial class AddonNodeSectionViewDecorator : UserControl
     public AddonNodeSectionViewDecorator(Control control) : this()
     {
         decorator.Child = control;
+        this.Bind(IsVisibleProperty, control.GetObservable(IsVisibleProperty));
     }
 }

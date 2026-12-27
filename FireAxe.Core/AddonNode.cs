@@ -1046,6 +1046,7 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
         {
             workshop.DownloadItem?.Cancel();
             if (workshop.DownloadCheckTask is { IsCompleted: false } task) writers.Add(task);
+            if (workshop.SaveRawArchiveTask is { IsCompleted: false } saveTask) writers.Add(saveTask);
         }
         if (writers.Count > 0) await TaskUtils.WhenAllIgnoreCanceled(writers);
 
