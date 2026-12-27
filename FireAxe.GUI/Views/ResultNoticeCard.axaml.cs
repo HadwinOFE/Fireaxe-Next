@@ -31,11 +31,11 @@ public partial class ResultNoticeCard : UserControl
         {
             if (entry.Install is { } apply) await apply();
         };
-        message.Text = entry.Text;
-        AutomationProperties.SetName(this, entry.Text);
+        UpdateMessage(entry);
         if (entry.Kind == NoticeKind.Warning)
             AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
         if (entry.Commit != null) ToolTip.SetTip(message, entry.Text);
+        if (entry.Operation == NoticeOperation.AutoPushWarning) ToolTip.SetTip(message, entry.Details);
         undo.IsVisible = entry.Undo != null;
         undo.Click += (_, _) => host.Undo(entry);
         SetDetailsButton(details, entry);
@@ -87,10 +87,16 @@ public partial class ResultNoticeCard : UserControl
         RenderTransform = TransformOperations.Parse($"translate({(closing ? 20 : 0)}px, {y}px)");
     }
 
-    internal void UpdateDownload(ResultNoticeQueue.Entry entry)
+    internal void UpdateMessage(ResultNoticeQueue.Entry entry)
     {
         message.Text = entry.Text;
-        AutomationProperties.SetName(this, entry.Text);
+        if (entry.Operation == NoticeOperation.AutoPush) ToolTip.SetTip(message, entry.Text);
+        AutomationProperties.SetName(this, entry.Operation == NoticeOperation.AutoPushWarning ? entry.Details : entry.Text);
+    }
+
+    internal void UpdateDownload(ResultNoticeQueue.Entry entry)
+    {
+        UpdateMessage(entry);
         ApplyKind(cardContent, entry.Kind);
         bool ready = entry.Install != null;
         install.IsVisible = ready;

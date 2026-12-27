@@ -68,6 +68,11 @@
       <SolidColorBrush x:Key="color_danger_button_hover">#FFD02C3C</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_button_active">#FFA21F2E</SolidColorBrush>
       <SolidColorBrush x:Key="color_pushing_button">#FF626973</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button">#FF7041D5</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_hover">#FF6033C4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_active">#FF5027A9</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_foreground">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_paused">#FF735698</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFB85000</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger">#FFC91F1F</SolidColorBrush>
       <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
@@ -125,6 +130,11 @@
       <SolidColorBrush x:Key="color_danger_button_hover">#FFD02C3C</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_button_active">#FFA21F2E</SolidColorBrush>
       <SolidColorBrush x:Key="color_pushing_button">#FF626973</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button">#FF7041D5</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_hover">#FF6033C4</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_active">#FF5027A9</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_foreground">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_paused">#FF735698</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFB85000</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger">#FFC91F1F</SolidColorBrush>
       <SolidColorBrush x:Key="color_success_subtle">#FFE8FFEA</SolidColorBrush>
@@ -174,6 +184,11 @@
       <SolidColorBrush x:Key="color_danger_button_hover">#FFD02C3C</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger_button_active">#FFA21F2E</SolidColorBrush>
       <SolidColorBrush x:Key="color_pushing_button">#FF626973</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button">#FF8050DB</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_hover">#FF8959DF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_button_active">#FF7441CB</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_foreground">#FFFFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="color_auto_push_paused">#FF785D9C</SolidColorBrush>
       <SolidColorBrush x:Key="color_warning">#FFFF9A2E</SolidColorBrush>
       <SolidColorBrush x:Key="color_danger">#FFF76965</SolidColorBrush>
       <SolidColorBrush x:Key="color_success_subtle">#FF1F3D29</SolidColorBrush>

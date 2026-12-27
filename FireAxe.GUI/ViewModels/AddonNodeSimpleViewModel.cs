@@ -70,7 +70,7 @@ public class AddonNodeSimpleViewModel : ViewModelBase, IActivatableViewModel
         {
             if (Addon is { } addon)
             {
-                addon.IsEnabled = !addon.IsEnabled;
+                AutoPushCoordinator.Edit(addon.Root, () => { addon.IsEnabled = !addon.IsEnabled; }, "toggle");
             }
         });
 

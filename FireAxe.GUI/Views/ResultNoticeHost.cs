@@ -46,6 +46,30 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         Present();
     }
 
+    internal void ShowAutoPush(AutoPushPause reason, string message, MainWindowViewModel main)
+    {
+        if (reason == AutoPushPause.User)
+        {
+            _results.Enqueue(message, NoticeKind.Info);
+        }
+        else if (reason == AutoPushPause.None)
+        {
+            _results.SetOperation(NoticeOperation.AutoPush, message);
+        }
+        else
+        {
+            _results.ClearOperation(NoticeOperation.AutoPush);
+            bool missing = reason == AutoPushPause.MissingFiles;
+            ICommand open = missing ? main.OpenDownloadListWindowCommand : main.OpenSettingsWindowCommand;
+            _results.SetOperation(NoticeOperation.AutoPushWarning, MainWindowViewModel.PauseSummary(reason), message, openDetails: () =>
+            {
+                if (open.CanExecute(null)) open.Execute(null);
+                return Task.CompletedTask;
+            }, actionLabel: missing ? Texts.DownloadList : Texts.OpenSettings);
+        }
+        Present();
+    }
+
     internal void ShowExport(string filePath)
     {
         var directory = System.IO.Path.GetDirectoryName(filePath);
@@ -321,6 +345,7 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
                 _layer.Children.Add(card);
             }
             if (entry.IsPersistent) card.UpdateDownload(entry);
+            else if (entry.Operation == NoticeOperation.AutoPush) card.UpdateMessage(entry);
             if (!entry.Closing) card.SetRetryVisible(entry.Retry != null);
             card.Place(i, entry.Closing, snap, _enter, _exit);
         }

@@ -53,6 +53,23 @@
     <Style Selector="Button.Primary.push-dirty:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_warning_button_active}"/>
     </Style>
+    <Style Selector="Button.Primary.auto-tone">
+      <Setter Property="Foreground" Value="{DynamicResource color_auto_push_foreground}"/>
+    </Style>
+    <Style Selector="Button.Primary.auto-tone /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_auto_push_button}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_auto_push_foreground}"/>
+      <Setter Property="Transitions" Value="{DynamicResource motion_background_120}"/>
+    </Style>
+    <Style Selector="Button.Primary.auto-tone.auto-paused /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_auto_push_paused}"/>
+    </Style>
+    <Style Selector="Button.Primary.auto-tone:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_auto_push_button_hover}"/>
+    </Style>
+    <Style Selector="Button.Primary.auto-tone:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource color_auto_push_button_active}"/>
+    </Style>
     <Style Selector="Button.Primary.push-error /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource color_danger_button}"/>
     </Style>
@@ -77,17 +94,37 @@
       <Setter Property="Background" Value="{DynamicResource color_surface_3}"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
     </Style>
-    <Style Selector="Button.Primary.Rollback /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.Primary.PushSide /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="CornerRadius" Value="8,0,0,8"/>
     </Style>
     <Style Selector="Button.Primary.PushMain /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="CornerRadius" Value="0,8,8,0"/>
     </Style>
     <Style Selector="Button.Primary.Rollback > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_undo}"/>
       <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
     </Style>
     <Style Selector="Button.Primary.Rollback:disabled > PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource color_text_disabled}"/>
+    </Style>
+    <Style Selector="Button.AutoSide > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_auto_push}"/>
+      <Setter Property="Foreground" Value="{DynamicResource color_text_on_accent}"/>
+    </Style>
+    <Style Selector="Button.AutoSide.auto-tone > PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource color_auto_push_foreground}"/>
+    </Style>
+    <Style Selector="Button.AutoSide.auto-paused > PathIcon">
+      <Setter Property="Data" Value="{StaticResource icon_pause}"/>
+    </Style>
+    <Style Selector="TextBlock#autoPushStatus">
+      <Setter Property="Foreground" Value="{DynamicResource color_text_secondary}"/>
+    </Style>
+    <Style Selector="TextBlock#autoPushStatus.warning">
+      <Setter Property="Foreground" Value="{DynamicResource color_warning}"/>
+    </Style>
+    <Style Selector="TextBlock#autoPushStatus.error">
+      <Setter Property="Foreground" Value="{DynamicResource color_danger}"/>
     </Style>
     <Style Selector="Arc#pushSpinner.motion-on">
       <Style.Animations>
@@ -217,8 +254,8 @@
               <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="HeaderMenuPresenter">
                 <v:HeaderMenuPanel x:Name="operationsMenuPanel">
                   <Button Classes="HeaderMenuEntry" Command="{Binding PushCommand}"
-                          ToolTip.Tip="{x:Static r:Texts.PushTip}"
-                          AutomationProperties.Name="{x:Static r:Texts.Push}" AutomationProperties.AcceleratorKey="Ctrl+P">
+                          ToolTip.Tip="{Binding PushToolTip}"
+                          AutomationProperties.Name="{Binding PushActionName}" AutomationProperties.AcceleratorKey="Ctrl+P">
                     <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="10">
                       <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_arrow_up_circle}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="1" Classes="HeaderMenuLabel" Text="{x:Static r:Texts.Push}"/>
@@ -371,7 +408,7 @@
                   </Button>
                   <Border Classes="HeaderMenuDivider"/>
                   <TextBlock Classes="HeaderMenuGesture" Margin="10,4" TextWrapping="Wrap"
-                             Text="{x:Static r:Texts.PushTip}"/>
+                             Text="{Binding PushShortcutHelp}"/>
                 </v:HeaderMenuPanel>
               </Flyout>
             </Button.Flyout>
@@ -380,31 +417,36 @@
 
         <!-- Primary action (right) -->
         <Grid DockPanel.Dock="Right" ColumnDefinitions="Auto,1,Auto" VerticalAlignment="Center">
-          <Button Classes="Primary Rollback" CornerRadius="8,0,0,8" Padding="10,6"
+          <Button Name="pushSideButton" Classes="Primary PushSide" CornerRadius="8,0,0,8" Padding="10,6"
+                  Classes.Rollback="{Binding !IsAutoPushMode}" Classes.AutoSide="{Binding IsAutoPushMode}"
+                  Classes.auto-tone="{Binding UseAutoPushColor}" Classes.auto-paused="{Binding IsAutoPushPaused}"
                   Classes.push-dirty="{Binding IsPushDirty}" Classes.push-error="{Binding IsPushError}"
                   Classes.push-pushing="{Binding IsPushing}" VerticalAlignment="Stretch"
-                  Command="{Binding RollbackPushCommand}" IsEnabled="{Binding CanRollbackPush}"
-                  ToolTip.Tip="{x:Static r:Texts.PushRollbackTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{x:Static r:Texts.PushRollbackTip}">
-            <PathIcon Width="18" Height="18" Data="{StaticResource icon_undo}"/>
+                  Command="{Binding PushSideCommand}"
+                  ToolTip.Tip="{Binding PushSideHint}" ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{Binding PushSideName}" AutomationProperties.HelpText="{Binding PushSideHint}">
+            <PathIcon Name="pushSideIcon" Width="18" Height="18" RenderTransformOrigin="50%,50%"/>
           </Button>
           <Border Grid.Column="1" Background="{DynamicResource color_border}"/>
           <Button
             Grid.Column="2" CornerRadius="0,8,8,0"
-            Classes="Primary PushMain"
+            Name="pushMainButton" Classes="Primary PushMain"
+            Classes.auto-tone="{Binding UseAutoPushColor}" Classes.auto-paused="{Binding IsAutoPushPaused}"
             Classes.push-dirty="{Binding IsPushDirty}"
             Classes.push-error="{Binding IsPushError}"
             Classes.push-pushing="{Binding IsPushing}"
             IsEnabled="{Binding !IsPushing}"
             Command="{Binding PushCommand}"
-            ToolTip.Tip="{x:Static r:Texts.PushTip}"
+            ToolTip.Tip="{Binding PushToolTip}" ToolTip.ShowOnDisabled="True"
+            AutomationProperties.Name="{Binding PushActionName}" AutomationProperties.AcceleratorKey="Ctrl+P"
+            AutomationProperties.HelpText="{Binding PushToolTip}"
             VerticalAlignment="Center"
             Padding="16,6">
             <Panel>
               <StackPanel Name="pushContentWithIcon" Orientation="Horizontal">
                 <Panel Width="20" Height="20" VerticalAlignment="Center">
                   <PathIcon IsVisible="{Binding !IsPushing}" Data="{StaticResource icon_arrow_up_circle}"
-                            Foreground="{DynamicResource color_text_on_accent}"
+                            Foreground="{Binding #pushMainButton.Foreground}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   <Arc Name="pushSpinner" Width="15" Height="15" StartAngle="0" SweepAngle="270"
                        Stroke="{DynamicResource color_text_on_accent}" StrokeThickness="2.2" StrokeLineCap="Round"
@@ -412,7 +454,7 @@
                        RenderTransformOrigin="50%,50%" IsVisible="False"/>
                 </Panel>
                 <Control Width="6"/>
-                <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{DynamicResource color_text_on_accent}"/>
+                <TextBlock Text="{x:Static r:Texts.Push}" VerticalAlignment="Center" Foreground="{Binding #pushMainButton.Foreground}"/>
               </StackPanel>
               <TextBlock Name="pushTextOnly" Text="{x:Static r:Texts.Push}"
                          HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -422,8 +464,9 @@
           </Button>
         </Grid>
         <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"
-                Command="{Binding OpenDeploymentWindowCommand}"
-                ToolTip.Tip="{x:Static r:Texts.DeploymentTitle}"
+                Name="deploymentPreviewButton" Command="{Binding OpenDeploymentWindowCommand}"
+                IsEnabled="{Binding CanPreviewDeployment}" ToolTip.ShowOnDisabled="True"
+                ToolTip.Tip="{Binding DeploymentToolTip}" AutomationProperties.HelpText="{Binding DeploymentToolTip}"
                 AutomationProperties.Name="{x:Static r:Texts.DeploymentTitle}">
           <PathIcon Width="16" Height="16" Data="{StaticResource icon_deployment_preview}"/>
         </Button>
@@ -506,12 +549,19 @@
       BorderThickness="0,1,0,0"
       Padding="12,6">
       <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-        <TextBlock Grid.Column="1"
+        <TextBlock Grid.Column="1" Name="autoPushStatus" IsVisible="{Binding IsAutoPushMode}"
+            Classes.warning="{Binding IsAutoPushWarning}" Classes.error="{Binding IsAutoPushError}"
+            Text="{Binding AutoPushStatusWithTime}" ToolTip.Tip="{Binding AutoPushStatusWithTime}"
+            TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" VerticalAlignment="Center"
+            Margin="8,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <Panel Grid.Column="1" IsVisible="{Binding !IsAutoPushMode}">
+        <TextBlock
             v:Motion.FadeOnShow="True"
             Text="{Binding LastPushDateTime, Converter={x:Static conv:DateTimeConverters.HourMinuteSecond}, StringFormat={x:Static r:Texts.LastPushedAt}}"
             IsVisible="{Binding LastPushDateTime, Converter={x:Static ObjectConverters.IsNotNull}}"
             Foreground="{DynamicResource color_text_secondary}"
             HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Panel>
         <WrapPanel MaxWidth="390" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Button
             Classes="Ghost"

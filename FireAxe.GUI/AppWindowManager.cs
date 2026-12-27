@@ -141,23 +141,30 @@ public class AppWindowManager : IAppWindowManager
 
     public void OpenDeploymentWindow()
     {
-        if (MainWindowViewModel?.AddonRoot is { } root)
+        if (!_settings.IsAutoPushEnabled && MainWindowViewModel is { CanPreviewDeployment: true, AddonRoot: { } root })
             OpenWindow(ref _deployment, () => CreateDeploymentWindow(root, false));
     }
 
     public Task<DeploymentDecision> ConfirmDeploymentAsync(AddonRoot root) =>
-        CreateDeploymentWindow(root, true).ShowDialog<DeploymentDecision>(MainWindow!);
+        _settings.IsAutoPushEnabled || MainWindowViewModel?.IsAutoPushMode == true
+            ? Task.FromResult(DeploymentDecision.Cancel)
+            : CreateDeploymentWindow(root, true).ShowDialog<DeploymentDecision>(MainWindow!);
 
     private DeploymentWindow CreateDeploymentWindow(AddonRoot root, bool confirm)
     {
         var main = MainWindowViewModel!;
         var window = new DeploymentWindow { DataContext = new DeploymentViewModel(root, confirm) };
+        var hold = _settings.HoldManualDecision();
         void RootChanged(object? sender, PropertyChangedEventArgs args)
         {
             if (args.PropertyName == nameof(main.AddonRoot) && main.AddonRoot != root) window.Close();
         }
         main.PropertyChanged += RootChanged;
-        window.Closed += (_, _) => main.PropertyChanged -= RootChanged;
+        window.Closed += (_, _) =>
+        {
+            hold.Dispose();
+            main.PropertyChanged -= RootChanged;
+        };
         return window;
     }
 

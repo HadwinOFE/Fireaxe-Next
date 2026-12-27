@@ -31,9 +31,13 @@ public partial class App : Application
 
     private bool _checkingShutdown;
 
-    public App()
+    public App() : this(GetDocumentDirectoryPath())
     {
-        _documentDirectoryPath = GetDocumentDirectoryPath();
+    }
+
+    internal App(string documentDirectoryPath)
+    {
+        _documentDirectoryPath = documentDirectoryPath;
         Directory.CreateDirectory(_documentDirectoryPath);
     }
 

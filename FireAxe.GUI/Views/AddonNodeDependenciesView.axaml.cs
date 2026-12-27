@@ -68,6 +68,7 @@ public partial class AddonNodeDependenciesView : ReactiveUserControl<AddonNodeDe
 
     private void EnableAllDependenciesButton_Click(object? sender, RoutedEventArgs e)
     {
-        ViewModel?.Addon.EnableAllDependencies();
+        if (ViewModel?.Addon is { IsValid: true } addon)
+            AutoPushCoordinator.Edit(addon.Root, addon.EnableAllDependencies);
     }
 }

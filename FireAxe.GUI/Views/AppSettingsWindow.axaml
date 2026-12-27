@@ -162,13 +162,49 @@
           </Grid>
           <Border Classes="SettingsDivider"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoPush}" HelpTitle="{x:Static r:Texts.AutoPush}"
+                                 HelpText="{x:Static r:Texts.AutoPushHelp}"/>
+            <ToggleSwitch Grid.Column="1" Name="autoPushToggle" OnContent="" OffContent=""
+                          IsChecked="{Binding AutoPushEnabled}" IsEnabled="{Binding Settings.CanChangeAutoPushMode}"
+                          AutomationProperties.Name="{x:Static r:Texts.AutoPush}"
+                          AutomationProperties.HelpText="{x:Static r:Texts.AutoPushHelp}"/>
+          </Grid>
+          <TextBlock Classes="Caption" IsVisible="{Binding !Settings.CanChangeAutoPushMode}" TextWrapping="Wrap"
+                     Text="{x:Static r:Texts.AutoPushDecision}" Foreground="{DynamicResource color_text_secondary}"/>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding Settings.IsAutoPushEnabled}">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <v:SettingsHelpLabel Caption="{x:Static r:Texts.AutoPushDelay}" HelpTitle="{x:Static r:Texts.AutoPushDelay}"
+                                   HelpText="{x:Static r:Texts.AutoPushDelayHelp}"/>
+              <TextBlock Classes="Caption" Text="{x:Static r:Texts.AutoPushDelayRecommended}" TextWrapping="Wrap"
+                         Foreground="{DynamicResource color_text_secondary}"/>
+            </StackPanel>
+            <NumericUpDown Name="autoPushDelay" Grid.Column="1" Width="112" Increment="100"
+                           Minimum="{x:Static vm:AppSettingsViewModel.MinimumDelay}"
+                           Maximum="{x:Static vm:AppSettingsViewModel.MaximumDelay}"
+                           Value="{Binding SavedDelay, Mode=OneWay}" ClipValueToMinMax="False"
+                           ToolTip.Tip="{x:Static r:Texts.AutoPushDelayRange}"
+                           AutomationProperties.Name="{x:Static r:Texts.AutoPushDelay}"
+                           AutomationProperties.HelpText="{x:Static r:Texts.AutoPushDelayRange}"/>
+            <Button Grid.Column="2" Name="applyAutoPushDelay" Content="{x:Static r:Texts.Apply}"
+                    Click="ApplyAutoPushDelay" IsEnabled="False" VerticalAlignment="Center"/>
+          </Grid>
+          <TextBlock Classes="Caption" Text="{Binding AutoPushError}" Foreground="{DynamicResource color_danger}"
+                     IsVisible="{Binding AutoPushError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+          <Border Classes="SettingsDivider"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsEnabled="{Binding !Main.IsAutoPushMode}">
             <TextBlock Text="{x:Static r:Texts.DeploymentSetting}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <ToggleSwitch
               Grid.Column="1"
+              Name="manualPushPreview"
               AutomationProperties.Name="{x:Static r:Texts.DeploymentSetting}"
+              AutomationProperties.HelpText="{x:Static r:Texts.AutoPushManualHelp}"
+              ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding Main.DeploymentToolTip}"
               VerticalAlignment="Center" OnContent="" OffContent=""
               IsChecked="{Binding Settings.ShowPushPreview}"/>
           </Grid>
+          <TextBlock IsVisible="{Binding Main.IsAutoPushMode}" Classes="Caption" TextWrapping="Wrap"
+                     Text="{x:Static r:Texts.AutoPushManualHelp}" Foreground="{DynamicResource color_text_secondary}"/>
           <Border Classes="SettingsDivider"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <TextBlock Text="{x:Static r:Texts.ShowPushSuccessMessage}" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -259,7 +295,7 @@
       <Border Classes="SettingsCard">
         <StackPanel Spacing="8">
           <TextBlock Text="{x:Static r:Texts.GamePath}" FontWeight="SemiBold"/>
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding !Main.IsPushing}">
             <TextBox Text="{Binding Settings.GamePath}" HorizontalAlignment="Stretch"/>
             <Button Grid.Column="1" Command="{Binding SelectGamePathCommand}" Content="{x:Static r:Texts.Select}"/>
             <Button Grid.Column="2" Command="{Binding FindGamePathCommand}" Content="{x:Static r:Texts.Find}"/>

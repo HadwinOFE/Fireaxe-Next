@@ -1010,7 +1010,7 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
         public bool HasFailures => FailedItems.Count > 0;
     }
 
-    private IEnumerable<(string Name, string Target, int Priority)> EffectivePushPlan()
+    private IEnumerable<(string Name, string Target, int Priority)> EffectivePushPlan(AutoPushCapture? capture = null)
     {
         var targets = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var addon in Nodes.SelectMany(node => node.GetAllNodesEnabledInHierarchy())
@@ -1018,9 +1018,16 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
         {
             if (addon.IsPendingDeletion) continue;
             var source = addon is RefAddonNode reference ? reference.ActualSourceAddon : addon;
-            if (source is VpkAddon vpk && !vpk.IsPendingDeletion && vpk.VpkFilePath is string target && File.Exists(target)
-                && targets.Add(FileSystemUtils.GetFullAndNormalizedPath(target)))
-                yield return (addon.NodePath, target, addon.PriorityInHierarchy);
+            if (source is not VpkAddon vpk || vpk.IsPendingDeletion || vpk.VpkFilePath is not string target)
+            {
+                if (addon is not AddonGroup) capture?.Missing.Add(source?.Id ?? addon.Id);
+                continue;
+            }
+            // An automatic intent must retain missing targets until they can be explicitly rejected.
+            if (capture == null && !File.Exists(target)) continue;
+            if (!targets.Add(FileSystemUtils.GetFullAndNormalizedPath(target))) continue;
+            capture?.Sources.Add(vpk.Id);
+            yield return (addon.NodePath, target, addon.PriorityInHierarchy);
         }
     }
 
@@ -1136,10 +1143,17 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
     private PushResult PublishPlan(string gamePath, List<(string Name, string Target, int Priority)> plan,
         Action<string, string> createLink, Action<string, string> writeList, Action<string, string>? probeLink)
     {
-        string addonsPath = GamePathUtils.GetAddonsPath(gamePath);
-        var failedItems = new List<PushFailedItem>();
         using var pushLock = PushRecovery.Acquire(gamePath);
         PushRecovery.Recover(gamePath);
+        return PublishPlanLocked(gamePath, plan, createLink, writeList, probeLink);
+    }
+
+    private PushResult PublishPlanLocked(string gamePath, IReadOnlyList<(string Name, string Target, int Priority)> plan,
+        Action<string, string> createLink, Action<string, string> writeList, Action<string, string>? probeLink,
+        AutoPushCheck? automatic = null)
+    {
+        string addonsPath = GamePathUtils.GetAddonsPath(gamePath);
+        var failedItems = new List<PushFailedItem>();
         // Reject an inaccessible or redirected snapshot destination before staging links.
         PushRecovery.ReadRegular(PushSnapshot.FilePath(gamePath));
 
@@ -1158,7 +1172,7 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
                 using var stream = new MemoryStream(Encoding.UTF8.GetBytes(existingText));
                 addonList = kv.Deserialize(stream).Root;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (automatic == null)
             {
                 var backupPath = FileSystemUtils.TryQuarantineFile(
                     addonListPath,
@@ -1176,6 +1190,8 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
             string name = Path.GetFileName(path);
             if (PushRecovery.IsManaged(name) && !Directory.Exists(path) && new FileInfo(path).LinkTarget is { } target)
                 oldLinks.Add(name, target);
+            else if (automatic != null && PushRecovery.IsManaged(name))
+                throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
             else
                 reserved.Add(name);
         }
@@ -1200,6 +1216,8 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
         }
 
         ProbePushLink(addonsPath, plan.FirstOrDefault().Target, probeLink);
+        // Use the exact bytes and links going into this transaction, under the same game lock.
+        automatic?.VerifyBeforeStaging(previous, oldLinks);
         var savedAtUtc = DateTime.UtcNow;
         var transaction = PushRecovery.Start(gamePath, previous, oldLinks,
             links.ToDictionary(pair => pair.Key, pair => pair.Value.Target));
@@ -1219,7 +1237,7 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
                 {
                     Log.Error(ex, "Could not create symbolic link {LinkPath} -> {TargetPath}.", link, item.Target);
                     failedItems.Add(new PushFailedItem(item.Name, item.Target, ex.Message));
-                    if (failedItems.Count == plan.Count)
+                    if (automatic != null || failedItems.Count == plan.Count)
                     {
                         throw;
                     }
@@ -1241,6 +1259,7 @@ public sealed partial class AddonRoot : ObservableObject, IAsyncDisposable, IAdd
             using var reader = new StreamReader(ms, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             transaction.Prepare(created, reader.ReadToEnd(), writeList,
                 failedItems.Count == 0 ? savedAtUtc : null, previous);
+            automatic?.VerifySourcePaths();
             transaction.Commit();
         }
         catch (Exception ex)

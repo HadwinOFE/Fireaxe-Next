@@ -74,7 +74,8 @@ public sealed partial class AddonRoot
     private sealed record DiskLink(string Name, string Target, string Key, bool Broken);
     private sealed record ListEntry(string Value, int? Index);
 
-    private static AddonListReadStatus ReadDeploymentList(string game, Dictionary<string, ListEntry> entries)
+    private static AddonListReadStatus ReadDeploymentList(string game, Dictionary<string, ListEntry> entries,
+        AutoPushEvidence? evidence)
     {
         byte[]? bytes;
         try { bytes = PushRecovery.ReadRegular(GamePathUtils.GetAddonListPath(game)); }
@@ -84,6 +85,7 @@ public sealed partial class AddonRoot
         }
         catch (Exception) { return AddonListReadStatus.Unreadable; }
         if (bytes == null) return AddonListReadStatus.Missing;
+        if (evidence != null) evidence.List = bytes;
         try
         {
             using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true), true);
@@ -96,6 +98,8 @@ public sealed partial class AddonRoot
             int index = 0;
             foreach (var (name, value) in document.Root)
             {
+                if (evidence != null && (!evidence.Names.Add(name) || (string)value is not ("0" or "1")))
+                    return AddonListReadStatus.Corrupt;
                 if (!PushRecovery.IsManaged(name)) continue;
                 var state = (string)value;
                 entries.Add(name, new(state, state == "1" ? ++index : null));
@@ -109,13 +113,13 @@ public sealed partial class AddonRoot
         }
     }
 
-    private static DeploymentReport InspectDisk(string game, (string Name, string Target, int Priority)[] plan,
-        Dictionary<string, (string Name, Guid? Id)> library, CancellationToken ct)
+    private static DeploymentReport InspectDisk(string game, IReadOnlyList<(string Name, string Target, int Priority)> plan,
+        Dictionary<string, (string Name, Guid? Id)> library, CancellationToken ct, AutoPushEvidence? evidence = null)
     {
         var dir = GamePathUtils.GetAddonsPath(game);
         var entries = new Dictionary<string, ListEntry>(OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        var status = ReadDeploymentList(game, entries);
+        var status = ReadDeploymentList(game, entries, evidence);
         bool reliable = status == AddonListReadStatus.Read;
         var manual = new List<string>();
         var links = new List<DiskLink>();
@@ -132,6 +136,7 @@ public sealed partial class AddonRoot
                 continue;
             }
             var full = Path.GetFullPath(target, dir);
+            evidence?.Links.Add(name, target);
             links.Add(new(name, full, Normalize(full), !File.Exists(full)));
         }
 

@@ -1459,10 +1459,11 @@ public class AddonNode : ObservableObject, IHierarchyNode<AddonNode>, IValidity
 
         if (problem.ShouldFixAutomatically)
         {
-            if (problem.TryAutomaticallyFix())
-            {
-                return;
-            }
+            // A synchronous repair can itself enable dependencies inside a user toggle.
+            var root = Root;
+            root.AutomaticRepairDepth++;
+            try { if (problem.TryAutomaticallyFix()) return; }
+            finally { root.AutomaticRepairDepth--; }
         }
 
         _problems.Add(problem);

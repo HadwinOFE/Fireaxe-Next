@@ -64,13 +64,95 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
 
     public void OnMotionSettingChanged(bool enabled) => UpdatePushMotion();
 
+    private readonly RotateTransform _syncTransform = new();
+    private readonly Action<TimeSpan> _syncFrame;
+    private bool _syncFramePending;
+    internal SyncIconMotion SyncMotion { get; } = new(TimeProvider.System);
+
+    internal sealed class SyncIconMotion(TimeProvider clock)
+    {
+        private const double Idle = 45, Busy = 360;
+        private long? _last;
+        private double _acceleration;
+        public bool IsRunning => _last.HasValue;
+        public bool IsPushing { get; private set; }
+        public double Angle { get; private set; }
+        public double Speed { get; private set; } = Idle;
+
+        public void Stop() => _last = null;
+
+        public void Start(bool pushing)
+        {
+            if (IsRunning && pushing == IsPushing) return;
+            // Finish the previous interval even if a short push fits between two frames.
+            if (IsRunning) Advance();
+            else _last = clock.GetTimestamp();
+            IsPushing = pushing;
+        }
+
+        public void Advance()
+        {
+            if (_last is not { } last) return;
+            long now = clock.GetTimestamp();
+            double dt = clock.GetElapsedTime(last, now).TotalSeconds;
+            _last = now;
+            if (dt <= 0) return;
+
+            double target = IsPushing ? Busy : Idle;
+            double offset = Speed - target;
+            double degrees = target * dt;
+            if (offset != 0 || _acceleration != 0)
+            {
+                // Exact damped spring on angular speed. Equal decay and oscillation rates
+                // give a small (~4.3%) overshoot, keeping the arrows clockwise on slowdown.
+                const double rate = 16;
+                var (sin, cos) = Math.SinCos(rate * dt);
+                double decay = Math.Exp(-rate * dt);
+                double slope = _acceleration / rate;
+                double next = decay * (offset * cos + (slope + offset) * sin);
+                double nextSlope = decay * (slope * cos - (slope + 2 * offset) * sin);
+                // Integrate the same curve over the frame, independent of refresh rate.
+                degrees += (offset - next + (slope - nextSlope) / 2) / rate;
+                if (Math.Abs(next) + Math.Abs(nextSlope) < 0.001) next = nextSlope = 0;
+                Speed = target + next;
+                _acceleration = rate * nextSlope;
+            }
+            Angle = (Angle + degrees) % 360;
+        }
+    }
+
+    private void ScheduleSyncFrame()
+    {
+        if (_syncFramePending || !SyncMotion.IsRunning) return;
+        _syncFramePending = true;
+        RequestAnimationFrame(_syncFrame);
+    }
+
+    private void OnSyncFrame(TimeSpan _)
+    {
+        _syncFramePending = false;
+        if (!SyncMotion.IsRunning) return;
+        SyncMotion.Advance();
+        _syncTransform.Angle = SyncMotion.Angle;
+        ScheduleSyncFrame();
+    }
+
     private void UpdatePushMotion()
     {
         bool pushing = ViewModel?.IsPushing == true;
         bool showSpinner = pushing && Motion.IsEnabled;
         pushSpinner.IsVisible = showSpinner;
-        pushSpinner.Classes.Set("motion-on",
-            showSpinner && IsVisible && WindowState != WindowState.Minimized);
+        bool visible = Motion.IsEnabled && IsVisible && WindowState != WindowState.Minimized;
+        pushSpinner.Classes.Set("motion-on", pushing && visible && pushSpinner.IsAttachedToVisualTree());
+        bool syncIcon = Motion.IsEnabled && ViewModel?.AnimateAutoPush == true;
+        if (syncIcon && visible && IsActive && pushSideIcon.IsAttachedToVisualTree())
+        {
+            SyncMotion.Start(pushing);
+            ScheduleSyncFrame();
+        }
+        else SyncMotion.Stop();
+        // Pause and rollback glyphs stay upright. A focus change freezes the sync glyph in place.
+        _syncTransform.Angle = syncIcon ? SyncMotion.Angle : 0;
         pushContentWithIcon.Opacity = pushing && !Motion.IsEnabled ? 0 : 1;
         pushTextOnly.IsVisible = pushing && !Motion.IsEnabled;
     }
@@ -178,6 +260,12 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
     public MainWindow()
     {
         InitializeComponent();
+        _syncFrame = OnSyncFrame;
+        pushSideIcon.RenderTransform = _syncTransform;
+        pushSideIcon.AttachedToVisualTree += (_, _) => UpdatePushMotion();
+        pushSideIcon.DetachedFromVisualTree += (_, _) => SyncMotion.Stop();
+        pushSpinner.AttachedToVisualTree += (_, _) => UpdatePushMotion();
+        pushSpinner.DetachedFromVisualTree += (_, _) => pushSpinner.Classes.Remove("motion-on");
         Motion.TrackMotionAware(this);
         var announcements = new AnnouncementBannerAnimator(this);
         Motion.TrackMotionAware(announcements);
@@ -197,7 +285,8 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
         };
         PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdatePushMotion();
+            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty || e.Property == IsActiveProperty)
+                UpdatePushMotion();
         };
         UpdatePushMotion();
         explorer.Notices = _notices = new ResultNoticeHost(this, noticeLayer);
@@ -437,10 +526,22 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             .Subscribe(ex => _ = CommonMessageBoxes.ReportEventError(this, ex))
             .DisposeWith(disposables);
 
-        viewModel.WhenAnyValue(x => x.IsPushing)
+        viewModel.WhenAnyValue(x => x.IsPushing, x => x.AnimateAutoPush)
             .Subscribe(_ => UpdatePushMotion())
             .DisposeWith(disposables);
-        Disposable.Create(UpdatePushMotion).DisposeWith(disposables);
+        void ShowAutoPushNotice(AutoPushPause reason, string message)
+        {
+            _notices.ShowAutoPush(reason, message, viewModel);
+            if (reason == AutoPushPause.RecoveryRequired && viewModel.IsPushing && IsVisible)
+                _ = CommonMessageBoxes.ShowWarning(this, message, Texts.AutoPushFailed);
+        }
+        viewModel.AutoPushNotice += ShowAutoPushNotice;
+        Disposable.Create(() =>
+        {
+            viewModel.AutoPushNotice -= ShowAutoPushNotice;
+            pushSpinner.Classes.Remove("motion-on");
+            SyncMotion.Stop();
+        }).DisposeWith(disposables);
 
         viewModel.SaveFailureInteraction.RegisterHandler(async context =>
         {

@@ -368,7 +368,7 @@ public sealed class AddonDependencyTreeViewModel : ViewModelBase
         public void Toggle()
         {
             if (Addon is not { IsValid: true, IsPendingDeletion: false }) return;
-            Addon.IsEnabled = !Addon.IsEnabled;
+            AutoPushCoordinator.Edit(Addon.Root, () => { Addon.IsEnabled = !Addon.IsEnabled; }, "dependency-tree");
             _owner.RefreshStates();
         }
     }

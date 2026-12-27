@@ -617,6 +617,78 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         }
     }
 
+    public const int DefaultAutoPushDelay = 2000;
+    public const int MinimumAutoPushDelay = 200;
+    public const int MaximumAutoPushDelay = 5000;
+
+    public static bool IsValidAutoPushDelay(int delay) => delay is >= MinimumAutoPushDelay and <= MaximumAutoPushDelay;
+
+    [JsonProperty]
+    public bool IsAutoPushEnabled
+    {
+        get;
+        private set => NotifyAndSetIfChanged(ref field, value);
+    }
+
+    [JsonProperty]
+    public int AutoPushDebounceMilliseconds
+    {
+        get;
+        private set => NotifyAndSetIfChanged(ref field, value);
+    } = DefaultAutoPushDelay;
+
+    private int _manualDecisions;
+    public bool CanChangeAutoPushMode => _manualDecisions == 0;
+
+    internal IDisposable HoldManualDecision()
+    {
+        if (_manualDecisions++ == 0) NotifyChanged(nameof(CanChangeAutoPushMode));
+        return System.Reactive.Disposables.Disposable.Create(() =>
+        {
+            if (--_manualDecisions == 0) NotifyChanged(nameof(CanChangeAutoPushMode));
+        });
+    }
+
+    public void SaveAutoPush(bool enabled, int delay)
+    {
+        if (!IsValidAutoPushDelay(delay)) throw new ArgumentOutOfRangeException(nameof(delay));
+        if (enabled == IsAutoPushEnabled && delay == AutoPushDebounceMilliseconds) return;
+        if (enabled != IsAutoPushEnabled && !CanChangeAutoPushMode)
+            throw new InvalidOperationException("Finish the existing deployment decision first.");
+        EnsureCanSave();
+        var revision = _writes.Capture();
+        var snapshot = JObject.Parse(Snapshot(Proxy));
+        snapshot[nameof(IsAutoPushEnabled)] = enabled;
+        snapshot[nameof(AutoPushDebounceMilliseconds)] = delay;
+        var json = snapshot.ToString(Formatting.Indented);
+        if (!_writes.Write(revision, () => WriteSettingsJsonCore(json, false)))
+            throw new InvalidOperationException("A newer settings snapshot was already saved.");
+        // Publish only after the settings queue atomically persisted both fields. Disable first.
+        if (!enabled) IsAutoPushEnabled = false;
+        AutoPushDebounceMilliseconds = delay;
+        if (enabled) IsAutoPushEnabled = true;
+    }
+
+    private static void ValidateAutoPushSettings(JObject json)
+    {
+        foreach (var property in json.Properties())
+        {
+            if (property.Name.Equals(nameof(AutoPushDebounceMilliseconds), StringComparison.OrdinalIgnoreCase)
+                && (property.Value.Type != JTokenType.Integer || !int.TryParse(property.Value.ToString(), out int delay)
+                    || !IsValidAutoPushDelay(delay)))
+            {
+                Log.Warning("Invalid Auto Push delay. Using {DefaultDelay} ms.", DefaultAutoPushDelay);
+                property.Value = DefaultAutoPushDelay;
+            }
+            if (property.Name.Equals(nameof(IsAutoPushEnabled), StringComparison.OrdinalIgnoreCase)
+                && property.Value.Type != JTokenType.Boolean)
+            {
+                Log.Warning("Invalid Auto Push setting. Auto Push is disabled.");
+                property.Value = false;
+            }
+        }
+    }
+
     private bool _showPushPreview = true;
 
     [JsonProperty]
@@ -1043,6 +1115,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
         try
         {
             var jobj = JObject.Parse(rawText);
+            ValidateAutoPushSettings(jobj);
             needsSecretMigration = IsLegacyPlainSecret(jobj["SteamApiKey"]) || IsLegacyPlainSecret(jobj["WebProxyCredentialPassword"]);
 
             Proxy = ProxySettings.Extract(jobj, NewProxySecret);
@@ -1069,6 +1142,7 @@ public sealed class AppSettings : ObservableObject, ISaveable, IDisposable
 
         if (failed)
         {
+            IsAutoPushEnabled = false;
             // Keep the original (it may hold salvageable ciphertext/unknown fields) before the
             // first autosave rewrites it.
             var backup = FileSystemUtils.TryQuarantineFile(

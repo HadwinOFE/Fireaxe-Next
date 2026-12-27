@@ -258,7 +258,8 @@ public partial class AddonNodeExplorerView : ReactiveUserControl<AddonNodeExplor
 
         void Undo()
         {
-            int restored = change.Undo();
+            if (ViewModel is not { IsValid: true } explorer) return;
+            int restored = AutoPushCoordinator.Edit(explorer.AddonRoot, change.Undo, "undo-recursive");
             if (restored > 0) ViewModel?.RefreshStateFilters();
             string message = restored == change.ChangedCount
                 ? Texts.RecursiveRestored.FormatNoThrow(restored)

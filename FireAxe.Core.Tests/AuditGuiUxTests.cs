@@ -26,7 +26,7 @@ using PrepareStatus = FireAxe.AppSelfUpdatePrepareStatus;
 namespace FireAxe.Core.Tests;
 
 [Collection(AvaloniaGuiTestCollection.Name)]
-public sealed class AuditGuiUxTests
+public sealed partial class AuditGuiUxTests
 {
     private static string GuiFile(string directory, string name)
     {
@@ -119,7 +119,14 @@ public sealed class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1058, english.Length);
+        Assert.Equal(1101, english.Length);
+        Assert.Contains("AutoPushDelayRecommended", english);
+        Assert.Contains("PushNoChanges", english);
+        Assert.Contains("AutoPushRecoveryStatus", english);
+        Assert.Contains("AutoPushNoPreview", english);
+        Assert.Contains("AutoPushPauseAction", english);
+        Assert.Contains("AutoPushResumeAction", english);
+        Assert.Contains("AutoPushRecovery", english);
         Assert.Contains("ZipNameEncoding", english);
         Assert.Contains("ZipNameHint", english);
         Assert.Contains("ZipReuseEncoding", english);
@@ -538,18 +545,22 @@ public sealed class AuditGuiUxTests
 
     private static void WithMainWindow(AppSettings settings, HttpMessageHandler handler,
         Action<GuiViews.MainWindow, Models.MainWindowViewModel> check)
+        => WithDeployment(settings, handler, null, (window, main, _) => check(window, main));
+
+    private static void WithDeployment(AppSettings settings, HttpMessageHandler handler, Models.AutoPushDeployment? deployment,
+        Action<GuiViews.MainWindow, Models.MainWindowViewModel, Gui::FireAxe.AppWindowManager> check)
     {
         using var http = new HttpClient(handler);
         var routes = new UpdateRoutes(http);
         using var saves = new Gui::FireAxe.SaveManager();
         using var downloads = new Models.DownloadItemListViewModel();
         var manager = new Gui::FireAxe.AppWindowManager(settings, downloads, routes);
-        using var main = new Models.MainWindowViewModel(saves, settings, manager, new FakeDownloadService(), routes, downloads);
+        using var main = new Models.MainWindowViewModel(saves, settings, manager, new FakeDownloadService(), routes, downloads, deployment);
         var window = manager.CreateMainWindow(main);
         try
         {
             ShowHidden(window);
-            check(window, main);
+            check(window, main, manager);
         }
         finally { window.Close(); }
     }
@@ -1650,12 +1661,23 @@ public sealed class AuditGuiUxTests
                 : "已推送 {0} 个文件（{1}）。\n若游戏运行中，请进入\"附加内容\"菜单以刷新模组", format.ReplaceLineEndings("\n"));
             var card = new GuiViews.ResultNoticeCard();
             var label = card.FindControl<TextBlock>("message")!;
-            label.Text = string.Format(format, 1234, "12.34 GB");
             host.Content = card;
-            host.UpdateLayout();
-            Assert.InRange(label.TextLayout.TextLines.Count, 2, 3);
-            Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
-            Assert.True(label.TextLayout.Height <= label.Bounds.Height + 1);
+            string Localized(string key) => Texts.ResourceManager.GetString(key, CultureInfo.GetCultureInfo(language))!;
+            foreach (var text in new[]
+            {
+                string.Format(format, 1234, "12.34 GB"),
+                string.Format(Localized(nameof(Texts.AutoPushDone)), 123, 456, 1234, "12.34 GB"),
+                string.Format(Localized(nameof(Texts.AutoPushReordered)), 123, 456, 789, 1234, "12.34 GB")
+            })
+            {
+                label.Text = text;
+                host.UpdateLayout();
+                Assert.Contains("1234", text);
+                Assert.Contains("12.34 GB", text);
+                Assert.InRange(label.TextLayout.TextLines.Count, 2, 3);
+                Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed);
+                Assert.True(label.TextLayout.Height <= label.Bounds.Height + 1);
+            }
         }
         var layer = new Canvas();
         host.Content = layer;
@@ -2030,6 +2052,9 @@ public sealed class AuditGuiUxTests
         settings.IsAutoCheckAppUpdateEnabled = false;
         WithMainWindow(settings, new AnnouncementHandler(), (window, main) =>
         {
+            // Keep the invisible native flyouts away from the desktop's centre. A real
+            // PointerEntered on a presenter otherwise cancels the simulated header leave.
+            if (window.Screens.Primary is { } display) window.Position = display.WorkingArea.Position;
             SetActive(window, true);
             var headers = new[] { "file", "tools", "operations", "help" }
                 .Select(id => window.FindControl<Button>(id + "MenuButton")!).ToArray();

@@ -2787,7 +2787,50 @@
     <value>没有匹配的分组</value>
   </data>
   <data name="DeploymentTitle" xml:space="preserve"><value>推送预览</value></data>
-  <data name="DeploymentSetting" xml:space="preserve"><value>推送前显示预览清单</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>手动推送前显示预览</value></data>
+  <data name="AutoPush" xml:space="preserve"><value>自动推送</value></data>
+  <data name="AutoPushHelp" xml:space="preserve"><value>启用或禁用模组后自动同步至游戏目录。连续操作将合并处理。开启后不可预览部署或手动回滚。</value></data>
+  <data name="AutoPushDelay" xml:space="preserve"><value>自动推送等待时间（ms）</value></data>
+  <data name="AutoPushDelayHelp" xml:space="preserve"><value>连续启停操作结束后，等待指定时间再合并推送。</value></data>
+  <data name="AutoPushDelayRecommended" xml:space="preserve"><value>推荐 2000 ms</value></data>
+  <data name="AutoPushDelayRange" xml:space="preserve"><value>请输入 200–5000 之间的整数，默认和推荐值为 2000 ms。</value></data>
+  <data name="AutoPushDecision" xml:space="preserve"><value>请先完成当前预览或部署，再切换推送模式。</value></data>
+  <data name="AutoPushNoPreview" xml:space="preserve"><value>自动推送开启时无法预览部署</value></data>
+  <data name="AutoPushManualHelp" xml:space="preserve"><value>关闭自动推送后即可预览部署及回滚。</value></data>
+  <data name="AutoPushPauseAction" xml:space="preserve"><value>暂停自动推送</value></data>
+  <data name="AutoPushResumeAction" xml:space="preserve"><value>恢复自动推送</value></data>
+  <data name="AutoPushNow" xml:space="preserve"><value>立即推送</value></data>
+  <data name="AutoPushShortcut" xml:space="preserve"><value>立即推送（Ctrl+P）只同步你主动启用或禁用的模组。</value></data>
+  <data name="AutoPushWaiting" xml:space="preserve"><value>等待自动推送</value></data>
+  <data name="AutoPushChecking" xml:space="preserve"><value>正在核验游戏目录</value></data>
+  <data name="AutoPushWorking" xml:space="preserve"><value>正在推送</value></data>
+  <data name="AutoPushPaused" xml:space="preserve"><value>自动推送已暂停</value></data>
+  <data name="AutoPushSynced" xml:space="preserve"><value>已同步至游戏目录</value></data>
+  <data name="AutoPushFinishing" xml:space="preserve"><value>正在完成当前推送</value></data>
+  <data name="AutoPushPausedWorking" xml:space="preserve"><value>暂停后仍在完成当前推送</value></data>
+  <data name="AutoPushOtherChanges" xml:space="preserve"><value>尚有其他未确认的变更，请关闭自动推送后手动预览并推送。</value></data>
+  <data name="AutoPushOtherStatus" xml:space="preserve"><value>自动推送已暂停 · 还有其他待确认的变更</value></data>
+  <data name="AutoPushMissing" xml:space="preserve"><value>已启用，文件尚未下载。自动推送已暂停。</value></data>
+  <data name="AutoPushFailed" xml:space="preserve"><value>推送失败，自动推送已暂停</value></data>
+  <data name="AutoPushInvalidGame" xml:space="preserve"><value>配置游戏目录后方可推送</value></data>
+  <data name="AutoPushExternal" xml:space="preserve"><value>部署或源文件已在外部更改，自动推送已暂停。</value></data>
+  <data name="AutoPushInspection" xml:space="preserve"><value>无法核验托管链接或 addonlist.txt，自动推送已暂停。</value></data>
+  <data name="AutoPushPermission" xml:space="preserve"><value>权限不足，自动推送已暂停。请检查目录和符号链接权限后再恢复。</value></data>
+  <data name="AutoPushSourcesBusy" xml:space="preserve"><value>模组文件正在使用中，请待文件操作结束后恢复自动推送。</value></data>
+  <data name="AutoPushRestored" xml:space="preserve"><value>推送失败，已恢复原部署。自动推送已暂停。</value></data>
+  <data name="AutoPushRecovery" xml:space="preserve"><value>部署恢复尚未完成，自动推送已暂停。请先检查日志，再手动处理。</value></data>
+  <data name="PushNoChanges" xml:space="preserve"><value>没有要新增或移除的项</value></data>
+  <data name="AutoPushDone" xml:space="preserve"><value>自动推送完成 · 新增 {0}，移除 {1}&#10;共推送 {2} 个模组（{3}）</value></data>
+  <data name="AutoPushReordered" xml:space="preserve"><value>自动推送完成&#10;新增 {0}，移除 {1}，顺序变化 {2}&#10;共推送 {3} 个模组（{4}）</value></data>
+  <data name="AutoPushStatus" xml:space="preserve"><value>自动推送 · {0}</value></data>
+  <data name="AutoPushWithTime" xml:space="preserve"><value>{0} · 上次推送 {1:T}</value></data>
+  <data name="AutoPushPermissionStatus" xml:space="preserve"><value>权限不足，自动推送已暂停</value></data>
+  <data name="AutoPushRecoveryStatus" xml:space="preserve"><value>部署恢复未完成，请查看日志</value></data>
+  <data name="AutoPushChangedStatus" xml:space="preserve"><value>部署或源文件已变更，自动推送已暂停</value></data>
+  <data name="AutoPushInspectionStatus" xml:space="preserve"><value>无法核验部署，自动推送已暂停</value></data>
+  <data name="AutoPushBusyStatus" xml:space="preserve"><value>文件占用中，自动推送已暂停</value></data>
+  <data name="AutoPushRestoredStatus" xml:space="preserve"><value>推送失败，已恢复原部署</value></data>
+  <data name="AutoPushActionHint" xml:space="preserve"><value>{0}&#10;{1}</value></data>
   <data name="DeploymentDisable" xml:space="preserve"><value>不再推送时弹出</value></data>
   <data name="DeploymentDisableTip" xml:space="preserve"><value>可在设置中重新打开</value></data>
   <data name="DeploymentNotice" xml:space="preserve"><value>仅检查磁盘部署状态，无法确认游戏内实际加载情况</value></data>

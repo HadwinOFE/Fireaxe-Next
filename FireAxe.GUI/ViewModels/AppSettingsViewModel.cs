@@ -34,6 +34,7 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(mainWindowViewModel);
         _settings = settings;
+        Main = mainWindowViewModel;
         _mirrorPrefixInput = settings.CustomGitHubMirrorPrefix;
         OpenIgnoreManagerCommand = mainWindowViewModel.OpenIgnoreManagerCommand;
         Proxy = new(settings);
@@ -156,6 +157,55 @@ public class AppSettingsViewModel : ViewModelBase, IActivatableViewModel
     public ReactiveCommand<RxVoid, RxVoid> OpenIgnoreManagerCommand { get; }
 
     public AppSettings Settings => _settings;
+    public MainWindowViewModel Main { get; }
+    public string AutoPushError { get; private set => this.RaiseAndSetIfChanged(ref field, value); } = "";
+
+    public bool AutoPushEnabled
+    {
+        get => Settings.IsAutoPushEnabled;
+        set
+        {
+            if (value == Settings.IsAutoPushEnabled) return;
+            SaveAutoPush(value, Settings.AutoPushDebounceMilliseconds);
+        }
+    }
+
+    private static bool TryParseDelay(string? text, out int delay) =>
+        int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out delay);
+
+    public bool IsAutoPushDelayChanged(string? text) => !TryParseDelay(text, out var delay) || delay != SavedDelay;
+
+    public void ApplyAutoPushDelay(string? text)
+    {
+        if (!Settings.IsAutoPushEnabled) return;
+        if (!TryParseDelay(text, out int delay) || !AppSettings.IsValidAutoPushDelay(delay))
+        {
+            AutoPushError = Texts.AutoPushDelayRange;
+            return;
+        }
+        if (delay == SavedDelay) AutoPushError = "";
+        else SaveAutoPush(true, delay);
+    }
+
+    private void SaveAutoPush(bool enabled, int delay)
+    {
+        try
+        {
+            Settings.SaveAutoPush(enabled, delay);
+            AutoPushError = "";
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("Auto Push settings could not be saved ({Error})", ex.GetType().Name);
+            AutoPushError = Settings.CanChangeAutoPushMode ? Texts.ProxySaveFailed : Texts.AutoPushDecision;
+        }
+        this.RaisePropertyChanged(nameof(AutoPushEnabled));
+        this.RaisePropertyChanged(nameof(SavedDelay));
+    }
+
+    public decimal SavedDelay => Settings.AutoPushDebounceMilliseconds;
+    public static decimal MinimumDelay => AppSettings.MinimumAutoPushDelay;
+    public static decimal MaximumDelay => AppSettings.MaximumAutoPushDelay;
 
     public bool IsCustomMirror => Settings.GitHubMirrorMode == GitHubMirrorMode.Custom;
 

@@ -19,7 +19,7 @@ using Avalonia.Input.Platform;
 
 namespace FireAxe.ViewModels;
 
-public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, ISaveable, IDisposable
+public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableViewModel, ISaveable, IDisposable
 {
     public string RandomlySelectSelectionHeader => $"{Texts.RandomlySelect} {Texts.HintSelectedItems}";
     public string DeleteRedundantVpkFilesSelectionHeader => $"{Texts.DeleteRedundantVpkFiles} {Texts.HintSelectedItems}";
@@ -75,7 +75,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     private readonly AddonRootParentSettings _addonRootParentSettings;
     private VpkAddonConflictCheckSettings _vpkAddonConflictCheckSettings = VpkAddonConflictCheckSettings.Default;
 
-    private Task _pushTask = Task.CompletedTask;
+    private readonly DeploymentGate _deployments = new();
+    private readonly AutoPushCoordinator _autoPush;
     private DateTime? _lastPushDateTime = null;
 
     private AddonNodeExplorerViewModel? _addonNodeExplorerViewModel = null;
@@ -120,6 +121,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
     }
 
     public MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager, IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel)
+        : this(saveManager, appSettings, windowManager, downloadService, routes, downloadItemListViewModel, null)
+    {
+    }
+
+    internal MainWindowViewModel(SaveManager saveManager, AppSettings appSettings, IAppWindowManager windowManager,
+        IDownloadService downloadService, IProxyGenerationProvider routes, DownloadItemListViewModel downloadItemListViewModel,
+        AutoPushDeployment? deployment)
     {
         ArgumentNullException.ThrowIfNull(appSettings);
         ArgumentNullException.ThrowIfNull(windowManager);
@@ -133,6 +141,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         _downloadService = downloadService;
         _routes = routes;
         _downloadItemListViewModel = downloadItemListViewModel;
+        _deployments.Released += ApplyDeferredGamePath;
+        _autoPush = new(_deployments, deployment);
+        ConnectAutoPush();
 
         _addonRootNotNullObservable = this.WhenAnyValue(x => x.AddonRoot).Select(root => root != null);
 
@@ -217,7 +228,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenDownloadListWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDownloadListWindow());
         OpenIgnoredWorkshopUpdatesWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenIgnoredWorkshopUpdatesWindow(), _addonRootNotNullObservable);
         OpenTagManagerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenTagManagerWindow(), _addonRootNotNullObservable);
-        OpenDeploymentWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDeploymentWindow(), _addonRootNotNullObservable);
+        OpenDeploymentWindowCommand = ReactiveCommand.Create(() =>
+        {
+            if (CanPreviewDeployment) _windowManager.OpenDeploymentWindow();
+        }, this.WhenAnyValue(x => x.CanPreviewDeployment));
         OpenVpkResourceUsageWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkResourceUsageWindow(), _addonRootNotNullObservable);
         OpenVpkDuplicateFinderWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenVpkDuplicateFinderWindow(), _addonRootNotNullObservable);
         OpenDependencyTreeWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenDependencyTreeWindow(), _addonRootNotNullObservable);
@@ -229,6 +243,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         OpenFileNameFixerWindowCommand = ReactiveCommand.Create(() => _windowManager.OpenFileNameFixerWindow(), _addonRootNotNullObservable);
 
         PushCommand = ReactiveCommand.CreateFromTask(PushAsync, _addonRootNotNullObservable);
+        ToggleAutoPushPauseCommand = ReactiveCommand.Create(_autoPush.TogglePause,
+            this.WhenAnyValue(x => x.CanToggleAutoPushPause));
         RollbackPushCommand = ReactiveCommand.CreateFromTask(RollbackPushAsync, this.WhenAnyValue(x => x.CanRollbackPush));
         CheckCommand = ReactiveCommand.Create(Check, _addonRootNotNullObservable);
         ClearCachesCommand = ReactiveCommand.Create(ClearCaches, _addonRootNotNullObservable);
@@ -300,8 +316,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 {
                     if (addonRoot.GamePath != gamePath)
                     {
-                        addonRoot.GamePath = gamePath;
-                        QueuePlanRefresh();
+                        if (IsPushing)
+                        {
+                            _deferGamePath = true;
+                            _autoPush.Leave();
+                            return;
+                        }
+                        ChangeGamePath(addonRoot, gamePath);
                     }
                 }
                 RefreshPushSnapshot();
@@ -515,13 +536,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         if (previous != null)
         {
             previous.NewDownloadItem -= OnAddonRootNewDownloadItem;
-            previous.Pushed -= OnAddonRootPushed;
             _ = DisposeAddonRootSafelyAsync(previous);
         }
         if (root != null)
         {
             root.NewDownloadItem += OnAddonRootNewDownloadItem;
-            root.Pushed += OnAddonRootPushed;
             AddonNodeExplorerViewModel = new(root);
             root.GamePath = _appSettings.GamePath;
             WatchPlan(root);
@@ -529,6 +548,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             _pushedPlanSignature = root.TryComputeInstalledGamePushPlanSignature() ?? current;
             ReconcilePlan(current);
         }
+        _autoPush.Attach(root, AddonNodeExplorerViewModel?.Imports,
+            _appSettings.IsAutoPushEnabled, _appSettings.AutoPushDebounceMilliseconds);
         this.RaisePropertyChanged(nameof(AddonRoot));
     }
 
@@ -880,6 +901,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         }
 
         IsOpeningDirectory = true;
+        if (_addonRoot != null) _autoPush.Leave();
         try
         {
             await Dispatcher.UIThread.InvokeAsync(async () =>
@@ -928,6 +950,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         finally
         {
             IsOpeningDirectory = false;
+            _autoPush.LeaveCancelled();
+            ApplyDeferredGamePath();
         }
     }
 
@@ -938,6 +962,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return false;
         }
         _leavingDirectory = true;
+        _autoPush.Leave();
+        bool leaving = false;
         var imports = AddonNodeExplorerViewModel?.Imports;
         using var blockImports = imports?.BlockNew();
         using var blockDeletion = _addonRoot?.Deletions.BlockNew();
@@ -945,18 +971,23 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             if (imports != null) await imports.DrainAsync();
             // Keep the current library alive until links are committed or restored.
-            if (!_pushTask.IsCompleted)
+            if (!_deployments.Running.IsCompleted)
             {
-                await _pushTask;
+                await _deployments.Running;
             }
             if (_addonRoot is { } root && !await root.Deletions.DrainAsync()) return false;
-            return await _saveManager.PrepareToLeaveAsync(
+            return leaving = await _saveManager.PrepareToLeaveAsync(
                 async (item, ex) => await SaveFailureInteraction.Handle((item is AppSettings, ex)),
                 shutdown ? null : this);
         }
         finally
         {
             _leavingDirectory = false;
+            if (!leaving)
+            {
+                _autoPush.LeaveCancelled();
+                ApplyDeferredGamePath();
+            }
         }
     }
 
@@ -1012,9 +1043,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     public bool IsPushDirty => _pushState == PushState.Dirty;
     public bool IsPushing => _pushState == PushState.Pushing;
-    public bool IsPushError => _pushState == PushState.Error;
+    public bool IsPushError => IsAutoPushMode ? IsAutoPushError : _pushState == PushState.Error;
     public bool HasPushSnapshot { get; private set => this.RaiseAndSetIfChanged(ref field, value); }
-    public bool CanRollbackPush => HasPushSnapshot && !IsPushing;
+    public bool CanRollbackPush => !IsAutoPushMode && HasPushSnapshot && !IsPushing && !_leavingDirectory && !_disposed;
 
     private void RefreshPushSnapshot()
     {
@@ -1068,6 +1099,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private void OnPlanNodeChanged(AddonNode? node)
     {
+        _autoPush.Observe(node, null);
         _treeChanged = true;
         QueuePlanRefresh();
     }
@@ -1078,8 +1110,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             or nameof(AddonNode.Priority) or nameof(AddonNode.FullFilePath)
             or nameof(AddonNode.PriorityInHierarchy) or nameof(AddonNode.IsPendingDeletion)
             or nameof(AddonNode.Name) or nameof(AddonNode.FileSize) or nameof(VpkAddon.VpkFilePath)
-            or nameof(RefAddonNode.SourceAddonId) or nameof(RefAddonNode.ActualSourceAddon))
+            or nameof(RefAddonNode.SourceAddonId) or nameof(RefAddonNode.ActualSourceAddon)
+            or nameof(WorkshopVpkAddon.PublishedFileId))
+        {
+            _autoPush.Observe(sender as AddonNode, e.PropertyName);
             QueuePlanRefresh();
+        }
     }
 
     // Coalesce cascading enable changes and collection moves into one traversal per UI batch.
@@ -1096,7 +1132,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
                 StopWatchingPlan();
                 WatchPlan(root);
             }
-            if (!IsPushing) ReconcilePlan(root.ComputeEffectivePushPlanSignature());
+            if (!IsPushing && !IsAutoPushMode) ReconcilePlan(root.ComputeEffectivePushPlanSignature());
         }, DispatcherPriority.Background);
     }
 
@@ -1109,13 +1145,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private Task RollbackPushAsync()
     {
-        if (!CanRollbackPush || _addonRoot == null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
+        if (!CanRollbackPush || _addonRoot == null || IsOpeningDirectory || _leavingDirectory || _disposed)
             return Task.CompletedTask;
-        return _pushTask = RollbackAndReportAsync(_addonRoot);
+        return _deployments.RunAsync(() => RollbackAndReportAsync(_addonRoot));
     }
 
     private async Task RollbackAndReportAsync(AddonRoot root)
     {
+        using var hold = _appSettings.HoldManualDecision();
         var game = root.GamePath;
         try
         {
@@ -1123,12 +1160,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             if (snapshot == null)
                 throw new PushRollbackRefusedException(PushRollbackRefusalReason.SnapshotChanged);
             if (!await ConfirmRollbackInteraction.Handle(snapshot) || root != _addonRoot ||
-                _leavingDirectory || game != root.GamePath) return;
+                _leavingDirectory || _disposed || IsAutoPushMode || game != root.GamePath) return;
             SetPushState(PushState.Pushing);
             await root.RollbackPushAsync(snapshot);
             if (root != _addonRoot) return;
             _pushedPlanSignature = root.TryComputeInstalledGamePushPlanSignature();
             _errorPlanSignature = null;
+            LastPushDateTime = DateTime.Now;
             await RollbackSucceededInteraction.Handle(Unit.Default);
         }
         catch (PushPermissionException ex) when (OperatingSystem.IsWindows() && !Program.IsElevated())
@@ -1158,11 +1196,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private Task PushAsync()
     {
-        if (_addonRoot is null || IsOpeningDirectory || _leavingDirectory || !_pushTask.IsCompleted)
+        if (_addonRoot is null || IsOpeningDirectory || _leavingDirectory || _disposed)
         {
             return Task.CompletedTask;
         }
-        return _pushTask = PushAndReportAsync(_addonRoot);
+        return IsAutoPushMode ? _autoPush.PushNowAsync() : _deployments.RunAsync(() => PushAndReportAsync(_addonRoot));
     }
 
     private async Task<AddonRoot.PushResult> PushAndReconcileAsync(AddonRoot root)
@@ -1173,7 +1211,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             root.Check();
             var (result, signature) = await root.PushAsync();
-            if (!result.HasFailures) published = signature;
+            if (!result.HasFailures)
+            {
+                published = signature;
+                LastPushDateTime = DateTime.Now;
+            }
             return result;
         }
         finally
@@ -1191,10 +1233,13 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
 
     private async Task PushAndReportAsync(AddonRoot root)
     {
+        using var hold = _appSettings.HoldManualDecision();
+        var game = root.GamePath;
         if (_appSettings.ShowPushPreview)
         {
             var decision = await _windowManager.ConfirmDeploymentAsync(root);
-            if (decision == DeploymentDecision.Cancel || root != _addonRoot || _leavingDirectory) return;
+            if (decision == DeploymentDecision.Cancel || root != _addonRoot || _leavingDirectory
+                || _disposed || IsAutoPushMode || game != root.GamePath) return;
             if (decision == DeploymentDecision.DisableAndPush) _appSettings.ShowPushPreview = false;
         }
 
@@ -1382,15 +1427,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         {
             return 0;
         }
-        int count = 0;
-        foreach (var group in targets)
-        {
-            if (group.EnableOneChildRandomlyIfSingleRandom())
-            {
-                count++;
-            }
-        }
-        return count;
+        return AutoPushCoordinator.Edit(AddonRoot!,
+            () => targets.Count(group => group.EnableOneChildRandomlyIfSingleRandom()));
     }
 
     public async void CheckUpdate(bool silenced)
@@ -1652,13 +1690,16 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
             return;
         }
         _disposed = true;
+        _autoPush.Dispose();
+        _deployments.Released -= ApplyDeferredGamePath;
         _appUpdate.Cancel();
         _announcementCancellation.Cancel();
         _announcementCancellation.Dispose();
 
         _disposables.Dispose();
         _addonNodeExplorerViewModelDisposables?.Dispose();
-        SetCurrentRoot(null);
+        if (_deployments.Running.IsCompleted) SetCurrentRoot(null);
+        else _ = DisposeAfterPushAsync();
         _checkClipboardTimer.Dispose();
         _autoRedownloadTimer.Dispose();
         _backupTimer.Dispose();
@@ -1756,12 +1797,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IActivatableViewModel, 
         _downloadItemListViewModel.Add(downloadItem);
     }
 
-    private void OnAddonRootPushed()
+    private async Task DisposeAfterPushAsync()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            LastPushDateTime = DateTime.Now;
-            if (!IsPushing) RefreshPushSnapshot();
-        });
+        await _deployments.Running;
+        SetCurrentRoot(null);
     }
 }

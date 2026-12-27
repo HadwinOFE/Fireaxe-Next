@@ -1492,17 +1492,18 @@ public class AddonNodeExplorerViewModel : ViewModelBase, IActivatableViewModel, 
         this.ThrowIfInvalid();
 
         var selectedNodes = SelectedNodes.ToArray();
-        foreach (var node in selectedNodes)
+        AutoPushCoordinator.Edit(AddonRoot, () =>
         {
-            node.IsEnabled = enabled;
-        }
+            foreach (var node in selectedNodes) node.IsEnabled = enabled;
+        });
         RefreshStateFilters();
     }
 
     private RecursiveEnableChange SetSelectionEnabledRecursively(bool enabled, bool groupsOnly)
     {
         this.ThrowIfInvalid();
-        var change = RecursiveEnableChange.Apply(AddonRoot, SelectedNodes, enabled, groupsOnly);
+        var change = AutoPushCoordinator.Edit(AddonRoot,
+            () => RecursiveEnableChange.Apply(AddonRoot, SelectedNodes, enabled, groupsOnly));
         if (change.ChangedCount > 0) RefreshStateFilters();
         return change;
     }

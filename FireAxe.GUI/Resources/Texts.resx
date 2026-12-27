@@ -2787,7 +2787,50 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
     <value>No matching groups</value>
   </data>
   <data name="DeploymentTitle" xml:space="preserve"><value>Deployment preview</value></data>
-  <data name="DeploymentSetting" xml:space="preserve"><value>Show deployment preview before push</value></data>
+  <data name="DeploymentSetting" xml:space="preserve"><value>Preview before manual Push</value></data>
+  <data name="AutoPush" xml:space="preserve"><value>Auto Push</value></data>
+  <data name="AutoPushHelp" xml:space="preserve"><value>Automatically synchronizes the game directory after enabling or disabling mods. Rapid changes are grouped. Deployment preview and manual rollback are unavailable while enabled.</value></data>
+  <data name="AutoPushDelay" xml:space="preserve"><value>Auto Push delay (ms)</value></data>
+  <data name="AutoPushDelayHelp" xml:space="preserve"><value>Waits for the specified delay after the last enable or disable action before pushing the combined changes.</value></data>
+  <data name="AutoPushDelayRecommended" xml:space="preserve"><value>Recommended 2000 ms</value></data>
+  <data name="AutoPushDelayRange" xml:space="preserve"><value>Enter a whole number from 200 to 5000 ms. The recommended default is 2000 ms.</value></data>
+  <data name="AutoPushDecision" xml:space="preserve"><value>Finish the current preview or deployment before switching modes.</value></data>
+  <data name="AutoPushNoPreview" xml:space="preserve"><value>Deployment preview is unavailable while Auto Push is enabled.</value></data>
+  <data name="AutoPushManualHelp" xml:space="preserve"><value>Turn off Auto Push to preview or roll back a deployment.</value></data>
+  <data name="AutoPushPauseAction" xml:space="preserve"><value>Pause Auto Push</value></data>
+  <data name="AutoPushResumeAction" xml:space="preserve"><value>Resume Auto Push</value></data>
+  <data name="AutoPushNow" xml:space="preserve"><value>Push now</value></data>
+  <data name="AutoPushShortcut" xml:space="preserve"><value>Push now (Ctrl+P) only applies your enable and disable changes.</value></data>
+  <data name="AutoPushWaiting" xml:space="preserve"><value>Waiting for Auto Push</value></data>
+  <data name="AutoPushChecking" xml:space="preserve"><value>Checking the game directory</value></data>
+  <data name="AutoPushWorking" xml:space="preserve"><value>Pushing</value></data>
+  <data name="AutoPushPaused" xml:space="preserve"><value>Auto Push paused</value></data>
+  <data name="AutoPushSynced" xml:space="preserve"><value>Synced to the game directory</value></data>
+  <data name="AutoPushFinishing" xml:space="preserve"><value>Finishing the current push</value></data>
+  <data name="AutoPushPausedWorking" xml:space="preserve"><value>Finishing the current push while paused</value></data>
+  <data name="AutoPushOtherChanges" xml:space="preserve"><value>Other changes require confirmation. Turn off Auto Push to preview and push them manually.</value></data>
+  <data name="AutoPushOtherStatus" xml:space="preserve"><value>Auto Push paused · Other changes need confirmation</value></data>
+  <data name="AutoPushMissing" xml:space="preserve"><value>Enabled but file not downloaded. Auto Push paused.</value></data>
+  <data name="AutoPushFailed" xml:space="preserve"><value>Push failed. Auto Push paused.</value></data>
+  <data name="AutoPushInvalidGame" xml:space="preserve"><value>Configure the game directory before pushing.</value></data>
+  <data name="AutoPushExternal" xml:space="preserve"><value>The deployment or a source file changed outside FireAxe. Auto Push paused.</value></data>
+  <data name="AutoPushInspection" xml:space="preserve"><value>Could not verify the links or addonlist.txt. Auto Push paused.</value></data>
+  <data name="AutoPushPermission" xml:space="preserve"><value>Access denied. Check folder and symbolic link permissions before resuming.</value></data>
+  <data name="AutoPushSourcesBusy" xml:space="preserve"><value>Files are in use. Resume Auto Push after file operations finish.</value></data>
+  <data name="AutoPushRestored" xml:space="preserve"><value>Push failed. The previous deployment was restored. Auto Push paused.</value></data>
+  <data name="AutoPushRecovery" xml:space="preserve"><value>Deployment recovery is incomplete. Auto Push paused. Check the log before a manual push.</value></data>
+  <data name="PushNoChanges" xml:space="preserve"><value>No items to add or remove.</value></data>
+  <data name="AutoPushDone" xml:space="preserve"><value>Auto Push complete&#10;{0} added, {1} removed&#10;Mods deployed · {2} ({3})</value></data>
+  <data name="AutoPushReordered" xml:space="preserve"><value>Auto Push complete&#10;+{0} / −{1} · {2} reordered&#10;Mods deployed · {3} ({4})</value></data>
+  <data name="AutoPushStatus" xml:space="preserve"><value>Auto Push · {0}</value></data>
+  <data name="AutoPushWithTime" xml:space="preserve"><value>{0} · Last push {1:T}</value></data>
+  <data name="AutoPushPermissionStatus" xml:space="preserve"><value>Access denied. Auto Push paused.</value></data>
+  <data name="AutoPushRecoveryStatus" xml:space="preserve"><value>Recovery incomplete. Check the log.</value></data>
+  <data name="AutoPushChangedStatus" xml:space="preserve"><value>Deployment or files changed. Push paused.</value></data>
+  <data name="AutoPushInspectionStatus" xml:space="preserve"><value>Cannot verify deployment. Push paused.</value></data>
+  <data name="AutoPushBusyStatus" xml:space="preserve"><value>Files in use. Auto Push paused.</value></data>
+  <data name="AutoPushRestoredStatus" xml:space="preserve"><value>Push failed. Deployment restored.</value></data>
+  <data name="AutoPushActionHint" xml:space="preserve"><value>{0}&#10;{1}</value></data>
   <data name="DeploymentDisable" xml:space="preserve"><value>Don't show before push</value></data>
   <data name="DeploymentDisableTip" xml:space="preserve"><value>You can re-enable this in Settings</value></data>
   <data name="DeploymentNotice" xml:space="preserve"><value>Checks disk deployment state only; in-game loading must be verified separately.</value></data>

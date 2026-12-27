@@ -20,6 +20,20 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
     public AppSettingsWindow()
     {
         InitializeComponent();
+        autoPushDelay.AddHandler(KeyDownEvent, AutoPushDelayKeyDown, RoutingStrategies.Tunnel);
+        autoPushDelay.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty)
+                applyAutoPushDelay.IsEnabled = ViewModel?.IsAutoPushDelayChanged(autoPushDelay.Text) == true;
+        };
+        // A failed save leaves the binding source unchanged. Reconcile even on repeated failures.
+        autoPushToggle.IsCheckedChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (ViewModel is not { } vm) return;
+            if (autoPushToggle.IsChecked != vm.AutoPushEnabled)
+                autoPushToggle.SetCurrentValue(ToggleSwitch.IsCheckedProperty, vm.AutoPushEnabled);
+            if (!vm.AutoPushEnabled) RestoreDelay(vm);
+        });
         Closed += (_, _) => ViewModel?.Proxy.CancelTests();
 
         this.WhenActivated((MultipleDisposable disposables) =>
@@ -28,6 +42,29 @@ public partial class AppSettingsWindow : ReactiveWindow<AppSettingsViewModel>
         });
 
         this.RegisterViewModelConnection(ConnectViewModel);
+    }
+
+    private void ApplyAutoPushDelay(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm) return;
+        vm.ApplyAutoPushDelay(autoPushDelay.Text);
+        RestoreDelay(vm);
+    }
+
+    private void RestoreDelay(AppSettingsViewModel vm)
+    {
+        autoPushDelay.SetCurrentValue(NumericUpDown.ValueProperty, vm.SavedDelay);
+        autoPushDelay.SetCurrentValue(NumericUpDown.TextProperty, vm.SavedDelay.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        applyAutoPushDelay.IsEnabled = false;
+    }
+
+    private void AutoPushDelayKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) ApplyAutoPushDelay(sender, e);
+        else if (e.Key == Key.Escape && ViewModel is { } vm)
+            RestoreDelay(vm);
+        else return;
+        e.Handled = true;
     }
 
     public void FocusSteamApiKey()

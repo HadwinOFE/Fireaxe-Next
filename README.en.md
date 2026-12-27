@@ -29,7 +29,7 @@ Drop a `.vpk`, `.zip`, `.rar`, or `.7z` file into the window. FireAxe Next extra
 | Interface | Classic layout | Redesigned tiles and details, light/dark themes |
 | Local import | VPK drag and drop was requested | Drop VPKs or ZIP, RAR and 7z archives |
 | Workshop updates | Update rules | Review updates together: update all, later, or skip this version |
-| Push feedback | Dismiss the success dialog | Read-only preview by default, a brief success notification, and rollback to the previous deployment |
+| Push feedback | Dismiss the success dialog | Manual Push offers preview and rollback. Optional Auto Push groups rapid enable and disable actions |
 | Filtering & batch controls | No quick filter bar or batch panel | Quick filter bar, live match counts, and multi-select batch panel (state, priority, tags, move, conflict ignore, etc.) |
 | Dependencies & conflicts | Basic conflict listing | Workshop dependency checks, bidirectional dependency tree, VPK conflict ignore rules and content comparison, duplicate detection, and resource usage analysis |
 | Proxy & app updates | No hot-swappable proxy or in-app updater | Hot-swappable proxies with 3-way tests, verified in-app updates (optional mirrors), and announcements |
@@ -66,6 +66,16 @@ Since v0.8.7, the app can download updates, verify SHA-256 checksums, replace th
 2. **Open the library and set the game path.** Pick the library under **File → Open Directory**, then set the L4D2 path in **File → Settings**.
 3. **Add mods.** Drag a `.vpk`, `.zip`, `.rar`, or `.7z` from File Explorer into the app. If a ZIP filename has several possible encodings, choose the one that displays the correct path in the preview. To add a Workshop item, right-click and choose **New → Workshop Addon**, then paste its link or ID.
 4. **Enable and push.** Enable the mods and their parent groups, then click **Push** or press `Ctrl+P` in the main window. Review and confirm the changes in the preview, which is on by default. If the game is already running, open its **Add-ons** menu to refresh the list.
+
+### Sync after enabling or disabling mods
+
+Manual Push is the default. Review and push any outstanding changes before turning on **Auto Push** under **File → Settings**. When you enable or disable mods, groups or dependencies, FireAxe waits after your last action and deploys the combined changes. The recommended default is 2000 ms. To change it, enter a value from 200 to 5000 ms and click **Apply** or press Enter. Reversing all changes during the wait leaves the game directory untouched.
+
+- **Pause or resume.** The circular arrows on the purple Push button rotate slowly while the main window has focus. Click the arrows to pause or the pause icon to resume. An active deployment finishes safely. While paused, pending changes turn the button orange.
+- **Push now.** Click **Push** or press `Ctrl+P` to apply verified enable and disable changes immediately. A one-time push while paused leaves Auto Push paused. If nothing has changed, you still get a message even when success notifications are off. Auto Push notifications show the changes, total deployed mods and combined size.
+- **Handle other changes.** Imports, renames, priority edits and background downloads never start a push. If a file is missing, download it and explicitly resume. For other pending changes, turn off Auto Push and review the deployment manually.
+
+Deployment preview and manual rollback are unavailable while Auto Push is on, even when paused. Turning it off restores your preview preference and lets you roll back the latest deployment if a valid snapshot exists. A synced status refers to the files on disk. A running game may still need an in-game refresh.
 
 ## Three ways to use it
 

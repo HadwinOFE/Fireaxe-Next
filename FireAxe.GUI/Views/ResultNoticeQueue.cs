@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace FireAxe.Views;
 
 internal enum NoticeKind { Success, Info, Warning }
-internal enum NoticeOperation { Update, Announcement, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert }
+internal enum NoticeOperation { Update, Announcement, Import, Export, ScanAll, ScanSelection, ScanAddon, Convert, AutoPush, AutoPushWarning }
 
 // Measured in DIP and monotonic milliseconds. No UI timers or controls in the queue.
 internal sealed class ResultNoticeQueue
@@ -89,6 +89,14 @@ internal sealed class ResultNoticeQueue
     public void SetOperation(NoticeOperation operation, string text, string? details = null,
         Action? retry = null, Func<Task>? openDetails = null, string? actionLabel = null)
     {
+        // Reuse the displayed success card and its position, including a hover/focus pause.
+        if (operation == NoticeOperation.AutoPush && details == null &&
+            _items.Find(item => item.Operation == operation) is { Closing: false, Kind: NoticeKind.Success } current)
+        {
+            current.Text = text;
+            current.Remaining = current.Duration;
+            return;
+        }
         ClearOperation(operation);
         _items.Add(new Entry(text, Lifetime)
         {

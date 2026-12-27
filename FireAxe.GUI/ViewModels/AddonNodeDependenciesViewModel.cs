@@ -43,7 +43,8 @@ public class AddonNodeDependenciesViewModel : ViewModelBase, IActivatableViewMod
         public bool CanDisable => Link.Dependent.IsEnabled;
         public void Disable()
         {
-            if (Link.Dependent.IsValid) Link.Dependent.IsEnabled = false;
+            if (Link.Dependent.IsValid)
+                AutoPushCoordinator.Edit(Link.Dependent.Root, () => { Link.Dependent.IsEnabled = false; });
         }
     }
 

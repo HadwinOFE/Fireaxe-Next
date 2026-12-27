@@ -311,15 +311,18 @@ public sealed class VpkResourceUsageViewModel(AddonRoot root) : ViewModelBase, I
         var enabled = VpkResourceAnalyzer.Snapshot(root, VpkResourceScope.All)
             .FirstOrDefault(t => t.Addon == row.Target.Addon)?.Entries ?? [];
         if (enabled.Length > 0) row.Restore = enabled;
-        foreach (var node in row.Restore)
+        AutoPushCoordinator.Edit(root, () =>
         {
-            if (!node.IsValid || node.IsPendingDeletion ||
-                node is RefAddonNode reference && reference.ActualSourceAddon != row.Target.Addon) continue;
-            if (enabled.Length == 0)
-                for (var group = node.Group; group != null; group = group.Group)
-                    group.IsEnabled = true;
-            node.IsEnabled = enabled.Length == 0;
-        }
+            foreach (var node in row.Restore)
+            {
+                if (!node.IsValid || node.IsPendingDeletion ||
+                    node is RefAddonNode reference && reference.ActualSourceAddon != row.Target.Addon) continue;
+                if (enabled.Length == 0)
+                    for (var group = node.Group; group != null; group = group.Group)
+                        group.IsEnabled = true;
+                node.IsEnabled = enabled.Length == 0;
+            }
+        }, "resource-usage");
         var active = VpkResourceAnalyzer.Snapshot(root, VpkResourceScope.All)
             .Where(t => t.Entries.Length > 0).Select(t => t.Addon).ToHashSet();
         foreach (var item in _all) item.Active = active.Contains(item.Target.Addon);

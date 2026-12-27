@@ -33,6 +33,8 @@
             </Grid>
           </Button>
           <Button Classes="HeaderMenuEntry ToolEntryButton" Command="{Binding OpenDeploymentWindowCommand}"
+                  IsEnabled="{Binding CanPreviewDeployment}" ToolTip.ShowOnDisabled="True"
+                  ToolTip.Tip="{Binding DeploymentToolTip}" AutomationProperties.HelpText="{Binding DeploymentToolTip}"
                   AutomationProperties.Name="{x:Static r:Texts.DeploymentTitle}">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
               <PathIcon Classes="MenuActionIcon" Data="{StaticResource icon_deployment_preview}" VerticalAlignment="Center"/>
