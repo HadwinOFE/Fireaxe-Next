@@ -1,3 +1,19 @@
+# v0.8.10
+
+2026-12-28
+
+## 中文
+
+- **修复自动推送因游戏改写清单而误暂停的问题（#28）。** 游戏启动或在游戏内点击「附加内容 → 确定」重写 `addonlist.txt` 时，只要受 FireAxe 管理的模组链接和启用状态未变，自动推送不再误报“部署或原文件已变更”并卡死；遇到真正的外部篡改时仍会安全暂停，且点击恢复后会重新建立基准，无需手动推送解锁。
+- **改进非 VPK 压缩包类创意工坊物品的处理（#30）。** 下载后若检测到工坊物品实际为 ZIP、7Z 或 RAR 压缩包而非标准 VPK，会将原文件保留在对应 `.workshop` 文件夹中并记录状态，避免重复下载，同时在问题列表中合并为一条明确提示。属性面板新增安全风险提示，说明 FireAxe Next 对伪装为 VPK 的压缩包仅提供下载与轻量管理服务，提醒用户在解压或运行文件前确认作者与来源可信。仅有压缩包时，属性面板保留封面、提示和「另存为压缩包」「在文件夹中显示」「打开创意工坊页面」「从模组库移除」四项操作。另存为时会直接从本地快速原子复制并补全正确扩展名，保存后自动从模组库移除。
+- **界面列表与渲染轻量化优化。** 为常用列表模板启用编译绑定，收窄主列表与推送预览的虚拟化缓存范围，并按需延迟初始化分组计数跟踪器，降低界面资源开销。
+
+## English
+
+- **Fixed Auto Push false pauses when the game rewrites `addonlist.txt` (#28).** Launching the game or confirming the in-game Add-ons menu no longer causes Auto Push to falsely report external drift or stay locked when managed mod links and enabled states are unchanged. Real external tampering still pauses Auto Push safely, and clicking resume now establishes a fresh baseline without requiring a manual Push.
+- **Improved handling of non-VPK archive Workshop items (#30).** When a downloaded Workshop item is actually a ZIP, 7Z, or RAR archive instead of a standard VPK, FireAxe now keeps the original file in its `.workshop` folder and records its state to avoid repeated downloads, reporting a single clear problem entry. A security warning in the property panel explains that FireAxe Next only provides downloading and lightweight management for archives disguised as VPKs and reminds users to verify the author and source before extracting or running files. For archive-only items, the panel shows the cover, warnings, and four actions (Save as archive, Show in File Explorer, Open Workshop Page, and Remove from Library). Saving copies the retained local file atomically with the detected extension and removes the item from the library automatically.
+- **Lightweight UI rendering optimizations.** Enabled compiled bindings (`x:DataType`) on hot list templates, tuned virtualization cache length on the Explorer grid and Deployment Preview lists, and made group count tracking lazy.
+
 # v0.8.9
 
 2026-12-26
