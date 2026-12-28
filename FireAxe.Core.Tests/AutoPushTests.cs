@@ -717,6 +717,84 @@ public sealed class AutoPushTests : IDisposable
     }
 
     [Fact]
+    public async Task GameRewriteOfAddonListWithUnchangedManagedEntriesDoesNotPauseAutoPush()
+    {
+        await Begin();
+        Toggle(_a);
+        await Advance(600);
+        Assert.Single(_results);
+
+        // Simulate L4D2 Add-ons menu OK rewriting addonlist.txt (LF + double tabs + unmanaged workshop entry + newer mtime).
+        File.WriteAllText(ListFile,
+            "\"AddonList\"\n{\n\t\"fireaxe_link_1.vpk\"\t\t\"1\"\n\t\"workshop\\\\3787239937.vpk\"\t\t\"1\"\n}\n");
+        File.SetLastWriteTimeUtc(ListFile, File.GetLastWriteTimeUtc(ListFile).AddSeconds(12));
+
+        Toggle(_b);
+        await Advance(600);
+        Assert.Equal(Pause.None, _auto.Pause);
+        Assert.Empty(_alerts);
+        Assert.Equal(2, _results.Count);
+        Assert.Contains("workshop", File.ReadAllText(ListFile), StringComparison.OrdinalIgnoreCase);
+
+        Toggle(_a);
+        await Advance(600);
+        Assert.Equal(Pause.None, _auto.Pause);
+        Assert.Empty(_alerts);
+        Assert.Equal(3, _results.Count);
+        Assert.Contains("workshop", File.ReadAllText(ListFile), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task RestartAfterGameRewritesAddonListEstablishesBaselineWithoutDrift()
+    {
+        _a.IsEnabled = true;
+        _root.Push();
+
+        File.WriteAllText(ListFile,
+            "\"AddonList\"\n{\n\t\"fireaxe_link_1.vpk\"\t\t\"1\"\n\t\"workshop\\\\3787239937.vpk\"\t\t\"1\"\n}\n");
+        File.SetLastWriteTimeUtc(ListFile, File.GetLastWriteTimeUtc(ListFile).AddSeconds(12));
+
+        _auto.Attach(_root, _imports, true, 600);
+        await Settle();
+        Assert.Equal(Pause.None, _auto.Pause);
+        Assert.True(_auto.Verified);
+        Assert.Empty(_alerts);
+
+        Toggle(_b);
+        await Advance(600);
+        Assert.Equal(Pause.None, _auto.Pause);
+        Assert.Single(_results);
+        Assert.Contains("workshop", File.ReadAllText(ListFile), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExternalDriftStillBlocksManagedTamperingAndResumeClearsStaleProof()
+    {
+        await Begin();
+        Toggle(_a);
+        await Advance(600);
+        Assert.Single(_results);
+
+        // Tamper with the managed symlink on disk.
+        File.Delete(Link());
+        File.CreateSymbolicLink(Link(), _b.FullFilePath);
+
+        Toggle(_b);
+        await Advance(600);
+        Assert.Equal(Pause.ExternalDrift, _auto.Pause);
+        Assert.Single(_results);
+
+        // Restore the disk symlink and revert pending edit so disk matches library again; resume must clear stale proof.
+        File.Delete(Link());
+        File.CreateSymbolicLink(Link(), _a.FullFilePath);
+        _b.IsEnabled = false;
+        _auto.TogglePause();
+        await Settle();
+        Assert.Equal(Pause.None, _auto.Pause);
+        Assert.True(_auto.Verified);
+    }
+
+    [Fact]
     public async Task AlreadyRunningImportRefusesTheHandOffAndNeverRetriesAutomatically()
     {
         await Begin();

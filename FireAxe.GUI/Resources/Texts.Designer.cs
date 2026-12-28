@@ -275,6 +275,24 @@ namespace FireAxe.Resources {
                 return ResourceManager.GetString("WorkshopNonVpkArchiveProblemTitle", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Security Warning
+        /// </summary>
+        public static string WorkshopNonVpkArchiveSecurityWarningTitle {
+            get {
+                return ResourceManager.GetString("WorkshopNonVpkArchiveSecurityWarningTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to FireAxe Next only provides downloading and lightweight management for this type of VPK and does not scan, inspect, or endorse any contents inside the archive.
+        /// </summary>
+        public static string WorkshopNonVpkArchiveSecurityWarningBody {
+            get {
+                return ResourceManager.GetString("WorkshopNonVpkArchiveSecurityWarningBody", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Save as archive...

@@ -11,6 +11,26 @@
              x:Class="FireAxe.Views.WorkshopVpkAddonSectionView"
              x:DataType="vm:WorkshopVpkAddonViewModel">
   <StackPanel Orientation="Vertical" Spacing="8">
+    <Border
+      Name="nonVpkArchiveSecurityWarningCard"
+      IsVisible="{Binding CanSaveRawArchive}"
+      Background="{DynamicResource color_danger_subtle}"
+      BorderBrush="{DynamicResource color_danger}"
+      BorderThickness="1"
+      CornerRadius="10"
+      Padding="12">
+      <StackPanel Orientation="Vertical" Spacing="6">
+        <TextBlock
+          Text="{x:Static r:Texts.WorkshopNonVpkArchiveSecurityWarningTitle}"
+          Classes="Heading2"
+          Foreground="{DynamicResource color_danger}"/>
+        <SelectableTextBlock
+          Text="{x:Static r:Texts.WorkshopNonVpkArchiveSecurityWarningBody}"
+          Foreground="{DynamicResource color_text}"
+          TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+
     <!--minimal archive-only view: warning already shown above, offer only save/folder/page/remove-->
     <Border Classes="ActionGroup" IsVisible="{Binding IsNonVpkArchiveOnly}">
       <StackPanel Orientation="Vertical">
