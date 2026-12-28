@@ -119,7 +119,7 @@ public sealed partial class AuditGuiUxTests
         static string[] Keys(string file) => XDocument.Load(GuiFile("Resources", file)).Root!
             .Elements("data").Select(e => e.Attribute("name")!.Value).Order(StringComparer.Ordinal).ToArray();
         var english = Keys("Texts.resx");
-        Assert.Equal(1108, english.Length);
+        Assert.Equal(1110, english.Length);
         Assert.Contains("AddonDownloadFailedProblemExplain_ArchiveNotVpk", english);
         Assert.Contains("RemoveFromLibrary", english);
         Assert.Contains("SaveAsArchiveFormat", english);
@@ -127,6 +127,8 @@ public sealed partial class AuditGuiUxTests
         Assert.Contains("SaveRawWorkshopFileSucceeded", english);
         Assert.Contains("SaveRawWorkshopFileSucceededAndRemoved", english);
         Assert.Contains("WorkshopNonVpkArchiveProblemTitle", english);
+        Assert.Contains("WorkshopNonVpkArchiveSecurityWarningTitle", english);
+        Assert.Contains("WorkshopNonVpkArchiveSecurityWarningBody", english);
         Assert.Contains("AutoPushDelayRecommended", english);
         Assert.Contains("PushNoChanges", english);
         Assert.Contains("AutoPushRecoveryStatus", english);
@@ -147,6 +149,29 @@ public sealed partial class AuditGuiUxTests
             Assert.Equal(english, Regex.Matches(source, pattern).Select(m => m.Groups[1].Value).Order(StringComparer.Ordinal));
         foreach (string removed in new[] { "InvalidUri", "RestartNow", "SaveAddonRootFileSuccess", "WebProxyChangedRestartMessage" })
             Assert.DoesNotContain(removed, english);
+    }
+
+    [Theory]
+    [InlineData("en", "Security Warning", "malicious executables", "verify the author and source")]
+    [InlineData("zh-Hans", "安全风险提示", "恶意可执行文件", "确认作者与来源可信")]
+    public void WorkshopArchiveSecurityWarningPrecedesArchiveActions(string language, string title, string risk, string advice)
+    {
+        var view = XDocument.Load(GuiFile("Views", "WorkshopVpkAddonSectionView.axaml"));
+        XNamespace ui = "https://github.com/avaloniaui";
+        var card = view.Root!.Element(ui + "StackPanel")!.Elements().First();
+        Assert.Equal(ui + "Border", card.Name);
+        Assert.Equal("nonVpkArchiveSecurityWarningCard", (string?)card.Attribute("Name"));
+        Assert.Equal("{Binding CanSaveRawArchive}", (string?)card.Attribute("IsVisible"));
+        Assert.Equal("{x:Static r:Texts.WorkshopNonVpkArchiveSecurityWarningTitle}",
+            (string?)card.Descendants(ui + "TextBlock").Single().Attribute("Text"));
+        Assert.Equal("{x:Static r:Texts.WorkshopNonVpkArchiveSecurityWarningBody}",
+            (string?)card.Descendants(ui + "SelectableTextBlock").Single().Attribute("Text"));
+
+        var culture = CultureInfo.GetCultureInfo(language);
+        Assert.Equal(title, Texts.ResourceManager.GetString(nameof(Texts.WorkshopNonVpkArchiveSecurityWarningTitle), culture));
+        var body = Texts.ResourceManager.GetString(nameof(Texts.WorkshopNonVpkArchiveSecurityWarningBody), culture);
+        Assert.Contains(risk, body);
+        Assert.Contains(advice, body);
     }
 
     [Theory]

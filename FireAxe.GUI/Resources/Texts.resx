@@ -1159,7 +1159,7 @@ File: {1}
 Host: {2}</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain_ArchiveNotVpk" xml:space="preserve">
-    <value>This workshop item is actually a {0} archive instead of a standard VPK mod. FireAxe Next only manages VPK mods and does not manage this type of file (it was not corrupted during download). The downloaded file is kept in its .workshop folder. Click "Save as {0} archive..." below to copy it to your chosen location and remove this item from the library.
+    <value>This workshop item is actually a {0} archive instead of a standard VPK mod (it was not corrupted during download). The downloaded file is kept in its .workshop folder. Click "Save as {0} archive..." below to copy it to your chosen location and remove this item from the library.
 Host: {1}</value>
   </data>
   <data name="RemoveFromLibrary" xml:space="preserve">
@@ -1170,6 +1170,12 @@ Host: {1}</value>
   </data>
   <data name="WorkshopNonVpkArchiveProblemTitle" xml:space="preserve">
     <value>Non-VPK archive (save as archive only)</value>
+  </data>
+  <data name="WorkshopNonVpkArchiveSecurityWarningTitle" xml:space="preserve">
+    <value>Security Warning</value>
+  </data>
+  <data name="WorkshopNonVpkArchiveSecurityWarningBody" xml:space="preserve">
+    <value>FireAxe Next only provides downloading and lightweight management for this type of VPK and does not scan, inspect, or endorse any contents inside the archive. Archives disguised as VPKs may contain malicious executables, scripts, or other harmful files; verify the author and source before extracting, running, or installing them manually, and proceed at your own risk.</value>
   </data>
   <data name="SaveRawWorkshopFileAs" xml:space="preserve">
     <value>Save as archive...</value>

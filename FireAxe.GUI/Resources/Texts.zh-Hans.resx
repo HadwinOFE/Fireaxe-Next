@@ -1159,7 +1159,7 @@
 主机：{2}</value>
   </data>
   <data name="AddonDownloadFailedProblemExplain_ArchiveNotVpk" xml:space="preserve">
-    <value>该工坊物品的实际内容是 {0} 压缩包，并非标准 VPK 模组（并非下载损坏）。FireAxe Next 仅负责管理 VPK 模组，不管理此类文件。下载的原文件已保留在对应的 .workshop 文件夹中，点击下方“另存为 {0} 压缩包...”即可复制到指定位置并从模组库移除此条目。
+    <value>该工坊物品的实际内容是 {0} 压缩包，并非标准 VPK 模组（并非下载损坏）。下载的原文件已保留在对应的 .workshop 文件夹中，点击下方“另存为 {0} 压缩包...”即可复制到指定位置并从模组库移除此条目。
 主机：{1}</value>
   </data>
   <data name="RemoveFromLibrary" xml:space="preserve">
@@ -1170,6 +1170,12 @@
   </data>
   <data name="WorkshopNonVpkArchiveProblemTitle" xml:space="preserve">
     <value>非 VPK 压缩包（仅支持另存为压缩包）</value>
+  </data>
+  <data name="WorkshopNonVpkArchiveSecurityWarningTitle" xml:space="preserve">
+    <value>安全风险提示</value>
+  </data>
+  <data name="WorkshopNonVpkArchiveSecurityWarningBody" xml:space="preserve">
+    <value>FireAxe Next 仅对此类 VPK 提供下载与轻量管理服务，不会扫描、验证或担保压缩包内的任何内容。此类伪装为 VPK 的压缩包可能包含恶意可执行文件、脚本或其他有害程序；解压、运行或手动安装前请务必确认作者与来源可信，并自行承担相应风险。</value>
   </data>
   <data name="SaveRawWorkshopFileAs" xml:space="preserve">
     <value>另存为压缩包...</value>
