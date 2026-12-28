@@ -9,8 +9,8 @@ public enum AutoPushRefusal
     PendingChanges, InvalidGamePath, MissingFiles, ExternalDrift, InspectionUnavailable, RecoveryRequired, SourceBusy
 }
 
-public sealed class AutoPushRefusedException(AutoPushRefusal reason)
-    : IOException($"Auto Push refused: {reason}.")
+public sealed class AutoPushRefusedException(AutoPushRefusal reason, string? detail = null)
+    : IOException(string.IsNullOrEmpty(detail) ? $"Auto Push refused: {reason}." : $"Auto Push refused: {reason} ({detail}).")
 {
     public AutoPushRefusal Reason { get; } = reason;
 }
@@ -112,8 +112,14 @@ public sealed partial class AddonRoot
     internal sealed record DiskIdentity(string ListHash, long Written, string SnapshotHash,
         ImmutableSortedDictionary<string, string> Links)
     {
-        internal bool Matches(DiskIdentity other) => ListHash == other.ListHash && Written == other.Written
+        // Exact byte/timestamp check used under PushRecovery.Acquire to prevent TOCTOU races during commit.
+        internal bool MatchesExact(DiskIdentity other) => ListHash == other.ListHash && Written == other.Written
             && SnapshotHash == other.SnapshotHash && Links.SequenceEqual(other.Links);
+
+        // Managed-state check used across idle time so L4D2 rewriting addonlist.txt (formatting or
+        // unmanaged Workshop entries) does not falsely poison Auto Push when managed links/entries match.
+        internal bool MatchesManagedState(DiskIdentity other) =>
+            SnapshotHash == other.SnapshotHash && Links.SequenceEqual(other.Links);
 
         internal static DiskIdentity Read(string game, byte[]? list, Dictionary<string, string> links)
         {
@@ -124,11 +130,10 @@ public sealed partial class AddonRoot
             {
                 PushSnapshot snapshot;
                 try { snapshot = PushSnapshot.Parse(bytes, game); }
-                catch (Exception) { throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable); }
-                if (snapshot.AfterListHash != hash || snapshot.AfterListWriteTimeUtcTicks != time
-                    || snapshot.AfterLinks.Count != links.Count ||
+                catch (Exception) { throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, "bad-snapshot"); }
+                if (snapshot.AfterLinks.Count != links.Count ||
                     snapshot.AfterLinks.Any(p => links.GetValueOrDefault(p.Key) != p.Value))
-                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "snapshot-links");
             }
             return new(hash, time, PushRecovery.Hash(bytes), links.ToImmutableSortedDictionary(StringComparer.Ordinal));
         }
@@ -168,7 +173,7 @@ public sealed partial class AddonRoot
             for (string? part = path; part != null; part = Path.GetDirectoryName(part))
             {
                 if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "source-reparse");
                 if (string.Equals(part, library, FileSystemUtils.PathComparison)) break;
             }
             return File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -206,9 +211,9 @@ public sealed partial class AddonRoot
         {
             ValidateGame(Plan.Game);
             if (Generation != Volatile.Read(ref Plan.Owner._pushGeneration) || Plan.Owner.GamePath != Plan.Game
-                || !Disk.Matches(DiskIdentity.Read(Plan.Game, previous, links))
+                || !Disk.MatchesExact(DiskIdentity.Read(Plan.Game, previous, links))
                 || Disk.ListHash != PushRecovery.Hash(PushRecovery.ReadRegular(GamePathUtils.GetAddonListPath(Plan.Game))))
-                throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+                throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "before-staging");
         }
 
         internal void VerifySourcePaths(List<SafeFileHandle>? leases = null)
@@ -219,7 +224,7 @@ public sealed partial class AddonRoot
                 using var localLease = leases == null ? handle : null;
                 leases?.Add(handle);
                 if (SourceStamp.Read(handle) != stamp)
-                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+                    throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "source-changed");
             }
         }
     }
@@ -262,8 +267,8 @@ public sealed partial class AddonRoot
 
         var installed = report.Items.Where(i => i.OldIndex != null).OrderBy(i => i.OldIndex)
             .Select(i => Normalize(i.Target));
-        if (baseline != null && (baseline.Generation != generation || !disk.Matches(baseline.Disk)))
-            throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+        if (baseline != null && (baseline.Generation != generation || !disk.MatchesManagedState(baseline.Disk)))
+            throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "baseline-disk");
         var sources = ImmutableDictionary.CreateBuilder<string, SourceStamp>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         if (baseline != null) sources.AddRange(baseline.Sources);
@@ -275,14 +280,14 @@ public sealed partial class AddonRoot
             var stamp = SourceStamp.Read(handle);
             if (sources.TryGetValue(item.Target, out var prior) && prior != stamp ||
                 plan.Additions.TryGetValue(item.Target, out var added) && added != stamp.Metadata)
-                throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+                throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "plan-addition");
             sources[item.Target] = stamp;
             totalFileSize += stamp.Metadata.Size;
         }
         if (!installed.SequenceEqual((baseline?.Plan ?? plan).Keys))
             throw new AutoPushRefusedException(AutoPushRefusal.PendingChanges);
         if (generation != Volatile.Read(ref _pushGeneration) || PushRecovery.HasJournal(game))
-            throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift);
+            throw new AutoPushRefusedException(AutoPushRefusal.ExternalDrift, "generation-or-journal");
         return new(plan, generation, disk, sources.ToImmutable(), report, totalFileSize);
     }
 

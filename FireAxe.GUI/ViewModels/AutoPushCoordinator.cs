@@ -282,6 +282,11 @@ internal sealed class AutoPushCoordinator : IDisposable
             _userPaused = false;
             var prior = _block;
             _block = AutoPushPause.None;
+            if (prior is AutoPushPause.ExternalDrift or AutoPushPause.InspectionUnavailable
+                or AutoPushPause.InvalidGamePath or AutoPushPause.RecoveryRequired)
+            {
+                _proof = null;
+            }
             if (_untrusted || _anchor == null || _proof == null && !_readingAnchor)
             {
                 // An untrusted plan can only become a fresh, already-installed baseline.
@@ -479,8 +484,8 @@ internal sealed class AutoPushCoordinator : IDisposable
         if (_readingAnchor && reason == AutoPushPause.MissingFiles) InvalidateCandidate();
         else CancelPending();
         if (!IsCommitting) Phase = AutoPushPhase.Idle;
-        Log.Warning("Auto Push {Source} batch {Batch} generation {Generation} paused: {Reason} ({Error}, {HResult})",
-            _source, _batch, _generation, reason, ex?.GetType().Name, ex?.HResult);
+        Log.Warning("Auto Push {Source} batch {Batch} generation {Generation} paused: {Reason} ({Error}, {HResult}) {Detail}",
+            _source, _batch, _generation, reason, ex?.GetType().Name, ex?.HResult, ex?.Message);
         Changed?.Invoke();
         if (notify && !_leaving) Blocked?.Invoke(reason);
     }
