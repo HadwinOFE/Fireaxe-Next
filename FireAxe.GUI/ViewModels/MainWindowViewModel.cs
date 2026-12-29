@@ -1036,8 +1036,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
     private PushState _pushState;
     private string? _pushedPlanSignature;
     private string? _errorPlanSignature;
-    private readonly List<AddonNode> _watchedNodes = [];
-    private readonly List<INotifyCollectionChanged> _watchedCollections = [];
+    private readonly HashSet<AddonNode> _watchedNodes = [];
+    private readonly HashSet<INotifyCollectionChanged> _watchedCollections = [];
     private bool _planRefreshQueued;
     private bool _treeChanged;
 
@@ -1065,26 +1065,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
 
     private AddonRoot? _watchedRoot;
 
+    private void WatchNode(AddonNode node)
+    {
+        if (_watchedNodes.Add(node))
+        {
+            node.PropertyChanged += OnPlanPropertyChanged;
+        }
+        if (node is IAddonNodeContainer group && group.Nodes is INotifyCollectionChanged nodes && _watchedCollections.Add(nodes))
+        {
+            nodes.CollectionChanged += OnPlanTreeChanged;
+        }
+    }
+
     private void WatchPlan(AddonRoot root)
     {
         _watchedRoot = root;
-        root.DescendantNodeCreated += OnPlanNodeChanged;
+        root.DescendantNodeCreated += OnPlanNodeCreated;
         root.DescendantNodeDestroyed += OnPlanNodeChanged;
-        _watchedCollections.Add(root.Nodes);
-        foreach (var node in root.GetDescendants())
-        {
-            _watchedNodes.Add(node);
-            node.PropertyChanged += OnPlanPropertyChanged;
-            if (node is IAddonNodeContainer group) _watchedCollections.Add(group.Nodes);
-        }
-        foreach (var nodes in _watchedCollections) nodes.CollectionChanged += OnPlanTreeChanged;
+        if (root.Nodes is INotifyCollectionChanged rootNodes && _watchedCollections.Add(rootNodes))
+            rootNodes.CollectionChanged += OnPlanTreeChanged;
+        foreach (var node in root.GetDescendants()) WatchNode(node);
     }
 
     private void StopWatchingPlan()
     {
         if (_watchedRoot is { } root)
         {
-            root.DescendantNodeCreated -= OnPlanNodeChanged;
+            root.DescendantNodeCreated -= OnPlanNodeCreated;
             root.DescendantNodeDestroyed -= OnPlanNodeChanged;
             _watchedRoot = null;
         }
@@ -1096,6 +1103,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
     }
 
     private void OnPlanTreeChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnPlanNodeChanged(null);
+
+    private void OnPlanNodeCreated(AddonNode node)
+    {
+        WatchNode(node);
+        OnPlanNodeChanged(node);
+    }
 
     private void OnPlanNodeChanged(AddonNode? node)
     {
@@ -1200,7 +1213,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
         {
             return Task.CompletedTask;
         }
-        return IsAutoPushMode ? _autoPush.PushNowAsync() : _deployments.RunAsync(() => PushAndReportAsync(_addonRoot));
+        if (IsAutoPushMode && !_autoPush.NeedsManualSync)
+        {
+            return _autoPush.PushNowAsync();
+        }
+        return _deployments.RunAsync(() => PushAndReportAsync(_addonRoot, fromAutoPushPause: IsAutoPushMode));
     }
 
     private async Task<AddonRoot.PushResult> PushAndReconcileAsync(AddonRoot root)
@@ -1231,7 +1248,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
         }
     }
 
-    private async Task PushAndReportAsync(AddonRoot root)
+    private async Task PushAndReportAsync(AddonRoot root, bool fromAutoPushPause = false)
     {
         using var hold = _appSettings.HoldManualDecision();
         var game = root.GamePath;
@@ -1239,7 +1256,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
         {
             var decision = await _windowManager.ConfirmDeploymentAsync(root);
             if (decision == DeploymentDecision.Cancel || root != _addonRoot || _leavingDirectory
-                || _disposed || IsAutoPushMode || game != root.GamePath) return;
+                || _disposed || (!fromAutoPushPause && IsAutoPushMode) || game != root.GamePath) return;
             if (decision == DeploymentDecision.DisableAndPush) _appSettings.ShowPushPreview = false;
         }
 
@@ -1269,6 +1286,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IActivatableVie
             Log.Error(ex, "Exception occurred during the push of the AddonRoot.");
             await ShowPushErrorInteraction.Handle(ex);
             return;
+        }
+        if (fromAutoPushPause && !result.HasFailures && root == _addonRoot)
+        {
+            _autoPush.Reanchor(root);
         }
         if (result.HasFailures || _appSettings.IsPushSuccessMessageVisible)
         {

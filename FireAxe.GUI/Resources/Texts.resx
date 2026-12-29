@@ -2836,13 +2836,13 @@ Some rule-based proxies bypass steamusercontent.com. To download Workshop VPKs w
   <data name="AutoPushSynced" xml:space="preserve"><value>Synced to the game directory</value></data>
   <data name="AutoPushFinishing" xml:space="preserve"><value>Finishing the current push</value></data>
   <data name="AutoPushPausedWorking" xml:space="preserve"><value>Finishing the current push while paused</value></data>
-  <data name="AutoPushOtherChanges" xml:space="preserve"><value>Other changes require confirmation. Turn off Auto Push to preview and push them manually.</value></data>
+  <data name="AutoPushOtherChanges" xml:space="preserve"><value>Other changes require confirmation. Click Push to preview and sync manually.</value></data>
   <data name="AutoPushOtherStatus" xml:space="preserve"><value>Auto Push paused · Other changes need confirmation</value></data>
   <data name="AutoPushMissing" xml:space="preserve"><value>Enabled but file not downloaded. Auto Push paused.</value></data>
   <data name="AutoPushFailed" xml:space="preserve"><value>Push failed. Auto Push paused.</value></data>
   <data name="AutoPushInvalidGame" xml:space="preserve"><value>Configure the game directory before pushing.</value></data>
-  <data name="AutoPushExternal" xml:space="preserve"><value>The deployment or a source file changed outside FireAxe. Auto Push paused.</value></data>
-  <data name="AutoPushInspection" xml:space="preserve"><value>Could not verify the links or addonlist.txt. Auto Push paused.</value></data>
+  <data name="AutoPushExternal" xml:space="preserve"><value>The deployment or a source file changed outside FireAxe. Auto Push paused. Click Push to preview and sync manually.</value></data>
+  <data name="AutoPushInspection" xml:space="preserve"><value>Could not verify the links or addonlist.txt. Auto Push paused. Click Push to preview and rebuild the deployment manually.</value></data>
   <data name="AutoPushPermission" xml:space="preserve"><value>Access denied. Check folder and symbolic link permissions before resuming.</value></data>
   <data name="AutoPushSourcesBusy" xml:space="preserve"><value>Files are in use. Resume Auto Push after file operations finish.</value></data>
   <data name="AutoPushRestored" xml:space="preserve"><value>Push failed. The previous deployment was restored. Auto Push paused.</value></data>

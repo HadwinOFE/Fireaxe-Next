@@ -54,18 +54,25 @@ internal sealed class ResultNoticeHost : Motion.IMotionAware
         }
         else if (reason == AutoPushPause.None)
         {
+            _results.ClearOperation(NoticeOperation.AutoPushWarning);
             _results.SetOperation(NoticeOperation.AutoPush, message);
         }
         else
         {
             _results.ClearOperation(NoticeOperation.AutoPush);
             bool missing = reason == AutoPushPause.MissingFiles;
-            ICommand open = missing ? main.OpenDownloadListWindowCommand : main.OpenSettingsWindowCommand;
+            bool manualSync = main.AutoPush.NeedsManualSync && reason != AutoPushPause.InvalidGamePath;
+            ICommand open = missing ? main.OpenDownloadListWindowCommand
+                : manualSync ? main.PushCommand
+                : main.OpenSettingsWindowCommand;
+            string actionLabel = missing ? Texts.DownloadList
+                : manualSync ? Texts.Push
+                : Texts.OpenSettings;
             _results.SetOperation(NoticeOperation.AutoPushWarning, MainWindowViewModel.PauseSummary(reason), message, openDetails: () =>
             {
                 if (open.CanExecute(null)) open.Execute(null);
                 return Task.CompletedTask;
-            }, actionLabel: missing ? Texts.DownloadList : Texts.OpenSettings);
+            }, actionLabel: actionLabel);
         }
         Present();
     }

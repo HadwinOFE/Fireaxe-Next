@@ -420,8 +420,8 @@ public sealed class AutoPushTests : IDisposable
         await Begin();
         _auto.TogglePause();
         Toggle(_a);
-        _b.Priority += 1;
-        _auto.Observe(_b, nameof(AddonNode.Priority));
+        _a.Priority += 1;
+        _auto.Observe(_a, nameof(AddonNode.Priority));
         _auto.TogglePause();
         await Settle();
         await _auto.PushNowAsync();
@@ -874,6 +874,37 @@ public sealed class AutoPushTests : IDisposable
             Assert.Equal(spin.Angle, coarse.Angle, 3);
             Assert.Equal(spin.Speed, coarse.Speed, 3);
         }
+    }
+
+    [Fact]
+    public async Task BrokenLibrarySymlinkReportsPendingChangesAndReanchorRestoresBaseline()
+    {
+        _a.IsEnabled = true;
+        _root.Push();
+        await Begin();
+        File.Delete(_a.FullFilePath);
+        await _a.DestroyAsync();
+
+        var broken = await Assert.ThrowsAsync<AutoPushRefusedException>(() => Inspect());
+        Assert.Equal(AutoPushRefusal.PendingChanges, broken.Reason);
+        Assert.Contains("broken-library-link", broken.Message);
+
+        File.Delete(Snapshot);
+        File.CreateSymbolicLink(Link(99), Path.Join(_temp.Path, "outside.vpk"));
+        File.WriteAllText(ListFile, File.ReadAllText(ListFile).Replace("}", "\"fireaxe_link_63.vpk\" \"1\" }"));
+        var external = await Assert.ThrowsAsync<AutoPushRefusedException>(() => Inspect());
+        Assert.Equal(AutoPushRefusal.InspectionUnavailable, external.Reason);
+        Assert.Contains("diag=BrokenSymlink", external.Message);
+
+        _root.Push();
+        _auto.Reanchor(_root);
+        await Settle();
+        Assert.True(_auto.Verified);
+        Assert.Equal(Pause.None, _auto.Pause);
+        Toggle(_b);
+        await Advance(600);
+        Assert.Equal(1, _backend.Attempts);
+        Assert.True(_auto.Verified);
     }
 
     private sealed class TestClock : TimeProvider

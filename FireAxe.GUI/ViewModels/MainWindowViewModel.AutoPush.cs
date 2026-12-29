@@ -22,7 +22,7 @@ public sealed partial class MainWindowViewModel
     public string PushSideHint => IsAutoPushMode ? AutoPushActionHint : Texts.PushRollbackTip;
     public bool IsAutoPushMode => _autoPush.IsAutomatic;
     public bool CanToggleAutoPushPause => _autoPush.Enabled && AddonRoot != null && !_leavingDirectory;
-    public bool CanPreviewDeployment => !IsAutoPushMode && AddonRoot != null && !_disposed && !_leavingDirectory;
+    public bool CanPreviewDeployment => (!IsAutoPushMode || _autoPush.NeedsManualSync) && AddonRoot != null && !_disposed && !_leavingDirectory;
     public bool IsAutoPushPaused => _autoPush.Paused;
     public bool IsAutoPushError => _autoPush.Pause is AutoPushPause.PushFailed or AutoPushPause.RecoveryRequired
         or AutoPushPause.Restored or AutoPushPause.PermissionRequired;
@@ -30,14 +30,14 @@ public sealed partial class MainWindowViewModel
     public bool AnimateAutoPush => CanToggleAutoPushPause && !IsAutoPushPaused;
     public bool UseAutoPushColor => IsAutoPushMode && !_autoPush.IsCommitting && !IsAutoPushError
         && !(_autoPush.Pause == AutoPushPause.User && _autoPush.Pending);
-    public string DeploymentToolTip => IsAutoPushMode ? Texts.AutoPushNoPreview : Texts.DeploymentTitle;
+    public string DeploymentToolTip => IsAutoPushMode && !_autoPush.NeedsManualSync ? Texts.AutoPushNoPreview : Texts.DeploymentTitle;
     public string AutoPushAction => IsAutoPushPaused ? Texts.AutoPushResumeAction : Texts.AutoPushPauseAction;
     public string AutoPushActionHint => Texts.AutoPushActionHint.FormatNoThrow(AutoPushAction,
         IsAutoPushPaused ? AutoPushStatus : Texts.AutoPushManualHelp);
     public string PushShortcutHelp => IsAutoPushMode ? Texts.AutoPushShortcut : Texts.PushTip;
     public string PushToolTip => IsAutoPushMode && (IsAutoPushWarning || IsAutoPushError)
         ? PauseText(_autoPush.Pause) : PushShortcutHelp;
-    public string PushActionName => IsAutoPushMode ? Texts.AutoPushNow : Texts.Push;
+    public string PushActionName => IsAutoPushMode && !_autoPush.NeedsManualSync ? Texts.AutoPushNow : Texts.Push;
     public string AutoPushStatus => _autoPush.Phase == AutoPushPhase.Finishing ? Texts.AutoPushFinishing
         : _autoPush.IsCommitting ? IsAutoPushPaused ? Texts.AutoPushPausedWorking : Texts.AutoPushWorking
         : IsAutoPushPaused ? PauseSummary(_autoPush.Pause)

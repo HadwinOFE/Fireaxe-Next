@@ -87,6 +87,9 @@ internal sealed class AutoPushCoordinator : IDisposable
     public bool Paused => Pause != AutoPushPause.None;
     public bool Pending => _desired != null && !_desired.SameTargets((_committing ?? _anchor)!);
     public bool Verified => _proof != null && !_untrusted && !Pending && _block == AutoPushPause.None;
+    public bool NeedsManualSync => Enabled && !IsCommitting && _block is
+        AutoPushPause.PendingChanges or AutoPushPause.InspectionUnavailable or AutoPushPause.ExternalDrift
+        or AutoPushPause.InvalidGamePath or AutoPushPause.RecoveryRequired;
     public event Action? Changed;
     public event Action<AutoPushPause>? Blocked;
     public event Action? NothingToPush;
@@ -237,6 +240,10 @@ internal sealed class AutoPushCoordinator : IDisposable
             Reject(AutoPushPause.MissingFiles);
             return;
         }
+        if (_editing == 0 && !_root.IsApplyingAutomaticRepair && _desired != null && Matches(_root, _desired))
+        {
+            return;
+        }
         Unrelated();
     }
 
@@ -310,6 +317,22 @@ internal sealed class AutoPushCoordinator : IDisposable
             }
         }
         Changed?.Invoke();
+    }
+
+    public void Reanchor(AddonRoot root)
+    {
+        if (!Enabled || _leaving || _root != root || IsCommitting) return;
+        _userPaused = false;
+        _block = AutoPushPause.None;
+        _proof = null;
+        _source = "baseline";
+        _untrusted = false;
+        CancelPending();
+        try { _anchor = _desired = root.CaptureAutoPushPlan(); }
+        catch (Exception ex) { Reject(AutoPushPause.InspectionUnavailable, ex); return; }
+        _verify = true;
+        Changed?.Invoke();
+        Drive();
     }
 
     public Task PushNowAsync()

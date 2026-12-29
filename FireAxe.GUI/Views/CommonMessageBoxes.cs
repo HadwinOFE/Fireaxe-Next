@@ -153,7 +153,7 @@ public static class CommonMessageBoxes
         {
             if (encoding.SelectedIndex >= 0) preview.Text = prompt.Options[encoding.SelectedIndex].Path;
         };
-        var reuse = new CheckBox { Content = new TextBlock { Text = Texts.ZipReuseEncoding, TextWrapping = TextWrapping.Wrap } };
+        var reuse = new CheckBox { IsChecked = true, Content = new TextBlock { Text = Texts.ZipReuseEncoding, TextWrapping = TextWrapping.Wrap } };
         var content = new StackPanel { Spacing = 10, Children = { encoding, preview, reuse } };
         var proceed = CreateDialogButton(Texts.Confirm, context,
             () => new ZipNameSelection(prompt.Options[encoding.SelectedIndex].CodePage, reuse.IsChecked == true),
