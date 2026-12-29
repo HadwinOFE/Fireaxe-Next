@@ -595,6 +595,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>, Motion.IM
             var result = context.Input;
             if (!result.HasFailures)
             {
+                _notices.ClearOperation(NoticeOperation.AutoPushWarning);
                 _notices.Enqueue(Texts.PushSuccessMessage.FormatNoThrow(result.LinkedFileCount, Utils.GetReadableBytes(result.TotalFileSize)));
             }
             else

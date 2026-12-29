@@ -1,5 +1,6 @@
 extern alias Gui;
 using System.Globalization;
+using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Input;
 using Avalonia;
@@ -45,6 +46,9 @@ public sealed partial class AuditGuiUxTests
 
     [Fact]
     public void AutoPushPreservesVirtualizedViewsAndManualRollback() => RunOnSta(nameof(CheckAutoPushViews));
+
+    [Fact]
+    public void AutoPushPausedAfterArchiveImportAndDeletionRecoversViaManualPush() => RunOnSta(nameof(CheckAutoPushArchiveImportRecovery));
 
     [Fact]
     public void AutoPushCoalescesSuccessCardsAndPreservesWarnings()
@@ -524,7 +528,7 @@ public sealed partial class AuditGuiUxTests
         Models.AutoPushCoordinator.Edit(a.Root, () => { a.IsEnabled = true; a.CheckDependencies(); });
         Assert.True(b.IsEnabled);
         Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
-        ((ICommand)main.PushCommand).Execute(null);
+        AwaitOnDispatcher(main.AutoPush.PushNowAsync());
         Assert.Equal(0, backend.Attempts);
 
         settings.SaveAutoPush(false, 5000);
@@ -664,7 +668,7 @@ public sealed partial class AuditGuiUxTests
         settings.SaveAutoPush(true, 5000);
         AwaitOnDispatcher(main.CurrentDeployment);
         Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
-        Click(push);
+        AwaitOnDispatcher(main.AutoPush.PushNowAsync());
         Assert.Equal(2, backend.Attempts);
         Assert.Single(Directory.GetFiles(gameDir));
     });
@@ -677,17 +681,25 @@ public sealed partial class AuditGuiUxTests
         group.Name = "Destination";
         group.IsEnabled = false;
         Directory.CreateDirectory(group.FullFilePath);
+        var enabledGroup = AddonNode.Create<AddonGroup>(root);
+        enabledGroup.Name = "EnabledDestination";
+        enabledGroup.IsEnabled = true;
+        Directory.CreateDirectory(enabledGroup.FullFilePath);
         var reference = AddonNode.Create<RefAddonNode>(root);
         reference.Name = "Reference";
         reference.SourceAddonId = a.Id;
         reference.IsEnabled = false;
+        var enabledReference = AddonNode.Create<RefAddonNode>(root);
+        enabledReference.Name = "EnabledReference";
+        enabledReference.SourceAddonId = b.Id;
+        enabledReference.IsEnabled = false;
         var workshop = AddonNode.Create<WorkshopVpkAddon>(root);
         workshop.Name = "Workshop";
         workshop.IsEnabled = false;
         Directory.CreateDirectory(workshop.FullFilePath);
         Dispatcher.UIThread.RunJobs();
         var toggle = (ICommand)new Models.AddonNodeSimpleViewModel(a).ToggleEnabledCommand;
-        void Mixed(Action edit)
+        void Unchanged(Action edit)
         {
             settings.SaveAutoPush(true, 5000);
             AwaitOnDispatcher(main.CurrentDeployment);
@@ -696,19 +708,69 @@ public sealed partial class AuditGuiUxTests
             Assert.True(main.AutoPush.Pending);
             edit();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
-            ((ICommand)main.PushCommand).Execute(null);
-            Assert.Equal(0, backend.Attempts);
-            Assert.Null(main.LastPushDateTime);
-            Assert.False(File.Exists(GamePathUtils.GetAddonListPath(root.GamePath)));
+            Assert.Equal(Models.AutoPushPause.None, main.AutoPush.Pause);
+            Assert.True(main.AutoPush.Pending);
             settings.SaveAutoPush(false, 5000);
             a.IsEnabled = false;
         }
-        Mixed(() => b.Name = "Renamed");
-        Mixed(() => b.MoveTo(group));
-        Mixed(() => reference.SourceAddonId = b.Id);
-        Mixed(() => AddonNode.Create<AddonGroup>(root).IsEnabled = false);
-        Mixed(() => AwaitOnDispatcher(reference.DestroyAsync()));
+        Unchanged(() => b.Name = "RenamedDisabled");
+        Unchanged(() => b.MoveTo(group));
+        Unchanged(() => reference.SourceAddonId = b.Id);
+        Unchanged(() => AddonNode.Create<AddonGroup>(root).IsEnabled = false);
+        Unchanged(() => AwaitOnDispatcher(reference.DestroyAsync()));
+
+        void Mixed(Action edit, Action? cleanup = null)
+        {
+            settings.SaveAutoPush(true, 5000);
+            AwaitOnDispatcher(main.CurrentDeployment);
+            Assert.True(main.AutoPush.Verified);
+            var listPath = GamePathUtils.GetAddonListPath(root.GamePath);
+            var listBefore = File.Exists(listPath) ? File.ReadAllText(listPath) : null;
+            toggle.Execute(null);
+            Assert.True(main.AutoPush.Pending);
+            edit();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
+            AwaitOnDispatcher(main.AutoPush.PushNowAsync());
+            Assert.Equal(0, backend.Attempts);
+            Assert.Null(main.LastPushDateTime);
+            Assert.Equal(listBefore, File.Exists(listPath) ? File.ReadAllText(listPath) : null);
+            settings.SaveAutoPush(false, 5000);
+            a.IsEnabled = false;
+            cleanup?.Invoke();
+        }
+        Mixed(() => a.Name = "RenamedEnabled");
+        Mixed(() => a.MoveTo(enabledGroup), () => a.MoveTo(null));
+        Mixed(() => enabledReference.IsEnabled = true, () => enabledReference.IsEnabled = false);
+        enabledReference.IsEnabled = true;
+        Dispatcher.UIThread.RunJobs();
+        root.Push();
+        Mixed(() => enabledReference.SourceAddonId = a.Id, () =>
+        {
+            enabledReference.SourceAddonId = b.Id;
+            enabledReference.IsEnabled = false;
+            root.Push();
+        });
+        enabledReference.IsEnabled = true;
+        Dispatcher.UIThread.RunJobs();
+        root.Push();
+        Mixed(() => AwaitOnDispatcher(enabledReference.DestroyAsync()), () => root.Push());
+        LocalVpkAddon? extra = null;
+        Mixed(() =>
+        {
+            extra = AddonNode.Create<LocalVpkAddon>(root);
+            extra.Name = "ExtraEnabled";
+            File.WriteAllBytes(extra.FullFilePath, [9, 8, 7]);
+            extra.IsEnabled = true;
+        }, () =>
+        {
+            if (extra is { IsValid: true })
+            {
+                extra.IsEnabled = false;
+                AwaitOnDispatcher(extra.DestroyAsync());
+            }
+            root.Push();
+        });
         settings.SaveAutoPush(true, 5000);
         AwaitOnDispatcher(main.CurrentDeployment);
         ((ICommand)new Models.AddonNodeSimpleViewModel(workshop).ToggleEnabledCommand).Execute(null);
@@ -748,13 +810,18 @@ public sealed partial class AuditGuiUxTests
         Assert.Equal([a, b], explorer.SelectedNodes.ToArray());
         a.Priority++;
         Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
-        ((ICommand)main.PushCommand).Execute(null);
+        AwaitOnDispatcher(main.AutoPush.PushNowAsync());
         Assert.Equal(0, backend.Attempts);
         Assert.Null(main.LastPushDateTime);
         Assert.Empty(window.OwnedWindows);
+        ((ICommand)main.PushCommand).Execute(null);
+        WaitForFrame(() => main.AutoPush.Verified);
+        Assert.NotNull(main.LastPushDateTime);
+        Assert.True(main.AutoPush.Verified);
         settings.SaveAutoPush(false, 5000);
         Assert.False(settings.ShowPushPreview);
         a.IsEnabled = b.IsEnabled = false;
+        main.AddonRoot!.Push();
         settings.SaveAutoPush(true, 5000);
         AwaitOnDispatcher(main.CurrentDeployment);
         a.IsEnabled = true;
@@ -762,5 +829,91 @@ public sealed partial class AuditGuiUxTests
         Assert.Equal(0, backend.Attempts);
         settings.SaveAutoPush(false, 5000);
         Assert.True(main.IsPushDirty);
+    });
+
+    private static void CheckAutoPushArchiveImportRecovery() => WithAutoPush((window, main, manager, backend, a, b) =>
+    {
+        var settings = main.AppSettings;
+        var explorer = main.AddonNodeExplorerViewModel!;
+        var root = a.Root;
+        var addonsDir = GamePathUtils.GetAddonsPath(root.GamePath);
+        settings.ShowPushPreview = true;
+        settings.SaveAutoPush(true, 5000);
+        AwaitOnDispatcher(main.CurrentDeployment);
+        Assert.True(main.AutoPush.Verified);
+
+        using var sourceDir = new TempDirectory();
+        var zipPath = Path.Join(sourceDir.Path, "ImportedPack.zip");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("packed_mod.vpk");
+            using var stream = entry.Open();
+            stream.Write([1, 2, 3, 4]);
+        }
+
+        using var importNotice = explorer.ShowImportResultInteraction.RegisterHandler(context => context.SetOutput(System.Reactive.Unit.Default));
+        using var summaryNotice = explorer.ShowDropImportSummaryInteraction.RegisterHandler(context => context.SetOutput(System.Reactive.Unit.Default));
+        AwaitOnDispatcher(explorer.ImportDroppedFilesAsync([zipPath]));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Models.AutoPushPause.None, main.AutoPush.Pause);
+        Assert.True(main.AutoPush.Verified);
+
+        var imported = root.GetDescendants().OfType<LocalVpkAddon>().Single(n => n.Name == "packed_mod");
+        Models.AutoPushCoordinator.Edit(root, () =>
+        {
+            if (imported.Group is { } importedGroup) importedGroup.IsEnabled = true;
+            imported.IsEnabled = true;
+        });
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(imported.IsEnabledInHierarchy);
+        Assert.True(main.AutoPush.Pending);
+
+        var push = window.FindControl<Button>("pushMainButton")!;
+        var side = window.FindControl<Button>("pushSideButton")!;
+        backend.Release.TrySetResult();
+        Click(push);
+        AwaitOnDispatcher(main.CurrentDeployment);
+        WaitForFrame(() => main.AutoPush.Verified);
+        Assert.True(main.AutoPush.Verified);
+        Assert.Single(Directory.GetFiles(addonsDir));
+
+        AwaitOnDispatcher(b.DestroyAsync());
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Models.AutoPushPause.None, main.AutoPush.Pause);
+        Assert.True(main.AutoPush.Verified);
+
+        Button DialogButton(GuiViews.DeploymentWindow dialog, string label) =>
+            dialog.GetVisualDescendants().OfType<Button>().First(btn => Equals(btn.Content, label));
+
+        void RunPreview(string buttonLabel)
+        {
+            Click(push);
+            WaitForFrame(() => window.OwnedWindows.OfType<GuiViews.DeploymentWindow>().Any());
+            var dialog = window.OwnedWindows.OfType<GuiViews.DeploymentWindow>().Single();
+            WaitForFrame(() => DialogButton(dialog, buttonLabel).IsEffectivelyEnabled);
+            Click(DialogButton(dialog, buttonLabel));
+            AwaitOnDispatcher(main.CurrentDeployment);
+        }
+
+        File.Delete(imported.FullFilePath);
+        AwaitOnDispatcher(imported.DestroyAsync());
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
+        Assert.True(main.AutoPush.NeedsManualSync);
+        Assert.True(main.CanPreviewDeployment);
+
+        Click(side);
+        AwaitOnDispatcher(main.CurrentDeployment);
+        Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
+
+        RunPreview(Texts.Cancel);
+        Assert.Equal(Models.AutoPushPause.PendingChanges, main.AutoPush.Pause);
+        Assert.Single(Directory.GetFiles(addonsDir));
+
+        RunPreview(Texts.Push);
+        WaitForFrame(() => main.AutoPush.Verified);
+        Assert.True(main.AutoPush.Verified);
+        Assert.Empty(Directory.GetFiles(addonsDir));
     });
 }

@@ -141,12 +141,13 @@ public class AppWindowManager : IAppWindowManager
 
     public void OpenDeploymentWindow()
     {
-        if (!_settings.IsAutoPushEnabled && MainWindowViewModel is { CanPreviewDeployment: true, AddonRoot: { } root })
+        if (MainWindowViewModel is { CanPreviewDeployment: true, AddonRoot: { } root })
             OpenWindow(ref _deployment, () => CreateDeploymentWindow(root, false));
     }
 
     public Task<DeploymentDecision> ConfirmDeploymentAsync(AddonRoot root) =>
-        _settings.IsAutoPushEnabled || MainWindowViewModel?.IsAutoPushMode == true
+        (_settings.IsAutoPushEnabled || MainWindowViewModel?.IsAutoPushMode == true)
+        && MainWindowViewModel?.AutoPush.NeedsManualSync != true
             ? Task.FromResult(DeploymentDecision.Cancel)
             : CreateDeploymentWindow(root, true).ShowDialog<DeploymentDecision>(MainWindow!);
 

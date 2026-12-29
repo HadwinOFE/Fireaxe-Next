@@ -2836,13 +2836,13 @@
   <data name="AutoPushSynced" xml:space="preserve"><value>已同步至游戏目录</value></data>
   <data name="AutoPushFinishing" xml:space="preserve"><value>正在完成当前推送</value></data>
   <data name="AutoPushPausedWorking" xml:space="preserve"><value>暂停后仍在完成当前推送</value></data>
-  <data name="AutoPushOtherChanges" xml:space="preserve"><value>尚有其他未确认的变更，请关闭自动推送后手动预览并推送。</value></data>
+  <data name="AutoPushOtherChanges" xml:space="preserve"><value>尚有其他未确认的变更，请点击“推送”手动预览并同步。</value></data>
   <data name="AutoPushOtherStatus" xml:space="preserve"><value>自动推送已暂停 · 还有其他待确认的变更</value></data>
   <data name="AutoPushMissing" xml:space="preserve"><value>已启用，文件尚未下载。自动推送已暂停。</value></data>
   <data name="AutoPushFailed" xml:space="preserve"><value>推送失败，自动推送已暂停</value></data>
   <data name="AutoPushInvalidGame" xml:space="preserve"><value>配置游戏目录后方可推送</value></data>
-  <data name="AutoPushExternal" xml:space="preserve"><value>部署或源文件已在外部更改，自动推送已暂停。</value></data>
-  <data name="AutoPushInspection" xml:space="preserve"><value>无法核验托管链接或 addonlist.txt，自动推送已暂停。</value></data>
+  <data name="AutoPushExternal" xml:space="preserve"><value>部署或源文件已在外部更改，自动推送已暂停。可点击“推送”手动预览并同步。</value></data>
+  <data name="AutoPushInspection" xml:space="preserve"><value>无法核验托管链接或 addonlist.txt，自动推送已暂停。可点击“推送”手动预览并重建部署。</value></data>
   <data name="AutoPushPermission" xml:space="preserve"><value>权限不足，自动推送已暂停。请检查目录和符号链接权限后再恢复。</value></data>
   <data name="AutoPushSourcesBusy" xml:space="preserve"><value>模组文件正在使用中，请待文件操作结束后恢复自动推送。</value></data>
   <data name="AutoPushRestored" xml:space="preserve"><value>推送失败，已恢复原部署。自动推送已暂停。</value></data>

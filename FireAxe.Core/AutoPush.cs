@@ -157,7 +157,7 @@ public sealed partial class AddonRoot
         {
             ByHandleFileInformation info = default;
             if (OperatingSystem.IsWindows() && !GetFileInformationByHandle(handle, out info))
-                throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable);
+                throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, "source-handle");
             return new(new(RandomAccess.GetLength(handle), File.GetCreationTimeUtc(handle),
                 File.GetLastWriteTimeUtc(handle)), info.Volume, info.IndexHigh, info.IndexLow);
         }
@@ -167,7 +167,7 @@ public sealed partial class AddonRoot
     {
         if (!FileSystemUtils.IsPathUnderDirectory(path, library)
             || !path.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase))
-            throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable);
+            throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, "source-path");
         try
         {
             for (string? part = path; part != null; part = Path.GetDirectoryName(part))
@@ -260,10 +260,25 @@ public sealed partial class AddonRoot
         var disk = DiskIdentity.Read(game, evidence.List, evidence.Links);
         bool pristine = report.AddonListStatus == AddonListReadStatus.Missing && evidence.Links.Count == 0
             && report.ManualFiles.IsEmpty && disk.SnapshotHash == PushRecovery.Hash(null);
-        if (!pristine && (report.Status != DeploymentStatus.Complete || !report.Diagnostics.IsEmpty)
-            || report.Items.Any(i => i.LinkName != null && i.OldIndex == null)
-            || report.ManualFiles.Any(PushRecovery.IsManaged))
-            throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable);
+        if (report.Items.Any(i => i.LinkName != null && i.OldIndex == null))
+            throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, "disabled-managed-link");
+        if (report.ManualFiles.Any(PushRecovery.IsManaged))
+            throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, "managed-manual-file");
+        if (!pristine)
+        {
+            if (report.Status != DeploymentStatus.Complete)
+                throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable, $"status={report.AddonListStatus}");
+            if (!report.Diagnostics.IsEmpty)
+            {
+                bool onlyLibraryBrokenLinks = report.Diagnostics.All(d => d.Kind == DeploymentDiagnosticKind.BrokenSymlink)
+                    && report.Items.Where(i => i.Flags.HasFlag(DeploymentItemFlags.BrokenSymlink))
+                        .All(i => FileSystemUtils.IsPathUnderDirectory(i.Target, plan.Library));
+                if (onlyLibraryBrokenLinks)
+                    throw new AutoPushRefusedException(AutoPushRefusal.PendingChanges, "broken-library-link");
+                throw new AutoPushRefusedException(AutoPushRefusal.InspectionUnavailable,
+                    $"diag={string.Join(",", report.Diagnostics.Select(d => d.Kind).Distinct())}");
+            }
+        }
 
         var installed = report.Items.Where(i => i.OldIndex != null).OrderBy(i => i.OldIndex)
             .Select(i => Normalize(i.Target));
