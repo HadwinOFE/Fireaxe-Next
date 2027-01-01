@@ -1,4 +1,4 @@
-﻿using Avalonia.Threading;
+using AwAUI.UI;
 using Serilog;
 using System;
 using System.Collections.Generic;
@@ -12,46 +12,33 @@ public sealed class SaveManager : IDisposable
     public static readonly TimeSpan DefaultAutoSaveInterval = TimeSpan.FromSeconds(3);
 
     private bool _disposed = false;
-    private bool _active = false;
     private Task _autoSaveTask = Task.CompletedTask;
+    private Task _snapshotWrite = Task.CompletedTask;
     private bool _leaving;
 
     private readonly List<ISaveable> _saveables = new();
 
     private readonly Dictionary<Type, long> _lastSaveErrorLogTicks = new();
 
-    private readonly DispatcherTimer _autoSaveTimer;
+    private IDisposable? _timer;
 
-    public SaveManager()
+    public void Run(UIClock clock)
     {
-        _autoSaveTimer = new(DefaultAutoSaveInterval, DispatcherPriority.Normal, (sender, e) =>
+        if (_disposed || _timer != null) return;
+        void Schedule() => _timer = clock.Schedule(DefaultAutoSaveInterval, () =>
         {
+            if (_disposed) return;
             TriggerAutoSave();
+            Schedule();
         });
+        Schedule();
     }
 
-    public IEnumerable<ISaveable> Saveables => _saveables;
-
-    public TimeSpan AutoSaveInterval
+    internal void Bind(ISaveable settings, ISaveable? library)
     {
-        get => _autoSaveTimer.Interval;
-        set => _autoSaveTimer.Interval = value;
-    }
-
-    public void Run()
-    {
-        if (_active)
-        {
-            return;
-        }
-
-        _autoSaveTimer.Start();
-        _active = true;
-    }
-
-    public void Register(ISaveable saveable)
-    {
-        _saveables.Add(saveable);
+        _saveables.Clear();
+        _saveables.Add(settings);
+        if (library != null) _saveables.Add(library);
     }
 
     private void TriggerAutoSave()
@@ -78,7 +65,8 @@ public sealed class SaveManager : IDisposable
             {
                 if (saveable.CaptureAsyncSaveAction() is { } asyncSave)
                 {
-                    await asyncSave(CancellationToken.None);
+                    _snapshotWrite = asyncSave(CancellationToken.None);
+                    await _snapshotWrite;
                 }
                 else
                 {
@@ -140,9 +128,12 @@ public sealed class SaveManager : IDisposable
     {
         if (!_disposed)
         {
-            _autoSaveTimer.Stop();
-
             _disposed = true;
+            _timer?.Dispose();
+            // A forced unmount can bypass PrepareToLeaveAsync. Only join the background
+            // file write here, never the continuation that needs the UI dispatcher.
+            try { _snapshotWrite.GetAwaiter().GetResult(); }
+            catch (Exception ex) { Log.Error(ex, "Could not finish the last autosave during shutdown."); }
         }
     }
 }

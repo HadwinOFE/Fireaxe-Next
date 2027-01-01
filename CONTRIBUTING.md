@@ -14,16 +14,19 @@ Install the .NET 10 SDK and Git LFS on Windows x64. Run these commands in PowerS
 git lfs pull
 dotnet build FireAxe.sln --configuration Release
 dotnet test FireAxe.Core.Tests --configuration Release
+dotnet test FireAxe.GUI.Tests --configuration Release
 dotnet run --project FireAxe.GUI
 ```
 
 ## 提交前验证 / Before submitting
 
-运行构建、测试和以下单文件试发布。请选用空的输出目录。发布结果应包含 `FireAxe.exe`，且没有 `.pdb`。打包时工作流会将程序重命名为 `FireAxeNext.exe`。
+构建解决方案后，运行 Core 和 GUI 两套测试，再试发布单文件。请选用空的输出目录。发布结果应包含 `FireAxe.exe`，且没有 `.pdb`。打包时工作流会将程序重命名为 `FireAxeNext.exe`。
 
-Run the build, tests and single-file publish below. Use an empty output directory. Expect `FireAxe.exe` and no `.pdb` files. The packaging workflow renames the executable to `FireAxeNext.exe`.
+After building the solution, run both Core and GUI tests, then try a single-file publish. Use an empty output directory. Expect `FireAxe.exe` and no `.pdb` files. The packaging workflow renames the executable to `FireAxeNext.exe`.
 
 ```powershell
+dotnet test FireAxe.Core.Tests --configuration Release
+dotnet test FireAxe.GUI.Tests --configuration Release
 dotnet publish FireAxe.GUI --configuration Release --runtime win-x64 --self-contained true --property:PublishReadyToRun=true --property:PublishSingleFile=true --output FireAxe.GUI/bin/publish-check
 ```
 

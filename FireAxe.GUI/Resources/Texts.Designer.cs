@@ -712,6 +712,60 @@ namespace FireAxe.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Rendering Mode.
+        /// </summary>
+        public static string RendererMode {
+            get {
+                return ResourceManager.GetString("RendererMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rendering Mode.
+        /// </summary>
+        public static string RendererModeHelpTitle {
+            get {
+                return ResourceManager.GetString("RendererModeHelpTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose the UI rendering backend (takes effect after restart). Software rendering is the default: lower memory usage, and avoids triggering RivaTuner/RTSS overlays or waking laptop discrete GPUs. Hardware acceleration (GPU / D3D11) can improve frame rates on very large libraries or high-DPI displays.
+        /// </summary>
+        public static string RendererModeHelp {
+            get {
+                return ResourceManager.GetString("RendererModeHelp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Software (Recommended).
+        /// </summary>
+        public static string Enum_AppRendererMode_Software {
+            get {
+                return ResourceManager.GetString("Enum_AppRendererMode_Software", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hardware (GPU / D3D11).
+        /// </summary>
+        public static string Enum_AppRendererMode_Hardware {
+            get {
+                return ResourceManager.GetString("Enum_AppRendererMode_Hardware", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saved. Takes effect after restarting FireAxe Next.
+        /// </summary>
+        public static string RendererRestartRequired {
+            get {
+                return ResourceManager.GetString("RendererRestartRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Color Theme.
         /// </summary>
         public static string ColorTheme {
@@ -5286,5 +5340,14 @@ namespace FireAxe.Resources {
         public static string AutoPushBusyStatus => ResourceManager.GetString("AutoPushBusyStatus", resourceCulture);
         public static string AutoPushRestoredStatus => ResourceManager.GetString("AutoPushRestoredStatus", resourceCulture);
         public static string AutoPushActionHint => ResourceManager.GetString("AutoPushActionHint", resourceCulture);
+        public static string Next => ResourceManager.GetString("Next", resourceCulture);
+        public static string ShowModDetails => ResourceManager.GetString("ShowModDetails", resourceCulture);
+        public static string FolderPickerUnavailable => ResourceManager.GetString("FolderPickerUnavailable", resourceCulture);
+        public static string OpenFailed => ResourceManager.GetString("OpenFailed", resourceCulture);
+        public static string UnableToOpenTarget => ResourceManager.GetString("UnableToOpenTarget", resourceCulture);
+        public static string RoutingGuide => ResourceManager.GetString("RoutingGuide", resourceCulture);
+        public static string PreviewCdn => ResourceManager.GetString("PreviewCdn", resourceCulture);
+        public static string ModFileCdn => ResourceManager.GetString("ModFileCdn", resourceCulture);
+        public static string CheckAnnouncementsOnStartup => ResourceManager.GetString("CheckAnnouncementsOnStartup", resourceCulture);
     }
 }

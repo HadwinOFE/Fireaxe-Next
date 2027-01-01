@@ -90,6 +90,8 @@ public sealed class AppSelfUpdateSandboxTests : IDisposable
                 else response.ContentLength64 = reply.Body.Length;
                 try { await response.OutputStream.WriteAsync(reply.Body); }
                 catch (HttpListenerException) { } // The client can reject the length before reading.
+                // On Windows the rejected write can complete after DisposeAsync closes the request queue.
+                catch (ObjectDisposedException) when (!_server.IsListening) { break; }
             }
         }
 

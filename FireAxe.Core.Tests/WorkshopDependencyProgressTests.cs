@@ -394,7 +394,7 @@ public class WorkshopDependencyProgressTests
         Assert.False(model.Rows[0].ShowGuide);
         Assert.Equal(2, model.Rows[0].ChildCount);
         Assert.True(branch.ShowGuide);
-        Assert.Equal(22d, branch.IndentMargin.Left);
+        Assert.Equal(22d, branch.IndentWidth);
         Assert.True(branch.IsResolved);
         Assert.All(model.Rows.Where(r => r.IsReference), r => Assert.True(r.IsMuted));
         branch.IsExpanded = false;

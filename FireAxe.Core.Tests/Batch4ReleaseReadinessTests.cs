@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -66,35 +67,24 @@ public class Batch4ReleaseReadinessTests
 
         string? versionText = propertyGroups[0].Element("Version")?.Value.Trim();
         Assert.False(string.IsNullOrWhiteSpace(versionText));
-        Assert.Equal("0.8.10", versionText);
+        Assert.Equal("0.9.0", versionText);
         Assert.True(AppVersion.TryParse(versionText, out var parsed));
-        Assert.Equal(new AppVersion(0, 8, 10), parsed);
+        Assert.Equal(new AppVersion(0, 9, 0), parsed);
     }
 
     [Fact]
     public void LightThemeSemanticColors_MeetWcagAaContrast()
     {
         string repoRoot = FindRepoRoot();
-        string axamlPath = Path.Join(repoRoot, "FireAxe.GUI", "Assets", "CommonResources.axaml");
-        Assert.True(File.Exists(axamlPath));
-
-        var doc = XDocument.Load(axamlPath);
-        XNamespace xNs = "http://schemas.microsoft.com/winfx/2006/xaml";
-        var dicts = doc.Descendants()
-            .Where(e => e.Name.LocalName == "ResourceDictionary" && e.Attribute(xNs + "Key") is not null)
-            .ToDictionary(
-                e => e.Attribute(xNs + "Key")!.Value,
-                e => e.Elements()
-                    .Where(c => c.Name.LocalName == "SolidColorBrush" && c.Attribute(xNs + "Key") is not null)
-                    .ToDictionary(c => c.Attribute(xNs + "Key")!.Value, c => c.Value.Trim()));
-
-        foreach (string theme in new[] { "Default", "Light" })
+        string css = File.ReadAllText(Path.Join(repoRoot, "FireAxe.GUI", "Theme", "FireAxeTheme.cs"));
+        foreach (var variant in new[] { "dark", "light" })
         {
-            var colors = dicts[theme];
-            string[] surfaces = [colors["color_surface"], colors["color_surface_2"]];
-            AssertContrastAtLeast(colors["color_success"], [.. surfaces, colors["color_success_subtle"]], 4.5);
-            AssertContrastAtLeast(colors["color_warning"], [.. surfaces, colors["color_warning_subtle"]], 4.5);
-            AssertContrastAtLeast(colors["color_danger"], [.. surfaces, colors["color_danger_subtle"]], 4.5);
+            var block = Regex.Match(css, @"\.fa-root\." + variant + @"\s*\{([^}]*)\}");
+            Assert.True(block.Success, variant);
+            var colors = Regex.Matches(block.Groups[1].Value, @"--fa-([\w-]+):\s*(#[\da-fA-F]{6});")
+                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            foreach (var role in new[] { "success", "warning", "danger" })
+                AssertContrastAtLeast(colors[role], [colors["surface"], colors["surface-2"], colors[role + "-subtle"]], 4.5);
         }
     }
 
@@ -169,25 +159,31 @@ public class Batch4ReleaseReadinessTests
         Assert.Equal("FireAxe Next", pg.Element("Product")?.Value.Trim());
         Assert.Equal("FireAxe Next", pg.Element("AssemblyTitle")?.Value.Trim());
 
-        string mainWindowAxaml = File.ReadAllText(Path.Join(repoRoot, "FireAxe.GUI", "Views", "MainWindow.axaml"));
-        Assert.Contains("StringFormat=FireAxe Next{0}", mainWindowAxaml);
-        Assert.Contains("Text=\"FireAxe Next\"", mainWindowAxaml);
+        var shell = File.ReadAllText(Path.Join(repoRoot, "FireAxe.GUI", "Views", "MainAppShell.Menus.cs"));
+        Assert.Contains("new TextBlock(\"FireAxe Next\")", shell);
+        var session = File.ReadAllText(Path.Join(repoRoot, "FireAxe.GUI", "Services", "LibrarySession.cs"));
+        Assert.Contains("FireAxe Next - {DirectoryPath}", session);
 
         string enAboutApp = ReadResxValue(Path.Join(repoRoot, "FireAxe.GUI", "Resources", "Texts.resx"), "AboutApp");
         string zhAboutApp = ReadResxValue(Path.Join(repoRoot, "FireAxe.GUI", "Resources", "Texts.zh-Hans.resx"), "AboutApp");
         Assert.Equal("About FireAxe Next", enAboutApp);
         Assert.Equal("关于 FireAxe Next", zhAboutApp);
 
-        foreach (string workflow in new[] { "release.yml", "pre-release.yml" })
+        foreach (string workflow in new[] { "ci.yml", "pre-release.yml", "release.yml" })
         {
             string yml = File.ReadAllText(Path.Join(repoRoot, ".github", "workflows", workflow));
+            Assert.Contains("dotnet test FireAxe.Core.Tests --configuration Release", yml);
+            Assert.Contains("dotnet test FireAxe.GUI.Tests --configuration Release", yml);
+            Assert.Contains("Rename-Item -Path \"publish/win-x64/FireAxe.exe\" -NewName \"FireAxeNext.exe\"", yml);
+            Assert.Contains("--test-steam-anonymous --invalid", yml);
+            Assert.Contains("--renderer software --smoke-exit-ms 400 --synthetic-count 50 --data-dir", yml);
+            Assert.Contains("$smokeDir", yml);
+            Assert.Contains("first_frame_ms", yml);
+            if (workflow == "ci.yml") continue;
+
             Assert.Contains("FireAxe Next ${{ steps.ver.outputs.tag }}", yml);
             Assert.Contains("FireAxe-Next-${{ steps.ver.outputs.version }}-win-x64.zip", yml);
-            Assert.Contains("Rename-Item -Path \"publish/win-x64/FireAxe.exe\" -NewName \"FireAxeNext.exe\"", yml);
         }
-
-        string ciYml = File.ReadAllText(Path.Join(repoRoot, ".github", "workflows", "ci.yml"));
-        Assert.Contains("Rename-Item -Path \"publish/win-x64/FireAxe.exe\" -NewName \"FireAxeNext.exe\"", ciYml);
     }
 
     private static string ReadResxValue(string path, string key)

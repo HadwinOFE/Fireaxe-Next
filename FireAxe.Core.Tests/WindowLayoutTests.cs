@@ -1,3 +1,6 @@
+extern alias Gui;
+using Gui::FireAxe;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace FireAxe.Core.Tests;
@@ -7,21 +10,33 @@ public class WindowLayoutTests
     [Fact]
     public void DialogsAreFixedOrHaveUsableMinimumDimensions()
     {
-        var views = Path.GetFullPath("../../../../FireAxe.GUI/Views", AppContext.BaseDirectory);
-        var files = Directory.GetFiles(views, "*Window*.axaml");
-        Assert.NotEmpty(files);
-        foreach (var file in files)
+        var gui = Path.GetFullPath("../../../../FireAxe.GUI", AppContext.BaseDirectory);
+        var declarations = new Regex(@"\b(?:new\s+AppWindowSpec|(?:OpenOrActivate|ShowDialogAsync<[^()\s]+>)\s*\(\s*new)\s*\(");
+        var conditional = new Regex(@"\b\w+\s*\?\s*(-?\d+)\s*:\s*(-?\d+)\b");
+        var sizes = new Regex(@",\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*[,)]");
+        int checkedWindows = 0;
+        foreach (var dir in new[] { "Views", "Platform", "Services", "" })
+        foreach (var file in Directory.EnumerateFiles(Path.Join(gui, dir), "*.cs"))
         {
-            if (Path.GetFileName(file) is "ToolWindowHeader.axaml" or "MainWindow.axaml") continue;
-            var window = System.Xml.Linq.XDocument.Load(file).Root!;
-            if (window.Name.LocalName != "Window" || (string?)window.Attribute("CanResize") == "False") continue;
-            foreach (string dimension in new[] { "Width", "Height" })
+            var source = File.ReadAllText(file);
+            foreach (Match declaration in declarations.Matches(source))
             {
-                double minimum = (double?)window.Attribute("Min" + dimension) ?? 0;
-                double initial = (double?)window.Attribute(dimension) ?? double.PositiveInfinity;
-                Assert.True(double.IsFinite(minimum) && minimum > 0 && minimum <= initial, $"{file} Min{dimension}");
+                // The tag manager and tag picker share a declaration with two different heights.
+                int start = declaration.Index + declaration.Length;
+                var args = source[start..source.IndexOf(';', start)];
+                foreach (var branch in new[] { "$1", "$2" })
+                {
+                    var size = sizes.Match(conditional.Replace(args, branch));
+                    Assert.True(size.Success, $"Missing window dimensions in {file} at {declaration.Index}.");
+                    var dimensions = size.Groups.Cast<Group>().Skip(1).Select(g => int.Parse(g.Value)).ToArray();
+                    Assert.InRange(dimensions[2], 1, dimensions[0]);
+                    Assert.InRange(dimensions[3], 1, dimensions[1]);
+                    if (!conditional.IsMatch(args)) break;
+                }
+                checkedWindows++;
             }
         }
+        Assert.True(checkedWindows >= 40, $"Only checked {checkedWindows} window specifications.");
     }
 
     private static readonly WorkArea Primary = new(0, 40, 1920, 1040, 1);

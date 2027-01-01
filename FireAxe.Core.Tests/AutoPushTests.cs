@@ -13,7 +13,6 @@ using Plan = FireAxe.AddonRoot.AutoPushPlan;
 
 namespace FireAxe.Core.Tests;
 
-[Collection(AvaloniaGuiTestCollection.Name)]
 public sealed class AutoPushTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
@@ -815,7 +814,7 @@ public sealed class AutoPushTests : IDisposable
     [Fact]
     public void SyncIconPreservesPhaseAndSpeedAcrossPushesAndFocusChanges()
     {
-        var spin = new Gui::FireAxe.Views.MainWindow.SyncIconMotion(_time);
+        var spin = new Gui::FireAxe.ViewModels.SyncIconMotion(_time);
         void Step(int ms)
         {
             _time.Advance(ms);
@@ -853,8 +852,8 @@ public sealed class AutoPushTests : IDisposable
     [Fact]
     public void SyncIconHandlesRapidReversalsAndPushesShorterThanAFrame()
     {
-        var spin = new Gui::FireAxe.Views.MainWindow.SyncIconMotion(_time);
-        var coarse = new Gui::FireAxe.Views.MainWindow.SyncIconMotion(_time);
+        var spin = new Gui::FireAxe.ViewModels.SyncIconMotion(_time);
+        var coarse = new Gui::FireAxe.ViewModels.SyncIconMotion(_time);
         spin.Start(false);
         coarse.Start(false);
         bool busy = false;

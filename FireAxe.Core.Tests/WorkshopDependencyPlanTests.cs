@@ -94,25 +94,25 @@ public class WorkshopDependencyPlanTests
             VerificationReason = WorkshopDependencyVerificationReason.PageTimeout
         };
         Model Single(WorkshopDependency entry, bool recheck = false) => new(new([entry], false), root, null, null, recheck);
-        using var model = Single(item);
+        var model = Single(item);
         Assert.True(model.IsCompactSingleItem && model.IsSingleDependenciesUnknown && model.HasVerificationReason);
         Assert.Equal(Texts.RequiredPageTimeout, model.VerificationReasonText);
         Assert.Equal(Texts.DiscoveryViewDetails, model.ViewTreeButtonText);
         Assert.True(model.ShowCompactSinglePrimaryAction);
         Assert.Equal(!auto, model.ShowCompactSingleExplicitDownload);
         Assert.Equal(auto ? Texts.RequiredSingleAddAndDownload : Texts.RequiredSingle, model.SinglePrimaryActionText);
-        using var recheck = Single(item, true);
+        var recheck = Single(item, true);
         Assert.False(recheck.CanSingle);
         Assert.Equal(Texts.RequiredSingleUnknownRecheck, recheck.CompactSingleDescription);
-        using var pending = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unverified));
+        var pending = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unverified));
         Assert.True(pending.IsMainPendingDetails && pending.ShowUnverifiedBanner);
         Assert.Equal(Texts.RequiredSingleAddPending, pending.SinglePrimaryActionText);
         Assert.False(pending.ShowCompactSingleExplicitDownload);
-        using var restricted = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unavailable)
+        var restricted = Single(new(1, null, false, WorkshopDependencyLookupStatus.Unavailable)
             { FailureKind = WorkshopMetadataFailureKind.AccessRestricted });
         Assert.True(restricted.IsMainUnavailable);
         Assert.False(restricted.CanSingle || restricted.ShowCompactSingleExplicitDownload);
-        using var multi = new Model(Items(1, 2), root, null, null, false);
+        var multi = new Model(Items(1, 2), root, null, null, false);
         Assert.True(multi.IsMultiItem);
         Assert.False(multi.IsCompactSingleItem || multi.ShowCompactSinglePrimaryAction);
         Assert.Equal(Texts.DiscoveryViewTree, multi.ViewTreeButtonText);
@@ -167,7 +167,7 @@ public class WorkshopDependencyPlanTests
             Item(2, "Part 1-5"),
             new(3, null, false, WorkshopDependencyLookupStatus.Unverified, "Part 1/5")
         ], false);
-        using var review = new Model(dependencies, root, null, null, false);
+        var review = new Model(dependencies, root, null, null, false);
         var main = review.Plan.Apply(review.GroupName, link: true);
         await WaitForChecks(root);
 
@@ -275,7 +275,7 @@ public class WorkshopDependencyPlanTests
         await using var root = CreateRoot(temp.Path, service);
         using var block = root.BlockAutoCheck();
         var pending = new WorkshopDependencies([new(1, null, false, WorkshopDependencyLookupStatus.Unverified)], false);
-        using var review = new Model(pending, root, null, null, false);
+        var review = new Model(pending, root, null, null, false);
         root.ParentSettings = new KeySettings("", true);
         var node = review.Plan.ApplySingle(review.SingleIntent)!;
         await WaitForChecks(root);

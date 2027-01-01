@@ -1,0 +1,29 @@
+<linker>
+  <!-- Json.NET opt-in includes non-public setters, extension data and secret surrogates. -->
+  <assembly fullname="FireAxe">
+    <type fullname="FireAxe.AppSettings" preserve="all" />
+    <type fullname="FireAxe.AppRendererMode" preserve="all" />
+  </assembly>
+  <assembly fullname="FireAxe.Core">
+    <!-- AddonNode.Create uses Activator(nonPublic: true), including during LoadSave. -->
+    <type fullname="FireAxe.AddonGroup"><method signature="System.Void .ctor()" /></type>
+    <type fullname="FireAxe.LocalVpkAddon"><method signature="System.Void .ctor()" /></type>
+    <type fullname="FireAxe.WorkshopVpkAddon"><method signature="System.Void .ctor()" /></type>
+    <type fullname="FireAxe.RefAddonNode"><method signature="System.Void .ctor()" /></type>
+    <!-- AddonRootSaveSerializationBinder allow-list and NewSave. -->
+    <type fullname="FireAxe.AddonRootSave" preserve="all" />
+    <type fullname="FireAxe.AddonNodeSave" preserve="all" />
+    <type fullname="FireAxe.AddonGroupSave" preserve="all" />
+    <type fullname="FireAxe.VpkAddonSave" preserve="all" />
+    <type fullname="FireAxe.LocalVpkAddonSave" preserve="all" />
+    <type fullname="FireAxe.WorkshopVpkAddonSave" preserve="all" />
+    <type fullname="FireAxe.RefAddonNodeSave" preserve="all" />
+    <type fullname="FireAxe.AddonRoot/AddonInfoCacheEntry" preserve="all" />
+    <type fullname="FireAxe.PushRecovery/Manifest" preserve="all" />
+    <type fullname="FireAxe.PushSnapshot" preserve="all" />
+    <type fullname="FireAxe.WorkshopVpkMetaInfo" preserve="all" />
+    <type fullname="FireAxe.NonVpkArchiveRecord" preserve="all" />
+    <type fullname="FireAxe.PublishedFileDetails" preserve="all" />
+    <type fullname="FireAxe.PublishedFileDetails/TagObject" preserve="all" />
+  </assembly>
+</linker>

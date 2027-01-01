@@ -1,26 +1,15 @@
 extern alias Gui;
 using System.Reflection;
-using System.Runtime.ExceptionServices;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using ReactiveUI;
-using ReactiveUI.Avalonia;
 using Xunit;
 using AppSettings = Gui::FireAxe.AppSettings;
-using DeploymentWindow = Gui::FireAxe.Views.DeploymentWindow;
 using DeploymentModel = Gui::FireAxe.ViewModels.DeploymentViewModel;
 using Entry = Gui::FireAxe.ViewModels.DeploymentEntryRow;
 using Header = Gui::FireAxe.ViewModels.DeploymentGroupHeaderRow;
-using PathText = Gui::FireAxe.Views.DeploymentPathText;
-using JumpMessage = Gui::FireAxe.AddonNodeJumpMessage;
+using PathText = Gui::FireAxe.AwAUIApp.Views.DeploymentPathText;
 using Texts = Gui::FireAxe.Resources.Texts;
 
 namespace FireAxe.Core.Tests;
 
-[Collection(AvaloniaGuiTestCollection.Name)]
 public class DeploymentInspectionTests
 {
     private sealed class Library : IDisposable
@@ -182,7 +171,7 @@ public class DeploymentInspectionTests
         lib.Link(3, target + ".missing");
         lib.Entries((1, "1"), (2, "invalid"), (4, "1"));
         File.WriteAllText(Path.Join(lib.Dir, "manual.vpk"), "manual");
-        using var model = new DeploymentModel(lib.Root, false);
+        using var model = new DeploymentModel(lib.Root, false, _ => { }, action => action());
         await model.RefreshAsync();
         var titles = model.VisibleRows.OfType<Header>().Select(h => h.Title).ToArray();
         Assert.Contains($"{Texts.DeploymentManual} (1)", titles);
@@ -249,142 +238,5 @@ public class DeploymentInspectionTests
         using var settings = (AppSettings)Activator.CreateInstance(typeof(AppSettings),
             BindingFlags.NonPublic | BindingFlags.Instance, null, [dir.Path, null], null)!;
         Assert.Equal(expected, settings.ShowPushPreview);
-    }
-
-    [Fact]
-    public void PreviewWindowOnSta()
-    {
-        var assembly = typeof(DeploymentInspectionTests).Assembly;
-        var context = new IsolatedAvaloniaLoadContext("DeploymentWindow", assembly.Location);
-        ExceptionDispatchInfo? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                context.LoadFromAssemblyPath(assembly.Location).GetType(typeof(DeploymentInspectionTests).FullName!)!
-                    .GetMethod(nameof(Render), BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
-            }
-            catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex.InnerException ?? ex); }
-        });
-        if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(60)));
-        context.Unload();
-        failure?.Throw();
-    }
-
-    private static void Render()
-    {
-        AppBuilder.Configure<Application>().UsePlatformDetect().UseReactiveUI(_ => { }).SetupWithoutStarting();
-        Application.Current!.Styles.Add(new Semi.Avalonia.SemiTheme());
-        Application.Current.Styles.Add(new Ursa.Themes.Semi.UrsaSemiTheme());
-        var load = typeof(DeploymentModel).Assembly.GetType("CompiledAvaloniaXaml.!XamlLoader")!.GetMethod("TryLoad", [typeof(string)])!;
-        Application.Current.Resources.MergedDictionaries.Add((IResourceDictionary)load.Invoke(null,
-            ["avares://FireAxe/Assets/CommonResources.axaml"])!);
-        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
-        {
-            using var lib = new Library();
-            var disabled = lib.Add("Disabled", 1);
-            disabled.IsEnabled = false;
-            lib.Link(1, disabled.FullFilePath);
-            lib.Link(2, Path.Join(lib.Root.GamePath, "gone.vpk"));
-            for (int i = 3; i <= 205; i++)
-                lib.Link(i, lib.Add("Example" + i, 206 - i).FullFilePath);
-            lib.Entries(Enumerable.Range(1, 205).Select(i => (i, "1")).ToArray());
-            var added = lib.Add("New", 300);
-            var before = lib.Inventory();
-            var model = new DeploymentModel(lib.Root, theme == ThemeVariant.Dark);
-            var window = new DeploymentWindow { DataContext = model, RequestedThemeVariant = theme, Width = 640 };
-            window.Show();
-            for (int i = 0; i < 100 && (model.Busy || i < 3); i++)
-            {
-                using var delay = new CancellationTokenSource(15);
-                Dispatcher.UIThread.MainLoop(delay.Token);
-            }
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(1, model.Report?.ToAdd);
-            Assert.Equal(203, model.Report?.Unchanged);
-            var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
-            Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
-            Assert.Single(model.VisibleRows.OfType<Header>(), h => !h.Expanded).Expanded = true;
-            Dispatcher.UIThread.RunJobs();
-            var rows = model.VisibleRows;
-            Assert.True(rows.Length > 200);
-            Assert.InRange(list.GetRealizedContainers().Count(), 1, 50);
-            var entries = rows.OfType<Entry>().ToArray();
-            var add = Assert.Single(entries, r => r.Addon == added);
-            var remove = Assert.Single(entries, r => r.Addon == disabled);
-            var broken = entries.First(r => r.Addon == null);
-            Assert.False(add.CanRevealLink);
-            Assert.True(add.CanRevealTarget);
-            Assert.True(remove.CanRevealLink && remove.CanRevealTarget);
-            Assert.True(broken.CanRevealLink && !broken.CanRevealTarget && broken.CanCopy);
-            Assert.False(broken.CanLocate);
-            Assert.Equal(Texts.DeploymentCannotLocate, broken.LocateHint);
-            AddonNode? jumped = null;
-            using var subscription = MessageBus.Current.Listen<JumpMessage>().Subscribe(m => jumped = m.Target);
-            var header = Assert.IsType<Header>(rows[0]);
-            Expander FindExpander(object row) => list.GetVisualDescendants().OfType<Expander>()
-                .Single(e => e.DataContext == row);
-            var groupExpander = FindExpander(header);
-            Assert.True(groupExpander.IsExpanded);
-            foreach (var selected in new object[] { header, add })
-            {
-                list.SelectedItem = selected;
-                Dispatcher.UIThread.RunJobs();
-                var container = Assert.IsType<ListBoxItem>(list.ContainerFromItem(selected));
-                Assert.True(container.IsSelected);
-                Assert.Equal(default, container.BorderThickness);
-                Assert.Equal(default, container.Presenter!.BorderThickness);
-                Assert.Equal(0, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(container.Presenter.Background).Color.A);
-            }
-            var entryExpander = FindExpander(add);
-            Assert.Contains("ListRow", entryExpander.Classes);
-            entryExpander.SetCurrentValue(Expander.IsExpandedProperty, true);
-            Assert.True(add.Expanded);
-            using (var delay = new CancellationTokenSource(350))
-                Dispatcher.UIThread.MainLoop(delay.Token);
-            var actions = Assert.IsType<StackPanel>(entryExpander.Content);
-            Assert.Equal(3, actions.Children.Count);
-            Assert.True(actions.Bounds.Width > 0);
-            Assert.True(actions.Children[^1].Bounds.Right <= actions.Bounds.Width + 1);
-            var groupBody = groupExpander.GetVisualDescendants().OfType<Control>()
-                .Single(c => c.Name == "ExpanderContentLayoutContainer");
-            Assert.Equal(0, groupBody.Bounds.Height);
-            Assert.True(actions.Children[^1].TranslatePoint(new Point(actions.Children[^1].Bounds.Width, 0), list)!.Value.X
-                <= list.Bounds.Width);
-            remove.Jump();
-            Assert.Same(disabled, jumped);
-            jumped = null;
-            broken.Jump();
-            Assert.Null(jumped);
-            Assert.True(add.Expanded);
-            remove.Expanded = true;
-            remove.Expanded = true;
-            Assert.False(add.Expanded);
-            Assert.False(entryExpander.IsExpanded);
-            Assert.True(remove.Expanded);
-            remove.Expanded = false;
-            Assert.False(remove.Expanded);
-            Assert.Same(rows, model.VisibleRows);
-            var path = list.GetVisualDescendants().OfType<PathText>().First(t => t.DataContext == add);
-            var order = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.DataContext == add && t.Text == add.Order);
-            Assert.True(path.TranslatePoint(new Point(path.Bounds.Width, 0), list)!.Value.X <=
-                order.TranslatePoint(default, list)!.Value.X);
-            Assert.True(order.Bounds.Width >= order.DesiredSize.Width - order.Margin.Left - order.Margin.Right - 1);
-            add.Expanded = true;
-            groupExpander.SetCurrentValue(Expander.IsExpandedProperty, false);
-            Assert.False(header.Expanded);
-            Assert.False(add.Expanded);
-            Assert.DoesNotContain(add, model.VisibleRows);
-            header.Expanded = true;
-            Assert.Contains(add, model.VisibleRows);
-            Assert.False(add.Expanded);
-            Assert.Equal(before, lib.Inventory());
-            lib.Root.Push();
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(model.Stale);
-            window.Close();
-        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using FireAxe.Resources;
@@ -7,13 +7,13 @@ namespace FireAxe;
 
 public static class CrashReporter
 {
-    public static void Run(Exception unhandledException)
+    public static void Run(Exception ex, string? logDirectory = null, bool showDialog = true)
     {
-        ArgumentNullException.ThrowIfNull(unhandledException);
+        ArgumentNullException.ThrowIfNull(ex);
         string? log = null;
         try
         {
-            string directory = App.GetLogDirectoryPath();
+            string directory = logDirectory ?? App.GetLogDirectoryPath();
             Directory.CreateDirectory(directory);
             string path = Path.Join(directory, $"Crash-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}.txt");
             File.WriteAllText(path, $"""
@@ -22,7 +22,7 @@ public static class CrashReporter
                 {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                 {RuntimeInformation.FrameworkDescription} ({RuntimeInformation.ProcessArchitecture})
 
-                {unhandledException}
+                {ex}
                 """);
             log = path;
         }
@@ -33,19 +33,19 @@ public static class CrashReporter
 
         try
         {
-            string reason = unhandledException.GetBaseException().Message;
+            string reason = ex.GetBaseException().Message;
             if (reason.Length > 300) reason = reason[..300] + "…";
             string note = log == null ? Texts.CrashLogUnavailable : Texts.CrashReporterLogDirectoryNote.FormatNoThrow(log);
             string message = $"{Texts.CrashReporterMessageHeader}\n{reason}\n\n{note}";
-            if (OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, message, "FireAxe Next", 0x10) != 0)
+            if (showDialog && Environment.UserInteractive && OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, message, "FireAxe Next", 0x10) != 0)
                 return;
             Console.Error.WriteLine(message);
-            if (log == null) Console.Error.WriteLine(unhandledException);
+            if (log == null) Console.Error.WriteLine(ex);
         }
         catch
         {
             // Never replace the original exception with a reporting failure.
-            try { Console.Error.WriteLine(unhandledException); } catch { }
+            try { Console.Error.WriteLine(ex); } catch { }
         }
     }
 

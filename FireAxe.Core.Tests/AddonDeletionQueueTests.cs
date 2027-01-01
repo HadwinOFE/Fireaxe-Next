@@ -1,3 +1,4 @@
+extern alias Gui;
 using Xunit;
 
 namespace FireAxe.Core.Tests;
@@ -178,7 +179,7 @@ public sealed class AddonDeletionQueueTests : IAsyncLifetime
         var path = addon.FullFilePath;
         File.WriteAllText(path, "test");
         var batch = _root.Deletions.Begin([addon], DeletionMode.Permanent)!;
-        var notices = new FireAxe.Views.ResultNoticeQueue();
+        var notices = new Gui::FireAxe.Views.ResultNoticeQueue();
         notices.AddDeletion("test", () => batch.Undo(), batch.Commit);
         notices.Advance(0, 1, true, true);
         notices.Advance(7999, 1, true, true);

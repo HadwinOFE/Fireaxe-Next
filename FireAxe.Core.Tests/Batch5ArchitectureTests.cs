@@ -62,7 +62,8 @@ public sealed class Batch5ArchitectureTests : IDisposable
         [
             Path.Join("FireAxe.Core", "FireAxe.Core.csproj"),
             Path.Join("FireAxe.GUI", "FireAxe.GUI.csproj"),
-            Path.Join("FireAxe.Core.Tests", "FireAxe.Core.Tests.csproj")
+            Path.Join("FireAxe.Core.Tests", "FireAxe.Core.Tests.csproj"),
+            Path.Join("FireAxe.GUI.Tests", "FireAxe.GUI.Tests.csproj")
         ];
 
         bool sharpCompressInCore = false;

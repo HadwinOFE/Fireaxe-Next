@@ -13,8 +13,10 @@ See LICENSE for the full license text.
 
 Direct NuGet dependencies
 -------------------------
-Package versions and SPDX license expressions are from the published
-NuGet manifests for the versions in Directory.Packages.props.
+Versions follow Directory.Packages.props. License expressions come from the
+NuGet manifests where declared. For AwAUI, see the bundled AwAUI-LICENSE.txt
+(MIT) and the AwAUI.Icons.Lucide package's LICENSE (Lucide ISC and Feather
+MIT, included as Lucide-LICENSE.txt in the offline viewer).
 
 FireAxe.Core
   SteamKit2                                         3.5.0         LGPL-2.1-only
@@ -26,25 +28,34 @@ FireAxe.Core
   ValvePak                                          4.0.0.142     MIT
 
 FireAxe.GUI
-  Avalonia                                          12.2.2        MIT
-  Avalonia.Desktop                                  12.2.2        MIT
-  Avalonia.Fonts.Inter                              12.2.2        MIT
-  DynamicData                                       9.5.0         MIT
-  Irihi.Ursa                                        2.3.2         MIT
-  Irihi.Ursa.Themes.Semi                            2.3.2         MIT
-  Microsoft.Extensions.DependencyInjection          10.0.16       MIT
-  ReactiveUI.Avalonia                               12.1.9        MIT
-  Semi.Avalonia                                     12.2.0        MIT
+  AwAUI.Desktop.App                                 0.4.2         MIT
+  AwAUI.Markup                                      0.4.2         MIT
+  AwAUI.Controls.DataGrid                           0.4.2         MIT
+  AwAUI.Themes.Fluent                               0.4.2         MIT
+  AwAUI.Mvvm                                        0.4.2         MIT
+  AwAUI.Icons.Lucide                                0.4.2         ISC and MIT
+  AwAUI.DevTools                                    0.4.2         MIT (Debug only)
+  SkiaSharp                                         3.119.4       MIT
   Serilog                                           4.4.2         Apache-2.0
   Serilog.Sinks.Console                             6.1.2         Apache-2.0
   Serilog.Sinks.File                                7.0.0         Apache-2.0
-  System.Reactive                                   7.0.0         MIT
   System.Security.Cryptography.ProtectedData        10.0.16       MIT
 
 FireAxe.Core.Tests (test dependencies)
+  ValvePak                                          4.0.0.142     MIT
+  SkiaSharp                                         3.119.4       MIT
   Microsoft.NET.Test.Sdk                            18.13.0       MIT
   xunit                                             2.9.3         Apache-2.0
   xunit.runner.visualstudio                         4.0.2         Apache-2.0
+
+FireAxe.GUI.Tests (test dependencies)
+  AwAUI.Headless                                    0.4.2         MIT
+  Microsoft.NET.Test.Sdk                            18.13.0       MIT
+  xunit                                             2.9.3         Apache-2.0
+  xunit.runner.visualstudio                         4.0.2         Apache-2.0
+
+FireAxe.GUI and both test projects (compile-time only, not redistributed)
+  Microsoft.Net.Compilers.Toolset                   5.12.0        MIT
 
 SteamKit2 runtime dependencies
   protobuf-net                                      3.4.30        Apache-2.0
@@ -81,7 +92,7 @@ lgpl-relink-materials.zip on the release page for source and build steps.
 https://github.com/HadwinOFE/Fireaxe-Next/releases
 The offline viewer includes the full LGPL 2.1 and Apache 2.0 texts.
 
-Package credits (from the corresponding NuGet manifests)
+Package credits (from NuGet manifests and license files)
 --------------------------------------------------------
 protobuf-net — Marc Gravell
 protobuf-net.Core — Marc Gravell
@@ -94,18 +105,12 @@ SharpCompress — Copyright (c) 2025  Adam Hathcock
 ValveKeyValue — Copyright © ValveKeyValue Contributors
 ValvePak — Copyright © ValvePak Contributors
 SkiaSharp — © Microsoft Corporation. All rights reserved.
-Avalonia — Copyright 2013-2026 © The AvaloniaUI Project
-Avalonia.Desktop — Copyright 2013-2026 © The AvaloniaUI Project
-Avalonia.Fonts.Inter — Copyright 2013-2026 © The AvaloniaUI Project
-DynamicData — Copyright (c) Roland Pheasant 2011-2026
-Irihi.Ursa — IRIHI Technology Co., Ltd.
-Irihi.Ursa.Themes.Semi — IRIHI Technology Co., Ltd.
-Microsoft.Extensions.DependencyInjection — © Microsoft Corporation. All rights reserved.
-ReactiveUI.Avalonia — Copyright (c) 2019-2026 ReactiveUI and Avalonia Teams, and Contributors
-Semi.Avalonia — IRIHI Technology Co., Ltd.
+AwAUI 0.4.2 (all AwAUI packages above) — Copyright © 2026 AwAUI
+Lucide Icons — Copyright (c) 2026 Lucide Icons and Contributors
+Feather-derived icons (listed in Lucide-LICENSE.txt) — Copyright (c) 2013-present Cole Bemis
+Microsoft.Net.Compilers.Toolset — © Microsoft Corporation. All rights reserved.
 Serilog.Sinks.Console — Serilog Contributors
 Serilog.Sinks.File — Serilog Contributors
-System.Reactive — Copyright (c) .NET Foundation and Contributors.
 System.Security.Cryptography.ProtectedData — © Microsoft Corporation. All rights reserved.
 Microsoft.NET.Test.Sdk — © Microsoft Corporation. All rights reserved.
 xunit — Copyright (C) .NET Foundation
@@ -130,3 +135,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

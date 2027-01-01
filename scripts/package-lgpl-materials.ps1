@@ -29,8 +29,11 @@ try {
     }
 
     $projects = 'FireAxe.GUI', 'FireAxe.Core'
-    if ($projects.Where({ !(Test-Path "$_/obj/project.assets.json") }).Count) {
-        dotnet restore FireAxe.GUI/FireAxe.GUI.csproj -r win-x64
+    $guiAssets = 'FireAxe.GUI/obj/project.assets.json'
+    if (!(Test-Path $guiAssets) -or !(Test-Path 'FireAxe.Core/obj/project.assets.json') -or
+        !((Get-Content $guiAssets -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).targets.Keys -like '*/win-x64')) {
+        # A RID-less solution build omits the release target. Keep Debug-only DevTools out.
+        dotnet restore FireAxe.GUI/FireAxe.GUI.csproj -r win-x64 -p:Configuration=Release
         if ($LASTEXITCODE) { throw 'NuGet restore failed.' }
     }
     # Snapshot each original graph separately. A replacement DLL changes the direct dependencies.
@@ -80,7 +83,8 @@ try {
             } finally { $stream.Dispose() }
         }
     } finally { $source.Dispose() }
-    foreach ($path in 'Directory.Packages.props', 'Directory.Build.props', 'NOTICE', 'LICENSE', 'scripts/relink-steamkit2.ps1', 'docs/LGPL-RELINKING.md') {
+    foreach ($path in 'Directory.Packages.props', 'Directory.Build.props', 'AwAUI.Compiler.props', 'NOTICE', 'LICENSE',
+             'scripts/relink-steamkit2.ps1', 'docs/LGPL-RELINKING.md', 'FireAxe.GUI/ExportedAssets/LGPL-2.1.txt') {
         $dest = Join-Path $stage $path
         [IO.Directory]::CreateDirectory((Split-Path $dest)) | Out-Null
         Copy-Item -LiteralPath $path -Destination $dest

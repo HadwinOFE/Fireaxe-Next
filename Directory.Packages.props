@@ -18,21 +18,18 @@
     <PackageVersion Include="ValvePak" Version="4.0.0.142" />
 
     <!-- FireAxe.GUI -->
-    <!-- Review Avalonia, Semi.Avalonia, Irihi.Ursa and ReactiveUI.Avalonia together.
-         Check the SkiaSharp and System.Reactive pins against Avalonia.Skia and DynamicData on upgrades. -->
+    <PackageVersion Include="AwAUI.Desktop.App" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Markup" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Controls.DataGrid" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Themes.Fluent" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Mvvm" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Icons.Lucide" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.DevTools" Version="0.4.2" />
+    <PackageVersion Include="AwAUI.Headless" Version="0.4.2" />
+    <PackageVersion Include="Microsoft.Net.Compilers.Toolset" Version="5.12.0" />
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
-    <PackageVersion Include="Avalonia" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
-    <PackageVersion Include="DynamicData" Version="9.5.0" />
-    <PackageVersion Include="Irihi.Ursa" Version="2.3.2" />
-    <PackageVersion Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
-    <PackageVersion Include="ReactiveUI.Avalonia" Version="12.1.9" />
-    <PackageVersion Include="Semi.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageVersion Include="System.Reactive" Version="7.0.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
 
     <!-- FireAxe.Core.Tests -->

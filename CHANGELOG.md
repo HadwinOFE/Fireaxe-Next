@@ -1,3 +1,17 @@
+# v0.8.11
+
+2026-12-30
+
+## 中文
+
+- **修复自动推送暂停后无法通过手动推送恢复的问题。** 自动推送因“有其他改动未同步”、部署漂移或库内失效软链接而暂停时，直接点击顶部「推送」（或通知条上的「推送」、`Ctrl+P`、部署预览）现在会执行手动推送，同步完成后自动重新建立基准并恢复自动推送；不再需要手动关闭再重开自动推送。同时，导入或下载默认禁用的模组等不影响生效推送计划的库内改动不再误暂停自动推送，库内模组删除或移动产生的断链也会准确归类为待同步改动，不再误报“无法核验部署”。
+- **导入 ZIP 选择文件名编码时默认勾选复用相同编码。** 拖入未声明编码的旧版 ZIP 压缩包时，编码选择弹窗中的「对此 ZIP 中其他兼容的未标记名称使用相同编码」选项现已默认勾选，减少多文件导入时的重复确认。
+
+## English
+
+- **Fixed paused Auto Push recovery via manual Push and false pauses on no-op library edits.** When Auto Push pauses for pending changes, external drift, or broken symlinks pointing inside the library, clicking Push (or the Push button on the warning notice, `Ctrl+P`, or Deployment Preview) now runs a manual Push and automatically re-anchors and resumes Auto Push upon success—without needing to disable and re-enable Auto Push in Settings. Library edits that do not change the effective push plan (such as importing or downloading disabled mods) no longer falsely pause Auto Push, and dangling links from deleted or moved library mods are now classified as pending changes instead of reporting inspection unavailable.
+- **Defaulted ZIP filename encoding reuse to checked.** When importing legacy ZIP archives with unmarked filename encodings, the option to reuse the selected encoding for other compatible unmarked names in the same ZIP is now checked by default to reduce repetitive prompts.
+
 # v0.8.10
 
 2026-12-28

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <Import Project="..\AwAUI.Compiler.props" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -23,12 +24,6 @@
   <ItemGroup>
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
     <ProjectReference Include="..\FireAxe.GUI\FireAxe.GUI.csproj" Aliases="Gui" />
-    <Compile Include="..\FireAxe.GUI\ViewModels\AnimatedImageDecoder.cs" Link="AnimatedImageDecoder.cs" />
-    <Compile Include="..\FireAxe.GUI\ViewModels\PreviewPresentation.cs" Link="PreviewPresentation.cs" />
-    <Compile Include="..\FireAxe.GUI\ViewModels\WindowsThumbnail.cs" Link="WindowsThumbnail.cs" />
-    <Compile Include="..\FireAxe.GUI\Views\WindowLayout.cs" Link="WindowLayout.cs" />
-    <Compile Include="..\FireAxe.GUI\Views\ResultNoticeQueue.cs" Link="ResultNoticeQueue.cs" />
-    <Compile Include="..\FireAxe.GUI\ViewModels\AppUpdateSession.cs" Link="AppUpdateSession.cs" />
   </ItemGroup>
 
 </Project>

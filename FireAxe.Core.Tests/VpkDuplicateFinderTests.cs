@@ -2,7 +2,7 @@ extern alias Gui;
 
 using System.Security.Cryptography;
 using Xunit;
-using FinderModel = Gui::FireAxe.ViewModels.VpkDuplicateFinderViewModel;
+using FinderModel = Gui::FireAxe.AwAUIApp.Services.VpkDuplicateFinderViewModel;
 
 namespace FireAxe.Core.Tests;
 
@@ -94,13 +94,13 @@ public sealed class VpkDuplicateFinderTests : IDisposable
         var target = Target("missing", null);
         var mod = new FinderModel.DuplicateModModel(root, target);
         Assert.False(mod.CanReveal);
-        mod.RevealInExplorer();
+        Assert.Null(mod.RevealPath);
         Assert.False(File.Exists(target.FilePath));
         File.WriteAllBytes(target.FilePath!, [1]);
         Assert.True(mod.CanReveal);
         var absent = new FinderModel.DuplicateModModel(root, target with { FilePath = null });
         Assert.False(absent.CanReveal);
-        absent.RevealInExplorer();
+        Assert.Null(absent.RevealPath);
     }
 
     [Fact]
@@ -141,9 +141,9 @@ public sealed class VpkDuplicateFinderTests : IDisposable
         await using var root = CreateRoot();
         using var block = root.BlockAutoCheck();
         using var model = new FinderModel(root);
-        model.PropertyChanged += (_, e) =>
+        model.Changed += () =>
         {
-            if (e.PropertyName != nameof(model.Busy) || !model.Busy) return;
+            if (!model.Busy) return;
             if (dispose) model.Dispose();
             else model.Cancel();
         };

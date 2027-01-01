@@ -1,4 +1,5 @@
-using FireAxe.Views;
+extern alias Gui;
+using Gui::FireAxe.Views;
 using Xunit;
 
 namespace FireAxe.Core.Tests;

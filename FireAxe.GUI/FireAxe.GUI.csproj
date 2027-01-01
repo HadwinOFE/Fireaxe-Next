@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\AwAUI.Compiler.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FireAxe</RootNamespace>
     <ApplicationIcon>Assets/AppLogo.ico</ApplicationIcon>
     <AssemblyName>FireAxe</AssemblyName>
@@ -30,11 +31,12 @@
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\AppLogo.ico" LogicalName="FireAxe.AppLogo.ico" />
     <EmbeddedResource Include="ExportedAssets\**" />
     <EmbeddedResource Include="..\LICENSE" Link="ExportedAssets\Apache-2.0.txt" LogicalName="FireAxe.ExportedAssets.Apache-2.0.txt" />
     <EmbeddedResource Include="..\NOTICE" Link="ExportedAssets\NOTICE.txt" LogicalName="FireAxe.ExportedAssets.NOTICE.txt" />
@@ -42,40 +44,24 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Remove="Assets\CommonResources.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaXaml Remove="Assets\Icons.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Avalonia" />
+    <PackageReference Include="AwAUI.Desktop.App" />
+    <PackageReference Include="AwAUI.Markup" />
+    <PackageReference Include="AwAUI.Controls.DataGrid" />
+    <PackageReference Include="AwAUI.Themes.Fluent" />
+    <PackageReference Include="AwAUI.Mvvm" />
+    <PackageReference Include="AwAUI.Icons.Lucide" />
+    <PackageReference Include="AwAUI.DevTools" Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="SkiaSharp" />
-    <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
-    <PackageReference Include="ReactiveUI.Avalonia" />
-    <PackageReference Include="System.Reactive" />
-    <PackageReference Include="DynamicData" />
-    <PackageReference Include="Semi.Avalonia" />
-    <PackageReference Include="Irihi.Ursa" />
-    <PackageReference Include="Irihi.Ursa.Themes.Semi" />
     <PackageReference Include="Serilog.Sinks.Console" />
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="FireAxe.Core.Tests" />
+    <InternalsVisibleTo Include="FireAxe.GUI.Tests" />
     <ProjectReference Include="..\FireAxe.Core\FireAxe.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaXaml Update="Assets\CommonResources.axaml">
-      <SubType>Designer</SubType>
-    </AvaloniaXaml>
   </ItemGroup>
 
   <ItemGroup>
@@ -84,53 +70,16 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Texts.resx</DependentUpon>
     </Compile>
-    <Compile Update="Views\AddonNodeExplorerView.axaml.cs">
-      <DependentUpon>AddonNodeExplorerView.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\AddonNodeNavBarItemView.axaml.cs">
-      <DependentUpon>AddonNodeNavBarItemView.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\AddonNodeNavBarView.axaml.cs">
-      <DependentUpon>AddonNodeNavBarView.axaml</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Views\AddonNodeTileView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Views\AddonNodeView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Update="Resources\Texts.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>Texts.Designer.cs</LastGenOutput>
     </EmbeddedResource>
   </ItemGroup>
 
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Views\AddonGroupSectionView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Views\VpkAddonSectionView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <UpToDateCheckInput Remove="Views\AddonTagView.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaResource Update="Assets\Icons.axaml">
-      <SubType>Designer</SubType>
-    </AvaloniaResource>
-  </ItemGroup>
-<Target Name="RemovePdbsFromSingleFilePublish" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
-  <ItemGroup>
-    <_PdbFilesToRemove Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
-    <ResolvedFileToPublish Remove="@(_PdbFilesToRemove)" />
-  </ItemGroup>
-</Target>
+  <Target Name="RemovePdbsFromSingleFilePublish" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <_PdbFilesToRemove Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+      <ResolvedFileToPublish Remove="@(_PdbFilesToRemove)" />
+    </ItemGroup>
+  </Target>
 </Project>

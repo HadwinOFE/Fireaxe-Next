@@ -1,0 +1,14 @@
+<Project>
+  <!-- AwAUI.Markup.Generator and AwAUI.Generators 0.4.2 reference both
+       Microsoft.CodeAnalysis and Microsoft.CodeAnalysis.CSharp 5.12.0.0.
+       SDK 10.0.405 ships 5.9.0.0 (CS9057). Keep the SDK's MSBuild tasks. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset"
+                      PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+  <PropertyGroup>
+    <CscToolPath>$(PkgMicrosoft_Net_Compilers_Toolset)\tasks\net472</CscToolPath>
+    <CscToolExe>csc.exe</CscToolExe>
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+</Project>

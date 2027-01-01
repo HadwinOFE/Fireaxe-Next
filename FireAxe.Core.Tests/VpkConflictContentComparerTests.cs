@@ -2,7 +2,7 @@ extern alias Gui;
 
 using SteamDatabase.ValvePak;
 using Xunit;
-using FileModel = Gui::FireAxe.ViewModels.ConflictingVpkFileWithAddonsViewModel;
+using FileModel = Gui::FireAxe.AwAUIApp.Services.ConflictFile;
 using Status = FireAxe.ConflictContentComparisonStatus;
 
 namespace FireAxe.Core.Tests;
@@ -142,21 +142,21 @@ public sealed class VpkConflictContentComparerTests : IDisposable
         File.Copy(Write([1]), a.VpkFilePath!);
         File.Copy(Write([1]), b.VpkFilePath!);
         var scan = await root.CheckVpkAddonConflictsAsync();
-        using var vm = new FileModel(Target, root, [b.Id], scan, a);
-        await vm.CompareAsync();
+        using var vm = new FileModel(Target, root, [a, b], scan, () => { });
+        await vm.CheckAsync(new VpkConflictBatch(), false, default);
         Assert.Empty(vm.Details);
         Assert.Equal(Gui::FireAxe.Resources.Texts.ConflictCompareIdentical, vm.Verdict);
         Assert.Contains(a.Problems, p => p is VpkAddonConflictProblem);
         File.WriteAllBytes(b.VpkFilePath!, []);
-        await vm.CompareAsync();
+        await vm.CheckAsync(new VpkConflictBatch(), false, default);
         Assert.Single(vm.Details);
         Assert.Contains(a.Problems, p => p is VpkAddonConflictProblem);
-        using var stale = new FileModel(Target, root, [b.Id], scan, a);
-        stale.PropertyChanged += (_, e) =>
+        FileModel? stale = null;
+        using var pending = stale = new FileModel(Target, root, [a, b], scan, () =>
         {
-            if (e.PropertyName == nameof(stale.Busy) && stale.Busy) stale.Dispose();
-        };
-        await stale.CompareAsync();
+            if (stale?.Busy == true) stale.Dispose();
+        });
+        await stale.CheckAsync(new VpkConflictBatch(), false, default);
         Assert.Null(stale.Verdict);
     }
 }

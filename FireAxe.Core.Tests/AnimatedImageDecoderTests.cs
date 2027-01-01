@@ -1,4 +1,5 @@
-using FireAxe.ViewModels;
+extern alias Gui;
+using Gui::FireAxe.ViewModels;
 using SkiaSharp;
 using Xunit;
 

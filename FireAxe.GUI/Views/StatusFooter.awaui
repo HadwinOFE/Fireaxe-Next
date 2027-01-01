@@ -1,0 +1,34 @@
+<div class="fa-statusbar">
+  <div style="display:flex;flex-direction:row;align-items:center;gap:8px;">
+    <div class="fa-status-btn" @onclick="@OnCheckClick">
+      <text>@CheckLabel</text>
+    </div>
+    @if (Checking.Length > 0)
+    {
+      <div class="fa-inline"><div class="fa-spinner"></div><text>@Checking</text></div>
+    }
+    <div class="fa-status-btn" @onclick="@OnProblemsClick">
+      <text style="@StatusColorStyle">@StatusText</text>
+    </div>
+  </div>
+  <text id="autoPushStatus" class="@RightClass">@RightText</text>
+  @if (UndoLabel.Length > 0)
+  {
+    <div class="fa-status-btn" @onclick="@OnUndoClick"><text>@UndoLabel</text></div>
+  }
+  <text class="fa-metrics">@Metrics</text>
+</div>
+
+@code {
+    public string Checking { get; set; } = "";
+    public string RightClass { get; set; } = "fa-status-text";
+    public string Metrics { get; set; } = "";
+    public string UndoLabel { get; set; } = "";
+    public Action? OnUndoClick { get; set; }
+    public string CheckLabel { get; set; } = "检查";
+    public string StatusText { get; set; } = "";
+    public string StatusColorStyle { get; set; } = "color:var(--fa-success);";
+    public string RightText { get; set; } = "";
+    public Action? OnCheckClick { get; set; }
+    public Action? OnProblemsClick { get; set; }
+}

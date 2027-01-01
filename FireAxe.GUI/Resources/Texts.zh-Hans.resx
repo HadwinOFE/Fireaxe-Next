@@ -207,6 +207,24 @@
   <data name="CollectionId" xml:space="preserve">
     <value>合集ID</value>
   </data>
+  <data name="RendererMode" xml:space="preserve">
+    <value>渲染方式</value>
+  </data>
+  <data name="RendererModeHelpTitle" xml:space="preserve">
+    <value>渲染方式</value>
+  </data>
+  <data name="RendererModeHelp" xml:space="preserve">
+    <value>选择界面渲染后端，更改将在重启后生效。默认使用软件渲染，内存占用更低，且不会触发小飞机/RTSS 监控浮层或唤醒笔记本独显；硬件加速（GPU / D3D11）适合超大模组库或高分屏下追求更高帧率。</value>
+  </data>
+  <data name="Enum_AppRendererMode_Software" xml:space="preserve">
+    <value>软件渲染（推荐）</value>
+  </data>
+  <data name="Enum_AppRendererMode_Hardware" xml:space="preserve">
+    <value>硬件加速（GPU / D3D11）</value>
+  </data>
+  <data name="RendererRestartRequired" xml:space="preserve">
+    <value>已保存，将在下次重启 FireAxe Next 后生效。</value>
+  </data>
   <data name="ColorTheme" xml:space="preserve">
     <value>颜色主题</value>
   </data>
@@ -3099,4 +3117,13 @@
   <data name="ToolsGroupWorkshop" xml:space="preserve"><value>创意工坊</value></data>
   <data name="ToolsGroupAnalysis" xml:space="preserve"><value>分析与诊断</value></data>
   <data name="ToolsGroupMaintenance" xml:space="preserve"><value>文件维护</value></data>
+  <data name="Next" xml:space="preserve"><value>下一步</value></data>
+  <data name="ShowModDetails" xml:space="preserve"><value>显示模组详情</value></data>
+  <data name="FolderPickerUnavailable" xml:space="preserve"><value>无法选择目录</value></data>
+  <data name="OpenFailed" xml:space="preserve"><value>打开失败：{0}</value></data>
+  <data name="UnableToOpenTarget" xml:space="preserve"><value>无法打开目标</value></data>
+  <data name="RoutingGuide" xml:space="preserve"><value>分流指南</value></data>
+  <data name="PreviewCdn" xml:space="preserve"><value>预览图 CDN</value></data>
+  <data name="ModFileCdn" xml:space="preserve"><value>模组文件 CDN</value></data>
+  <data name="CheckAnnouncementsOnStartup" xml:space="preserve"><value>启动时检查公告</value></data>
 </root>

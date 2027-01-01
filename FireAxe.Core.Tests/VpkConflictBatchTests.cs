@@ -3,8 +3,8 @@ extern alias Gui;
 using System.Text;
 using SteamDatabase.ValvePak;
 using Xunit;
-using FileModel = Gui::FireAxe.ViewModels.ConflictingVpkFileWithAddonsViewModel;
-using BatchModel = Gui::FireAxe.ViewModels.ConflictBatchViewModel;
+using FileModel = Gui::FireAxe.AwAUIApp.Services.ConflictFile;
+using BatchModel = Gui::FireAxe.AwAUIApp.Services.ConflictBatchViewModel;
 using Texts = Gui::FireAxe.Resources.Texts;
 
 namespace FireAxe.Core.Tests;
@@ -85,21 +85,22 @@ public sealed class VpkConflictBatchTests : IDisposable
         Assert.NotEqual(a.VpkFilePath, b.VpkFilePath);
         Write(a.VpkFilePath!, "same", "different");
         Write(b.VpkFilePath!, "same", "other");
+        var scan = await root.CheckVpkAddonConflictsAsync();
         FileModel[] Files() => new[] { "scripts/a.txt", "scripts/b.cfg", "scripts/missing.txt" }
-            .Select(file => new FileModel(file, root, [a.Id, b.Id])).ToArray();
-        var batch = new BatchModel();
+            .Select(file => new FileModel(file, root, [a, b], scan, () => { })).ToArray();
+        var batch = new BatchModel(() => { });
         var files = Files();
         await batch.ResetAsync(files);
-        batch.PropertyChanged += (_, e) =>
+        batch.ProgressChanged += () =>
         {
-            if (e.PropertyName == nameof(batch.Progress) && batch.Progress == string.Format(Texts.ConflictBatchProgress, 1, 3))
+            if (batch.Progress == string.Format(Texts.ConflictBatchProgress, 1, 3))
                 batch.Cancel();
         };
         await batch.CheckAllAsync();
         Assert.False(batch.Running);
         Assert.Equal(string.Format(Texts.ConflictBatchSummary, 1, 0, 0), batch.Summary);
         Assert.Null(files[1].Status);
-        var next = new BatchModel();
+        var next = new BatchModel(() => { });
         files = Files();
         await next.ResetAsync(files);
         Assert.Equal(batch.Summary, next.Summary);
@@ -164,15 +165,16 @@ public sealed class VpkConflictBatchTests : IDisposable
             HttpClient = new HttpClient(new StubHttpMessageHandler()), DownloadService = new FakeDownloadService()
         };
         using var block = root.BlockAutoCheck();
-        var ids = new List<Guid>();
+        var addons = new List<VpkAddon>();
         foreach (string name in new[] { "first", "second", "third" })
         {
             var addon = AddonNode.Create<LocalVpkAddon>(root);
             addon.Name = name;
             Write(addon.VpkFilePath!, name == "third" ? "changed" : "original", "");
-            ids.Add(addon.Id);
+            addons.Add(addon);
         }
-        using var model = new FileModel("scripts/a.txt", root, ids);
+        var scan = await root.CheckVpkAddonConflictsAsync();
+        using var model = new FileModel("scripts/a.txt", root, [.. addons], scan, () => { });
         async Task WaitForPair(string left, string right)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -192,7 +194,7 @@ public sealed class VpkConflictBatchTests : IDisposable
         Assert.Equal(ConflictLineKind.Same, model.Diff!.Lines[0].Right.Kind);
         model.Expanded = false;
         Assert.Null(model.Diff);
-        using var pair = new FileModel("scripts/a.txt", root, ids.Take(2));
+        using var pair = new FileModel("scripts/a.txt", root, [.. addons.Take(2)], scan, () => { });
         pair.Expanded = true;
         Assert.False(pair.ShowSelectors);
     }

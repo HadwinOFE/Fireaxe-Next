@@ -8,7 +8,14 @@ namespace FireAxe.ViewModels;
 
 internal sealed record WindowsThumbnail(int Width, int Height, byte[] Pixels)
 {
-    public static WindowsThumbnail Decode(string path, int edge)
+    public static WindowsThumbnail Decode(string path, int edge) => Decode(path, null, edge);
+    public static WindowsThumbnail Decode(byte[] bytes, int edge) => Decode(null, bytes, edge);
+
+    // Feed embedded addonimage bytes to the same WIC scaler without creating a temp file.
+    [DllImport("shlwapi.dll", ExactSpelling = true)]
+    private static extern nint SHCreateMemStream(byte[] bytes, uint size);
+
+    private static WindowsThumbnail Decode(string? path, byte[]? bytes, int edge)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var factory = (IFactory)Activator.CreateInstance(Type.GetTypeFromCLSID(
@@ -17,12 +24,20 @@ internal sealed record WindowsThumbnail(int Width, int Height, byte[] Pixels)
         ISource? frame = null;
         IScaler? scaler = null;
         IConverter? converter = null;
+        nint stream = 0;
         try
         {
-            factory.FromFile(Path.GetFullPath(path), 0, 0x80000000, 0, out decoder);
+            if (bytes == null)
+                factory.FromFile(Path.GetFullPath(path!), 0, 0x80000000, 0, out decoder);
+            else
+            {
+                stream = SHCreateMemStream(bytes, (uint)bytes.Length);
+                if (stream == 0) throw new InvalidDataException();
+                factory.FromStream(stream, 0, 0, out decoder);
+            }
             decoder.GetFrame(0, out frame);
             frame.GetSize(out int w, out int h);
-            if (w <= 0 || h <= 0) throw new InvalidDataException();
+            if (w is <= 0 or > 65535 || h is <= 0 or > 65535) throw new InvalidDataException();
             double scale = Math.Min(1, (double)edge / Math.Max(w, h));
             int width = Math.Max(1, (int)Math.Round(w * scale));
             int height = Math.Max(1, (int)Math.Round(h * scale));
@@ -42,6 +57,7 @@ internal sealed record WindowsThumbnail(int Width, int Height, byte[] Pixels)
             if (scaler != null) Marshal.ReleaseComObject(scaler);
             if (frame != null) Marshal.ReleaseComObject(frame);
             if (decoder != null) Marshal.ReleaseComObject(decoder);
+            if (stream != 0) Marshal.Release(stream);
             Marshal.ReleaseComObject(factory);
         }
     }
@@ -51,7 +67,7 @@ internal sealed record WindowsThumbnail(int Width, int Height, byte[] Pixels)
     private interface IFactory
     {
         void FromFile([MarshalAs(UnmanagedType.LPWStr)] string path, nint vendor, uint access, int options, out IDecoder decoder);
-        void FromStream();
+        void FromStream(nint stream, nint vendor, int options, out IDecoder decoder);
         void FromHandle();
         void ComponentInfo();
         void Decoder();

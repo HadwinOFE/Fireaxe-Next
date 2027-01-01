@@ -382,29 +382,33 @@ public sealed class SteamKitMetadataTests
     public async Task WorkshopSourceTestUsesUnsavedProxyDraftAndInvalidatesOnEdit()
     {
         using var temp = new TempDirectory();
-        using var settings = DocumentDirectoryMigrationTests.Open(temp.Path);
-        var proxy = new Gui::FireAxe.ViewModels.ProxyDraft(settings)
-        {
-            Mode = (int)ProxyMode.Custom,
-            Address = "http://127.0.0.1:7890"
-        };
-        Assert.Equal(ProxyMode.System, settings.Proxy.Mode);
+        using var session = Gui::FireAxe.AwAUIApp.Services.LibrarySession.OpenSandbox(
+            new Gui::FireAxe.AwAUIApp.Platform.SandboxProfilePaths(temp.Path), 0);
+        using var window = new Gui::FireAxe.AwAUIApp.Views.SettingsWindowView(session, new(), () => { }, () => false);
+        var proxy = window.Proxy;
+        proxy.Mode = (int)ProxyMode.Custom;
+        proxy.Address = "http://127.0.0.1:7890";
+        Assert.Equal(ProxyMode.System, session.Settings.Proxy.Mode);
 
         ProxyRoute? observed = null;
-        var test = new Gui::FireAxe.ViewModels.WorkshopSourceTest(proxy, (routes, _) =>
+        var test = window.Sources[0];
+        bool verified = false;
+        await test.TestAsync(_ =>
         {
+            using var routes = proxy.Snapshot()!.Open(Gui::FireAxe.AppSettingsExtensions.UserAgent);
             using var lease = routes.Acquire();
             observed = lease.Route;
             return Task.FromResult(Gui::FireAxe.Resources.Texts.Success);
-        });
-        await test.RunAsync();
-        Assert.True(test.Verified);
+        }, () => verified = true);
+        Assert.True(verified);
         Assert.Contains(Gui::FireAxe.Resources.Texts.Success, test.Result);
         Assert.Equal(new ProxyRoute(ProxyMode.Custom, new Uri("http://127.0.0.1:7890")), observed);
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var inFlightTest = new Gui::FireAxe.ViewModels.WorkshopSourceTest(proxy, async (_, token) =>
+        var inFlightTest = window.Sources[1];
+        verified = false;
+        var pending = inFlightTest.TestAsync(async token =>
         {
             started.TrySetResult();
             try
@@ -417,15 +421,15 @@ public sealed class SteamKitMetadataTests
                 throw;
             }
             return Gui::FireAxe.Resources.Texts.Success;
-        });
-        var pending = inFlightTest.RunAsync();
+        }, () => verified = true);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.True(inFlightTest.Running);
         proxy.Address = "http://127.0.0.1:7891";
         await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
         await pending;
         Assert.False(inFlightTest.Running);
-        Assert.False(inFlightTest.Verified);
+        Assert.False(verified);
+        Assert.Empty(test.Result);
         Assert.Equal("", inFlightTest.Result);
     }
 
@@ -509,8 +513,14 @@ public sealed class SteamKitMetadataTests
         Assert.Contains("Version 2.1, February 1999", lgpl);
 
         string notice = ReadAsset("NOTICE.txt");
-        foreach (string expected in new[] { "SteamKit2", "3.5.0", "LGPL-2.1-only", "protobuf-net", "protobuf-net.Core", "System.IO.Hashing", "ZstdSharp.Port", "Downloader", "7.1.0" })
+        foreach (string expected in new[]
+        {
+            "SteamKit2", "3.5.0", "LGPL-2.1-only", "protobuf-net", "protobuf-net.Core", "System.IO.Hashing",
+            "ZstdSharp.Port", "Downloader", "7.1.0", "AwAUI.Desktop.App", "0.4.2", "SkiaSharp", "3.119.4", "ISC License"
+        })
             Assert.Contains(expected, notice);
+        Assert.DoesNotContain("Semi.Avalonia", notice);
+        Assert.DoesNotContain("ReactiveUI.Avalonia", notice);
 
         string relink = ReadAsset("LGPL-RELINKING.md");
         Assert.Contains("relink-steamkit2.ps1", relink);
@@ -524,19 +534,19 @@ public sealed class SteamKitMetadataTests
         while (!File.Exists(Path.Join(root.FullName, "FireAxe.sln")))
             root = root.Parent ?? throw new DirectoryNotFoundException("FireAxe.sln");
 
-        string licenseXaml = File.ReadAllText(Path.Join(root.FullName, "FireAxe.GUI", "Views", "OpenSourceLicensesWindow.axaml"));
-        Assert.DoesNotContain("<TextBox", licenseXaml);
-        Assert.Contains("#FF0D0F12", licenseXaml);
-        Assert.Contains("DocumentHost", licenseXaml);
-
-        string settingsXaml = File.ReadAllText(Path.Join(root.FullName, "FireAxe.GUI", "Views", "AppSettingsWindow.axaml"));
-        Assert.Contains("MetadataSourcesHeader", settingsXaml);
-        Assert.Contains("MetadataAnonymousHelp", settingsXaml);
-        Assert.Contains("x:Name=\"steamApiKeyTextBox\"", settingsXaml);
-        Assert.Contains("x:Name=\"SourceCardsHost\"", settingsXaml);
-        Assert.DoesNotContain("<u:Form", settingsXaml);
-        Assert.DoesNotContain("MetadataApplyKey", settingsXaml);
-        Assert.True(settingsXaml.IndexOf("MetadataPriority", StringComparison.Ordinal)
-            < settingsXaml.IndexOf("SourceCardsHost", StringComparison.Ordinal));
+        string gui = Path.Join(root.FullName, "FireAxe.GUI");
+        string viewer = File.ReadAllText(Path.Join(gui, "Views", "OpenSourceLicensesWindow.cs"));
+        Assert.Contains("AppGlobal.OpenExportedAsset", viewer);
+        Assert.Contains("fa-license-md", viewer);
+        Assert.Contains("fa-selectable", viewer);
+        string theme = File.ReadAllText(Path.Join(gui, "Theme", "FireAxeTheme.cs"));
+        Assert.Matches(@"\.fa-license-md\s*\{[^}]*background:\s*#0E0E10;[^}]*color:\s*#D4D7DD;", theme);
+        string settings = File.ReadAllText(Path.Join(gui, "Views", "SettingsWindowView.cs"));
+        Assert.Contains("Texts.MetadataSourcesHeader", settings);
+        Assert.Contains("Texts.MetadataAnonymousHelp", settings);
+        Assert.Contains("FocusSteamApiKey", settings);
+        Assert.DoesNotContain("MetadataApplyKey", settings);
+        int priority = settings.IndexOf("Row(Texts.MetadataPriority", StringComparison.Ordinal);
+        Assert.True(priority >= 0 && priority < settings.IndexOf("scroll.Children.Add(SourceCard(source))", StringComparison.Ordinal));
     }
 }

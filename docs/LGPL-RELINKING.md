@@ -10,7 +10,11 @@ FireAxe Next 使用 Apache-2.0。SteamKit2 按 LGPL-2.1-only 分发，允许为�
 
 在 https://github.com/HadwinOFE/Fireaxe-Next/releases 选择与“关于”版本一致的标签（含应用内更新），下载对应的 lgpl-relink-materials.zip 和 .sha256。解压材料包后，在其根目录用 PowerShell 7 执行下方命令。需要 Windows x64、.NET 10 SDK（上游 global.json 使用 10.0.100 和 latestMinor，本地验证使用 10.0.405，发布版本见 dotnet-sdk.txt）以及 NuGet 还原所需的网络或本地缓存。
 
-先解开两个源码包。可修改 SteamKit2 源码，保持程序集名 SteamKit2 和接口兼容。已包含生成的协议代码，常规编译无需重新生成。然后编译无需签名的 DLL，并在解压出的 FireAxe 源码目录中运行脚本。使用空输出目录。脚本会构建自包含、部分裁剪、ReadyToRun 的单文件 EXE，并检查诊断帮助命令。启动 EXE，打开“设置 → 创意工坊 → Steam 匿名查询 → 测试连接”验证实际查询。更新后如需保留修改，请基于新版本材料重新链接。
+FireAxe Next v0.9.0 使用 AwAUI 0.4.2。材料包和 `FireAxe-Next-source.zip` 都包含 `AwAUI.Compiler.props`。重新链接脚本发布时，NuGet 自动还原 Roslyn 编译器包 `Microsoft.Net.Compilers.Toolset 5.12.0`。该包仅用于编译。
+
+解开两个源码包后，可修改 SteamKit2 源码，保留程序集名 SteamKit2 和接口兼容性。协议代码已生成。请保留下方隔离集中包版本配置的步骤，避免 NU1008。编译未签名的 DLL 后，在解压出的 FireAxe 源码目录运行脚本，输出目录须为空。
+
+脚本生成自包含、部分裁剪、ReadyToRun 的单文件 EXE，离线检查诊断帮助、匿名查询参数错误（`--test-steam-anonymous --invalid` 应返回 2）和隔离的 Software 首帧。最后一条已注释的命令可选，取消注释会联网测试实际查询。更新后如需保留修改，请基于新版本材料重新链接。
 
 ## English
 
@@ -20,13 +24,18 @@ FireAxe Next is Apache-2.0. SteamKit2 is distributed under LGPL-2.1-only. Modifi
 
 Download the matching lgpl-relink-materials.zip and .sha256 from https://github.com/HadwinOFE/Fireaxe-Next/releases using the version in About, including after in-app updates. Extract the materials and run the commands below from that directory in PowerShell 7 on Windows x64. Use the .NET 10 SDK (upstream global.json selects 10.0.100 with latestMinor, tested with 10.0.405, exact release SDK in dotnet-sdk.txt). Restore needs NuGet access or a populated cache.
 
-Extract both source archives. Edit the SteamKit2 source as desired, keeping the assembly name and ABI compatible. Generated protocol sources are included. Build an unsigned DLL and run the script inside the extracted FireAxe tree. Choose an empty output directory. The script publishes a self-contained, partially trimmed ReadyToRun single file and checks CLI help. Launch the EXE and use Settings → Workshop → Steam anonymous query → Test connection to exercise a real query. Relink again after updates to retain local changes.
+FireAxe Next v0.9.0 uses AwAUI 0.4.2. Both the materials package and `FireAxe-Next-source.zip` include `AwAUI.Compiler.props`. When the relinking script publishes the app, NuGet automatically restores the Roslyn compiler package `Microsoft.Net.Compilers.Toolset 5.12.0` for compilation only.
+
+Extract both source archives. Edit the SteamKit2 source as desired, keeping the assembly name and ABI compatible. Generated protocol sources are included. Keep the central package version isolation step below to avoid NU1008. Build an unsigned DLL and run the script inside the extracted FireAxe tree. Choose an empty output directory.
+
+The script publishes a self-contained, partially trimmed ReadyToRun single file. It checks diagnostic help, invalid anonymous query arguments (`--test-steam-anonymous --invalid` must exit with 2) and the first frame in an isolated Software session offline. Uncomment the optional last command for a live query. Relink again after updates to retain local changes.
 
 ## PowerShell 7
 
 ```powershell
 Expand-Archive ./FireAxe-Next-source.zip ./FireAxe
 & "$env:SystemRoot\System32\tar.exe" -xf ./SteamKit-3.5.0.tar.gz
+if ($LASTEXITCODE) { throw 'SteamKit extraction failed' }
 # Edit SteamKit-3.5.0 here / 在这里修改 SteamKit 源码
 Push-Location ./SteamKit-3.5.0
 # Block inheritance of FireAxe's central package versions (NU1008).
@@ -40,9 +49,9 @@ $dll = (Resolve-Path ./SteamKit2/SteamKit2/bin/Release/net10.0/SteamKit2.dll).Pa
 Pop-Location
 Set-Location ./FireAxe
 ./scripts/relink-steamkit2.ps1 -SteamKit2AssemblyPath $dll
-./publish/relinked-win-x64/FireAxeNext.exe --diagnose-routes --help
+./publish/relinked-win-x64/FireAxeNext.exe --diagnose-routes --help | Out-String
 # Optional online check / 可选联网验证
-./publish/relinked-win-x64/FireAxeNext.exe --test-steam-anonymous | Out-String
+# ./publish/relinked-win-x64/FireAxeNext.exe --test-steam-anonymous | Out-String
 ```
 
 [SteamKit 3.5.0 source / 上游源码](https://github.com/SteamRE/SteamKit/archive/refs/tags/3.5.0.tar.gz) · [LGPL 2.1](../FireAxe.GUI/ExportedAssets/LGPL-2.1.txt) · [NOTICE](../NOTICE)
